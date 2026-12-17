@@ -200,7 +200,7 @@ PY
 
 - **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。D3 已完成，见第 7 节。
 - **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。D4 已完成，见第 8 节。
-- **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。
+- **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。D5 已完成，见第 9 节。
 - D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入，见第 6 节。
 
 ## 6. D2 冻结与漂移门禁（已接入）
@@ -227,7 +227,7 @@ PY
 - Profiles 规则执行：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 必须仍为真实目录；基线 147 个 `.c/.h`（59 + 88）必须留在原处且不得为 symlink；`domains/` 不得出现 `profiles`/`stategrid_single`/`idis_pack3`/`nd-profiles-*` 路径、profile symlink 别名或 include 重定向。
 - 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `2/1`、idis `9/2`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
 - 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 2/1, idis 9/2, profiles 0/0 and 0/0)`。
-- 范围约束：D2 不改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 仍未开始。
+- 范围约束：D2 接入时未改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 现均已完成（见第 7/8/9 节）。
 
 ## 7. D3 纯规则下沉落地状态（已完成）
 
@@ -239,7 +239,7 @@ PY
 - 依赖说明：`brownout_delta.h` 不 include `pulse_lane.h`/`energy.h`；虽然允许引用 domain 头，但 `check_units` 禁止 `domain.common -> domain.metering` 环（`domain.metering -> domain.common` 已经由 `demand_history.h -> calendar.h` 建立）。API 因此用 `uint8_t direction/tariff` 与固定 24 lane 参数，tariff/lane 映射在 `brownout_delta.c` 内镜像实现，并由 domain 测试对 `pulse_lane.h` 的 `nd_energy_pulse_tariff` 全 256 个 tariff 与全 24 lane 逐项交叉校验；`wiring_power.c` 用 `_Static_assert` 绑定 `ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES`。没有引入 `components/`、`targets/`、`infra/` 或 OS 头；所有函数只操作传入 `nd_brownout_delta_t *`/参数，不访问 `idis_storage()` 或任何 target 全局；128 B 布局、字段偏移、CRC 语义未变。
 - 调用方：`wiring_metering.c` 调用 `nd_brownout_delta_count_pulse(..., direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u)`；`wiring_power.c` 的 `brownout_seed_live` 调用 `nd_brownout_delta_merge_lanes`，`brownout_recover` 的 energy/journal 绑定保持不变；`wiring_state.h` 删除两条 target 私有规则声明；`test_idis_wiring_power.c` 的替身改为调用 domain API，原 9 用例保留。
 - LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。当时四树 447 files / 87,505 LOC（当前值见 3.1）；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
-- 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 未开始。
+- 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 当前已完成（见第 8/9 节）。
 
 ## 8. D4 可变全局清理落地状态（已完成）
 
@@ -276,5 +276,191 @@ PY
   - `wiring_state.c` `g_idis_storage_state`@5：唯一受限组合根根聚合（comm/metering/storage/power），沿用既有符号避免新增可变全局；被四个 accessor 持久引用。
   - `stategrid_meter_entry.c` `nd_memory`@559：`__no_init` RAM arena 后备数组，所有实例/资源块从该可写 arena 分配，不能 const。
   - `stategrid_meter_entry.c` `stategrid_board`@561：唯一板级/组合根状态（硬件驱动状态、显示/队列/时间链路、ISR 表与 app 绑定），不能 const。
-- 持久化字节/布局与 D5 板级行为未改；未迁 profiles、未引入统一驱动模型；D5 未开始。
+- 持久化字节/布局与 D5 板级行为未改；未迁 profiles、未引入统一驱动模型；D5 当前已完成（见第 9 节）。
 - 最终门禁与预算证据：`./ci.sh` 全绿（`== all targets ok ==`；环境：Zephyr workspace + 离线 west/PYTHONPATH + cross-compile 工具链）；host ctest 188/188、strict ASan/UBSan 186/186、IDIS 验收 17/17；IDIS 4 固件 ROM 90,120 / 91,708 / 96,144 / 96,696 B 与 RAM+stack 41,900 / 43,444 / 47,968 / 50,520 B；stategrid ROM 191,652 B（raw limit 191,524 + 128 tolerance）/ static RAM 24,800 B / stack 1,412 B / RAM+stack 26,212 B = 80.0%（2 B ENDSTATE 余量）；`check_elf_budgets.py` 全 18 镜像与 `generate_status_report.py --verify` 通过；`FORMAL_JOBS=2 tools/check_formal.sh --strict` → `formal: ok`（brownout delta 251、pulse header 1863 properties）；evidence revisions `adapters-rewrite 47` / `acceptance-matrix 60`；`user_alloc_baseline.txt` 因 `legacy_energy_store.c energy` 符号消失而清空并同步（0 entries）；`mutable globals ok (86 entries in 38 files, 28 in headers)`；D2 drift 扫描通过（frozen 91 / 24,671；stategrid 2/1、idis 9/2、profiles 0/0 ×2）。首次 `./ci.sh` 仅因上述 `user_alloc_baseline` 旧条目与随之未生成的 `elf-budgets.json` 失败，更新后第二次全量通过。
+
+## 9. D5 板级受控复制一致性契约/漂移落地状态（已完成）
+
+- 基线与工具：`tools/checks/check_board_contract_drift.py` 读取 `tools/checks/board_contract_baseline.json`（schema `board-contract-drift-v1`；`shared` 59 facts、`intentional_diffs` 15 条）；CI lane `check:board-contract-drift` 注册在 `tools/ci_matrix.py`，由 `tools/checks/check_ci_registry.py` 校验。
+- 受控复制约束：两 target `board/` 只允许常规文件副本；IDIS 39 个条目（38 个 `.c/.h` + `CMakeLists.txt`），stategrid 39 个 `.c/.h`（含 `cpu_v85xxp_isr.c`）。检查器拒绝 board 目录/文件 symlink、跨 target `#include`、共享驱动 include（含 `board_ops`/`device_ops`/`driver_registry`/`register_driver`/`driver_ops` 的 include）以及这些抽象 token 本身；不引入共享驱动框架、设备/板抽象或运行期驱动注册表。本轮只新增检查器/baseline/CI 接入/文档，未改源码、board 行为、预算或持久化字节。
+- 维度抽取方式（a-g）：
+  - **a 引脚**：解析 `esam_pins.c`、`iic_pins.c`、`rn8209_pins.c`、`relay_pins.c`、`spi_pins.c`、`uart_pins.c`、`board_io.c` 的函数体，将 `nd_pin_reg_clear`/`nd_pin_reg_set`/`nd_pin_write`/`nd_pin_read` 归一为 `clr/set:GPIOx:REG:bit`、`write:GPIOx:bit:value`、`read:GPIOx:bit`；抽取 38 条 `pins.*` fact，全部为 shared（0 条引脚差异）。
+  - **b 时钟/定时器**：解析 `board_transport.h` 的 `ND_BOARD_SYSTICK_US` 与 mode 宏、`relay_config.h`/`relay.c` 的继电器定时字段、`time_link_instance.h` 的时间链归属 API、`entry_baremetal.c`/`entry_freertos.c`/`driver_entry.c`/`wiring_power.c`/`stategrid_meter_entry.c` 的时钟/定时器调用序列，以及 target `.c` 中 `CLK_ClockConfig` 函数的 `CLK_Struct.*`/`Periphral` 赋值与 `CLK_*` 调用。
+  - **c 存储布局**：解析 `board_eeprom.*`/`board_flash.*`/`meter_config.h` 的容量/几何/页配置宏与结构体、`wiring_state.h` 的 EEPROM/FLASH 枚举并解析 profile 常量、`wiring_storage.c` 的 `register_parameter`/`register_log`/`add_block`/`add_device` 资源调用、`metering_energy_adapter.h` 的 snapshot/legacy 偏移；跨 target 几何/容量/页参数共享，region map 与 brownout slots 登记为 intentional diff。
+  - **d 启动行为**：解析 `Reset_Handler` 的 `_sidata/_sdata/_edata`、`_sbss/_ebss`、`main` 顺序；抽取 `entry_baremetal_main`/`entry_freertos_main`/`board_bind`/`idis_app_init`（IDIS）与 `main`/`dev_init`/`stategrid_wiring_power_init`/`stategrid_wiring_all`（stategrid）完整调用序列；解析向量表以及 `board_eeprom`/`board_flash`/`board_esam`/`board_rn8209*`/`board_uart_init`/`communication_chlx_init` 初始化调用。
+  - **e EEPROM 页写与 hold-up**：解析 `meter_config.h` 的 `BOARD_EEPROM_PAGE_BYTES`、`BOARD_EEPROM_PAGE_WRITE_MS`、`BOARD_HOLDUP_MS` 与 `_Static_assert(ND_BROWNOUT_MAX_WRITE_MS(...) <= BOARD_HOLDUP_MS / 2)`；解析 `board_eeprom.c` 的 `.page_size`/`.page_write_ms`（缺省回落到 driver `ND_EEPROM_DEFAULT_PAGE_WRITE_MS`）并计算 `max_write_ms`/`holds`。
+  - **f 总线模式**：解析 `board_transport.h` 的 mode 数值/默认模式/channels/ring/timeout/DMA chunk/FreeRTOS 开关；解析 `board_ports.c`/`driver_entry.c` 的 UART 配置数组与 `board_rn8209.c` 的 RN8209 UART 配置；解析 EEPROM/FLASH/ESAM/RN8209 的 `.bus` 回调集合、IIC/SPI 初始化调用与 mode3、SPI DMA hw 回调签名/ctx setter、UART IRQ 存储形态、UART callback API 字段与签名。
+  - **g 受控复制结构**：`board/` 直接子项集合作为 `structure.board_files` fact；`validate_structure` 检查 board 目录/文件 symlink、跨 target include、共享驱动 include 与禁用抽象 token。
+- 共享契约值（59 facts 中 38 条引脚 + 21 条非引脚；两 target 必须逐项相等且等于 baseline；单边变化报 `unregistered intentional diff`，双边同步变化报 `contract value drift`）：
+  - 引脚共享摘要（全部 38 个 `pins.*` fact 共享；每个函数的完整 `clr/set/write/read` op 序列见 baseline JSON）：ESAM CS=PC0、power=PC7（on -> 0）；IIC EEPROM power=PC6（on -> 1）、SCL=PC4、SDA=PC5；RN8209 reset=PA15、TX=PB5；relay ON=PE11、OFF=PC11；SPI flash power=PB8（on -> 0）、CS=PB9、SCK=PB10、MISO=PB11、MOSI=PB12；UART RS485 receiver enable=PA7、RX=PA12、TX=PB2；board_io backlight=PB4、relay LED=PE12、PLC event=PC10、cover input=PA14、key input=PA2、relay feedback input=PC8。
+
+| 共享 fact | 契约值（IDIS == stategrid == baseline） |
+| --- | --- |
+| `bus.eeprom_callbacks` | `[["delay_us=bus_delay","read=bus_read","write=bus_write"]]` |
+| `bus.esam_callbacks` | `[["cs=bus_cs","delay_us=bus_delay","power=bus_power","transfer=bus_transfer"]]` |
+| `bus.flash_callbacks` | `[["delay_us=bus_delay","select=bus_select","transfer=bus_transfer"]]` |
+| `bus.flash_init_calls` | `["nd_spi_flash_power_set","nd_board_spi_init","nd_mx25l3206e_init"]` |
+| `bus.iic_init_calls` | `["nd_iic_eeprom_power_set","IIC_DELAY","IIC_DELAY","IIC_DELAY","nd_iic_sda_output","nd_iic_sda_set","IIC_DELAY","nd_iic_scl_set","nd_iic_scl_output","IIC_DELAY"]` |
+| `bus.rn8209_callbacks` | `[["delay_us=bus_delay","read=bus_read","reset=bus_reset","write=bus_write"]]` |
+| `bus.spi_driver` | `{"init_calls":["spi_bus_init"],"mode3":true}` |
+| `bus.transport_defaults` | `{"iic_default_mode":0,"mode_values":{"dma":2,"irq":1,"poll":0},"spi_default_mode":0,"spi_dma_chunk":256,"spi_timeout_us":20000,"systick_us":10000,"uart_channels":6,"uart_default_mode":0,"uart_rx_ring":128,"uart_rx_timeout_us":100000,"use_freertos":0}` |
+| `bus.uart_configs` | `{"rn8209":["UART_MODE_Msk","UART_PARITY_EVEN_LIB","UART_WORDLEN_9B","UART_FIRSTBIT_LSB","4800 * ND_BOARD_RN8209_FR_K"],"uart_485":["UART_MODE_Msk","UART_PARITY_EVEN_LIB","UART_WORDLEN_9B","UART_FIRSTBIT_LSB","9600"],"uart_ir":["UART_MODE_Msk","UART_PARITY_EVEN_LIB","UART_WORDLEN_9B","UART_FIRSTBIT_LSB","1200"],"uart_module":["UART_MODE_Msk","UART_PARITY_EVEN_LIB","UART_WORDLEN_9B","UART_FIRSTBIT_LSB","9600"]}` |
+| `clock.relay_timer` | `{"feedback_ticks":200,"stopped":"true","timeout":8,"timer_id":"RELAY_TM"}` |
+| `clock.systick_us` | `10000` |
+| `init.board_eeprom` | `["nd_board_iic_init","nd_eeprom_init"]` |
+| `init.board_esam` | `["nd_esam_init"]` |
+| `init.board_flash` | `["nd_spi_flash_power_set","nd_board_spi_init","nd_mx25l3206e_init"]` |
+| `meter.holdup_constraint` | `{"half_holdup_ms":10,"holds":true,"holdup_ms":20,"max_write_ms":6,"page_bytes_macro":128,"page_write_ms_macro":5,"static_assert_formula":true}` |
+| `startup.reset_handler` | `["copy_sdata","zero_bss","call_main"]` |
+| `storage.eeprom_capacity` | `65535` |
+| `storage.eeprom_device_address` | `160` |
+| `storage.eeprom_page_bytes` | `128` |
+| `storage.eeprom_page_bytes_macro` | `128` |
+| `storage.flash_geometry` | `{"config_size":4194304,"mod_assert":true,"sector":4096,"size":4194304}` |
+
+- 自检与实跑：每次运行内嵌 self-check（干净 fixture + 18 个负例：`pins`、`clock`、`storage`、`page-write-ms`、`page-bytes`、`bus-mode`、`startup-order`、`unregistered-diff`、`registered-diff-changed`、`contract-drift`、`symlink`、`board-dir-symlink`、`cross-target-include`、`shared-driver-include`、`board-ops`、`device-ops`、`driver-registry`、`file-set`）。实跑：
+
+```sh
+python3 tools/checks/check_board_contract_drift.py --self-check
+# board contract drift self-check ok: clean fixture and 18 negative cases rejected
+python3 tools/checks/check_board_contract_drift.py
+# board contract drift ok (shared 59 facts, intentional 15 diffs, pins 38, board files 39/39)
+python3 tools/checks/check_ci_registry.py
+# ci registry ok (10 top-level tools entries)
+```
+
+- Intentional-diff 精确清单（15 条；结构化值、reason、invariant 与 machine-readable baseline 一致）：
+
+  - **`bus.transport_dma_hw`（维度 f）**
+    - IDIS: `{"dma_hw_ctx_setter":["nd_board_spi_bind"],"hw_stop_params":"void","hw_wait_idle_params":"void","spi_bind_symbol":true}`
+    - stategrid: `{"dma_hw_ctx_setter":["esam_flush"],"hw_stop_params":"void *ctx","hw_wait_idle_params":"void *ctx","spi_bind_symbol":false}`
+    - 原因（reason）：IDIS DMA hw stop/wait callbacks take no context and bind hw_ctx in nd_board_spi_bind; stategrid passes void *ctx and sets hw_ctx in esam_flush.
+    - 不变量（invariant）：Same SPI2 DMA start/stop/wait-idle call order and ND_BOARD_SPI_DMA_CHUNK=256 chunks; no behavior change.
+
+  - **`bus.transport_semaphore`（维度 f）**
+    - IDIS: `{"op_semaphore":"static","sem_storage":true}`
+    - stategrid: `{"op_semaphore":"dynamic","sem_storage":false}`
+    - 原因（reason）：IDIS board_transport uses FreeRTOS static binary semaphore storage (StaticSemaphore_t sem_storage) for zero heap; stategrid legacy board_transport uses dynamic xSemaphoreCreateBinary().
+    - 不变量（invariant）：Only compiled under ND_BOARD_USE_FREERTOS==1; default polling builds and bare-metal ISR/flag paths are identical; timeout/take/complete semantics unchanged.
+
+  - **`bus.transport_uart_irq`（维度 f）**
+    - IDIS: `{"storage":"per_channel_struct"}`
+    - stategrid: `{"storage":"state_arrays"}`
+    - 原因（reason）：IDIS stores per-channel IRQ state in nd_idis_uart_irq_t structs (rx, tx, index); stategrid board state stores uart_rx[]/uart_tx[]/uart_irq[] arrays.
+    - 不变量（invariant）：Same 6 UART channel indexes, IRQ registration (IRQ_UART0_TX/RX + 2*index), 128-byte RX ring and timeout semantics.
+
+  - **`bus.uart_callback_api`（维度 f）**
+    - IDIS: `{"param_field":"CallBackSendPara","receive_cb":"void","send_cb":"void *CallBackSendPara"}`
+    - stategrid: `{"param_field":"CallBackPara","receive_cb":"void *CallBackPara","send_cb":"void *CallBackPara"}`
+    - 原因（reason）：IDIS uart_chl_init_t keeps legacy CallBackReceiveTimeOut(void) and send callback with CallBackSendPara; stategrid forwards CallBackPara to both callbacks.
+    - 不变量（invariant）：UART baud/parity/word-length/first-bit configs and channel initialization remain identical; callback context is only an existing per-target interface difference.
+
+  - **`clock.init_sequences`（维度 b）**
+    - IDIS:
+
+      ```json
+      {"entry_baremetal_main":["mcu_init","cm0_systick_init","ndv_timer_init","idis_app_init"],"entry_freertos_main":["mcu_init","ndv_timer_reset","idis_app_init"],"idis_app_init":["rtc_init"]}
+      ```
+    - stategrid: `{"main":["mcu_init","ndv_timer_init","dev_init","board_irq_bind"],"report_port_open":["cm0_systick_init","uart_chl_open"],"stategrid_wiring_power_init":["read_mcu_rtc"]}`
+    - 原因（reason）：IDIS baremetal starts cm0_systick_init(1) + ndv_timer_init, FreeRTOS resets the timer list and uses the kernel tick, and rtc_init runs in idis_app_init; stategrid starts ndv_timer_init before board/context dev_init/board_irq_bind, reads RTC in stategrid_wiring_power_init, and configures cm0_systick_init(1) in report_port_open.
+    - 不变量（invariant）：Both keep a single 10 ms SysTick/timer source (ND_BOARD_SYSTICK_US=10000) and initialize RTC/timer before the runtime loop; no double timebase.
+
+  - **`clock.soc_config`（维度 b）**
+    - IDIS: `{"explicit_clk_config":false}`
+    - stategrid:
+
+      ```json
+      {"explicit_clk_config":true,"functions":{"mcu_main_frequency_mode":{"assignments":{"AHBSource":"CLK_AHBSEL_LSPLL","ClockType":"CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK | CLK_TYPE_RTCCLK","HCLK.Divider":"1","PCLK.Divider":"1","PLLL.Frequency":"CLK_PLLL_26_2144MHz","PLLL.Source":"CLK_PLLLSRC_XTALL","PLLL.State":"CLK_PLLL_ON","Periphral":"CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5 | CLK_APBPERIPHRAL_UART0","RTCCLK.Divider":"0","RTCCLK.Source":"0"},"calls":["CLK_ClockConfig(&CLK_Struct)","CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE)","CLK_APBPeriphralCmd(Periphral, ENABLE)"]},"report_port_open":{"assignments":{"AHBSource":"CLK_AHBSEL_LSPLL","ClockType":"CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK","HCLK.Divider":"1","PCLK.Divider":"1","PLLL.Frequency":"CLK_PLLL_26_2144MHz","PLLL.Source":"CLK_PLLLSRC_XTALL","PLLL.State":"CLK_PLLL_ON","Periphral":"CLK_APBPERIPHRAL_UART4"},"calls":["CLK_ClockConfig(&CLK_Struct)","CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE)","CLK_APBPeriphralCmd(Periphral, ENABLE)","cm0_systick_init(1)","uart_chl_open(instance->board, UART_MODULE_CHL)"]}}}
+      ```
+    - 原因（reason）：Stategrid explicitly programs PLL/APB clocks (CLK_PLLL_26_2144MHz, AHBSource LSPLL, HCLK/PCLK divider 1) in mcu_main_frequency_mode/report_port_open; IDIS relies on shared mcu_init(NULL) defaults.
+    - 不变量（invariant）：IDIS remains on the SoC default clock path; stategrid clock configuration values are frozen here; both share the 10 ms SysTick contract.
+
+  - **`clock.time_link_api`（维度 b）**
+    - IDIS: `{"owner":"board_state_member","symbol":"nd_idis_board_time_link"}`
+    - stategrid: `{"owner":"board_root_macro","symbol":"ndv_time_link_root"}`
+    - 原因（reason）：IDIS stores the timer table inside nd_idis_board_state_t and exposes nd_idis_board_time_link(state); stategrid keeps the board root macro ndv_time_link_instance through ndv_time_link_root().
+    - 不变量（invariant）：Single timer table per product instance; no writable global timer table added; all callers use one board-owned link.
+
+  - **`init.board_rn8209`（维度 d）**
+    - IDIS: `{"board_bind":["board_rn8209_init","nd_board_spi_bind"],"board_rn8209_init":["nd_rn8209_init"]}`
+    - stategrid: `{"board_rn8209":["nd_rn8209_init"]}`
+    - 原因（reason）：IDIS initializes RN8209 eagerly through board_bind -> board_rn8209_init -> nd_rn8209_init; stategrid initializes lazily on first board_rn8209(state) call.
+    - 不变量（invariant）：Both use the same UART channel 3 and 4800 * ND_BOARD_RN8209_FR_K config plus reset/bus callbacks; lazy vs eager timing is the only difference.
+
+  - **`init.board_uart`（维度 d）**
+    - IDIS: `{"board_uart_init":["fifoBuf_init","fifoBuf_init","fifoBuf_init","uart_channel_init","uart_channel_init","uart_channel_init"]}`
+    - stategrid: `{"communication_chlx_init":["uart_chl_initialize"]}`
+    - 原因（reason）：IDIS board_ports board_uart_init initializes three local FIFOs then calls uart_channel_init per channel; stategrid communication_chlx_init passes link FIFOs to uart_chl_initialize per channel.
+    - 不变量（invariant）：Same three UART channel configs and indices (RS4851, module, IR) and the same initialization effect; no cross-target sharing.
+
+  - **`startup.sequences`（维度 d）**
+    - IDIS:
+
+      ```json
+      {"board_bind":["board_rn8209_init","nd_board_spi_bind"],"entry_baremetal_main":["mcu_init","cm0_systick_init","ndv_timer_init","nd_idis_board_time_link","idis_storage","idis_app_init","idis_app_poll","app_core_can_sleep","idis_app_core","idis_app_second_step"],"entry_freertos_main":["mcu_init","ndv_timer_reset","nd_idis_board_time_link","idis_storage","mcu_clear_watchdog","idis_app_init","xQueueCreateStatic","idis_power","xSemaphoreCreateBinaryStatic","app_core_set_save_hooks","idis_app_core","xTaskCreateStatic","xTaskCreateStatic","vTaskStartScheduler"],"idis_app_init":["idis_power","app_core_init","idis_power","board_bind","idis_storage","mcu_clear_watchdog","nd_board_relay_led_set","board_gpio_init","idis_storage","nd_board_relay_feedback_input_enable","nd_board_cover_input_enable","nd_board_key_input_enable","board_store_init","idis_storage","board_flash_init","idis_storage","app_core_set_brownout_capture","idis_power","board_measurement_init","idis_storage","idis_metering","board_uart_init","idis_storage","rtc_init","init_objects","brownout_seed","mcu_clear_watchdog","app_core_set_save_hooks","idis_power"]}
+      ```
+    - stategrid:
+
+      ```json
+      {"dev_init":["mcu_main_power_on_config","IOStateCheckInit","board_eeprom","nd_board_key_input_enable","board_flash","rn8209_target_power","esam_698_init"],"main":["mcu_init","ndv_timer_init","stategrid_board_init","stategrid_context_create","dev_init","board_irq_bind","baremetal_instance_entry_main"],"stategrid_wiring_all":["stategrid_wiring_power_init","stategrid_wiring_storage_cache","stategrid_wiring_comm_buffers","stategrid_wiring_comm_698_block","stategrid_wiring_comm_645_block","stategrid_wiring_metering_mbase","communication_channel_init","nd_malloc","nd645_engine_size","dl645_object_port","nd_mbase_tsa","nd_mb_mbase","nd645_engine_init","nd645_engine_size","stategrid_wiring_metering_regions","stategrid_wiring_comm_bus","stategrid_wiring_metering_apps","stategrid_wiring_storage_resources","init_timer","stategrid_wiring_storage_restore"],"stategrid_wiring_power_init":["stategrid_context_init","app_core_init","nd_display_data_port","nd_freeze_data_port","csstack_base_init","read_mcu_rtc"]}
+      ```
+    - 原因（reason）：Different composition roots: IDIS entry_baremetal/freertos main -> idis_app_init (board_bind/gpio/store/flash/measurement/uart/rtc/objects/brownout_seed); stategrid GNU main -> board/context create -> dev_init (power, IO state, eeprom, key, flash, rn8209, esam) -> board_irq_bind -> stategrid_wiring_all.
+    - 不变量（invariant）：Board resources are initialized before the runtime loop and before storage restore; extracted call orders are intentionally frozen per target.
+
+  - **`startup.vector_table`（维度 d）**
+    - IDIS:
+
+      ```json
+      ["_estack","Reset_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","SVC_Handler","Default_Handler","Default_Handler","PendSV_Handler","SysTick_Handler","PMU_IRQHandler","RTC_IRQHandler","U32K0_IRQHandler","U32K1_IRQHandler","I2C_IRQHandler","SPI1_IRQHandler","UART0_IRQHandler","UART1_IRQHandler","UART2_IRQHandler","UART3_IRQHandler","UART4_IRQHandler","UART5_IRQHandler","ISO78160_IRQHandler","ISO78161_IRQHandler","TMR0_IRQHandler","TMR1_IRQHandler","TMR2_IRQHandler","TMR3_IRQHandler","PWM0_IRQHandler","PWM1_IRQHandler","PWM2_IRQHandler","PWM3_IRQHandler","DMA_IRQHandler","FLASH_IRQHandler","ANA_IRQHandler","Default_Handler","Default_Handler","SPI2_IRQHandler","Default_Handler","Default_Handler","Default_Handler","Default_Handler"]
+      ```
+    - stategrid:
+
+      ```json
+      ["_estack","Reset_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler","Default_Handler"]
+      ```
+    - 原因（reason）：IDIS app/startup.c carries the full product vector table (48 entries including named IRQ handlers); stategrid firmware/gnu/startup.c is the GNU link-check minimal 16-entry table (runtime IAR/vendor vectors are separate).
+    - 不变量（invariant）：Both Reset_Handler copy .data, zero .bss and call main; board IRQ registration remains interrupt-safe via the shared dispatch table.
+
+  - **`storage.brownout_slots`（维度 c）**
+    - IDIS: `{"A":61440,"B":61568}`
+    - stategrid: `null`
+    - 原因（reason）：IDIS uses two 128-byte brownout delta EEPROM slots at 0xF000/0xF080; stategrid stores energy via snapshot/legacy regions and has no brownout slot pair.
+    - 不变量（invariant）：EEPROM geometry/capacity stays shared; any addition or move of a brownout slot in either target fails; persistent offsets remain frozen.
+
+  - **`storage.eeprom_page_write_ms`（维度 e）**
+    - IDIS: `{"config":"BOARD_EEPROM_PAGE_WRITE_MS","effective_ms":5,"max_write_ms":6}`
+    - stategrid: `{"config":"<driver-default>","effective_ms":3,"max_write_ms":4}`
+    - 原因（reason）：IDIS configures page_write_ms = BOARD_EEPROM_PAGE_WRITE_MS (5 ms board assumption); stategrid leaves .page_write_ms omitted so the driver uses ND_EEPROM_DEFAULT_PAGE_WRITE_MS (3 ms), the documented timing-budget open item.
+    - 不变量（invariant）：Both use 128-byte pages and the meter_config static assert (5 ms macro -> 6 ms <= 10 ms half of 20 ms hold-up) holds; effective write windows 6 ms/4 ms remain within 20 ms hold-up.
+
+  - **`storage.region_map`（维度 c）**
+    - IDIS:
+
+      ```json
+      {"kind":"idis_eeprom_enum","values":{"EEPROM_BROWNOUT_A":61440,"EEPROM_BROWNOUT_B":61568,"EEPROM_CALENDAR":7168,"EEPROM_CALENDAR_EXTRA":9216,"EEPROM_CLOCK":5120,"EEPROM_DEMAND":1024,"EEPROM_DISCONNECT":2048,"EEPROM_ENERGY":4096,"EEPROM_ENERGY_BASE":59392,"EEPROM_ENERGY_BASE_ALT":60416,"EEPROM_ENERGY_BASE_BYTES":1024,"EEPROM_EVENT":0,"EEPROM_IMAGE":35840,"EEPROM_LIMITER":34816,"EEPROM_MAX_DEMAND":3072,"EEPROM_MBUS":16384,"EEPROM_MONITOR":33792,"EEPROM_PERIOD":300,"EEPROM_POWER":32768,"EEPROM_PQ":6144,"EEPROM_PUSH":18432,"EEPROM_REGISTRY":55296,"EEPROM_RELAYS":15360,"EEPROM_SCRIPT":22528,"EEPROM_SETUP":36864,"EEPROM_SINGLE_ACTION":30720,"FLASH_ENERGY_JOURNAL":655360,"FLASH_ENERGY_JOURNAL_BYTES":16384,"FLASH_IMAGE":1048576}}
+      ```
+    - stategrid:
+
+      ```json
+      {"kind":"stategrid_resource_regions","registrations":[{"block":"control_block_cache","device":"RES_DEV_RAM","op":"add_block","size":"STG_RAM_CACHE_BLOCK_SIZE"},{"device":"RES_DEV_EEPROM","op":"add_device","sector":"0x00"},{"device":"RES_DEV_FLASH","op":"add_device","sector":"BOARD_FLASH_SECTOR"},{"block":"mbase_block_parameter_1","device":"RES_DEV_EEPROM","op":"register_parameter","size":"1 * 1024"},{"block":"mbase_block_parameter_1_bp","device":"RES_DEV_EEPROM","op":"register_parameter","size":"1 * 1024"},{"block":"mbase_block_parameter","device":"RES_DEV_EEPROM","op":"register_parameter","size":"15 * 1024"},{"block":"mbase_block_static_eprom","device":"RES_DEV_EEPROM","op":"add_block","size":"STG_RAM_MBASE_STATIC_SIZE"},{"block":"mbase_block_static_eprom_bp","device":"RES_DEV_EEPROM","op":"add_block","size":"STG_RAM_MBASE_STATIC_SIZE"},{"block":"mbase_block_persistent_eprom","device":"RES_DEV_EEPROM","op":"add_block","size":"STG_RAM_MBASE_PERSISTENT_SIZE"},{"block":"mbase_block_event","device":"RES_DEV_EEPROM","op":"register_log","size":"26 * 1024"},{"block":"mbase_block_event_flash1","device":"RES_DEV_FLASH","op":"register_log","size":"(MinuteFreeze_SECTION_SIZE) * 4 * 1024"},{"block":"mbase_block_event_flash2","device":"RES_DEV_FLASH","op":"register_log","size":"(HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024"},{"block":"public_block_flash","device":"RES_DEV_FLASH","op":"add_block","size":"4096*2"}],"values":{"STG_ENERGY_LEGACY_BLOCK_OFFSET":17674,"STG_ENERGY_LEGACY_RECORD_OFFSET":17677,"STG_ENERGY_SNAPSHOT_BLOB_BYTES":172,"STG_ENERGY_SNAPSHOT_OFFSET":49152}}
+      ```
+    - 原因（reason）：IDIS layout is the wiring_state.h EEPROM/FLASH enum plus resolved registry/energy-base constants; stategrid layout is the wiring_storage.c resource allocator registration list with snapshot/blob/legacy offsets.
+    - 不变量（invariant）：Shared EEPROM 0xFFFF / flash 4 MiB + 4 KiB sector / 128-byte page geometry stays fixed; all per-target offsets and block sizes are frozen; legacy record offset 0x450A+3 preserved.
+
+  - **`structure.board_files`（维度 g）**
+    - IDIS:
+
+      ```json
+      ["CMakeLists.txt","board_eeprom.c","board_eeprom.h","board_esam.c","board_esam.h","board_flash.c","board_flash.h","board_io.c","board_io.h","board_rn8209.c","board_rn8209.h","board_state.h","board_transport.c","board_transport.h","board_transport_soc.c","esam_pins.c","esam_pins.h","iic_driver.c","iic_driver.h","iic_pins.c","iic_pins.h","meter_config.h","meter_status.h","pin_ops.h","relay.c","relay_config.h","relay_pins.c","relay_pins.h","rn8209_pins.c","rn8209_pins.h","spi_driver.c","spi_driver.h","spi_pins.c","spi_pins.h","time_link_instance.h","uart_driver.c","uart_driver.h","uart_pins.c","uart_pins.h"]
+      ```
+    - stategrid:
+
+      ```json
+      ["board_eeprom.c","board_eeprom.h","board_esam.c","board_esam.h","board_flash.c","board_flash.h","board_io.c","board_io.h","board_rn8209.c","board_rn8209.h","board_state.h","board_transport.c","board_transport.h","board_transport_soc.c","cpu_v85xxp_isr.c","esam_pins.c","esam_pins.h","iic_driver.c","iic_driver.h","iic_pins.c","iic_pins.h","meter_config.h","meter_status.h","pin_ops.h","relay.c","relay_config.h","relay_pins.c","relay_pins.h","rn8209_pins.c","rn8209_pins.h","spi_driver.c","spi_driver.h","spi_pins.c","spi_pins.h","time_link_instance.h","uart_driver.c","uart_driver.h","uart_pins.c","uart_pins.h"]
+      ```
+    - 原因（reason）：IDIS board has a local CMake object-library build (CMakeLists.txt); stategrid board includes cpu_v85xxp_isr.c and uses the product/IAR/GNU source lists instead.
+    - 不变量（invariant）：Controlled copies stay regular files only with no symlinks, cross-target includes or shared driver layer; common file names remain copy-per-target.
+
+- D1/D2 复核：四树文件台账/指标不变（447 files / 87,572 LOC，台账 447/447 0 missing/0 extra）；D2 冻结仍为 91 files / 24,671 logical lines；mutable globals 仍为 stategrid 2/1、idis 9/2、profiles 0/0 ×2（全仓 86 entries / 38 files / 28 headers，计量树 exception 0）；未新增 exception 或可变全局，未改 ELF 预算与测试语义。
+- 最终门禁与预算证据：`./ci.sh` 全绿（rc=0，`== all targets ok ==`；环境：Zephyr workspace + 离线 west/PYTHONPATH + cross-compile 工具链）；host ctest 188/188、strict ASan/UBSan 186/186、IDIS 验收 17/17；IDIS 4 固件 ROM 90,120 / 91,708 / 96,144 / 96,696 B 与 RAM+stack 41,900 / 43,444 / 47,968 / 50,520 B；stategrid ROM 191,652 B（raw limit 191,524 + 128 tolerance）/ static RAM 24,800 B / worst stack 1,412 B / RAM+stack 26,212 B = 80.0%（2 B ENDSTATE 余量）；`check_elf_budgets.py` 全 18 镜像、`generate_status_report.py --verify`、`check_ci_registry.py`（10 top-level tools entries）通过；`FORMAL_JOBS=2 tools/check_formal.sh --strict` → `formal: ok`（brownout delta 251、pulse header 1863 properties）；`check_doc_evidence.py` → `design evidence ok`；`check_evidence_stale.py` → `evidence revisions ok (2 ids)`；D1 台账 447/447、D2 `domain-target drift ok`、`mutable globals ok` 与 D5 扫描上述输出全部实跑通过。
+- D5 完成状态：检查器、baseline/intentional-diff 清单、CI 接入、D1/D2 门禁与全量门禁证据在本节闭环；D5 无遗留源码改动。

@@ -1,0 +1,938 @@
+{
+  "intentional_diffs": [
+    {
+      "dimension": "f",
+      "idis": {
+        "dma_hw_ctx_setter": [
+          "nd_board_spi_bind"
+        ],
+        "hw_stop_params": "void",
+        "hw_wait_idle_params": "void",
+        "spi_bind_symbol": true
+      },
+      "invariant": "Same SPI2 DMA start/stop/wait-idle call order and ND_BOARD_SPI_DMA_CHUNK=256 chunks; no behavior change.",
+      "key": "bus.transport_dma_hw",
+      "reason": "IDIS DMA hw stop/wait callbacks take no context and bind hw_ctx in nd_board_spi_bind; stategrid passes void *ctx and sets hw_ctx in esam_flush.",
+      "stategrid": {
+        "dma_hw_ctx_setter": [
+          "esam_flush"
+        ],
+        "hw_stop_params": "void *ctx",
+        "hw_wait_idle_params": "void *ctx",
+        "spi_bind_symbol": false
+      }
+    },
+    {
+      "dimension": "f",
+      "idis": {
+        "op_semaphore": "static",
+        "sem_storage": true
+      },
+      "invariant": "Only compiled under ND_BOARD_USE_FREERTOS==1; default polling builds and bare-metal ISR/flag paths are identical; timeout/take/complete semantics unchanged.",
+      "key": "bus.transport_semaphore",
+      "reason": "IDIS board_transport uses FreeRTOS static binary semaphore storage (StaticSemaphore_t sem_storage) for zero heap; stategrid legacy board_transport uses dynamic xSemaphoreCreateBinary().",
+      "stategrid": {
+        "op_semaphore": "dynamic",
+        "sem_storage": false
+      }
+    },
+    {
+      "dimension": "f",
+      "idis": {
+        "storage": "per_channel_struct"
+      },
+      "invariant": "Same 6 UART channel indexes, IRQ registration (IRQ_UART0_TX/RX + 2*index), 128-byte RX ring and timeout semantics.",
+      "key": "bus.transport_uart_irq",
+      "reason": "IDIS stores per-channel IRQ state in nd_idis_uart_irq_t structs (rx, tx, index); stategrid board state stores uart_rx[]/uart_tx[]/uart_irq[] arrays.",
+      "stategrid": {
+        "storage": "state_arrays"
+      }
+    },
+    {
+      "dimension": "f",
+      "idis": {
+        "param_field": "CallBackSendPara",
+        "receive_cb": "void",
+        "send_cb": "void *CallBackSendPara"
+      },
+      "invariant": "UART baud/parity/word-length/first-bit configs and channel initialization remain identical; callback context is only an existing per-target interface difference.",
+      "key": "bus.uart_callback_api",
+      "reason": "IDIS uart_chl_init_t keeps legacy CallBackReceiveTimeOut(void) and send callback with CallBackSendPara; stategrid forwards CallBackPara to both callbacks.",
+      "stategrid": {
+        "param_field": "CallBackPara",
+        "receive_cb": "void *CallBackPara",
+        "send_cb": "void *CallBackPara"
+      }
+    },
+    {
+      "dimension": "b",
+      "idis": {
+        "entry_baremetal_main": [
+          "mcu_init",
+          "cm0_systick_init",
+          "ndv_timer_init",
+          "idis_app_init"
+        ],
+        "entry_freertos_main": [
+          "mcu_init",
+          "ndv_timer_reset",
+          "idis_app_init"
+        ],
+        "idis_app_init": [
+          "rtc_init"
+        ]
+      },
+      "invariant": "Both keep a single 10 ms SysTick/timer source (ND_BOARD_SYSTICK_US=10000) and initialize RTC/timer before the runtime loop; no double timebase.",
+      "key": "clock.init_sequences",
+      "reason": "IDIS baremetal starts cm0_systick_init(1) + ndv_timer_init, FreeRTOS resets the timer list and uses the kernel tick, and rtc_init runs in idis_app_init; stategrid starts ndv_timer_init before board/context dev_init/board_irq_bind, reads RTC in stategrid_wiring_power_init, and configures cm0_systick_init(1) in report_port_open.",
+      "stategrid": {
+        "main": [
+          "mcu_init",
+          "ndv_timer_init",
+          "dev_init",
+          "board_irq_bind"
+        ],
+        "report_port_open": [
+          "cm0_systick_init",
+          "uart_chl_open"
+        ],
+        "stategrid_wiring_power_init": [
+          "read_mcu_rtc"
+        ]
+      }
+    },
+    {
+      "dimension": "b",
+      "idis": {
+        "explicit_clk_config": false
+      },
+      "invariant": "IDIS remains on the SoC default clock path; stategrid clock configuration values are frozen here; both share the 10 ms SysTick contract.",
+      "key": "clock.soc_config",
+      "reason": "Stategrid explicitly programs PLL/APB clocks (CLK_PLLL_26_2144MHz, AHBSource LSPLL, HCLK/PCLK divider 1) in mcu_main_frequency_mode/report_port_open; IDIS relies on shared mcu_init(NULL) defaults.",
+      "stategrid": {
+        "explicit_clk_config": true,
+        "functions": {
+          "mcu_main_frequency_mode": {
+            "assignments": {
+              "AHBSource": "CLK_AHBSEL_LSPLL",
+              "ClockType": "CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK | CLK_TYPE_RTCCLK",
+              "HCLK.Divider": "1",
+              "PCLK.Divider": "1",
+              "PLLL.Frequency": "CLK_PLLL_26_2144MHz",
+              "PLLL.Source": "CLK_PLLLSRC_XTALL",
+              "PLLL.State": "CLK_PLLL_ON",
+              "Periphral": "CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5 | CLK_APBPERIPHRAL_UART0",
+              "RTCCLK.Divider": "0",
+              "RTCCLK.Source": "0"
+            },
+            "calls": [
+              "CLK_ClockConfig(&CLK_Struct)",
+              "CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE)",
+              "CLK_APBPeriphralCmd(Periphral, ENABLE)"
+            ]
+          },
+          "report_port_open": {
+            "assignments": {
+              "AHBSource": "CLK_AHBSEL_LSPLL",
+              "ClockType": "CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK",
+              "HCLK.Divider": "1",
+              "PCLK.Divider": "1",
+              "PLLL.Frequency": "CLK_PLLL_26_2144MHz",
+              "PLLL.Source": "CLK_PLLLSRC_XTALL",
+              "PLLL.State": "CLK_PLLL_ON",
+              "Periphral": "CLK_APBPERIPHRAL_UART4"
+            },
+            "calls": [
+              "CLK_ClockConfig(&CLK_Struct)",
+              "CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE)",
+              "CLK_APBPeriphralCmd(Periphral, ENABLE)",
+              "cm0_systick_init(1)",
+              "uart_chl_open(instance->board, UART_MODULE_CHL)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "dimension": "b",
+      "idis": {
+        "owner": "board_state_member",
+        "symbol": "nd_idis_board_time_link"
+      },
+      "invariant": "Single timer table per product instance; no writable global timer table added; all callers use one board-owned link.",
+      "key": "clock.time_link_api",
+      "reason": "IDIS stores the timer table inside nd_idis_board_state_t and exposes nd_idis_board_time_link(state); stategrid keeps the board root macro ndv_time_link_instance through ndv_time_link_root().",
+      "stategrid": {
+        "owner": "board_root_macro",
+        "symbol": "ndv_time_link_root"
+      }
+    },
+    {
+      "dimension": "d",
+      "idis": {
+        "board_bind": [
+          "board_rn8209_init",
+          "nd_board_spi_bind"
+        ],
+        "board_rn8209_init": [
+          "nd_rn8209_init"
+        ]
+      },
+      "invariant": "Both use the same UART channel 3 and 4800 * ND_BOARD_RN8209_FR_K config plus reset/bus callbacks; lazy vs eager timing is the only difference.",
+      "key": "init.board_rn8209",
+      "reason": "IDIS initializes RN8209 eagerly through board_bind -> board_rn8209_init -> nd_rn8209_init; stategrid initializes lazily on first board_rn8209(state) call.",
+      "stategrid": {
+        "board_rn8209": [
+          "nd_rn8209_init"
+        ]
+      }
+    },
+    {
+      "dimension": "d",
+      "idis": {
+        "board_uart_init": [
+          "fifoBuf_init",
+          "fifoBuf_init",
+          "fifoBuf_init",
+          "uart_channel_init",
+          "uart_channel_init",
+          "uart_channel_init"
+        ]
+      },
+      "invariant": "Same three UART channel configs and indices (RS4851, module, IR) and the same initialization effect; no cross-target sharing.",
+      "key": "init.board_uart",
+      "reason": "IDIS board_ports board_uart_init initializes three local FIFOs then calls uart_channel_init per channel; stategrid communication_chlx_init passes link FIFOs to uart_chl_initialize per channel.",
+      "stategrid": {
+        "communication_chlx_init": [
+          "uart_chl_initialize"
+        ]
+      }
+    },
+    {
+      "dimension": "d",
+      "idis": {
+        "board_bind": [
+          "board_rn8209_init",
+          "nd_board_spi_bind"
+        ],
+        "entry_baremetal_main": [
+          "mcu_init",
+          "cm0_systick_init",
+          "ndv_timer_init",
+          "nd_idis_board_time_link",
+          "idis_storage",
+          "idis_app_init",
+          "idis_app_poll",
+          "app_core_can_sleep",
+          "idis_app_core",
+          "idis_app_second_step"
+        ],
+        "entry_freertos_main": [
+          "mcu_init",
+          "ndv_timer_reset",
+          "nd_idis_board_time_link",
+          "idis_storage",
+          "mcu_clear_watchdog",
+          "idis_app_init",
+          "xQueueCreateStatic",
+          "idis_power",
+          "xSemaphoreCreateBinaryStatic",
+          "app_core_set_save_hooks",
+          "idis_app_core",
+          "xTaskCreateStatic",
+          "xTaskCreateStatic",
+          "vTaskStartScheduler"
+        ],
+        "idis_app_init": [
+          "idis_power",
+          "app_core_init",
+          "idis_power",
+          "board_bind",
+          "idis_storage",
+          "mcu_clear_watchdog",
+          "nd_board_relay_led_set",
+          "board_gpio_init",
+          "idis_storage",
+          "nd_board_relay_feedback_input_enable",
+          "nd_board_cover_input_enable",
+          "nd_board_key_input_enable",
+          "board_store_init",
+          "idis_storage",
+          "board_flash_init",
+          "idis_storage",
+          "app_core_set_brownout_capture",
+          "idis_power",
+          "board_measurement_init",
+          "idis_storage",
+          "idis_metering",
+          "board_uart_init",
+          "idis_storage",
+          "rtc_init",
+          "init_objects",
+          "brownout_seed",
+          "mcu_clear_watchdog",
+          "app_core_set_save_hooks",
+          "idis_power"
+        ]
+      },
+      "invariant": "Board resources are initialized before the runtime loop and before storage restore; extracted call orders are intentionally frozen per target.",
+      "key": "startup.sequences",
+      "reason": "Different composition roots: IDIS entry_baremetal/freertos main -> idis_app_init (board_bind/gpio/store/flash/measurement/uart/rtc/objects/brownout_seed); stategrid GNU main -> board/context create -> dev_init (power, IO state, eeprom, key, flash, rn8209, esam) -> board_irq_bind -> stategrid_wiring_all.",
+      "stategrid": {
+        "dev_init": [
+          "mcu_main_power_on_config",
+          "IOStateCheckInit",
+          "board_eeprom",
+          "nd_board_key_input_enable",
+          "board_flash",
+          "rn8209_target_power",
+          "esam_698_init"
+        ],
+        "main": [
+          "mcu_init",
+          "ndv_timer_init",
+          "stategrid_board_init",
+          "stategrid_context_create",
+          "dev_init",
+          "board_irq_bind",
+          "baremetal_instance_entry_main"
+        ],
+        "stategrid_wiring_all": [
+          "stategrid_wiring_power_init",
+          "stategrid_wiring_storage_cache",
+          "stategrid_wiring_comm_buffers",
+          "stategrid_wiring_comm_698_block",
+          "stategrid_wiring_comm_645_block",
+          "stategrid_wiring_metering_mbase",
+          "communication_channel_init",
+          "nd_malloc",
+          "nd645_engine_size",
+          "dl645_object_port",
+          "nd_mbase_tsa",
+          "nd_mb_mbase",
+          "nd645_engine_init",
+          "nd645_engine_size",
+          "stategrid_wiring_metering_regions",
+          "stategrid_wiring_comm_bus",
+          "stategrid_wiring_metering_apps",
+          "stategrid_wiring_storage_resources",
+          "init_timer",
+          "stategrid_wiring_storage_restore"
+        ],
+        "stategrid_wiring_power_init": [
+          "stategrid_context_init",
+          "app_core_init",
+          "nd_display_data_port",
+          "nd_freeze_data_port",
+          "csstack_base_init",
+          "read_mcu_rtc"
+        ]
+      }
+    },
+    {
+      "dimension": "d",
+      "idis": [
+        "_estack",
+        "Reset_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "SVC_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "PendSV_Handler",
+        "SysTick_Handler",
+        "PMU_IRQHandler",
+        "RTC_IRQHandler",
+        "U32K0_IRQHandler",
+        "U32K1_IRQHandler",
+        "I2C_IRQHandler",
+        "SPI1_IRQHandler",
+        "UART0_IRQHandler",
+        "UART1_IRQHandler",
+        "UART2_IRQHandler",
+        "UART3_IRQHandler",
+        "UART4_IRQHandler",
+        "UART5_IRQHandler",
+        "ISO78160_IRQHandler",
+        "ISO78161_IRQHandler",
+        "TMR0_IRQHandler",
+        "TMR1_IRQHandler",
+        "TMR2_IRQHandler",
+        "TMR3_IRQHandler",
+        "PWM0_IRQHandler",
+        "PWM1_IRQHandler",
+        "PWM2_IRQHandler",
+        "PWM3_IRQHandler",
+        "DMA_IRQHandler",
+        "FLASH_IRQHandler",
+        "ANA_IRQHandler",
+        "Default_Handler",
+        "Default_Handler",
+        "SPI2_IRQHandler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler"
+      ],
+      "invariant": "Both Reset_Handler copy .data, zero .bss and call main; board IRQ registration remains interrupt-safe via the shared dispatch table.",
+      "key": "startup.vector_table",
+      "reason": "IDIS app/startup.c carries the full product vector table (48 entries including named IRQ handlers); stategrid firmware/gnu/startup.c is the GNU link-check minimal 16-entry table (runtime IAR/vendor vectors are separate).",
+      "stategrid": [
+        "_estack",
+        "Reset_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler",
+        "Default_Handler"
+      ]
+    },
+    {
+      "dimension": "c",
+      "idis": {
+        "A": 61440,
+        "B": 61568
+      },
+      "invariant": "EEPROM geometry/capacity stays shared; any addition or move of a brownout slot in either target fails; persistent offsets remain frozen.",
+      "key": "storage.brownout_slots",
+      "reason": "IDIS uses two 128-byte brownout delta EEPROM slots at 0xF000/0xF080; stategrid stores energy via snapshot/legacy regions and has no brownout slot pair.",
+      "stategrid": null
+    },
+    {
+      "dimension": "e",
+      "idis": {
+        "config": "BOARD_EEPROM_PAGE_WRITE_MS",
+        "effective_ms": 5,
+        "max_write_ms": 6
+      },
+      "invariant": "Both use 128-byte pages and the meter_config static assert (5 ms macro -> 6 ms <= 10 ms half of 20 ms hold-up) holds; effective write windows 6 ms/4 ms remain within 20 ms hold-up.",
+      "key": "storage.eeprom_page_write_ms",
+      "reason": "IDIS configures page_write_ms = BOARD_EEPROM_PAGE_WRITE_MS (5 ms board assumption); stategrid leaves .page_write_ms omitted so the driver uses ND_EEPROM_DEFAULT_PAGE_WRITE_MS (3 ms), the documented timing-budget open item.",
+      "stategrid": {
+        "config": "<driver-default>",
+        "effective_ms": 3,
+        "max_write_ms": 4
+      }
+    },
+    {
+      "dimension": "c",
+      "idis": {
+        "kind": "idis_eeprom_enum",
+        "values": {
+          "EEPROM_BROWNOUT_A": 61440,
+          "EEPROM_BROWNOUT_B": 61568,
+          "EEPROM_CALENDAR": 7168,
+          "EEPROM_CALENDAR_EXTRA": 9216,
+          "EEPROM_CLOCK": 5120,
+          "EEPROM_DEMAND": 1024,
+          "EEPROM_DISCONNECT": 2048,
+          "EEPROM_ENERGY": 4096,
+          "EEPROM_ENERGY_BASE": 59392,
+          "EEPROM_ENERGY_BASE_ALT": 60416,
+          "EEPROM_ENERGY_BASE_BYTES": 1024,
+          "EEPROM_EVENT": 0,
+          "EEPROM_IMAGE": 35840,
+          "EEPROM_LIMITER": 34816,
+          "EEPROM_MAX_DEMAND": 3072,
+          "EEPROM_MBUS": 16384,
+          "EEPROM_MONITOR": 33792,
+          "EEPROM_PERIOD": 300,
+          "EEPROM_POWER": 32768,
+          "EEPROM_PQ": 6144,
+          "EEPROM_PUSH": 18432,
+          "EEPROM_REGISTRY": 55296,
+          "EEPROM_RELAYS": 15360,
+          "EEPROM_SCRIPT": 22528,
+          "EEPROM_SETUP": 36864,
+          "EEPROM_SINGLE_ACTION": 30720,
+          "FLASH_ENERGY_JOURNAL": 655360,
+          "FLASH_ENERGY_JOURNAL_BYTES": 16384,
+          "FLASH_IMAGE": 1048576
+        }
+      },
+      "invariant": "Shared EEPROM 0xFFFF / flash 4 MiB + 4 KiB sector / 128-byte page geometry stays fixed; all per-target offsets and block sizes are frozen; legacy record offset 0x450A+3 preserved.",
+      "key": "storage.region_map",
+      "reason": "IDIS layout is the wiring_state.h EEPROM/FLASH enum plus resolved registry/energy-base constants; stategrid layout is the wiring_storage.c resource allocator registration list with snapshot/blob/legacy offsets.",
+      "stategrid": {
+        "kind": "stategrid_resource_regions",
+        "registrations": [
+          {
+            "block": "control_block_cache",
+            "device": "RES_DEV_RAM",
+            "op": "add_block",
+            "size": "STG_RAM_CACHE_BLOCK_SIZE"
+          },
+          {
+            "device": "RES_DEV_EEPROM",
+            "op": "add_device",
+            "sector": "0x00"
+          },
+          {
+            "device": "RES_DEV_FLASH",
+            "op": "add_device",
+            "sector": "BOARD_FLASH_SECTOR"
+          },
+          {
+            "block": "mbase_block_parameter_1",
+            "device": "RES_DEV_EEPROM",
+            "op": "register_parameter",
+            "size": "1 * 1024"
+          },
+          {
+            "block": "mbase_block_parameter_1_bp",
+            "device": "RES_DEV_EEPROM",
+            "op": "register_parameter",
+            "size": "1 * 1024"
+          },
+          {
+            "block": "mbase_block_parameter",
+            "device": "RES_DEV_EEPROM",
+            "op": "register_parameter",
+            "size": "15 * 1024"
+          },
+          {
+            "block": "mbase_block_static_eprom",
+            "device": "RES_DEV_EEPROM",
+            "op": "add_block",
+            "size": "STG_RAM_MBASE_STATIC_SIZE"
+          },
+          {
+            "block": "mbase_block_static_eprom_bp",
+            "device": "RES_DEV_EEPROM",
+            "op": "add_block",
+            "size": "STG_RAM_MBASE_STATIC_SIZE"
+          },
+          {
+            "block": "mbase_block_persistent_eprom",
+            "device": "RES_DEV_EEPROM",
+            "op": "add_block",
+            "size": "STG_RAM_MBASE_PERSISTENT_SIZE"
+          },
+          {
+            "block": "mbase_block_event",
+            "device": "RES_DEV_EEPROM",
+            "op": "register_log",
+            "size": "26 * 1024"
+          },
+          {
+            "block": "mbase_block_event_flash1",
+            "device": "RES_DEV_FLASH",
+            "op": "register_log",
+            "size": "(MinuteFreeze_SECTION_SIZE) * 4 * 1024"
+          },
+          {
+            "block": "mbase_block_event_flash2",
+            "device": "RES_DEV_FLASH",
+            "op": "register_log",
+            "size": "(HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024"
+          },
+          {
+            "block": "public_block_flash",
+            "device": "RES_DEV_FLASH",
+            "op": "add_block",
+            "size": "4096*2"
+          }
+        ],
+        "values": {
+          "STG_ENERGY_LEGACY_BLOCK_OFFSET": 17674,
+          "STG_ENERGY_LEGACY_RECORD_OFFSET": 17677,
+          "STG_ENERGY_SNAPSHOT_BLOB_BYTES": 172,
+          "STG_ENERGY_SNAPSHOT_OFFSET": 49152
+        }
+      }
+    },
+    {
+      "dimension": "g",
+      "idis": [
+        "CMakeLists.txt",
+        "board_eeprom.c",
+        "board_eeprom.h",
+        "board_esam.c",
+        "board_esam.h",
+        "board_flash.c",
+        "board_flash.h",
+        "board_io.c",
+        "board_io.h",
+        "board_rn8209.c",
+        "board_rn8209.h",
+        "board_state.h",
+        "board_transport.c",
+        "board_transport.h",
+        "board_transport_soc.c",
+        "esam_pins.c",
+        "esam_pins.h",
+        "iic_driver.c",
+        "iic_driver.h",
+        "iic_pins.c",
+        "iic_pins.h",
+        "meter_config.h",
+        "meter_status.h",
+        "pin_ops.h",
+        "relay.c",
+        "relay_config.h",
+        "relay_pins.c",
+        "relay_pins.h",
+        "rn8209_pins.c",
+        "rn8209_pins.h",
+        "spi_driver.c",
+        "spi_driver.h",
+        "spi_pins.c",
+        "spi_pins.h",
+        "time_link_instance.h",
+        "uart_driver.c",
+        "uart_driver.h",
+        "uart_pins.c",
+        "uart_pins.h"
+      ],
+      "invariant": "Controlled copies stay regular files only with no symlinks, cross-target includes or shared driver layer; common file names remain copy-per-target.",
+      "key": "structure.board_files",
+      "reason": "IDIS board has a local CMake object-library build (CMakeLists.txt); stategrid board includes cpu_v85xxp_isr.c and uses the product/IAR/GNU source lists instead.",
+      "stategrid": [
+        "board_eeprom.c",
+        "board_eeprom.h",
+        "board_esam.c",
+        "board_esam.h",
+        "board_flash.c",
+        "board_flash.h",
+        "board_io.c",
+        "board_io.h",
+        "board_rn8209.c",
+        "board_rn8209.h",
+        "board_state.h",
+        "board_transport.c",
+        "board_transport.h",
+        "board_transport_soc.c",
+        "cpu_v85xxp_isr.c",
+        "esam_pins.c",
+        "esam_pins.h",
+        "iic_driver.c",
+        "iic_driver.h",
+        "iic_pins.c",
+        "iic_pins.h",
+        "meter_config.h",
+        "meter_status.h",
+        "pin_ops.h",
+        "relay.c",
+        "relay_config.h",
+        "relay_pins.c",
+        "relay_pins.h",
+        "rn8209_pins.c",
+        "rn8209_pins.h",
+        "spi_driver.c",
+        "spi_driver.h",
+        "spi_pins.c",
+        "spi_pins.h",
+        "time_link_instance.h",
+        "uart_driver.c",
+        "uart_driver.h",
+        "uart_pins.c",
+        "uart_pins.h"
+      ]
+    }
+  ],
+  "schema": "board-contract-drift-v1",
+  "shared": {
+    "bus.eeprom_callbacks": [
+      [
+        "delay_us=bus_delay",
+        "read=bus_read",
+        "write=bus_write"
+      ]
+    ],
+    "bus.esam_callbacks": [
+      [
+        "cs=bus_cs",
+        "delay_us=bus_delay",
+        "power=bus_power",
+        "transfer=bus_transfer"
+      ]
+    ],
+    "bus.flash_callbacks": [
+      [
+        "delay_us=bus_delay",
+        "select=bus_select",
+        "transfer=bus_transfer"
+      ]
+    ],
+    "bus.flash_init_calls": [
+      "nd_spi_flash_power_set",
+      "nd_board_spi_init",
+      "nd_mx25l3206e_init"
+    ],
+    "bus.iic_init_calls": [
+      "nd_iic_eeprom_power_set",
+      "IIC_DELAY",
+      "IIC_DELAY",
+      "IIC_DELAY",
+      "nd_iic_sda_output",
+      "nd_iic_sda_set",
+      "IIC_DELAY",
+      "nd_iic_scl_set",
+      "nd_iic_scl_output",
+      "IIC_DELAY"
+    ],
+    "bus.rn8209_callbacks": [
+      [
+        "delay_us=bus_delay",
+        "read=bus_read",
+        "reset=bus_reset",
+        "write=bus_write"
+      ]
+    ],
+    "bus.spi_driver": {
+      "init_calls": [
+        "spi_bus_init"
+      ],
+      "mode3": true
+    },
+    "bus.transport_defaults": {
+      "iic_default_mode": 0,
+      "mode_values": {
+        "dma": 2,
+        "irq": 1,
+        "poll": 0
+      },
+      "spi_default_mode": 0,
+      "spi_dma_chunk": 256,
+      "spi_timeout_us": 20000,
+      "systick_us": 10000,
+      "uart_channels": 6,
+      "uart_default_mode": 0,
+      "uart_rx_ring": 128,
+      "uart_rx_timeout_us": 100000,
+      "use_freertos": 0
+    },
+    "bus.uart_configs": {
+      "rn8209": [
+        "UART_MODE_Msk",
+        "UART_PARITY_EVEN_LIB",
+        "UART_WORDLEN_9B",
+        "UART_FIRSTBIT_LSB",
+        "4800 * ND_BOARD_RN8209_FR_K"
+      ],
+      "uart_485": [
+        "UART_MODE_Msk",
+        "UART_PARITY_EVEN_LIB",
+        "UART_WORDLEN_9B",
+        "UART_FIRSTBIT_LSB",
+        "9600"
+      ],
+      "uart_ir": [
+        "UART_MODE_Msk",
+        "UART_PARITY_EVEN_LIB",
+        "UART_WORDLEN_9B",
+        "UART_FIRSTBIT_LSB",
+        "1200"
+      ],
+      "uart_module": [
+        "UART_MODE_Msk",
+        "UART_PARITY_EVEN_LIB",
+        "UART_WORDLEN_9B",
+        "UART_FIRSTBIT_LSB",
+        "9600"
+      ]
+    },
+    "clock.relay_timer": {
+      "feedback_ticks": 200,
+      "stopped": "true",
+      "timeout": 8,
+      "timer_id": "RELAY_TM"
+    },
+    "clock.systick_us": 10000,
+    "init.board_eeprom": [
+      "nd_board_iic_init",
+      "nd_eeprom_init"
+    ],
+    "init.board_esam": [
+      "nd_esam_init"
+    ],
+    "init.board_flash": [
+      "nd_spi_flash_power_set",
+      "nd_board_spi_init",
+      "nd_mx25l3206e_init"
+    ],
+    "meter.holdup_constraint": {
+      "half_holdup_ms": 10,
+      "holds": true,
+      "holdup_ms": 20,
+      "max_write_ms": 6,
+      "page_bytes_macro": 128,
+      "page_write_ms_macro": 5,
+      "static_assert_formula": true
+    },
+    "pins.board_io.nd_board_backlight_set": [
+      "write:GPIOB:4:on",
+      "clr:GPIOB:OEN:4"
+    ],
+    "pins.board_io.nd_board_cover_input_enable": [
+      "set:GPIOA:IE:14",
+      "set:GPIOA:OEN:14"
+    ],
+    "pins.board_io.nd_board_key_input_enable": [
+      "set:GPIOA:IE:2",
+      "set:GPIOA:OEN:2"
+    ],
+    "pins.board_io.nd_board_plc_event_set": [
+      "write:GPIOC:10:on",
+      "clr:GPIOC:OEN:10"
+    ],
+    "pins.board_io.nd_board_relay_feedback_input_enable": [
+      "set:GPIOC:IE:8",
+      "set:GPIOC:OEN:8"
+    ],
+    "pins.board_io.nd_board_relay_led_set": [
+      "write:GPIOE:12:on",
+      "clr:GPIOE:OEN:12"
+    ],
+    "pins.esam_pins.nd_esam_cs_set": [
+      "clr:GPIOC:OEN:0",
+      "set:GPIOC:IE:0",
+      "write:GPIOC:0:high"
+    ],
+    "pins.esam_pins.nd_esam_power_set": [
+      "clr:GPIOC:OEN:7",
+      "set:GPIOC:IE:7",
+      "write:GPIOC:7:on ? 0 : 1"
+    ],
+    "pins.iic_pins.nd_iic_eeprom_power_set": [
+      "clr:GPIOC:OEN:6",
+      "clr:GPIOC:IE:6",
+      "write:GPIOC:6:1",
+      "write:GPIOC:6:0"
+    ],
+    "pins.iic_pins.nd_iic_scl_output": [
+      "clr:GPIOC:OEN:4",
+      "clr:GPIOC:IE:4"
+    ],
+    "pins.iic_pins.nd_iic_scl_set": [
+      "write:GPIOC:4:high"
+    ],
+    "pins.iic_pins.nd_iic_sda_input": [
+      "set:GPIOC:IE:5",
+      "set:GPIOC:OEN:5"
+    ],
+    "pins.iic_pins.nd_iic_sda_output": [
+      "clr:GPIOC:OEN:5",
+      "clr:GPIOC:IE:5"
+    ],
+    "pins.iic_pins.nd_iic_sda_read": [
+      "read:GPIOC:5"
+    ],
+    "pins.iic_pins.nd_iic_sda_set": [
+      "write:GPIOC:5:high"
+    ],
+    "pins.relay_pins.nd_relay_off_pulse": [
+      "write:GPIOC:11:active",
+      "clr:GPIOC:OEN:11"
+    ],
+    "pins.relay_pins.nd_relay_on_pulse": [
+      "write:GPIOE:11:active",
+      "clr:GPIOE:OEN:11"
+    ],
+    "pins.rn8209_pins.nd_rn8209_reset_line_input": [
+      "set:GPIOA:IE:15",
+      "set:GPIOA:OEN:15"
+    ],
+    "pins.rn8209_pins.nd_rn8209_reset_line_output": [
+      "clr:GPIOA:OEN:15",
+      "clr:GPIOA:IE:15"
+    ],
+    "pins.rn8209_pins.nd_rn8209_reset_line_set": [
+      "write:GPIOA:15:high"
+    ],
+    "pins.rn8209_pins.nd_rn8209_tx_line_output": [
+      "clr:GPIOB:OEN:5",
+      "clr:GPIOB:IE:5"
+    ],
+    "pins.rn8209_pins.nd_rn8209_tx_line_set": [
+      "write:GPIOB:5:1"
+    ],
+    "pins.spi_pins.nd_spi_clk_attention": [
+      "set:GPIOB:ATT:10"
+    ],
+    "pins.spi_pins.nd_spi_cs_attention": [
+      "set:GPIOB:ATT:9"
+    ],
+    "pins.spi_pins.nd_spi_cs_set": [
+      "clr:GPIOB:OEN:9",
+      "write:GPIOB:9:high"
+    ],
+    "pins.spi_pins.nd_spi_flash_power_set": [
+      "write:GPIOB:8:on ? 0 : 1",
+      "clr:GPIOB:OEN:8"
+    ],
+    "pins.spi_pins.nd_spi_miso_input": [
+      "set:GPIOB:IE:11"
+    ],
+    "pins.spi_pins.nd_spi_miso_read": [
+      "read:GPIOB:11"
+    ],
+    "pins.spi_pins.nd_spi_mosi_attention": [
+      "set:GPIOB:ATT:12"
+    ],
+    "pins.spi_pins.nd_spi_mosi_output": [
+      "clr:GPIOB:OEN:12"
+    ],
+    "pins.spi_pins.nd_spi_mosi_set": [
+      "clr:GPIOB:OEN:12",
+      "write:GPIOB:12:high"
+    ],
+    "pins.spi_pins.nd_spi_sck_output": [
+      "clr:GPIOB:OEN:10"
+    ],
+    "pins.spi_pins.nd_spi_sck_set": [
+      "clr:GPIOB:OEN:10",
+      "write:GPIOB:10:high"
+    ],
+    "pins.uart_pins.nd_uart_rs485_receiver_disable": [
+      "write:GPIOA:7:0",
+      "clr:GPIOA:OEN:7"
+    ],
+    "pins.uart_pins.nd_uart_rs485_receiver_enable": [
+      "write:GPIOA:7:1",
+      "clr:GPIOA:OEN:7"
+    ],
+    "pins.uart_pins.nd_uart_rs485_rx_input": [
+      "set:GPIOA:IE:12",
+      "set:GPIOA:OEN:12"
+    ],
+    "pins.uart_pins.nd_uart_rs485_tx_output": [
+      "clr:GPIOB:OEN:2",
+      "clr:GPIOB:IE:2"
+    ],
+    "pins.uart_pins.nd_uart_rs485_tx_set": [
+      "write:GPIOB:2:1"
+    ],
+    "startup.reset_handler": [
+      "copy_sdata",
+      "zero_bss",
+      "call_main"
+    ],
+    "storage.eeprom_capacity": 65535,
+    "storage.eeprom_device_address": 160,
+    "storage.eeprom_page_bytes": 128,
+    "storage.eeprom_page_bytes_macro": 128,
+    "storage.flash_geometry": {
+      "config_size": 4194304,
+      "mod_assert": true,
+      "sector": 4096,
+      "size": 4194304
+    }
+  }
+}
