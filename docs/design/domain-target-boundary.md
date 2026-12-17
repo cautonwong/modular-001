@@ -29,17 +29,17 @@
 4. 未列入冻结清单的 stategrid target 目录（`app/` 根、`app/display/`、`app/wiring/`、`board/`、`firmware/gnu/`、`tests/unit/`、`upgrade/`）按表中 `keep`/`controlled-copy`/`R-TT` 管理，不属于可自由扩 scope 的协议业务区。
 5. 第 1 步已允许的运行时/存储/电源修复范围仅指运行时状态机、掉电保存/恢复、存储所有权与看门狗相关、逐项记录的修复；本 D1 基线的冻结目录没有第 1 步修改（第 1 步 stategrid 落盘只有 `docs/design/timing-budget.md` 与 `board/meter_config.h` 注释，后者不在冻结目录）。后续若在冻结目录做此类修复，仍按逐项记录或 allowlist 处理。
 
-## 3. 基线指标（在 972d0b13 实测）
+## 3. 基线指标（当前树；D1 在 972d0b13 采样，D3 后更新 LOC）
 
 ### 3.1 四棵树文件数、LOC、可变全局与测试
 
 | 树 | `.c/.h` 文件数 | LOC（`wc -l`/换行数） | mutable globals（entries / files） | 树内 `test_*.c` |
 | --- | ---: | ---: | ---: | ---: |
 | `targets/metering/stategrid_single` | 205 | 44,244 | 11 / 4 | 17 |
-| `targets/metering/idis_single` | 95 | 16,172 | 21 / 6 | 40 |
+| `targets/metering/idis_single` | 95 | 16,118 | 21 / 6 | 40 |
 | `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 | 0 |
 | `components/profiles/idis_pack3` | 88 | 15,553 | 0 / 0 | 0 |
-| **合计** | **447** | **87,559** | **32 / 10** | **57** |
+| **合计** | **447** | **87,505** | **32 / 10** | **57** |
 
 - LOC 口径：每个文件计换行符数（等价 `find ... -name '*.c' -o -name '*.h' -print0 | xargs -0 wc -l`，含空行与注释）；不是去注释逻辑行。
 - 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 32 条 / 10 个文件（全部在计量 target），无 header 条目。
@@ -64,7 +64,7 @@
 ### 3.3 包络来源与当前值
 
 - 预算/包络来源文件：`targets/metering/idis_single/product.toml`（`[budgets.*]`）、`targets/metering/stategrid_single/product.toml`（`[budgets.*]`）、`tools/elf_budgets.toml`、`tools/generate_status_report.py`、`status.json`、`docs/ROADMAP.md`；量测工具 `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py`、`tools/checks/check-firmware-link.py`。
-- IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `89,520 B`、裸机 IRQ `91,144 B`、FreeRTOS POLL `95,404 B`、FreeRTOS IRQ `95,996 B`；对应 raw limit `89,392 / 91,016 / 95,276 / 95,868 B`。RAM+stack：`41,804 / 43,348 / 47,892 / 50,444 B`；最紧余量 `6,404 B`（距 `102,400 B` 硬上限）。
+- IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `89,540 B`、裸机 IRQ `91,164 B`、FreeRTOS POLL `95,424 B`、FreeRTOS IRQ `96,016 B`；对应 raw limit `89,412 / 91,036 / 95,296 / 95,888 B`。RAM+stack：`41,804 / 43,348 / 47,892 / 50,444 B`；最紧余量 `6,384 B`（距 `102,400 B` 硬上限）。
 - stategrid GNU link-check：ROM load span `190,312 B`（limit `190,184 B` + `128 B` tolerance，0 B 余量）；静态 RAM `24,788 B`，最坏栈 `1,396 B`，RAM+stack `26,184 B`（79.9%）。
 - 状态绑定：`status.json` 的 `elf_budgets_sha256` 由 18 镜像 `tools/check_elf_budgets.py --build-root ... --json` 生成并 `generate_status_report.py --verify` 校验；本轮 D1 不改这些文件。
 
@@ -171,14 +171,14 @@ PY
 | `targets/metering/stategrid_single/tools/app_resource_tool` | resource_tool.c, resource_tool.h, test_resource.h | 3 / 1675 | targets | target.metering.stategrid_single.tools | freeze | R-TF | `test_param_table_check.c`、`test_stategrid_storage_state.c`、stategrid storage/parameter acceptance |
 | `targets/metering/stategrid_single/upgrade` | upgrade.c, upgrade_info.h | 2 / 165 | targets | platform.stategrid_upgrade | keep | R-T | `test_composition_metering.c`；stategrid upgrade acceptance（无独立单测文件） |
 
-### 4.2 `targets/metering/idis_single`（95 files / 16,172 LOC）
+### 4.2 `targets/metering/idis_single`（95 files / 16,118 LOC）
 
 | 目录 | 文件清单 | files / LOC | plane | owner | 处置 | 依赖规则 | 测试归属 |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
-| `targets/metering/idis_single/app` | FreeRTOSConfig.h, app_core.c, app_core.h, board_ports.c, board_ports.h, entry_baremetal.c, entry_freertos.c, image_stub.c, startup.c, time_link_instance.c, wiring_comm.c, wiring_idis.h, wiring_power.c, wiring_state.c, wiring_state.h, wiring_storage.c | 16 / 2009 | targets | target.metering.idis_single | keep | R-T | `tests/unit/test_idis_app_core.c`、`test_brownout_delta.c`、`test_power_timebase.c`、`test_power_failure.c`、`test_async_storage.c`；target `tests/unit/test_idis_*.c`；IDIS acceptance |
-| `targets/metering/idis_single/app` | wiring_metering.c | 1 / 273 | targets | target.metering.idis_single | extract（D3 纯规则下沉；本行目标文件保留硬件/测量/存储绑定） | R-T | `tests/unit/test_brownout_delta.c`（D3 目标 domain 单测）、`test_idis_energy_pulse_rate.c`、`test_idis_energy_commit.c`、`test_idis_wiring_power.c` |
+| `targets/metering/idis_single/app` | FreeRTOSConfig.h, app_core.c, app_core.h, board_ports.c, board_ports.h, entry_baremetal.c, entry_freertos.c, image_stub.c, startup.c, time_link_instance.c, wiring_comm.c, wiring_idis.h, wiring_power.c, wiring_state.c, wiring_state.h, wiring_storage.c | 16 / 1998 | targets | target.metering.idis_single | keep | R-T | `tests/unit/test_idis_app_core.c`、`test_brownout_delta.c`、`test_power_timebase.c`、`test_power_failure.c`、`test_async_storage.c`；target `tests/unit/test_idis_*.c`；IDIS acceptance |
+| `targets/metering/idis_single/app` | wiring_metering.c | 1 / 251 | targets | target.metering.idis_single | keep（D3 已完成纯规则下沉；本文件保留测量/存储绑定） | R-T | `tests/unit/test_brownout_delta.c`（domain 纯规则）、`test_idis_energy_pulse_rate.c`、`test_idis_energy_commit.c`、`test_idis_wiring_power.c` |
 | `targets/metering/idis_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 38 / 2783 | targets | target.metering.idis_single | controlled-copy | R-B | `tests/unit/test_idis_board_eeprom_state.c`、`test_idis_board_esam_state.c`、`test_idis_board_flash_state.c`、`test_idis_board_transport_context.c`、`test_idis_uart_descriptor.c`；共享 `test_eeprom.c`、`test_nor_flash.c`、`test_rn8209.c`、`test_board_transport.c`；D5 契约 |
-| `targets/metering/idis_single/tests/unit` | test_alarm_state.c, test_event_desc.c, test_idis_access.c, test_idis_association.c, test_idis_calendar.c, test_idis_calibration.c, test_idis_clock.c, test_idis_demand.c, test_idis_disconnect.c, test_idis_dlms_wiring.c, test_idis_energy_commit.c, test_idis_energy_pulse_rate.c, test_idis_energy_store.c, test_idis_event_path.c, test_idis_extended.c, test_idis_function.c, test_idis_image.c, test_idis_limiter.c, test_idis_mbus.c, test_idis_monitor.c, test_idis_pq.c, test_idis_pq_params.c, test_idis_profile_path.c, test_idis_profile_table.c, test_idis_profile_window.c, test_idis_push.c, test_idis_register.c, test_idis_registry.c, test_idis_scheduler.c, test_idis_script_table.c, test_idis_setup.c, test_idis_single_action.c, test_idis_special_days.c, test_idis_wiring_power.c, test_profile_power_loss.c, test_profile_ring_property.c, test_profile_store.c, test_profile_store_read_count.c, test_profile_wear.c, test_sector_store_window.c | 40 / 11107 | tests | nd-profiles-idis（module_test_owners） | keep | R-TT | 自持：40 个 `test_*.c`；由 `tests/host/idis_host_main.c` 与 `targets/metering/idis_single/tests/acceptance/` 组成 host/验收 lane |
+| `targets/metering/idis_single/tests/unit` | test_alarm_state.c, test_event_desc.c, test_idis_access.c, test_idis_association.c, test_idis_calendar.c, test_idis_calibration.c, test_idis_clock.c, test_idis_demand.c, test_idis_disconnect.c, test_idis_dlms_wiring.c, test_idis_energy_commit.c, test_idis_energy_pulse_rate.c, test_idis_energy_store.c, test_idis_event_path.c, test_idis_extended.c, test_idis_function.c, test_idis_image.c, test_idis_limiter.c, test_idis_mbus.c, test_idis_monitor.c, test_idis_pq.c, test_idis_pq_params.c, test_idis_profile_path.c, test_idis_profile_table.c, test_idis_profile_window.c, test_idis_push.c, test_idis_register.c, test_idis_registry.c, test_idis_scheduler.c, test_idis_script_table.c, test_idis_setup.c, test_idis_single_action.c, test_idis_special_days.c, test_idis_wiring_power.c, test_profile_power_loss.c, test_profile_ring_property.c, test_profile_store.c, test_profile_store_read_count.c, test_profile_wear.c, test_sector_store_window.c | 40 / 11086 | tests | nd-profiles-idis（module_test_owners） | keep | R-TT | 自持：40 个 `test_*.c`；由 `tests/host/idis_host_main.c` 与 `targets/metering/idis_single/tests/acceptance/` 组成 host/验收 lane |
 
 ### 4.3 `components/profiles/stategrid_single`（59 files / 11,590 LOC）
 
@@ -205,7 +205,7 @@ PY
 
 ## 5. D3 / D4 / D5 出口
 
-- **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。
+- **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。D3 已完成，见第 7 节。
 - **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。
 - **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。
 - D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入，见第 6 节。
@@ -235,3 +235,15 @@ PY
 - 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `11/4`、idis `21/6`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
 - 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 11/4, idis 21/6, profiles 0/0 and 0/0)`。
 - 范围约束：D2 不改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 仍未开始。
+
+## 7. D3 纯规则下沉落地状态（已完成）
+
+- 已从 `targets/metering/idis_single/app/wiring_metering.c` 删除 `brownout_count_add` / `brownout_count_pulse` 实现；新纯规则 API 位于 `domains/common/brownout_delta.h/.c`：
+  - `nd_brownout_delta_count_add(uint16_t current, uint32_t add)`：饱和到 `0xFFFF`（含 `UINT32_MAX` 不 32-bit 回绕）。
+  - `nd_brownout_delta_count_slot(delta, direction, slot, count)`：`direction` 为 0（FWD）/非 0（REV）；越界 slot（`>= ND_BROWNOUT_PULSE_SLOTS`）忽略并返回 0，否则按方向分槽饱和累加并返回 1。
+  - `nd_brownout_delta_count_pulse(delta, direction, tariff, count)`：tariff 0（total）或 `>= ND_BROWNOUT_PULSE_SLOTS` 折到 slot 1（与 `nd_energy_pulse_tariff` 一致），再调用 slot 规则。
+  - `nd_brownout_delta_merge_lanes(delta, counts[ND_BROWNOUT_DELTA_PULSE_LANES])`：按 `lane = (tariff - 1) * 2 + (reverse ? 1 : 0)` 逐 lane 合并 replay 增量并饱和累加。
+- 依赖说明：`brownout_delta.h` 不 include `pulse_lane.h`/`energy.h`；虽然允许引用 domain 头，但 `check_units` 禁止 `domain.common -> domain.metering` 环（`domain.metering -> domain.common` 已经由 `demand_history.h -> calendar.h` 建立）。API 因此用 `uint8_t direction/tariff` 与固定 24 lane 参数，tariff/lane 映射在 `brownout_delta.c` 内镜像实现，并由 domain 测试对 `pulse_lane.h` 的 `nd_energy_pulse_tariff` 全 256 个 tariff 与全 24 lane 逐项交叉校验；`wiring_power.c` 用 `_Static_assert` 绑定 `ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES`。没有引入 `components/`、`targets/`、`infra/` 或 OS 头；所有函数只操作传入 `nd_brownout_delta_t *`/参数，不访问 `idis_storage()` 或任何 target 全局；128 B 布局、字段偏移、CRC 语义未变。
+- 调用方：`wiring_metering.c` 调用 `nd_brownout_delta_count_pulse(..., direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u)`；`wiring_power.c` 的 `brownout_seed_live` 调用 `nd_brownout_delta_merge_lanes`，`brownout_recover` 的 energy/journal 绑定保持不变；`wiring_state.h` 删除两条 target 私有规则声明；`test_idis_wiring_power.c` 的替身改为调用 domain API，原 9 用例保留。
+- LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。四树当前 447 files / 87,505 LOC；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
+- 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 未开始。

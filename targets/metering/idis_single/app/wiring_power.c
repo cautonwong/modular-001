@@ -26,6 +26,9 @@ typedef struct {
     uint32_t counts[ND_PULSE_LANES];
 } brownout_journal_counts_t;
 
+_Static_assert(ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES,
+               "brownout journal lanes must match the delta lane map");
+
 static void brownout_journal_count(void *ctx, uint8_t lane, uint32_t count)
 {
     brownout_journal_counts_t *counts = (brownout_journal_counts_t *)ctx;
@@ -52,20 +55,8 @@ static int brownout_journal_replay(brownout_journal_counts_t *counts)
 
 static void brownout_seed_live(const brownout_journal_counts_t *counts)
 {
-    nd_brownout_delta_t *live = &idis_storage()->brownout_delta;
-
-    for (uint8_t lane = 0; lane < ND_PULSE_LANES; lane++) {
-        uint8_t tariff = nd_energy_pulse_lane_tariff(lane);
-        nd_energy_direction_t direction = nd_energy_pulse_lane_direction(lane);
-        uint16_t *slot;
-
-        if (tariff >= ND_BROWNOUT_PULSE_SLOTS) {
-            continue;
-        }
-        slot = direction == ND_ENERGY_REVERSE ? &live->rev_pulses[tariff]
-                                              : &live->fwd_pulses[tariff];
-        *slot = brownout_count_add(*slot, counts->counts[lane]);
-    }
+    nd_brownout_delta_merge_lanes(&idis_storage()->brownout_delta,
+                                  counts->counts);
 }
 
 static int brownout_recover(const nd_brownout_delta_t *newest)

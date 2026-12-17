@@ -194,8 +194,6 @@ void poll_gpio(void);
 void poll_adc(void);
 void accumulate_energy(void);
 void accumulate_demand(void);
-uint16_t brownout_count_add(uint16_t current, uint32_t add);
-void brownout_count_pulse(nd_energy_direction_t direction, uint8_t tariff);
 int brownout_seed(void);
 int brownout_capture(void);
 void brownout_step(void);

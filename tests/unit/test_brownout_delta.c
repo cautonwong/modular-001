@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "domains/common/brownout_delta.h"
+#include "domains/metering/pulse_lane.h"
 
 static nd_brownout_delta_t first;
 static nd_brownout_delta_t second;
@@ -116,6 +117,150 @@ static void test_base_generation_round_trip(void)
                                                        &decoded));
 }
 
+static void test_count_add_saturates_at_u16_max(void)
+{
+    TEST_ASSERT_EQUAL_UINT16(0u, nd_brownout_delta_count_add(0u, 0u));
+    TEST_ASSERT_EQUAL_UINT16(0x1234u, nd_brownout_delta_count_add(0x1000u, 0x234u));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFEu, nd_brownout_delta_count_add(0xFFFEu, 0u));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, nd_brownout_delta_count_add(0xFFFEu, 1u));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, nd_brownout_delta_count_add(0xFFFFu, 1u));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, nd_brownout_delta_count_add(0xFFFFu, 0u));
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, nd_brownout_delta_count_add(0u, 0xFFFFFFFFu));
+}
+
+static uint8_t reverse_flag(nd_energy_direction_t direction)
+{
+    return direction == ND_ENERGY_REVERSE ? 1u : 0u;
+}
+
+static void test_count_pulse_maps_tariff_and_splits_direction(void)
+{
+    nd_brownout_delta_t delta;
+
+    TEST_ASSERT_EQUAL_UINT32(ND_PULSE_LANES,
+                             ND_BROWNOUT_DELTA_PULSE_LANES);
+    nd_brownout_delta_init(&delta);
+    TEST_ASSERT_EQUAL_INT(1, nd_brownout_delta_count_pulse(
+                                 &delta, reverse_flag(ND_ENERGY_FORWARD),
+                                 1u, 1u));
+    TEST_ASSERT_EQUAL_UINT16(1u, delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.rev_pulses[1]);
+
+    TEST_ASSERT_EQUAL_INT(1, nd_brownout_delta_count_pulse(
+                                 &delta, reverse_flag(ND_ENERGY_REVERSE),
+                                 12u, 2u));
+    TEST_ASSERT_EQUAL_UINT16(2u, delta.rev_pulses[12]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.fwd_pulses[12]);
+
+    /* ND_TARIFF_TOTAL and out-of-range tariffs fold into tariff slot 1 in
+     * pulse_lane.h, matching the energy-book convention. */
+    TEST_ASSERT_EQUAL_INT(1, nd_brownout_delta_count_pulse(
+                                 &delta, reverse_flag(ND_ENERGY_FORWARD),
+                                 ND_TARIFF_TOTAL, 1u));
+    TEST_ASSERT_EQUAL_UINT16(2u, delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_INT(1, nd_brownout_delta_count_pulse(
+                                 &delta, reverse_flag(ND_ENERGY_REVERSE),
+                                 200u, 3u));
+    TEST_ASSERT_EQUAL_UINT16(3u, delta.rev_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.fwd_pulses[0]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.rev_pulses[0]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.fwd_pulses[2]);
+
+    /* Every tariff value must land in the same slot as the shared mapping. */
+    for (unsigned tariff = 0u; tariff < 256u; tariff++) {
+        uint8_t slot = nd_energy_pulse_tariff((uint8_t)tariff);
+        uint8_t other;
+
+        nd_brownout_delta_init(&delta);
+        TEST_ASSERT_EQUAL_INT(
+            1, nd_brownout_delta_count_pulse(
+                   &delta, reverse_flag(ND_ENERGY_FORWARD), (uint8_t)tariff,
+                   1u));
+        TEST_ASSERT_EQUAL_UINT16(1u, delta.fwd_pulses[slot]);
+        for (other = 0u; other < ND_BROWNOUT_PULSE_SLOTS; other++) {
+            if (other != slot) {
+                TEST_ASSERT_EQUAL_UINT16(0u, delta.fwd_pulses[other]);
+            }
+        }
+    }
+}
+
+static void test_count_slot_ignores_out_of_range_and_null(void)
+{
+    nd_brownout_delta_t delta;
+    uint32_t counts[ND_BROWNOUT_DELTA_PULSE_LANES] = {0};
+
+    nd_brownout_delta_init(&delta);
+    TEST_ASSERT_EQUAL_INT(1, nd_brownout_delta_count_slot(
+                                 &delta, reverse_flag(ND_ENERGY_FORWARD),
+                                 12u, 1u));
+    TEST_ASSERT_EQUAL_UINT16(1u, delta.fwd_pulses[12]);
+    TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_count_slot(
+                                 &delta, reverse_flag(ND_ENERGY_FORWARD),
+                                 ND_BROWNOUT_PULSE_SLOTS, 5u));
+    TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_count_slot(
+                                 &delta, reverse_flag(ND_ENERGY_REVERSE),
+                                 255u, 5u));
+    TEST_ASSERT_EQUAL_UINT16(1u, delta.fwd_pulses[12]);
+    TEST_ASSERT_EQUAL_UINT16(0u, delta.rev_pulses[12]);
+    TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_count_slot(
+                                 NULL, reverse_flag(ND_ENERGY_FORWARD), 1u,
+                                 1u));
+    TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_count_pulse(
+                                 NULL, reverse_flag(ND_ENERGY_FORWARD), 1u,
+                                 1u));
+    nd_brownout_delta_merge_lanes(NULL, counts);
+    nd_brownout_delta_merge_lanes(&delta, NULL);
+    TEST_ASSERT_EQUAL_UINT16(1u, delta.fwd_pulses[12]);
+}
+
+static void test_merge_lanes_accumulates_and_saturates(void)
+{
+    nd_brownout_delta_t delta;
+    uint32_t counts[ND_BROWNOUT_DELTA_PULSE_LANES] = {0};
+    uint8_t fwd1 = nd_energy_pulse_lane(ND_ENERGY_FORWARD, 1u);
+    uint8_t fwd2 = nd_energy_pulse_lane(ND_ENERGY_FORWARD, 2u);
+    uint8_t rev3 = nd_energy_pulse_lane(ND_ENERGY_REVERSE, 3u);
+    uint8_t rev12 = nd_energy_pulse_lane(ND_ENERGY_REVERSE, 12u);
+
+    /* Every lane decodes to the pulse_lane.h direction and tariff. */
+    for (uint8_t lane = 0u; lane < ND_BROWNOUT_DELTA_PULSE_LANES; lane++) {
+        uint32_t one[ND_BROWNOUT_DELTA_PULSE_LANES] = {0};
+        uint8_t tariff = nd_energy_pulse_lane_tariff(lane);
+        uint16_t *slot;
+
+        nd_brownout_delta_init(&delta);
+        one[lane] = 1u;
+        nd_brownout_delta_merge_lanes(&delta, one);
+        if (nd_energy_pulse_lane_direction(lane) == ND_ENERGY_REVERSE) {
+            slot = &delta.rev_pulses[tariff];
+        } else {
+            slot = &delta.fwd_pulses[tariff];
+        }
+        TEST_ASSERT_EQUAL_UINT16(1u, *slot);
+    }
+
+    nd_brownout_delta_init(&delta);
+    delta.fwd_pulses[1] = 0xFFFEu;
+    delta.rev_pulses[12] = 0xFFFFu;
+    counts[fwd1] = 2u;
+    counts[fwd2] = 3u;
+    counts[rev3] = 4u;
+    counts[rev12] = 5u;
+
+    nd_brownout_delta_merge_lanes(&delta, counts);
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(3u, delta.fwd_pulses[2]);
+    TEST_ASSERT_EQUAL_UINT16(4u, delta.rev_pulses[3]);
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, delta.rev_pulses[12]);
+
+    nd_brownout_delta_merge_lanes(&delta, counts);
+    TEST_ASSERT_EQUAL_UINT16(6u, delta.fwd_pulses[2]);
+    TEST_ASSERT_EQUAL_UINT16(8u, delta.rev_pulses[3]);
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(0xFFFFu, delta.rev_pulses[12]);
+}
+
 static void test_write_budget_formula(void)
 {
     TEST_ASSERT_EQUAL_UINT32(6u, ND_BROWNOUT_MAX_WRITE_MS(5u, 128u));
@@ -133,6 +278,10 @@ int main(void)
     RUN_TEST(test_newest_prefers_the_higher_generation);
     RUN_TEST(test_generation_comparison_wraps);
     RUN_TEST(test_base_generation_round_trip);
+    RUN_TEST(test_count_add_saturates_at_u16_max);
+    RUN_TEST(test_count_pulse_maps_tariff_and_splits_direction);
+    RUN_TEST(test_count_slot_ignores_out_of_range_and_null);
+    RUN_TEST(test_merge_lanes_accumulates_and_saturates);
     RUN_TEST(test_write_budget_formula);
     return UNITY_END();
 }

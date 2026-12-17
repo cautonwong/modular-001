@@ -11,6 +11,7 @@
 #define ND_BROWNOUT_DELTA_MAGIC 0x4244u /* "BD" */
 #define ND_BROWNOUT_DELTA_VERSION 1u
 #define ND_BROWNOUT_PULSE_SLOTS 13u
+#define ND_BROWNOUT_DELTA_PULSE_LANES 24u
 
 typedef struct {
     uint16_t magic;            /* 0 */
@@ -62,6 +63,23 @@ int nd_brownout_delta_decode(const void *bytes, size_t length,
  * The younger comparison is wrap-safe. */
 const nd_brownout_delta_t *nd_brownout_delta_newest(
     const nd_brownout_delta_t *first, const nd_brownout_delta_t *second);
+
+/* Pure pulse-count rules for the brownout delta. They operate only on the
+ * caller's record and parameters; no target composition state is read.
+ * direction is 0 for forward and nonzero for reverse. Tariff and lane encoding
+ * match domains/metering/pulse_lane.h: total (0) and out-of-range tariffs fold
+ * to slot 1, and lane = (tariff - 1) * 2 + (reverse ? 1 : 0). domain.common
+ * cannot include domain.metering because domain.metering already depends on
+ * domain.common in the unit graph. */
+uint16_t nd_brownout_delta_count_add(uint16_t current, uint32_t add);
+int nd_brownout_delta_count_slot(nd_brownout_delta_t *delta, uint8_t direction,
+                                 uint8_t slot, uint32_t count);
+int nd_brownout_delta_count_pulse(nd_brownout_delta_t *delta,
+                                  uint8_t direction, uint8_t tariff,
+                                  uint32_t count);
+void nd_brownout_delta_merge_lanes(
+    nd_brownout_delta_t *delta,
+    const uint32_t counts[ND_BROWNOUT_DELTA_PULSE_LANES]);
 
 /* tail_rsv[0..3] carries the pulse-store base generation at capture time in
  * little-endian order. Zero means no recorded checkpoint (legacy record). */

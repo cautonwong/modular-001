@@ -113,7 +113,8 @@ if need cbmc; then
     # 128-byte record plus the 8-bit CRC loop; --unwind 130 covers init,
     # seal, decode and the 124-position corruption loop.
     # STEP1 rework: base-generation accessors add 55 properties (172 -> 227).
-    cbmc_check "brownout delta" 227 \
+    # D3: pure pulse count/slot/merge rules add 24 properties (227 -> 251).
+    cbmc_check "brownout delta" 251 \
         "$ROOT/formal/cbmc/brownout_delta.c" \
         "$ROOT/domains/common/brownout_delta.c" \
         -I "$ROOT" \

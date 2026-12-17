@@ -128,3 +128,54 @@ uint32_t nd_brownout_delta_base_generation(const nd_brownout_delta_t *delta)
            | ((uint32_t)delta->tail_rsv[2] << 16)
            | ((uint32_t)delta->tail_rsv[3] << 24);
 }
+
+uint16_t nd_brownout_delta_count_add(uint16_t current, uint32_t add)
+{
+    if (add >= 0xFFFFu - (uint32_t)current) {
+        return 0xFFFFu;
+    }
+    return (uint16_t)((uint32_t)current + add);
+}
+
+int nd_brownout_delta_count_slot(nd_brownout_delta_t *delta, uint8_t direction,
+                                 uint8_t slot, uint32_t count)
+{
+    uint16_t *target;
+
+    if (delta == NULL || slot >= ND_BROWNOUT_PULSE_SLOTS) {
+        return 0;
+    }
+    target = direction != 0u ? &delta->rev_pulses[slot]
+                             : &delta->fwd_pulses[slot];
+    *target = nd_brownout_delta_count_add(*target, count);
+    return 1;
+}
+
+int nd_brownout_delta_count_pulse(nd_brownout_delta_t *delta,
+                                  uint8_t direction, uint8_t tariff,
+                                  uint32_t count)
+{
+    if (tariff == 0u || tariff >= ND_BROWNOUT_PULSE_SLOTS) {
+        tariff = 1u;
+    }
+    return nd_brownout_delta_count_slot(delta, direction, tariff, count);
+}
+
+void nd_brownout_delta_merge_lanes(
+    nd_brownout_delta_t *delta,
+    const uint32_t counts[ND_BROWNOUT_DELTA_PULSE_LANES])
+{
+    if (delta == NULL || counts == NULL) {
+        return;
+    }
+    for (uint8_t lane = 0u; lane < ND_BROWNOUT_DELTA_PULSE_LANES; lane++) {
+        uint8_t tariff = (uint8_t)(lane / 2u + 1u);
+        uint8_t direction = (uint8_t)(lane % 2u);
+
+        if (tariff >= ND_BROWNOUT_PULSE_SLOTS) {
+            continue;
+        }
+        (void)nd_brownout_delta_count_slot(delta, direction, tariff,
+                                           counts[lane]);
+    }
+}

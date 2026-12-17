@@ -66,37 +66,14 @@ uint8_t ac_power_off_monitor(void)
     return ac_failed ? 1u : 0u;
 }
 
-uint16_t brownout_count_add(uint16_t current, uint32_t add)
-{
-    uint32_t sum = (uint32_t)current + add;
-
-    return (uint16_t)(sum > 0xFFFFu ? 0xFFFFu : sum);
-}
-
-void brownout_count_pulse(nd_energy_direction_t direction, uint8_t tariff)
-{
-    uint8_t slot = nd_energy_pulse_tariff(tariff);
-
-    if (slot >= ND_BROWNOUT_PULSE_SLOTS) {
-        return;
-    }
-    if (direction == ND_ENERGY_REVERSE) {
-        g_idis_storage_state.brownout_delta.rev_pulses[slot] =
-            brownout_count_add(g_idis_storage_state.brownout_delta.rev_pulses[slot],
-                               1u);
-    } else {
-        g_idis_storage_state.brownout_delta.fwd_pulses[slot] =
-            brownout_count_add(g_idis_storage_state.brownout_delta.fwd_pulses[slot],
-                               1u);
-    }
-}
-
 void accumulate_energy(void)
 {
     note('E');
     accumulate_calls++;
     if (accumulate_pulses) {
-        brownout_count_pulse(ND_ENERGY_FORWARD, 1u);
+        (void)nd_brownout_delta_count_pulse(
+            &g_idis_storage_state.brownout_delta,
+            (uint8_t)ND_ENERGY_FORWARD, 1u, 1u);
     }
 }
 
@@ -655,7 +632,9 @@ static void test_capture_snapshots_journal_baseline_and_base_generation(void)
     TEST_ASSERT_EQUAL_INT(0, brownout_seed());
     TEST_ASSERT_EQUAL_UINT16(2u, g_idis_storage_state.brownout_delta.fwd_pulses[1]);
 
-    brownout_count_pulse(ND_ENERGY_FORWARD, 1u);
+    (void)nd_brownout_delta_count_pulse(
+        &g_idis_storage_state.brownout_delta,
+        (uint8_t)ND_ENERGY_FORWARD, 1u, 1u);
     TEST_ASSERT_EQUAL_INT(1, brownout_capture());
     TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_decode(
                                  last_write, last_write_len, &recorded));

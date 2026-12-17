@@ -225,7 +225,9 @@ void accumulate_energy(void)
             if (result != 0) {
                 idis_metering()->energy_commit_pending = 1;
             } else {
-                brownout_count_pulse(direction, tariff);
+                (void)nd_brownout_delta_count_pulse(
+                    &idis_storage()->brownout_delta,
+                    direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u);
             }
         }
     }
@@ -245,29 +247,5 @@ void accumulate_demand(void)
             nd_idis_demand_accumulate(&idis_metering()->objects.demand_acc[group],
                                       (int32_t)power.value);
         }
-    }
-}
-
-uint16_t brownout_count_add(uint16_t current, uint32_t add)
-{
-    uint32_t sum = (uint32_t)current + add;
-
-    return (uint16_t)(sum > 0xFFFFu ? 0xFFFFu : sum);
-}
-
-void brownout_count_pulse(nd_energy_direction_t direction,
-                                 uint8_t tariff)
-{
-    uint8_t slot = nd_energy_pulse_tariff(tariff);
-
-    if (slot >= ND_BROWNOUT_PULSE_SLOTS) {
-        return;
-    }
-    if (direction == ND_ENERGY_REVERSE) {
-        idis_storage()->brownout_delta.rev_pulses[slot] =
-            brownout_count_add(idis_storage()->brownout_delta.rev_pulses[slot], 1u);
-    } else {
-        idis_storage()->brownout_delta.fwd_pulses[slot] =
-            brownout_count_add(idis_storage()->brownout_delta.fwd_pulses[slot], 1u);
     }
 }
