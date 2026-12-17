@@ -112,6 +112,8 @@ def main() -> int:
                         default=ROOT / "build/soc-matrix")
     parser.add_argument("--strict", action="store_true",
                         help="fail when a live kernel or Renode is absent")
+    parser.add_argument("--require-kernels", action="store_true",
+                        help="fail when any live RTOS kernel is absent (or set HFP_REQUIRE_ALL_RTOS=ON)")
     args = parser.parse_args()
     build = args.build_dir.resolve()
 
@@ -177,7 +179,12 @@ def main() -> int:
         else:
             print(f"ok {name}: SoC primitives and {rtos} glue linked")
 
-    if args.strict and len(expected) < len(IMAGES):
+    require_kernels = (
+        args.strict
+        or args.require_kernels
+        or os.environ.get("HFP_REQUIRE_ALL_RTOS", "").upper() in ("1", "ON", "TRUE")
+    )
+    if require_kernels and len(expected) < len(IMAGES):
         print("FAIL strict: not every live RTOS image was built")
         failures += 1
 

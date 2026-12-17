@@ -3,6 +3,15 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel superseded PR runs immediately, while never cancelling main pushes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -11,12 +20,18 @@ jobs:
     # Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0. ubuntu-latest (24.04)
     # ships gcc 13 and apt CMake 3.28, which drift those numbers.
     runs-on: ubuntu-22.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-ubuntu2204-cmake4.2.1-west1.5.0-jsonschema4.26.0
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build gcc clang minisat default-jre-headless \
+          sudo apt-get install -y ninja-build gcc clang ccache \
             gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
           python3 -m pip install --user cmake==4.2.1 west==1.5.0 \
             pyelftools==0.33 anytree==2.13.0 intelhex==2.3.0 ply==3.11 \
@@ -27,6 +42,14 @@ jobs:
           cmake --version | grep -F 'cmake version 4.2.1'
           test "$(gcc -dumpfullversion)" = "11.4.0"
           clang --version | grep -F 'clang version 14.'
+          ccache --version
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-ubuntu2204-gcc11.4-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu2204-gcc11.4-
       # Pin the ARM compiler to the reference Zephyr SDK. The arm-zephyr-eabi
       # tarball is the official 1.0.1 release asset; its SHA-256 is pinned so
       # the ROM ledger cannot drift with another 14.3 build.
@@ -55,47 +78,26 @@ jobs:
           echo "$RUNNER_TEMP/zephyr-bin" >> "$GITHUB_PATH"
       - name: Check ARM toolchain
         run: arm-none-eabi-gcc --version | grep -F '14.3.0'
-      # Pin CBMC 5.12: tools/check_formal.sh pins the property count of every
-      # stage, so the solver version cannot drift. The runner's apt solver is
-      # not pinned, so install the jammy package and verify its checksum.
-      - name: Cache CBMC
-        id: cbmc
+      - name: Cache RTOS kernels
+        id: rtos-kernels
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/cbmc
-          key: cbmc-5.12-5-jammy-amd64
-      - name: Install CBMC 5.12
-        if: steps.cbmc.outputs.cache-hit != 'true'
+          path: ${{ runner.temp }}/rtos-kernels
+          key: rtos-kernels-freertos11.3.3-threadx6.4.3-rtt5.1.0-ucos3.08.02
+      - name: Checkout RTOS kernels
+        if: steps.rtos-kernels.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/cbmc.deb" \
-            http://archive.ubuntu.com/ubuntu/pool/universe/c/cbmc/cbmc_5.12-5_amd64.deb
-          echo "be7e049151cacb7511ebff2003ebc5e2d0f761cf705b6773eee0837ead94155a  $RUNNER_TEMP/cbmc.deb" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/cbmc"
-          dpkg-deb -x "$RUNNER_TEMP/cbmc.deb" "$RUNNER_TEMP/cbmc"
-      - name: Put CBMC on PATH
-        run: echo "$RUNNER_TEMP/cbmc/usr/bin" >> "$GITHUB_PATH"
-      - name: Check CBMC version
-        run: test "$(cbmc --version)" = "5.12 (cbmc-5.12)"
-      - name: Install TLA+ tools
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-      - name: Checkout FreeRTOS kernel
-        run: |
-          rm -rf "$RUNNER_TEMP/freertos-kernel"
-          git clone --depth 1 --branch V11.3.3             https://github.com/FreeRTOS/FreeRTOS-Kernel.git             "$RUNNER_TEMP/freertos-kernel"
-      - name: Checkout ThreadX kernel
-        run: |
-          rm -rf "$RUNNER_TEMP/threadx-6.4.3"
-          git clone --depth 1 --branch v6.4.3.202503_rel             https://github.com/eclipse-threadx/threadx.git             "$RUNNER_TEMP/threadx-6.4.3"
-      - name: Checkout RT-Thread kernel
-        run: |
-          rm -rf "$RUNNER_TEMP/rt-thread-5.1.0"
-          git clone --depth 1 --branch v5.1.0 https://github.com/RT-Thread/rt-thread.git "$RUNNER_TEMP/rt-thread-5.1.0"
-      - name: Checkout uC/OS-III kernel
-        run: |
-          rm -rf "$RUNNER_TEMP/uC-OS3-3.08.02"
-          git clone --depth 1 --branch v3.08.02 https://github.com/weston-embedded/uC-OS3.git "$RUNNER_TEMP/uC-OS3-3.08.02"
+          root="$RUNNER_TEMP/rtos-kernels"
+          rm -rf "$root"
+          mkdir -p "$root"
+          git clone --depth 1 --branch V11.3.3 \
+            https://github.com/FreeRTOS/FreeRTOS-Kernel.git "$root/freertos-kernel"
+          git clone --depth 1 --branch v6.4.3.202503_rel \
+            https://github.com/eclipse-threadx/threadx.git "$root/threadx-6.4.3"
+          git clone --depth 1 --branch v5.1.0 \
+            https://github.com/RT-Thread/rt-thread.git "$root/rt-thread-5.1.0"
+          git clone --depth 1 --branch v3.08.02 \
+            https://github.com/weston-embedded/uC-OS3.git "$root/uC-OS3-3.08.02"
       - name: Cache Zephyr workspace
         id: zephyr-workspace
         uses: actions/cache@v4
@@ -131,20 +133,79 @@ jobs:
             stm32cube/stm32u5xx stm32cube/common_ll dts/st/u5 zephyr lib scripts
       - name: Run verification
         env:
-          FREERTOS_KERNEL_DIR: ${{ runner.temp }}/freertos-kernel
-          THREADX_KERNEL_DIR: ${{ runner.temp }}/threadx-6.4.3
-          RTTHREAD_KERNEL_DIR: ${{ runner.temp }}/rt-thread-5.1.0
-          UCOS3_KERNEL_DIR: ${{ runner.temp }}/uC-OS3-3.08.02
+          FREERTOS_KERNEL_DIR: ${{ runner.temp }}/rtos-kernels/freertos-kernel
+          THREADX_KERNEL_DIR: ${{ runner.temp }}/rtos-kernels/threadx-6.4.3
+          RTTHREAD_KERNEL_DIR: ${{ runner.temp }}/rtos-kernels/rt-thread-5.1.0
+          UCOS3_KERNEL_DIR: ${{ runner.temp }}/rtos-kernels/uC-OS3-3.08.02
           ZEPHYR_KERNEL_DIR: ${{ runner.temp }}/zephyr-ws
           ZEPHYR_TOOLCHAIN_VARIANT: cross-compile
           CROSS_COMPILE: ${{ runner.temp }}/zephyr-sdk-1.0.1/arm-zephyr-eabi/bin/arm-zephyr-eabi-
           HFP_REQUIRE_THREADX: "ON"
+          HFP_REQUIRE_ALL_RTOS: "ON"
         run: ./ci.sh
+
+  formal:
+    # Pin CBMC 5.12 and TLA+ 1.8.0 in a parallel job so C build/test feedback
+    # in `verify` is not blocked behind the ~9-minute solver sweep.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install formal host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc minisat default-jre-headless
+      - name: Check host compiler
+        run: test "$(gcc -dumpfullversion)" = "11.4.0"
+      - name: Cache CBMC
+        id: cbmc
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cbmc
+          key: cbmc-5.12-5-jammy-amd64
+      - name: Install CBMC 5.12
+        if: steps.cbmc.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/cbmc.deb" \
+            http://archive.ubuntu.com/ubuntu/pool/universe/c/cbmc/cbmc_5.12-5_amd64.deb
+          echo "be7e049151cacb7511ebff2003ebc5e2d0f761cf705b6773eee0837ead94155a  $RUNNER_TEMP/cbmc.deb" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cbmc"
+          dpkg-deb -x "$RUNNER_TEMP/cbmc.deb" "$RUNNER_TEMP/cbmc"
+      - name: Put CBMC on PATH
+        run: echo "$RUNNER_TEMP/cbmc/usr/bin" >> "$GITHUB_PATH"
+      - name: Check CBMC version
+        run: test "$(cbmc --version)" = "5.12 (cbmc-5.12)"
+      - name: Cache TLA+ tools
+        id: tla2tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/tla
+          key: tla2tools-1.8.0-b6cd3c35
+      - name: Install TLA+ tools
+        if: steps.tla2tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/tla"
+          curl -fsSL -o "$RUNNER_TEMP/tla/tla2tools.jar" \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $RUNNER_TEMP/tla/tla2tools.jar" | sha256sum -c -
       - name: Run formal verification
         env:
-          TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+          TLA2TOOLS: ${{ runner.temp }}/tla/tla2tools.jar
         run: |
           ./tools/check_formal.sh --strict
           ./tools/check_formal_negatives.sh --strict
+
+  fuzz:
+    # Full 10k-run libFuzzer sweep runs in parallel with `verify` and `formal`.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+      - name: Check clang version
+        run: clang --version | grep -F 'clang version 14.'
       - name: Run libFuzzer corpus and mutation quota
         run: ./tools/checks/check_fuzz.sh --strict --runs 10000
