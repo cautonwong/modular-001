@@ -128,7 +128,7 @@ static inline void harness_init(void)
  * reset would. */
 static inline void harness_reboot(void)
 {
-    metering_energy_adapter_reset();
+    metering_energy_adapter_reset(&harness.instance);
     nd_pulse_snapshot_init(&harness.storage, &harness.config);
 }
 

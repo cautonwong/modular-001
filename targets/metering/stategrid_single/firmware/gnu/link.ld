@@ -16,14 +16,19 @@ ENTRY(Reset_Handler)
  * list, measuring ROM 190,312 B (limit raised minimally from 189,804 to
  * 190,184 + 128 B tolerance = 190,312 B); RAM+stack stays 26,184 B = 79.9%.
  * The 102,400 B ENDSTATE ROM target remains escalated. ADR-0008 records the
- * RAM closure and approves the 128 B LTO toolchain tolerance. */
-__w0_02_rom_budget = 190184;
+ * RAM closure and approves the 128 B LTO toolchain tolerance.
+ * D4 batch 2 (2026-12-17): moving the energy ledger, 698/645 links and ISR
+ * table into the context/board state measures ROM 191,652 B (limit 191,524 +
+ * 128 B tolerance), static RAM 24,800 B, worst-case stack 1,412 B and
+ * RAM+stack 26,212 B = 80.0%; the original 191,736 B ROM ceiling and 26,214 B
+ * ENDSTATE RAM bound still hold (84 B and 2 B margin). */
+__w0_02_rom_budget = 191524;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
- * static ceiling is 24,788 B (stack 1,396 B, RAM+stack 26,184 B = 79.9%);
+ * static ceiling is 24,800 B (stack 1,412 B, RAM+stack 26,212 B = 80.0%);
  * tools/check_elf_budgets.py owns RAM+stack. */
-__w0_02_static_ram_budget = 24788;
+__w0_02_static_ram_budget = 24800;
 
 MEMORY
 {
@@ -63,6 +68,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 190184 B ceiling + 128 B LTO tolerance (190312 B)")
+       "ROM budget exceeded: 191524 B ceiling + 128 B LTO tolerance (191652 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
-       "static RAM budget exceeded: measured ceiling is 24788 B")
+       "static RAM budget exceeded: measured ceiling is 24800 B")

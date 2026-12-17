@@ -1,3 +1,4 @@
 # Allowlist for frozen stategrid legacy edits (path<TAB>reason<TAB>YYYY-MM-DD).
 # Only existing baseline frozen files may be listed; file set and logical lines
 # still may not grow. Keep empty unless a reviewed fix is required.
+targets/metering/stategrid_single/protocol645/upgrade_645_97.c	D4: make image_read_id_proc row pointers const to remove mutable global	2026-12-17

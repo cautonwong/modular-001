@@ -47,8 +47,8 @@ int metering_energy_restore_pending(stategrid_context_t *instance);
  * recovery must not erase the fault before it is reported. */
 void metering_energy_storage_fault_reported(stategrid_context_t *instance);
 
-/* Host tests drop the in-process book to model a reset; firmware gets the same
- * effect from startup clearing file scope. */
-void metering_energy_adapter_reset(void);
+/* Host tests drop the in-process book to model a reset; firmware gets the
+ * same effect from startup zeroing the context. */
+void metering_energy_adapter_reset(stategrid_context_t *instance);
 
 #endif

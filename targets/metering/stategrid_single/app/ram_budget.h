@@ -38,12 +38,10 @@
 
 /*
  * RS485-1, the PLC module and IR carry the three 698 channels this product
- * has; a fourth channel is not a product configuration. The 698 block is
- * sized from this count and stategrid_meter_entry.c asserts the channel
- * table has the same number of links, so adding a channel means bumping
- * this count, which resizes the block and re-checks the budget.
+ * has; a fourth channel is not a product configuration. STG_698_LINK_COUNT
+ * is defined in stategrid_context.h and the channel table in
+ * stategrid_meter_entry.c asserts the same count.
  */
-#define STG_698_LINK_COUNT 3u
 
 #define STG_ALIGN4(n) (((n) + 3u) & ~3u)
 

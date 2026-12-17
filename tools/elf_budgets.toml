@@ -201,7 +201,11 @@ symbols = "stategrid_single-objects.tsv"
 # RAM 24,788 B and stack 1,396 B are unchanged (RAM+stack 26,184 B = 79.9%).
 # The ceiling is raised minimally from 189,804 to 190,184 (+128 tolerance =
 # 190,312 B) and stays inside the W0-02 191,736 B original ceiling.
-rom_limit = 190184
+# D4 batch 2 (2026-12-17): energy ledger + 698/645 link + ISR table move into
+# the context/board state; ROM 191,652 B, static RAM 24,800 B, stack 1,412 B,
+# RAM+stack 26,212 B = 80.0%. The ceiling is 191,524 + 128 tolerance = 191,652
+# B, still inside the W0-02 191,736 B original ceiling (84 B margin).
+rom_limit = 191524
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

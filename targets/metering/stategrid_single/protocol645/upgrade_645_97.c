@@ -790,7 +790,7 @@ const struct image_read_id_t CODE image_read_id_cb57_cfg =
 };
 
 
-static const struct image_read_id_t  *image_read_id_proc[] =
+static const struct image_read_id_t  *const image_read_id_proc[] =
 {
 	&image_read_id_cb52_cfg,
 	&image_read_id_cb54_cfg,

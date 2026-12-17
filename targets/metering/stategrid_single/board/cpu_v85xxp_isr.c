@@ -17,7 +17,7 @@
 
 
 
-static struct isr_reg_ctx_t Isr_Function[IRQ_NUM] = {0};
+#define Isr_Function (stategrid_board_root()->isr_table)
 
 
 

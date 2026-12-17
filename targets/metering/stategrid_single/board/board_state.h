@@ -11,6 +11,7 @@
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
+#include "infra/soc/v85xxp/v8500/cpu_surport.h"
 #include "components/core/bus/nd_bus.h"
 #include "components/storage/engine/block.h"
 #include "domains/power_control/tariff/tariff.h"
@@ -57,6 +58,8 @@ typedef struct stategrid_board_state {
     uint16_t relay_on_chk;
     /* Timer link the board and app schedule on; one per meter. */
     struct ndv_time_link time_link;
+    /* ISR registrations owned by the board dispatch. */
+    struct isr_reg_ctx_t isr_table[IRQ_NUM];
     /* App wiring and calibration state the composition root binds once. */
     struct {
         nd_bus_storage_t bus_storage;

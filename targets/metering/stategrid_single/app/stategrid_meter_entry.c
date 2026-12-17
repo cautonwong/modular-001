@@ -74,59 +74,27 @@ void nd_sim_storage_layout(uint32_t used, uint32_t region);
 
 
 
-/* What the pipeline container used to hold: one 698 engine and the inbound
- * and outbound FIFO pair for a serial channel. */
-typedef struct
-{
-    uint8_t id;
-    uint8_t channel;
-    void *engine;
-    void *meter;
-    struct fifo_t *in;
-    struct fifo_t *out;
-    nd_dl698_record_ctx_t record_ctx;
-    nd_dl698_report_ctx_t report_ctx;
-    nd_dl698_security_ctx_t security_ctx;
-    nd_dl698_esam_ctx_t esam_ctx;
-    nd_dl698_connect_ctx_t connect_ctx;
-    nd698_rx_frame_t shadow;
-    nd_mut_span_t rx;
-} stategrid_698_link_t;
-
-static stategrid_698_link_t link_4851;
-static stategrid_698_link_t link_plc;
-static stategrid_698_link_t link_ir;
-
 /* One entry per 698 channel. The 698 block is sized from
  * STG_698_LINK_COUNT, so a link missing from this table has no budget; the
  * static assert keeps the count and the table equal. */
 typedef struct
 {
-    stategrid_698_link_t *link;
+    uint8_t index;
     uint8_t id;
     uint8_t uart;
     uint8_t channel;
 } stategrid_698_channel_t;
 
 static const stategrid_698_channel_t stategrid_698_channels[] = {
-    { &link_4851, STG_PID_RX_698, UART_RS4851_CHL, ND698_CHL_RS485_1 },
-    { &link_plc, STG_PID_PLC_RX_698, UART_MODULE_CHL, ND698_CHL_PLC },
-    { &link_ir, STG_PID_IR_RX_698, UART_IR_CHL, ND698_CHL_IR },
+    { 0u, STG_PID_RX_698, UART_RS4851_CHL, ND698_CHL_RS485_1 },
+    { 1u, STG_PID_PLC_RX_698, UART_MODULE_CHL, ND698_CHL_PLC },
+    { 2u, STG_PID_IR_RX_698, UART_IR_CHL, ND698_CHL_IR },
 };
 
 _Static_assert(STG_698_LINK_COUNT
                    == sizeof(stategrid_698_channels)
                           / sizeof(stategrid_698_channels[0]),
                "STG_698_LINK_COUNT must match the 698 channel table");
-
-typedef struct
-{
-    void *engine;
-    void *meter;
-    nd645_effect_t effects[4];
-} stategrid_645_link_t;
-
-static stategrid_645_link_t ctx_645_server;
 
 
 /* The engine writes the response APDU at the headroom of the shared frame
@@ -293,13 +261,17 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
     }
 }
 
-static stategrid_698_link_t *stategrid_698_link_for(uint8_t channel)
+static stategrid_698_link_t *stategrid_698_link_for(
+    stategrid_context_t *instance, uint8_t channel)
 {
     uint8_t i;
 
+    if (instance == NULL) {
+        return NULL;
+    }
     for (i = 0; i < STG_698_LINK_COUNT; i++) {
         if (stategrid_698_channels[i].channel == channel) {
-            return stategrid_698_channels[i].link;
+            return &instance->dl698_links[stategrid_698_channels[i].index];
         }
     }
     return NULL;
@@ -308,7 +280,8 @@ static stategrid_698_link_t *stategrid_698_link_for(uint8_t channel)
 int stategrid_dl698_disconnect(void *instance, uint8_t client,
                                uint8_t channel)
 {
-    stategrid_698_link_t *link = stategrid_698_link_for(channel);
+    stategrid_context_t *ctx = instance;
+    stategrid_698_link_t *link = stategrid_698_link_for(ctx, channel);
 
     if (link == NULL) {
         return -1;
@@ -316,7 +289,7 @@ int stategrid_dl698_disconnect(void *instance, uint8_t client,
     if (nd698_engine_disconnect(link->engine, client, channel) != 0) {
         return -1;
     }
-    if (stategrid_698_apply_effects(instance, link) != 0) {
+    if (stategrid_698_apply_effects(ctx, link) != 0) {
         return -1;
     }
     return 1;
@@ -340,6 +313,7 @@ int stategrid_dl698_disconnect_all_channel(void *instance, uint8_t client)
 int stategrid_dl698_active_report(void *instance)
 {
     stategrid_context_t *ctx = instance;
+    stategrid_698_link_t *link;
     nd_mut_span_t out;
     uint8_t tsa[6] = { 0 };
     uint8_t addr[6];
@@ -347,14 +321,18 @@ int stategrid_dl698_active_report(void *instance)
     int length;
     uint8_t i;
 
-    if ((ctx == NULL) || (link_plc.engine == NULL)
+    if (ctx == NULL) {
+        return -1;
+    }
+    link = stategrid_698_link_for(ctx, ND698_CHL_PLC);
+    if ((link == NULL) || (link->engine == NULL)
         || (ctx->dl698_tx == NULL)) {
         return -1;
     }
     out = (nd_mut_span_t){ ctx->dl698_tx + STG_698_TX_OFFSET,
                            (uint16_t)(STG_698_TX_SIZE - STG_698_TX_OFFSET), 0 };
     now = rtc_mktime(&ctx->time);
-    length = nd698_engine_report_poll(link_plc.engine, now, out);
+    length = nd698_engine_report_poll(link->engine, now, out);
     if (length <= 0) {
         return length;
     }
@@ -362,7 +340,7 @@ int stategrid_dl698_active_report(void *instance)
     for (i = 0; i < sizeof(addr); i++) {
         addr[i] = tsa[sizeof(tsa) - 1u - i];
     }
-    stategrid_698_frame_to_out(ctx, &link_plc, addr, sizeof(addr), 0x05, 0x00,
+    stategrid_698_frame_to_out(ctx, link, addr, sizeof(addr), 0x05, 0x00,
                                0x83, (uint16_t)length);
     return length;
 }
@@ -496,14 +474,19 @@ static void stategrid_645_apply_effect(stategrid_context_t *instance,
 
 static void stategrid_645_apply_effects(stategrid_context_t *instance)
 {
+    stategrid_645_link_t *server;
     uint8_t count;
 
-    while ((count = nd645_engine_take_effects(ctx_645_server.engine,
-                                              ctx_645_server.effects, 4)) > 0) {
+    if (instance == NULL) {
+        return;
+    }
+    server = &instance->dl645_link;
+    while ((count = nd645_engine_take_effects(server->engine,
+                                              server->effects, 4)) > 0) {
         uint8_t i;
 
         for (i = 0; i < count; i++) {
-            stategrid_645_apply_effect(instance, &ctx_645_server.effects[i]);
+            stategrid_645_apply_effect(instance, &server->effects[i]);
         }
     }
 }
@@ -517,14 +500,26 @@ static int stategrid_645_follow_report(void *ctx, nd_mut_span_t out)
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
 static void dispatch_645_rs4851(stategrid_context_t * instance)
 {
-    struct fifo_t* irq = &((stategrid_context_t *)instance)->pipe_uart[UART_RS4851_CHL];
-    struct fifo_t* rx = link_4851.in;
+    stategrid_645_link_t *server;
+    stategrid_698_link_t *rs485;
+    struct fifo_t* irq;
+    struct fifo_t* rx;
     nd645_engine_rx_t event = ND645_RX_NEED_MORE;
     uint16_t used;
     uint16_t fed = 0;
     int length;
 
-    if ((ctx_645_server.engine == NULL) || (fifoBuf_getUsed(irq) == 0)
+    if (instance == NULL) {
+        return;
+    }
+    server = &instance->dl645_link;
+    rs485 = stategrid_698_link_for(instance, ND698_CHL_RS485_1);
+    if (rs485 == NULL) {
+        return;
+    }
+    irq = &instance->pipe_uart[UART_RS4851_CHL];
+    rx = rs485->in;
+    if ((server->engine == NULL) || (fifoBuf_getUsed(irq) == 0)
         || (fifoBuf_getUsed(rx) < 8)
         || (fifoBuf_peekByteB(rx, 0) != 0x68)
         || (fifoBuf_peekByteB(rx, 7) != 0x68))
@@ -538,7 +533,7 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
         uint8_t byte = (uint8_t)fifoBuf_peekByteB(rx, fed);
 
         fed++;
-        event = nd645_engine_feed(ctx_645_server.engine, byte);
+        event = nd645_engine_feed(server->engine, byte);
         if (event == ND645_RX_FRAME_READY)
         {
             break;
@@ -547,17 +542,15 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
     if (event != ND645_RX_FRAME_READY)
     {
         /* The legacy filter rewinds the queue when no frame completes. */
-        nd645_engine_rx_reset(ctx_645_server.engine);
+        nd645_engine_rx_reset(server->engine);
         return;
     }
     fifoBuf_removeData(rx, fed);
-    length = nd645_engine_take_response(ctx_645_server.engine,
-        (nd_mut_span_t){ ((stategrid_context_t *)instance)->dl698_tx,
-                         STG_698_TX_SIZE, 0 });
+    length = nd645_engine_take_response(server->engine,
+        (nd_mut_span_t){ instance->dl698_tx, STG_698_TX_SIZE, 0 });
     if (length > 0)
     {
-        (void)fifoBuf_putData(link_4851.out,
-                              ((stategrid_context_t *)instance)->dl698_tx,
+        (void)fifoBuf_putData(rs485->out, instance->dl698_tx,
                               (uint16_t)length);
     }
     stategrid_645_apply_effects(instance);
@@ -728,9 +721,9 @@ static void key_tick(stategrid_context_t *instance)
 static void io_poll(stategrid_context_t *instance)
 {
     dispatch_645_rs4851(instance);
-    stategrid_698_poll(&link_4851, instance);
-    stategrid_698_poll(&link_plc, instance);
-    stategrid_698_poll(&link_ir, instance);
+    for (uint8_t index = 0; index < STG_698_LINK_COUNT; index++) {
+        stategrid_698_poll(&instance->dl698_links[index], instance);
+    }
 }
 
 /* The loop steps are kept out of line: with LTO each one-call step folded its
@@ -797,14 +790,18 @@ static __attribute__((noinline)) void lowpower_tick(stategrid_context_t *instanc
  * busy delay so the last byte leaves the shift register. */
 static __attribute__((noinline)) void report_poll(stategrid_context_t *instance)
 {
-    if (((stategrid_context_t *)instance)->fr698_report.report_flag == 0xa55a)
+    stategrid_context_t *ctx = instance;
+    stategrid_698_link_t *plc = stategrid_698_link_for(ctx, ND698_CHL_PLC);
+
+    if ((ctx != NULL) && (plc != NULL)
+        && (ctx->fr698_report.report_flag == 0xa55a))
     {
         uint32_t tick_report = 0x4FFFF;
         uint16_t dly = 0;
         while (tick_report)
         {
             mcu_clear_watchdog();
-            if (fifoBuf_getUsed(link_plc.out) == 0)
+            if (fifoBuf_getUsed(plc->out) == 0)
             {
                 tick_report = 1;
                 dly = 10000;
@@ -815,7 +812,7 @@ static __attribute__((noinline)) void report_poll(stategrid_context_t *instance)
             }
             tick_report--;
         }
-        ((stategrid_context_t *)instance)->fr698_report.report_flag = 0;
+        ctx->fr698_report.report_flag = 0;
     }
 }
 
@@ -874,9 +871,10 @@ stategrid_wiring_all(stategrid_context_t *instance)
 
     for (unsigned i = 0; i < STG_698_LINK_COUNT; i++)
     {
-        stategrid_698_channels[i].link->id = stategrid_698_channels[i].id;
-        if (!communication_channel_init(instance,
-                                        stategrid_698_channels[i].link,
+        stategrid_698_link_t *link =
+            &ctx->dl698_links[stategrid_698_channels[i].index];
+        link->id = stategrid_698_channels[i].id;
+        if (!communication_channel_init(instance, link,
                                         stategrid_698_channels[i].uart,
                                         stategrid_698_channels[i].channel))
         {
@@ -885,25 +883,26 @@ stategrid_wiring_all(stategrid_context_t *instance)
     }
     {
         stategrid_context_t *product = (stategrid_context_t *)instance;
+        stategrid_645_link_t *server = &ctx->dl645_link;
         nd645_engine_bind_t bind = { 0 };
 
-        ctx_645_server.engine = nd_malloc(instance, control_block_645,
-                                          nd645_engine_size());
-        if (ctx_645_server.engine == NULL)
+        server->engine = nd_malloc(instance, control_block_645,
+                                   nd645_engine_size());
+        if (server->engine == NULL)
         {
             return -1;
         }
-        ctx_645_server.meter = instance;
+        server->meter = instance;
         bind.scratch = (nd_mut_span_t){ product->dl698_scratch,
                                         STG_698_SCRATCH_SIZE, 0 };
         bind.object_port = dl645_object_port();
         bind.object_ctx = product;
-        bind.meter = ctx_645_server.meter;
+        bind.meter = server->meter;
         bind.tsa = (nd_mbase_tsa(nd_mb_mbase(product)));
         bind.channel = ND645_CHL_RS485_1;
         bind.follow_report = stategrid_645_follow_report;
         bind.follow_ctx = instance;
-        nd645_engine_init(ctx_645_server.engine, nd645_engine_size(), &bind);
+        nd645_engine_init(server->engine, nd645_engine_size(), &bind);
     }
     if (stategrid_wiring_metering_regions(ctx) != 0)
     {

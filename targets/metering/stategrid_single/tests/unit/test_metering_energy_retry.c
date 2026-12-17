@@ -50,7 +50,7 @@ static void test_blank_media_service_clears_pending(void)
 {
     nd_energy_ledger_t *ledger;
 
-    metering_energy_adapter_reset();
+    metering_energy_adapter_reset(&harness.instance);
     ledger = harness_bind();
 
     TEST_ASSERT_EQUAL_INT(0, harness_service());

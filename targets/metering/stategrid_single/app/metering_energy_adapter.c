@@ -20,35 +20,10 @@
 _Static_assert(sizeof(legacy_energy_record_t) == STG_ENERGY_SNAPSHOT_BLOB_BYTES,
                "snapshot blob must be the legacy 172-byte record");
 
-/* shortcut: one energy book per firmware. The target owns instance state now,
- * so this can move into stategrid_context_t when RAM is re-budgeted. */
-static metering_storage_t state_buffer;
-static metering_state_t *energy;
-
-struct nd_energy_ledger
-{
-    struct mbase_control_block_t *mbase_cb;
-    stategrid_context_t *instance;
-    nd_pulse_store_t *store;
-    const nd_store_t *legacy_store;
-    nd_store_t parameter_store;
-    uint32_t legacy_offset;
-    uint32_t legacy_flag_offset;
-    uint32_t ec2_energy_index;
-    uint32_t ec2_month_index;
-    uint8_t restore_pending;
-    /* Pulses counted while the base is not restored. They were never appended
-     * durably (the snapshot store has no append), so they live only here and
-     * a power cut during the window loses them. */
-    uint32_t pending[2][ND_TARIFF_SLOTS];
-};
-
-static struct nd_energy_ledger ledger;
-
 static int legacy_read(void *ctx, uint32_t offset, uint8_t *buffer,
                        size_t length)
 {
-    return nd_storage_read(ledger.instance, (uint8_t)(uintptr_t)ctx, offset,
+    return nd_storage_read((stategrid_context_t *)ctx, RES_DEV_EEPROM, offset,
                            buffer, (uint16_t)length);
 }
 
@@ -63,11 +38,6 @@ static int parameter_read(void *ctx, uint32_t index, uint8_t *buffer,
            ? -1 : 0;
 }
 
-static const nd_store_t legacy_store = {
-    .ctx = (void *)(uintptr_t)RES_DEV_EEPROM,
-    .read = legacy_read,
-};
-
 static struct mbase_control_block_t *control_block(stategrid_context_t *instance)
 {
     return instance->mbase;
@@ -76,24 +46,30 @@ static struct mbase_control_block_t *control_block(stategrid_context_t *instance
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance)
 {
-    if (instance != NULL) {
-        ledger.mbase_cb = control_block(instance);
-        ledger.instance = instance;
-        ledger.store = instance->energy_store;
-        ledger.legacy_offset = instance->legacy_energy_offset;
-        ledger.legacy_flag_offset = instance->legacy_energy_flag_offset;
-        ledger.ec2_energy_index = instance->legacy_energy_ec2_energy_index;
-        ledger.ec2_month_index = instance->legacy_energy_ec2_month_index;
-        ledger.parameter_store.ctx = instance;
-        ledger.parameter_store.read = parameter_read;
-        if (energy == NULL) {
-            /* The first bind arms the boot service; a re-bind after the book
-             * exists must not reload the base. */
-            ledger.restore_pending = 1;
-        }
+    struct nd_energy_ledger *ledger;
+
+    if (instance == NULL) {
+        return NULL;
     }
-    ledger.legacy_store = &legacy_store;
-    return &ledger;
+    ledger = &instance->ledger;
+    ledger->mbase_cb = control_block(instance);
+    ledger->instance = instance;
+    ledger->store = instance->energy_store;
+    ledger->legacy_offset = instance->legacy_energy_offset;
+    ledger->legacy_flag_offset = instance->legacy_energy_flag_offset;
+    ledger->ec2_energy_index = instance->legacy_energy_ec2_energy_index;
+    ledger->ec2_month_index = instance->legacy_energy_ec2_month_index;
+    ledger->legacy_store_impl.ctx = instance;
+    ledger->legacy_store_impl.read = legacy_read;
+    ledger->legacy_store = &ledger->legacy_store_impl;
+    ledger->parameter_store.ctx = instance;
+    ledger->parameter_store.read = parameter_read;
+    if (instance->energy == NULL) {
+        /* The first bind arms the boot service; a re-bind after the book
+         * exists must not reload the base. */
+        ledger->restore_pending = 1;
+    }
+    return ledger;
 }
 
 static void note_fault(nd_energy_ledger_t *handle)
@@ -221,20 +197,25 @@ static int apply_pending(nd_energy_ledger_t *handle, metering_state_t *state)
 
 static metering_state_t *energy_state(nd_energy_ledger_t *handle)
 {
-    struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
+    struct mbase_control_block_t *mbase_cb;
 
+    if (handle == NULL || handle->instance == NULL) {
+        return NULL;
+    }
+    mbase_cb = handle->mbase_cb;
     if (mbase_cb == NULL) {
         return NULL;
     }
-    if (energy == NULL) {
+    if (handle->instance->energy == NULL) {
         metering_config_t config;
 
         config.meter_const = nd_mbase_meter_const(mbase_cb);
         config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
         config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
-        energy = metering_init(&state_buffer, &config);
+        handle->instance->energy = metering_init(
+            &handle->instance->energy_storage, &config);
     }
-    return energy;
+    return handle->instance->energy;
 }
 
 /* The boot restore is a once-per-second service, not a side effect of the
@@ -496,8 +477,10 @@ void metering_energy_storage_fault_reported(stategrid_context_t *instance)
     }
 }
 
-void metering_energy_adapter_reset(void)
+void metering_energy_adapter_reset(stategrid_context_t *instance)
 {
-    energy = NULL;
-    memset(&ledger, 0, sizeof(ledger));
+    if (instance != NULL) {
+        instance->energy = NULL;
+        memset(&instance->ledger, 0, sizeof(instance->ledger));
+    }
 }

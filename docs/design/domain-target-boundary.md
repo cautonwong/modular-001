@@ -29,39 +29,36 @@
 4. 未列入冻结清单的 stategrid target 目录（`app/` 根、`app/display/`、`app/wiring/`、`board/`、`firmware/gnu/`、`tests/unit/`、`upgrade/`）按表中 `keep`/`controlled-copy`/`R-TT` 管理，不属于可自由扩 scope 的协议业务区。
 5. 第 1 步已允许的运行时/存储/电源修复范围仅指运行时状态机、掉电保存/恢复、存储所有权与看门狗相关、逐项记录的修复；本 D1 基线的冻结目录没有第 1 步修改（第 1 步 stategrid 落盘只有 `docs/design/timing-budget.md` 与 `board/meter_config.h` 注释，后者不在冻结目录）。后续若在冻结目录做此类修复，仍按逐项记录或 allowlist 处理。
 
-## 3. 基线指标（当前树；D1 在 972d0b13 采样，D3 后更新 LOC）
+## 3. 基线指标（当前树；D1 在 972d0b13 采样，D3/D4 后更新 LOC）
 
 ### 3.1 四棵树文件数、LOC、可变全局与测试
 
 | 树 | `.c/.h` 文件数 | LOC（`wc -l`/换行数） | mutable globals（entries / files） | 树内 `test_*.c` |
 | --- | ---: | ---: | ---: | ---: |
-| `targets/metering/stategrid_single` | 205 | 44,244 | 11 / 4 | 17 |
+| `targets/metering/stategrid_single` | 205 | 44,286 | 2 / 1 | 17 |
 | `targets/metering/idis_single` | 95 | 16,143 | 9 / 2 | 40 |
 | `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 | 0 |
 | `components/profiles/idis_pack3` | 88 | 15,553 | 0 / 0 | 0 |
-| **合计** | **447** | **87,530** | **20 / 6** | **57** |
+| **合计** | **447** | **87,572** | **11 / 3** | **57** |
 
 - LOC 口径：每个文件计换行符数（等价 `find ... -name '*.c' -o -name '*.h' -print0 | xargs -0 wc -l`，含空行与注释）；不是去注释逻辑行。
-- 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 20 条 / 6 个文件（全部在计量 target），无 header 条目。
-- 全仓基线对照（`tools/mutable_globals_baseline.txt` + `python3 tools/checks/check_mutable_globals.py`）：95 entries / 41 files / 28 in headers（D4 第 1 批后）；`mutable_globals_exceptions.txt` 中无计量 tree 条目，D1 不新增 exception。
+- 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 11 条 / 3 个文件（全部在计量 target），无 header 条目。
+- 全仓基线对照（`tools/mutable_globals_baseline.txt` + `python3 tools/checks/check_mutable_globals.py`）：86 entries / 38 files / 28 in headers（D4 两批后）；`mutable_globals_exceptions.txt` 中无计量 tree 条目，D1 不新增 exception。
 - 测试基线：全仓 `test_*.c` 共 186（`tests/unit` 129 + idis target 40 + stategrid target 17）；host ctest 188（186 unit + 2 sim），strict ASan/UBSan 186，IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30、143 个 `@case`）。
 
-### 3.2 mutable globals 逐文件基线（D4 输入，D4 第 1 批后 20 条）
+### 3.2 mutable globals 逐文件基线（D4 输入，D4 两批后 11 条）
 
 | 文件 | 条数 | 符号@行 |
 | --- | ---: | --- |
 | `targets/metering/idis_single/app/entry_freertos.c` | 8 | `app_stack`@28, `app_tcb`@29, `worker_stack`@30, `worker_tcb`@31, `idle_stack`@32, `idle_tcb`@33, `save_queue_buffer`@34, `save_done_buffer`@35 |
 | `targets/metering/idis_single/app/wiring_state.c` | 1 | `g_idis_storage_state`@5 |
-| `targets/metering/stategrid_single/app/metering_energy_adapter.c` | 3 | `state_buffer`@25, `energy`@26, `ledger`@46 |
-| `targets/metering/stategrid_single/app/stategrid_meter_entry.c` | 6 | `link_4851`@96, `link_plc`@97, `link_ir`@98, `ctx_645_server`@129, `nd_memory`@566, `stategrid_board`@568 |
-| `targets/metering/stategrid_single/board/cpu_v85xxp_isr.c` | 1 | `Isr_Function`@20 |
-| `targets/metering/stategrid_single/protocol645/upgrade_645_97.c` | 1 | `image_read_id_proc`@793 |
+| `targets/metering/stategrid_single/app/stategrid_meter_entry.c` | 2 | `nd_memory`@559, `stategrid_board`@561 |
 
 ### 3.3 包络来源与当前值
 
 - 预算/包络来源文件：`targets/metering/idis_single/product.toml`（`[budgets.*]`）、`targets/metering/stategrid_single/product.toml`（`[budgets.*]`）、`tools/elf_budgets.toml`、`tools/generate_status_report.py`、`status.json`、`docs/ROADMAP.md`；量测工具 `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py`、`tools/checks/check-firmware-link.py`。
 - IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `90,120 B`、裸机 IRQ `91,708 B`、FreeRTOS POLL `96,144 B`、FreeRTOS IRQ `96,696 B`；对应 raw limit `89,992 / 91,580 / 96,016 / 96,568 B`。RAM+stack：`41,900 / 43,444 / 47,968 / 50,520 B`；最紧余量 `5,704 B`（距 `102,400 B` 硬上限）。
-- stategrid GNU link-check：ROM load span `190,312 B`（limit `190,184 B` + `128 B` tolerance，0 B 余量）；静态 RAM `24,788 B`，最坏栈 `1,396 B`，RAM+stack `26,184 B`（79.9%）。
+- stategrid GNU link-check：ROM load span `191,652 B`（limit `191,524 B` + `128 B` tolerance，0 B 余量；仍在 W0-02 原 191,736 B 上限内，余 84 B）；静态 RAM `24,800 B`，最坏栈 `1,412 B`，RAM+stack `26,212 B`（80.0%，距 26,214 B ENDSTATE 上限 2 B）。
 - 状态绑定：`status.json` 的 `elf_budgets_sha256` 由 18 镜像 `tools/check_elf_budgets.py --build-root ... --json` 生成并 `generate_status_report.py --verify` 校验；本轮 D1 不改这些文件。
 
 ### 3.4 采样命令（可直接复跑）
@@ -141,11 +138,11 @@ PY
 
 <!-- D1_FILE_TABLE_START -->
 
-### 4.1 `targets/metering/stategrid_single`（205 files / 44,244 LOC）
+### 4.1 `targets/metering/stategrid_single`（205 files / 44,286 LOC）
 
 | 目录 | 文件清单 | files / LOC | plane | owner | 处置 | 依赖规则 | 测试归属 |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
-| `targets/metering/stategrid_single/app` | app_core.c, app_core.h, app_entry.h, backlight_adapter.c, channels.h, display.c, display_control_adapter.c, display_control_adapter.h, display_data_adapter.c, dl698_parameter_adapter.c, dl698_report_adapter.c, driver_entry.c, driver_entry.h, esam_status_adapter.c, event_data_adapter.c, freeze_data_adapter.c, iar_linker_symbols.h, key_config.h, meter_base_adapter.c, meter_status_adapter.c, metering_energy_adapter.c, metering_energy_adapter.h, metering_input_adapter.c, param_access.h, pids.h, platform_adapter.c, ram_budget.h, record_message_adapter.c, record_storage_adapter.c, relay_control_adapter.c, relay_control_adapter.h, relay_control_ui.c, relay_control_ui.h, relay_status_adapter.c, stategrid_context.c, stategrid_context.h, stategrid_meter_entry.c, storage_device.c, storage_device.h, tariff_lookup.c, tariff_lookup.h, tariff_lookup_eeprom.c, timer_adapter.c, uart_timeout.h, uart_timeout_adapter.c | 45 / 7312 | targets | target.metering.stategrid_single | keep | R-T | stategrid `tests/unit`：`test_composition_metering.c`、`test_stategrid_storage_state.c`、`test_mbase_search_counts.c`、`test_rn8209c_get.c`；stategrid acceptance |
+| `targets/metering/stategrid_single/app` | app_core.c, app_core.h, app_entry.h, backlight_adapter.c, channels.h, display.c, display_control_adapter.c, display_control_adapter.h, display_data_adapter.c, dl698_parameter_adapter.c, dl698_report_adapter.c, driver_entry.c, driver_entry.h, esam_status_adapter.c, event_data_adapter.c, freeze_data_adapter.c, iar_linker_symbols.h, key_config.h, meter_base_adapter.c, meter_status_adapter.c, metering_energy_adapter.c, metering_energy_adapter.h, metering_input_adapter.c, param_access.h, pids.h, platform_adapter.c, ram_budget.h, record_message_adapter.c, record_storage_adapter.c, relay_control_adapter.c, relay_control_adapter.h, relay_control_ui.c, relay_control_ui.h, relay_status_adapter.c, stategrid_context.c, stategrid_context.h, stategrid_meter_entry.c, storage_device.c, storage_device.h, tariff_lookup.c, tariff_lookup.h, tariff_lookup_eeprom.c, timer_adapter.c, uart_timeout.h, uart_timeout_adapter.c | 45 / 7351 | targets | target.metering.stategrid_single | keep | R-T | stategrid `tests/unit`：`test_composition_metering.c`、`test_stategrid_storage_state.c`、`test_mbase_search_counts.c`、`test_rn8209c_get.c`；stategrid acceptance |
 | `targets/metering/stategrid_single/app/adapters` | fr_645_report.c | 1 / 739 | targets | target.metering.stategrid_single.adapters | freeze | R-TF | 共享 `tests/unit/test_nd645_report.c`、`test_nd645_request.c`、`test_nd698_report.c`；stategrid acceptance |
 | `targets/metering/stategrid_single/app/apps` | app_meter_base_entry.c | 1 / 559 | targets | target.metering.stategrid_single.apps | freeze | R-TF | `test_power_off.c`、`test_power_failure.c`、`test_file_persistence.c`、`test_composition_metering.c` |
 | `targets/metering/stategrid_single/app/display` | backlight.h, backlight_control.c, backlight_control.h, display_data_port.h | 4 / 130 | targets | target.metering.stategrid_single | keep | R-T | `tests/unit/test_display_control.c`、`test_display_data_port.c`；stategrid display acceptance |
@@ -155,7 +152,7 @@ PY
 | `targets/metering/stategrid_single/app/protocol` | dl645_object_port.c, dl645_object_port.h, dl698_connect_security_port.c, dl698_connect_security_port.h, dl698_mapper_compat.c, dl698_mapper_compat.h, dl698_object_port.c, dl698_object_port.h, dl698_record_port.c, dl698_record_port.h, dl698_report_list_state.c, dl698_report_list_state.h, dl698_report_policy.c, dl698_report_policy.h, dl698_report_port.c, dl698_report_retry.c, dl698_report_retry.h, dl698_security_port.c, dl698_security_port.h, security_mode_map.c, security_mode_map.h | 21 / 3011 | targets | target.metering.stategrid_single | freeze | R-TF | `test_dl645_object_port_root.c`、`test_dl698_*.c`、`test_nd698_*.c`、`test_report_policy.c`、`test_report_retry.c`、`test_security_*.c` |
 | `targets/metering/stategrid_single/app/tariff` | tariff_engine.c | 1 / 202 | targets | target.metering.stategrid_single.tariff | freeze | R-TF | `test_tariff.c`、`test_tariff_lookup.c`、`test_tariff_validate.c`、`test_tariff_check_645.c` |
 | `targets/metering/stategrid_single/app/wiring` | wiring_comm.c, wiring_metering.c, wiring_power.c, wiring_stategrid.h, wiring_storage.c | 5 / 522 | targets | target.metering.stategrid_single | keep | R-T | `test_composition_metering.c`、`test_metering_energy_*.c`、`test_stategrid_storage_state.c`、`test_power_timebase.c`、`test_power_off.c`、`test_power_failure.c` |
-| `targets/metering/stategrid_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, cpu_v85xxp_isr.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 39 / 3395 | targets | platform.stategrid_board | controlled-copy | R-B | `test_stategrid_storage_state.c`、`test_stategrid_esam_state.c`、`test_stategrid_rn8209_state.c`、`test_rn8209c_get.c`、`tests/unit/test_eeprom.c`、`test_nor_flash.c`、`test_board_transport.c`；D5 契约 |
+| `targets/metering/stategrid_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, cpu_v85xxp_isr.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 39 / 3398 | targets | platform.stategrid_board | controlled-copy | R-B | `test_stategrid_storage_state.c`、`test_stategrid_esam_state.c`、`test_stategrid_rn8209_state.c`、`test_rn8209c_get.c`、`tests/unit/test_eeprom.c`、`test_nor_flash.c`、`test_board_transport.c`；D5 契约 |
 | `targets/metering/stategrid_single/firmware/gnu` | link_stubs.c, startup.c | 2 / 67 | targets | target.metering.stategrid_single.firmware | keep | R-T | 构建/链接 lane `tools/checks/check-firmware-link.py`；stategrid boot acceptance（无独立单测文件） |
 | `targets/metering/stategrid_single/protocol645` | 645id_table.c, 645id_table.h, ctl_01_.c, ctl_03_SafeAuthen.c, ctl_03_SafeAuthen.h, ctl_04_.c, ctl_11_read00.c, ctl_11_read02.c, ctl_11_read03.c, ctl_11_read05.c, ctl_11_record.h, ctl_11_rsd_info.h, ctl_14_check.c, ctl_14_write.c, ctl_1f_other.c, ctl_61_ft.c, ctl_other.c, ctl_other.h, dl645_policy.c, dl645_policy.h, dl645_read.c, dl645_read.h, upgrade_645_97.c, upgrade_645_97.h | 24 / 8770 | targets | target.metering.stategrid_single.protocol645 | freeze | R-TF | `test_nd645_*.c`、`test_dl645_object_port_root.c`、`test_tariff_check_645.c`；注意 `ctl_11_read03.c` 被 `tools/module_excludes.txt` 标为 `not-in-shipping-image` |
 | `targets/metering/stategrid_single/protocol698` | event_oad_view.c, event_oad_view.h, factory_cfg.c, nd698_core.c, nd698_core.h, record_capture_view.c, record_capture_view.h, resource_map.h | 8 / 3294 | targets | target.metering.stategrid_single.protocol698 | freeze | R-TF | `test_nd698_*.c`、`test_dl698_*.c`、`test_multi_link_interleaved.c`、`test_axdr_698_len.c`、`test_nd698_axdr_codec.c` |
@@ -208,7 +205,7 @@ PY
 
 ## 6. D2 冻结与漂移门禁（已接入）
 
-- 工具与基线：`tools/checks/check_domain_target_drift.py` 读取 D1 冻结基线 `tools/checks/domain_target_drift_baseline.txt` 和 allowlist `tools/checks/domain_target_drift_allowlist.txt`（当前只有表头，无例外）；CI 共享检查 lane 为 `tools/ci_matrix.py` 的 `check:domain-target-drift`，已由 `tools/checks/check_ci_registry.py` 校验注册。
+- 工具与基线：`tools/checks/check_domain_target_drift.py` 读取 D1 冻结基线 `tools/checks/domain_target_drift_baseline.txt` 和 allowlist `tools/checks/domain_target_drift_allowlist.txt`（当前 1 条例外：D4 将 `protocol645/upgrade_645_97.c` 的 `image_read_id_proc` 行指针改为 const，文件集合与逻辑行未变）；CI 共享检查 lane 为 `tools/ci_matrix.py` 的 `check:domain-target-drift`，已由 `tools/checks/check_ci_registry.py` 校验注册。
 - 逻辑行定义（D2 口径）：去掉 C 注释（`/*...*/`、`//...`）并拼接反斜杠续行后的非空行数；D1 表使用物理 LOC/`.c/.h` 计数，两者口径不同。冻结目录共 **91 个文件**（90 个 `.c/.h` + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）/ **24,671 逻辑行**：
 
 | 冻结目录（`targets/metering/stategrid_single/` 下） | 文件数 | 其中 `.c/.h` | 逻辑行数 |
@@ -228,8 +225,8 @@ PY
 
 - 冻结规则执行：文件集合必须与基线完全一致（新增或删除失败）；每个文件逻辑行不得超过基线；内容 SHA-256 改变必须有合法 allowlist 条目（`path<TAB>reason<TAB>YYYY-MM-DD`，路径必须存在于冻结基线、理由非空、日期合法），且 allowlist 不改变文件集合/LOC 上限。
 - Profiles 规则执行：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 必须仍为真实目录；基线 147 个 `.c/.h`（59 + 88）必须留在原处且不得为 symlink；`domains/` 不得出现 `profiles`/`stategrid_single`/`idis_pack3`/`nd-profiles-*` 路径、profile symlink 别名或 include 重定向。
-- 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `11/4`、idis `21/6`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
-- 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 11/4, idis 21/6, profiles 0/0 and 0/0)`。
+- 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `2/1`、idis `9/2`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
+- 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 2/1, idis 9/2, profiles 0/0 and 0/0)`。
 - 范围约束：D2 不改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 仍未开始。
 
 ## 7. D3 纯规则下沉落地状态（已完成）
@@ -241,5 +238,5 @@ PY
   - `nd_brownout_delta_merge_lanes(delta, counts[ND_BROWNOUT_DELTA_PULSE_LANES])`：按 `lane = (tariff - 1) * 2 + (reverse ? 1 : 0)` 逐 lane 合并 replay 增量并饱和累加。
 - 依赖说明：`brownout_delta.h` 不 include `pulse_lane.h`/`energy.h`；虽然允许引用 domain 头，但 `check_units` 禁止 `domain.common -> domain.metering` 环（`domain.metering -> domain.common` 已经由 `demand_history.h -> calendar.h` 建立）。API 因此用 `uint8_t direction/tariff` 与固定 24 lane 参数，tariff/lane 映射在 `brownout_delta.c` 内镜像实现，并由 domain 测试对 `pulse_lane.h` 的 `nd_energy_pulse_tariff` 全 256 个 tariff 与全 24 lane 逐项交叉校验；`wiring_power.c` 用 `_Static_assert` 绑定 `ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES`。没有引入 `components/`、`targets/`、`infra/` 或 OS 头；所有函数只操作传入 `nd_brownout_delta_t *`/参数，不访问 `idis_storage()` 或任何 target 全局；128 B 布局、字段偏移、CRC 语义未变。
 - 调用方：`wiring_metering.c` 调用 `nd_brownout_delta_count_pulse(..., direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u)`；`wiring_power.c` 的 `brownout_seed_live` 调用 `nd_brownout_delta_merge_lanes`，`brownout_recover` 的 energy/journal 绑定保持不变；`wiring_state.h` 删除两条 target 私有规则声明；`test_idis_wiring_power.c` 的替身改为调用 domain API，原 9 用例保留。
-- LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。四树当前 447 files / 87,505 LOC；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
+- LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。当时四树 447 files / 87,505 LOC（当前值见 3.1）；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
 - 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 未开始。

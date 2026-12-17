@@ -18,11 +18,20 @@
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
 #include "components/core/ports/resource_access.h"
+#include "components/core/types/nd_span.h"
 #include "components/core/fifo/fifo.h"
 #include "components/core/utils/list.h"
+#include "components/protocol/dl645/nd645_engine.h"
+#include "components/protocol/dl698/nd698_frame.h"
+#include "components/storage/engine/pulse_store.h"
+#include "domains/common/store.h"
 #include "domains/common/timer.h"
+#include "domains/metering/metering.h"
 #include "domains/telemetry/freeze/backfill.h"
 #include "targets/metering/stategrid_single/app/display/backlight.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_security_port.h"
+#include "targets/metering/stategrid_single/security/dl698_esam_port.h"
 #include "domains/power_control/load_control/relay_status.h"
 #include "domains/power_control/load_control/load_control.h"
 #include "targets/metering/stategrid_single/app/relay_control_ui.h"
@@ -37,6 +46,51 @@
 #include "app_core.h"
 
 struct mbase_control_block_t;
+struct stategrid_context_t;
+
+/* RS485-1, the PLC module and IR carry the three 698 channels this product
+ * has; the context and the 698 block are sized from this count. */
+#define STG_698_LINK_COUNT 3u
+
+typedef struct {
+    uint8_t id;
+    uint8_t channel;
+    void *engine;
+    void *meter;
+    struct fifo_t *in;
+    struct fifo_t *out;
+    nd_dl698_record_ctx_t record_ctx;
+    nd_dl698_report_ctx_t report_ctx;
+    nd_dl698_security_ctx_t security_ctx;
+    nd_dl698_esam_ctx_t esam_ctx;
+    nd_dl698_connect_ctx_t connect_ctx;
+    nd698_rx_frame_t shadow;
+    nd_mut_span_t rx;
+} stategrid_698_link_t;
+
+typedef struct {
+    void *engine;
+    void *meter;
+    nd645_effect_t effects[4];
+} stategrid_645_link_t;
+
+struct nd_energy_ledger {
+    struct mbase_control_block_t *mbase_cb;
+    struct stategrid_context_t *instance;
+    nd_pulse_store_t *store;
+    const nd_store_t *legacy_store;
+    nd_store_t legacy_store_impl;
+    nd_store_t parameter_store;
+    uint32_t legacy_offset;
+    uint32_t legacy_flag_offset;
+    uint32_t ec2_energy_index;
+    uint32_t ec2_month_index;
+    uint8_t restore_pending;
+    /* Pulses counted while the base is not restored. They were never appended
+     * durably (the snapshot store has no append), so they live only here and
+     * a power cut during the window loses them. */
+    uint32_t pending[2][ND_TARIFF_SLOTS];
+};
 
 stg698_connect_t stategrid_698_default_connect(uint8_t channel);
 
@@ -127,6 +181,11 @@ typedef struct stategrid_context_t
     nd_eeprom_block_t energy_block;
     nd_pulse_snapshot_storage_t energy_store_storage;
     nd_pulse_store_t *energy_store;
+    metering_storage_t energy_storage;
+    metering_state_t *energy;
+    struct nd_energy_ledger ledger;
+    stategrid_698_link_t dl698_links[STG_698_LINK_COUNT];
+    stategrid_645_link_t dl645_link;
     uint32_t legacy_energy_offset;
     uint32_t legacy_energy_flag_offset;
     uint32_t legacy_energy_ec2_energy_index;

@@ -81,7 +81,7 @@ static void seed_ec2(uint32_t steps)
 
 void setUp(void)
 {
-    metering_energy_adapter_reset();
+    metering_energy_adapter_reset(&harness.instance);
     harness_init();
     ec2_fail = 0;
     memset(ec2_energy, 0xFF, sizeof(ec2_energy));

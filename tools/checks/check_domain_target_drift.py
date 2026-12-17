@@ -11,7 +11,7 @@ Allowlisted edits still cannot change the file set or grow logical lines.
 The profile components must stay under components/profiles/{stategrid_single,
 idis_pack3} with no domains copy, alias, symlink, or include redirect.
 Variable-global counts for the two metering targets and both profiles must not
-exceed the D1 ledger limits (stategrid 11/4, idis 9/2, profiles 0/0 and 0/0), and
+exceed the D1 ledger limits (stategrid 2/1, idis 9/2, profiles 0/0 and 0/0), and
 tools/mutable_globals_exceptions.txt must stay free of metering-tree entries.
 
 A self-check fixture runs on every invocation and proves the clean case passes
@@ -55,7 +55,7 @@ FROZEN_DIRS = (
 )
 FROZEN_PREFIXES = tuple(f"{STG_TARGET}/{name}/" for name in FROZEN_DIRS)
 MUTABLE_LIMITS = {
-    STG_TARGET: (11, 4),
+    STG_TARGET: (2, 1),
     IDIS_TARGET: (9, 2),
     PROFILES[0]: (0, 0),
     PROFILES[1]: (0, 0),
@@ -316,7 +316,7 @@ def make_fixture(root: Path) -> dict[str, str]:
     (root / auxiliary_rel).write_text("enum { KEEP = 1 };\n", encoding="utf-8")
 
     stg_files = [
-        ("a.c", 8), ("b.c", 1), ("c.c", 1), ("d.c", 1),
+        ("a.c", 2),
     ]
     for name, count in stg_files:
         path = root / STG_TARGET / "app" / name

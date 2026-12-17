@@ -136,7 +136,7 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
   `ND_EEPROM_WRITE_ATTEMPTS=8` 次，`nd_eeprom_write` 同步包装器只有
   `guard > 2,000,000` 次循环上限（非时间期限），`PowerOff_Save_data` 没有
   其他时间超时。补阶段边界喂狗会带来代码增长：GNU link-check 当前 ROM 恰好
-  等于 190,312 B 上限（0 B 余量），此前增加 6 处喂狗 + `page_write_ms` 配置
+  等于 191,652 B 上限（0 B 余量），此前增加 6 处喂狗 + `page_write_ms` 配置
   实测 +12 B 超限已回退；本轮不修改 stategrid 代码，仅登记为待处理项，需先
   做预算/ADR 决策或等量减重。位模拟 I2C 页事务内部的最坏喂狗间隔同样仍需
   HIL 实测。
