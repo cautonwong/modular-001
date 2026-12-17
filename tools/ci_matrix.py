@@ -660,6 +660,7 @@ def main() -> int:
         ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),
         ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
+        ("check:domain-target-drift", [sys.executable, str(root / "tools/checks/check_domain_target_drift.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",

@@ -1,0 +1,3 @@
+# Allowlist for frozen stategrid legacy edits (path<TAB>reason<TAB>YYYY-MM-DD).
+# Only existing baseline frozen files may be listed; file set and logical lines
+# still may not grow. Keep empty unless a reviewed fix is required.

@@ -208,4 +208,30 @@ PY
 - **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。
 - **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。
 - **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。
-- D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 的冻结/漂移门禁在 D1 复核通过后开始。
+- D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入，见第 6 节。
+
+## 6. D2 冻结与漂移门禁（已接入）
+
+- 工具与基线：`tools/checks/check_domain_target_drift.py` 读取 D1 冻结基线 `tools/checks/domain_target_drift_baseline.txt` 和 allowlist `tools/checks/domain_target_drift_allowlist.txt`（当前只有表头，无例外）；CI 共享检查 lane 为 `tools/ci_matrix.py` 的 `check:domain-target-drift`，已由 `tools/checks/check_ci_registry.py` 校验注册。
+- 逻辑行定义（D2 口径）：去掉 C 注释（`/*...*/`、`//...`）并拼接反斜杠续行后的非空行数；D1 表使用物理 LOC/`.c/.h` 计数，两者口径不同。冻结目录共 **91 个文件**（90 个 `.c/.h` + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）/ **24,671 逻辑行**：
+
+| 冻结目录（`targets/metering/stategrid_single/` 下） | 文件数 | 其中 `.c/.h` | 逻辑行数 |
+| --- | ---: | ---: | ---: |
+| `protocol645/` | 25 | 24 | 7,279 |
+| `protocol698/`（含 `map_698_action/get/set`） | 23 | 23 | 8,039 |
+| `app/apps/` | 1 | 1 | 396 |
+| `app/events/` | 3 | 3 | 954 |
+| `app/freeze/` | 1 | 1 | 420 |
+| `app/metering/` | 7 | 7 | 1,816 |
+| `app/protocol/` | 21 | 21 | 2,500 |
+| `app/tariff/` | 1 | 1 | 198 |
+| `app/adapters/` | 1 | 1 | 542 |
+| `security/` | 5 | 5 | 1,190 |
+| `tools/` | 3 | 3 | 1,337 |
+| **合计** | **91** | **90** | **24,671** |
+
+- 冻结规则执行：文件集合必须与基线完全一致（新增或删除失败）；每个文件逻辑行不得超过基线；内容 SHA-256 改变必须有合法 allowlist 条目（`path<TAB>reason<TAB>YYYY-MM-DD`，路径必须存在于冻结基线、理由非空、日期合法），且 allowlist 不改变文件集合/LOC 上限。
+- Profiles 规则执行：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 必须仍为真实目录；基线 147 个 `.c/.h`（59 + 88）必须留在原处且不得为 symlink；`domains/` 不得出现 `profiles`/`stategrid_single`/`idis_pack3`/`nd-profiles-*` 路径、profile symlink 别名或 include 重定向。
+- 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `11/4`、idis `21/6`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
+- 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 11/4, idis 21/6, profiles 0/0 and 0/0)`。
+- 范围约束：D2 不改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 仍未开始。
