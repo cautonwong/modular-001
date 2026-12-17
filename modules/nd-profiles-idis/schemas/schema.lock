@@ -5,7 +5,12 @@
     {
       "module": "nd-profiles-idis",
       "path": "idis_obis.yaml",
-      "sha256": "89cef83cd0a4e7feeb6af03df6840c7b330411253bf828351220349e25e2592f"
+      "sha256": "0bfa549590a606fae45a1b6685646cbe47b640e1c07fae2e87489396309905d9"
+    },
+    {
+      "module": "nd-profiles-idis",
+      "path": "idis_profile.yaml",
+      "sha256": "314187a3056964629acd42413267b5ad1ef0830511effa2113be4c9cde490a5c"
     }
   ],
   "outputs": []

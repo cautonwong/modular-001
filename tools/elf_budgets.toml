@@ -48,7 +48,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # D4 batch 1 (2026-12-17): board buffers, ESAM/ESAM pointer, time link and
 # product root state move into existing board/root state; measure ROM 90120 B
 # and RAM+stack 41,900 B.
-rom_limit = 89992
+# Phase 0 (2026-12-17): generated profile/register tables measure ROM 90004 B
+# and RAM+stack 41,900 B (net -116 B).
+rom_limit = 89876
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -79,7 +81,9 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # ROM 91164 B and RAM+stack 43,348 B.
 # D4 batch 1: board/root state consolidation measures ROM 91708 B and
 # RAM+stack 43,444 B.
-rom_limit = 91580
+# Phase 0 (2026-12-17): generated profile/register tables measure ROM 90360 B
+# and RAM+stack 43,444 B (net -1348 B).
+rom_limit = 90232
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -117,7 +121,9 @@ analysis = ["ci-idis_single-freertos-poll"]
 # ROM 95424 B.
 # D4 batch 1: board/root state consolidation measures ROM 96144 B and
 # RAM+stack 47,968 B.
-rom_limit = 96016
+# Phase 0 (2026-12-17): generated profile/register tables measure ROM 94776 B
+# and RAM+stack 47,968 B (net -1368 B).
+rom_limit = 94648
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47968
@@ -155,7 +161,10 @@ analysis = ["ci-idis_single-freertos-irq"]
 # ENDSTATE ceiling.
 # D4 batch 1: board/root state consolidation measures ROM 96696 B and
 # RAM+stack 50,520 B (77.1%); 5,704 B below the 102,400 B ENDSTATE ceiling.
-rom_limit = 96568
+# Phase 0 (2026-12-17): generated profile/register tables measure ROM 96612 B
+# and RAM+stack 50,520 B (77.1%); 5,788 B below the 102,400 B ENDSTATE
+# ceiling (net -84 B).
+rom_limit = 96484
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50520

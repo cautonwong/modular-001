@@ -10,6 +10,8 @@
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profile_table.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_calibration.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
 static uint8_t flash[ND_IDIS_PROFILE_FLASH_BYTES];
@@ -954,6 +956,209 @@ static void test_build_rejects_invalid_arguments(void)
                                                          &clock, NULL, 0));
 }
 
+typedef struct {
+    uint8_t ln[6];
+    uint16_t class_id;
+    uint8_t attr;
+} FrozenCapture;
+
+typedef struct {
+    uint8_t ln[6];
+    uint32_t base_offset;
+    uint16_t capacity;
+    uint32_t capture_period;
+    uint8_t compressed;
+    uint8_t delta;
+    uint8_t capture_count;
+    uint8_t capture_first;
+    uint32_t legacy_base_offset;
+} FrozenProfile;
+
+static const FrozenProfile k_frozen_profiles[22] = {
+    { { 0, 0, 98, 1, 0, 255 }, 0x00000u, 13u, 0u, 1u, 0u, 5u, 0u, 0x00000u },
+    { { 1, 0, 99, 1, 0, 255 }, 0x02000u, 960u, 900u, 1u, 1u, 4u, 5u, 0x01000u },
+    { { 1, 0, 99, 2, 0, 255 }, 0x21000u, 240u, 86400u, 1u, 1u, 4u, 9u, 0x21000u },
+    { { 1, 0, 99, 14, 0, 255 }, 0x2A000u, 1152u, 60u, 1u, 1u, 12u, 13u, 0x29000u },
+    { { 0, 0, 99, 98, 0, 255 }, 0x4F000u, 100u, 0u, 0u, 0u, 2u, 25u, 0x51000u },
+    { { 0, 0, 99, 98, 1, 255 }, 0x54000u, 30u, 0u, 0u, 0u, 2u, 27u, 0x55000u },
+    { { 0, 0, 99, 98, 2, 255 }, 0x56000u, 10u, 0u, 0u, 0u, 3u, 29u, 0x59000u },
+    { { 0, 0, 99, 98, 3, 255 }, 0x58000u, 10u, 0u, 0u, 0u, 2u, 32u, 0x5D000u },
+    { { 0, 0, 99, 98, 4, 255 }, 0x5A000u, 100u, 0u, 0u, 0u, 2u, 34u, 0x61000u },
+    { { 0, 0, 99, 98, 5, 255 }, 0x5F000u, 100u, 0u, 0u, 0u, 2u, 36u, 0x65000u },
+    { { 0, 0, 99, 98, 6, 255 }, 0x64000u, 100u, 0u, 0u, 0u, 2u, 38u, 0x69000u },
+    { { 1, 0, 99, 97, 0, 255 }, 0x69000u, 10u, 0u, 0u, 0u, 2u, 40u, 0x6D000u },
+    { { 0, 1, 24, 3, 0, 255 }, 0x6B000u, 240u, 3600u, 0u, 0u, 10u, 42u, 0x6E000u },
+    { { 0, 2, 24, 3, 0, 255 }, 0x74000u, 240u, 3600u, 0u, 0u, 10u, 52u, 0x76000u },
+    { { 0, 3, 24, 3, 0, 255 }, 0x7D000u, 240u, 3600u, 0u, 0u, 10u, 62u, 0x7E000u },
+    { { 0, 4, 24, 3, 0, 255 }, 0x86000u, 240u, 3600u, 0u, 0u, 10u, 72u, 0x86000u },
+    { { 0, 1, 24, 5, 0, 255 }, 0x8F000u, 10u, 0u, 0u, 0u, 2u, 82u, 0x8E000u },
+    { { 0, 2, 24, 5, 0, 255 }, 0x91000u, 10u, 0u, 0u, 0u, 2u, 84u, 0x8F000u },
+    { { 0, 3, 24, 5, 0, 255 }, 0x93000u, 10u, 0u, 0u, 0u, 2u, 86u, 0x90000u },
+    { { 0, 4, 24, 5, 0, 255 }, 0x95000u, 10u, 0u, 0u, 0u, 2u, 88u, 0x91000u },
+    { { 0, 0, 21, 0, 1, 255 }, 0x97000u, 10u, 0u, 0u, 0u, 3u, 90u, 0x92000u },
+    { { 0, 0, 21, 0, 2, 255 }, 0x99000u, 10u, 0u, 0u, 0u, 3u, 93u, 0x93000u },
+};
+
+static const FrozenCapture k_frozen_captures[96] = {
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 2, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 3, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 4, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 10, 1, 255 }, 1u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 2, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 10, 2, 255 }, 1u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 2, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 10, 4, 255 }, 1u, 2u },
+    { { 1, 0, 32, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 52, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 72, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 31, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 51, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 71, 24, 0, 255 }, 3u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 2, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 3, 8, 0, 255 }, 3u, 2u },
+    { { 1, 0, 4, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 0, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 1, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 2, 255 }, 1u, 2u },
+    { { 0, 0, 17, 0, 0, 255 }, 71u, 3u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 3, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 4, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 5, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 6, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 7, 19, 255 }, 3u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 1, 96, 10, 3, 255 }, 1u, 2u },
+    { { 0, 1, 24, 2, 1, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 2, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 3, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 4, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 5, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 6, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 7, 255 }, 4u, 2u },
+    { { 0, 1, 24, 2, 8, 255 }, 4u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 2, 96, 10, 3, 255 }, 1u, 2u },
+    { { 0, 2, 24, 2, 1, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 2, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 3, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 4, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 5, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 6, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 7, 255 }, 4u, 2u },
+    { { 0, 2, 24, 2, 8, 255 }, 4u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 3, 96, 10, 3, 255 }, 1u, 2u },
+    { { 0, 3, 24, 2, 1, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 2, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 3, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 4, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 5, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 6, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 7, 255 }, 4u, 2u },
+    { { 0, 3, 24, 2, 8, 255 }, 4u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 4, 96, 10, 3, 255 }, 1u, 2u },
+    { { 0, 4, 24, 2, 1, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 2, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 3, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 4, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 5, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 6, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 7, 255 }, 4u, 2u },
+    { { 0, 4, 24, 2, 8, 255 }, 4u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 3, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 3, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 3, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 0, 0, 96, 11, 3, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 96, 10, 1, 255 }, 1u, 2u },
+    { { 0, 0, 1, 0, 0, 255 }, 8u, 2u },
+    { { 1, 0, 1, 8, 0, 255 }, 3u, 2u },
+    { { 0, 0, 96, 10, 1, 255 }, 1u, 2u },
+};
+
+static int obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    memcpy(raw, ln, sizeof(raw));
+    return nd_idis_obis_supported(raw);
+}
+
+static void test_generated_profile_table_matches_frozen_golden(void)
+{
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    nd_clock_port_t clock;
+    size_t capture_index = 0;
+    build(configs, &clock);
+    TEST_ASSERT_EQUAL_UINT32(22u, ND_IDIS_PROFILE_TABLE_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(22u,
+                             sizeof(k_frozen_profiles) / sizeof(k_frozen_profiles[0]));
+    TEST_ASSERT_EQUAL_UINT32(96u,
+                             sizeof(k_frozen_captures) / sizeof(k_frozen_captures[0]));
+    for (uint8_t i = 0; i < ND_IDIS_PROFILE_TABLE_COUNT; i++) {
+        const FrozenProfile *old = &k_frozen_profiles[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(old->ln, (const uint8_t *)&configs[i].ln, 6);
+        TEST_ASSERT_EQUAL_UINT32(old->base_offset, configs[i].base_offset);
+        TEST_ASSERT_EQUAL_UINT16(old->capacity, configs[i].capacity);
+        TEST_ASSERT_EQUAL_UINT16(PROFILE_SLOT_BYTES, configs[i].slot_size);
+        TEST_ASSERT_EQUAL_UINT32(old->capture_period, configs[i].capture_period);
+        TEST_ASSERT_EQUAL_UINT8(old->compressed, configs[i].compressed);
+        TEST_ASSERT_EQUAL_UINT8(old->delta, configs[i].delta);
+        TEST_ASSERT_EQUAL_UINT8(old->capture_count, configs[i].capture_count);
+        TEST_ASSERT_EQUAL_UINT32(old->legacy_base_offset,
+                                 configs[i].store_opts.legacy_base_offset);
+        TEST_ASSERT_TRUE(obis_in_canonical_table(&configs[i].ln));
+        for (uint8_t j = 0; j < configs[i].capture_count; j++) {
+            const FrozenCapture *cap = &k_frozen_captures[capture_index + j];
+            TEST_ASSERT_EQUAL_UINT16(cap->class_id, configs[i].captures[j].class_id);
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(cap->ln,
+                                           (const uint8_t *)&configs[i].captures[j].ln,
+                                           6);
+            TEST_ASSERT_EQUAL_UINT8(cap->attr,
+                                     configs[i].captures[j].attribute_id);
+            TEST_ASSERT_TRUE(obis_in_canonical_table(&configs[i].captures[j].ln));
+        }
+        capture_index += configs[i].capture_count;
+    }
+    TEST_ASSERT_EQUAL_UINT32(96u, capture_index);
+    TEST_ASSERT_EQUAL_UINT32(0xD800u, ND_IDIS_REGISTRY_EEPROM_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xE400u, ND_IDIS_CALIBRATION_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xE800u, ND_IDIS_ENERGY_BASE_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xEC00u, ND_IDIS_ENERGY_BASE_ALT_OFFSET);
+    TEST_ASSERT_TRUE(ND_IDIS_REGISTRY_EEPROM_OFFSET
+                         + ND_IDIS_REGISTRY_HEADER_SIZE
+                         + (uint32_t)ND_IDIS_REGISTRY_MAX
+                               * ND_IDIS_REGISTRY_ENTRY_SIZE
+                         + ND_IDIS_REGISTRY_TRAILER_SIZE
+                     <= ND_IDIS_CALIBRATION_OFFSET);
+    TEST_ASSERT_TRUE(ND_IDIS_CALIBRATION_OFFSET
+                         + ND_IDIS_CALIBRATION_RECORD_SIZE
+                     <= ND_IDIS_ENERGY_BASE_OFFSET);
+}
+
+
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -984,5 +1189,6 @@ int main(void)
     RUN_TEST(test_legacy_hold_is_observable);
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);
     RUN_TEST(test_build_rejects_invalid_arguments);
+    RUN_TEST(test_generated_profile_table_matches_frozen_golden);
     return UNITY_END();
 }

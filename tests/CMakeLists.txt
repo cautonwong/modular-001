@@ -148,7 +148,7 @@ add_library(blade_idis_skeleton STATIC
     ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_event_desc.c
     ${BLADE_ROOT}/components/services/block_transfer/block_transfer.c
 )
-target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT})
+target_include_directories(blade_idis_skeleton PUBLIC ${BLADE_ROOT} ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/generated)
 
 add_library(blade_infra STATIC
     ${BLADE_ROOT}/components/core/utils/bitarithm.c

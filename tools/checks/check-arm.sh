@@ -3,7 +3,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef -Wstrict-prototypes -I"$root" -I-I"$root/components/protocol/dl645" -I"$root/components/protocol/dl698")
+flags=(-std=c11 -mcpu=cortex-m0 -mthumb -ffreestanding -Wall -Wextra -Werror -Wmissing-prototypes -Wshadow -Wundef -Wstrict-prototypes -I"$root" -I"$root/components/profiles/idis_pack3/cosem/generated" -I-I"$root/components/protocol/dl645" -I"$root/components/protocol/dl698")
 skipped=(
 )
 

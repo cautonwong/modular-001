@@ -7,6 +7,7 @@
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "domains/metering/energy_set.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -472,6 +473,93 @@ static void test_energy_reset_commits_before_success(void)
                                                &in, NULL));
 }
 
+typedef enum {
+    PARAM_NONE = 0,
+    PARAM_CLOCK_SHIFT,
+    PARAM_PQ_SAG,
+    PARAM_PQ_SWELL,
+    PARAM_PQ_CUT,
+    PARAM_PQ_SAG_TIME,
+    PARAM_PQ_SWELL_TIME,
+    PARAM_PQ_CUT_TIME,
+    PARAM_POWER_DURATION,
+    PARAM_POWER_THRESHOLD,
+    PARAM_MEASUREMENT_PERIOD
+} param_kind_t;
+
+#define ND_REG_PARAM_FLAG_WRITABLE 0x01u
+#define ND_REG_PARAM_FLAG_RESETTABLE 0x02u
+#define ND_REG_PARAM_FLAG_NEEDS_CLOCK 0x04u
+#define ND_REG_PARAM_FLAG_NEEDS_PQ 0x08u
+#define ND_REG_PARAM_FLAG_NEEDS_POWER 0x10u
+#define ND_REG_PARAM_FLAG_MAX_3600 0x20u
+#define ND_REG_PARAM_FLAG_MAX_65535 0x40u
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t kind;
+    int8_t scaler;
+    uint8_t unit;
+    uint8_t flags;
+    uint16_t reset_val;
+} nd_reg_param_row_t;
+
+#include "nd_ic_register_params.inc"
+
+static const nd_reg_param_row_t k_frozen_register_params[] = {
+    { .ln = { 0, 0, 96, 7, 19, 255 }, .kind = PARAM_POWER_DURATION, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_POWER), .reset_val = 0u },
+    { .ln = { 0, 0, 96, 7, 20, 255 }, .kind = PARAM_POWER_THRESHOLD, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_POWER), .reset_val = 0u },
+    { .ln = { 1, 0, 0, 8, 2, 255 }, .kind = PARAM_MEASUREMENT_PERIOD, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE), .reset_val = 0u },
+    { .ln = { 1, 0, 0, 9, 11, 255 }, .kind = PARAM_CLOCK_SHIFT, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_CLOCK | ND_REG_PARAM_FLAG_MAX_3600), .reset_val = 60u },
+    { .ln = { 1, 0, 12, 31, 0, 255 }, .kind = PARAM_PQ_SAG, .scaler = -1, .unit = 35u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_65535), .reset_val = 0u },
+    { .ln = { 1, 0, 12, 35, 0, 255 }, .kind = PARAM_PQ_SWELL, .scaler = -1, .unit = 35u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_65535), .reset_val = 0u },
+    { .ln = { 1, 0, 12, 39, 0, 255 }, .kind = PARAM_PQ_CUT, .scaler = -1, .unit = 35u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_65535), .reset_val = 0u },
+    { .ln = { 1, 0, 12, 43, 0, 255 }, .kind = PARAM_PQ_SAG_TIME, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_3600), .reset_val = 0u },
+    { .ln = { 1, 0, 12, 44, 0, 255 }, .kind = PARAM_PQ_SWELL_TIME, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_3600), .reset_val = 0u },
+    { .ln = { 1, 0, 12, 45, 0, 255 }, .kind = PARAM_PQ_CUT_TIME, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_PQ | ND_REG_PARAM_FLAG_MAX_3600), .reset_val = 0u },
+};
+
+static int reg_obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    for (size_t i = 0; i < 6u; i++) {
+        raw[i] = ((const uint8_t *)ln)[i];
+    }
+    return nd_idis_obis_supported(raw);
+}
+
+static void test_generated_register_param_table_matches_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(10u, ND_IDIS_REG_PARAM_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(10u,
+                             sizeof(k_frozen_register_params)
+                                 / sizeof(k_frozen_register_params[0]));
+    for (uint32_t i = 0; i < ND_IDIS_REG_PARAM_COUNT; i++) {
+        const nd_reg_param_row_t *actual = &nd_reg_param_rows[i];
+        const nd_reg_param_row_t *frozen = &k_frozen_register_params[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&frozen->ln,
+                                       (const uint8_t *)&actual->ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(frozen->kind, actual->kind);
+        TEST_ASSERT_EQUAL_INT8(frozen->scaler, actual->scaler);
+        TEST_ASSERT_EQUAL_UINT8(frozen->unit, actual->unit);
+        TEST_ASSERT_EQUAL_UINT8(frozen->flags, actual->flags);
+        TEST_ASSERT_EQUAL_UINT16(frozen->reset_val, actual->reset_val);
+        TEST_ASSERT_TRUE(reg_obis_in_canonical_table(&actual->ln));
+    }
+    nd_idis_objects_t objects = {0};
+    uint8_t buffer[16];
+    nd_axdr_writer_t out;
+    for (uint32_t i = 0; i < ND_IDIS_REG_PARAM_COUNT; i++) {
+        nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+        TEST_ASSERT_EQUAL_INT(ND_OK,
+                              nd_cosem_port_get(&objects, 16, ND_IC_REGISTER,
+                                                &nd_reg_param_rows[i].ln, 1,
+                                                NULL, &out));
+    }
+}
+
+
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -487,5 +575,6 @@ int main(void)
     RUN_TEST(test_active_mask_selects_tariff);
     RUN_TEST(test_single_phase_rejects_l2_and_l3);
     RUN_TEST(test_energy_reset_commits_before_success);
+    RUN_TEST(test_generated_register_param_table_matches_frozen_golden);
     return UNITY_END();
 }

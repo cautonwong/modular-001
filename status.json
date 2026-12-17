@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "cd77427bc87372831bb771f6c5eb87413bf1450b444c159a85d2e31ae5397d8b",
+  "elf_budgets_sha256": "0843a6c099becaf3e9921a09094c40795636c6d22ea0aa0b6da9be1960a5189f",
   "endstate": "v0.7",
   "gates": [
     {
@@ -28,7 +28,7 @@
     },
     {
       "evidence": [
-        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,120 / 91,708 / 96,144 / 96,696 B load span)",
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,004 / 90,360 / 94,776 / 96,612 B load span)",
         "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked",
         "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget",
         "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,968 / 10,496 / 10,872 / 7,056 B load span within budget",

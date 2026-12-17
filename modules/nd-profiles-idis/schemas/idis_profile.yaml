@@ -1,0 +1,398 @@
+version: 1
+profile: idis_pack3
+flash_layout:
+  layout_version: 4
+  sector_bytes: 4096
+  slot_bytes: 128
+  flash_budget_bytes: 655360
+  release_marker_offset: 0x9F000
+  release_marker_bytes: 4096
+  max_captures_per_profile: 12
+profiles:
+  - key: ND_OBIS_BILLING_PROFILE
+    flash_offset: 0x00000
+    region_bytes: 8192
+    capacity: 13
+    capacity_envelope: 32
+    legacy_base_offset: 0x00000
+    capture_period: 0
+    compressed: true
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_EXPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_EXPORT, attr_id: 2 }
+  - key: ND_OBIS_LOAD_PROFILE_1
+    flash_offset: 0x02000
+    region_bytes: 126976
+    capacity: 960
+    capacity_envelope: 960
+    legacy_base_offset: 0x01000
+    capture_period: 900
+    compressed: true
+    delta: true
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_1, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_EXPORT, attr_id: 2 }
+  - key: ND_OBIS_LOAD_PROFILE_2
+    flash_offset: 0x21000
+    region_bytes: 36864
+    capacity: 240
+    capacity_envelope: 256
+    legacy_base_offset: 0x21000
+    capture_period: 86400
+    compressed: true
+    delta: true
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_2, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_EXPORT, attr_id: 2 }
+  - key: ND_OBIS_PQ_PROFILE
+    flash_offset: 0x2A000
+    region_bytes: 151552
+    capacity: 1152
+    capacity_envelope: 1152
+    legacy_base_offset: 0x29000
+    capture_period: 60
+    compressed: true
+    delta: true
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_PQ, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_VOLTAGE_L1, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_VOLTAGE_L2, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_VOLTAGE_L3, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_CURRENT_L1, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_CURRENT_L2, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_AVERAGE_CURRENT_L3, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_EXPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_EXPORT, attr_id: 2 }
+  - key: ND_OBIS_STANDARD_EVENT_LOG
+    flash_offset: 0x4F000
+    region_bytes: 20480
+    capacity: 100
+    capacity_envelope: 128
+    legacy_base_offset: 0x51000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_STANDARD, attr_id: 2 }
+  - key: ND_OBIS_FRAUD_LOG
+    flash_offset: 0x54000
+    region_bytes: 8192
+    capacity: 30
+    capacity_envelope: 32
+    legacy_base_offset: 0x55000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_FRAUD, attr_id: 2 }
+  - key: ND_OBIS_DISCONNECTOR_LOG
+    flash_offset: 0x56000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x59000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_DISCONNECTOR, attr_id: 2 }
+      - { class_id: 71, key: ND_OBIS_LIMITER, attr_id: 3 }
+  - key: ND_OBIS_MBUS_EVENT_LOG
+    flash_offset: 0x58000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x5D000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_MBUS, attr_id: 2 }
+  - key: ND_OBIS_PQ_LOG
+    flash_offset: 0x5A000
+    region_bytes: 20480
+    capacity: 100
+    capacity_envelope: 128
+    legacy_base_offset: 0x61000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_PQ, attr_id: 2 }
+  - key: ND_OBIS_COMM_LOG
+    flash_offset: 0x5F000
+    region_bytes: 20480
+    capacity: 100
+    capacity_envelope: 128
+    legacy_base_offset: 0x65000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_COMM, attr_id: 2 }
+  - key: ND_OBIS_COMM_DETAILS_LOG
+    flash_offset: 0x64000
+    region_bytes: 20480
+    capacity: 100
+    capacity_envelope: 128
+    legacy_base_offset: 0x69000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_COMM_DETAILS, attr_id: 2 }
+  - key: ND_OBIS_POWER_FAILURE_LOG
+    flash_offset: 0x69000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x6D000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_POWER_FAILURE_DURATION, attr_id: 2 }
+  - key: ND_OBIS_MBUS_LOAD_PROFILE_1
+    flash_offset: 0x6B000
+    region_bytes: 36864
+    capacity: 240
+    capacity_envelope: 256
+    legacy_base_offset: 0x6E000
+    capture_period: 3600
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_MBUS_1, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_1, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_2, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_3, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_4, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_5, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_6, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_7, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_1_8, attr_id: 2 }
+  - key: ND_OBIS_MBUS_LOAD_PROFILE_2
+    flash_offset: 0x74000
+    region_bytes: 36864
+    capacity: 240
+    capacity_envelope: 256
+    legacy_base_offset: 0x76000
+    capture_period: 3600
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_MBUS_2, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_1, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_2, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_3, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_4, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_5, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_6, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_7, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_2_8, attr_id: 2 }
+  - key: ND_OBIS_MBUS_LOAD_PROFILE_3
+    flash_offset: 0x7D000
+    region_bytes: 36864
+    capacity: 240
+    capacity_envelope: 256
+    legacy_base_offset: 0x7E000
+    capture_period: 3600
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_MBUS_3, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_1, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_2, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_3, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_4, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_5, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_6, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_7, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_3_8, attr_id: 2 }
+  - key: ND_OBIS_MBUS_LOAD_PROFILE_4
+    flash_offset: 0x86000
+    region_bytes: 36864
+    capacity: 240
+    capacity_envelope: 256
+    legacy_base_offset: 0x86000
+    capture_period: 3600
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_MBUS_4, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_1, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_2, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_3, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_4, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_5, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_6, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_7, attr_id: 2 }
+      - { class_id: 4, key: ND_OBIS_MBUS_VALUE_4_8, attr_id: 2 }
+  - key: ND_OBIS_MBUS_CONTROL_LOG_1
+    flash_offset: 0x8F000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x8E000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_MBUS, attr_id: 2 }
+  - key: ND_OBIS_MBUS_CONTROL_LOG_2
+    flash_offset: 0x91000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x8F000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_MBUS, attr_id: 2 }
+  - key: ND_OBIS_MBUS_CONTROL_LOG_3
+    flash_offset: 0x93000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x90000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_MBUS, attr_id: 2 }
+  - key: ND_OBIS_MBUS_CONTROL_LOG_4
+    flash_offset: 0x95000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x91000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_EVENT_OBJECT_MBUS, attr_id: 2 }
+  - key: ND_OBIS_DISPLAY_GENERAL
+    flash_offset: 0x97000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x92000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_1, attr_id: 2 }
+  - key: ND_OBIS_DISPLAY_ALTERNATE
+    flash_offset: 0x99000
+    region_bytes: 8192
+    capacity: 10
+    capacity_envelope: 32
+    legacy_base_offset: 0x93000
+    capture_period: 0
+    compressed: false
+    delta: false
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 1, key: ND_OBIS_PROFILE_STATUS_1, attr_id: 2 }
+register_params:
+  - key: ND_OBIS_CLOCK_SHIFT_LIMIT
+    kind: PARAM_CLOCK_SHIFT
+    scaler: 0
+    unit: 7
+    reset_default: 60
+    max_value: 3600
+    flags: [WRITABLE, RESETTABLE, NEEDS_CLOCK, MAX_3600]
+  - key: ND_OBIS_PQ_SAG_THRESHOLD
+    kind: PARAM_PQ_SAG
+    scaler: -1
+    unit: 35
+    reset_default: 0
+    max_value: 65535
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_65535]
+  - key: ND_OBIS_PQ_SWELL_THRESHOLD
+    kind: PARAM_PQ_SWELL
+    scaler: -1
+    unit: 35
+    reset_default: 0
+    max_value: 65535
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_65535]
+  - key: ND_OBIS_PQ_CUT_THRESHOLD
+    kind: PARAM_PQ_CUT
+    scaler: -1
+    unit: 35
+    reset_default: 0
+    max_value: 65535
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_65535]
+  - key: ND_OBIS_PQ_SAG_TIME
+    kind: PARAM_PQ_SAG_TIME
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: 3600
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_3600]
+  - key: ND_OBIS_PQ_SWELL_TIME
+    kind: PARAM_PQ_SWELL_TIME
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: 3600
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_3600]
+  - key: ND_OBIS_PQ_CUT_TIME
+    kind: PARAM_PQ_CUT_TIME
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: 3600
+    flags: [WRITABLE, RESETTABLE, NEEDS_PQ, MAX_3600]
+  - key: ND_OBIS_POWER_FAILURE_DURATION
+    kind: PARAM_POWER_DURATION
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: null
+    flags: [RESETTABLE, NEEDS_POWER]
+  - key: ND_OBIS_POWER_FAILURE_THRESHOLD
+    kind: PARAM_POWER_THRESHOLD
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: null
+    flags: [WRITABLE, RESETTABLE, NEEDS_POWER]
+  - key: ND_OBIS_MEASUREMENT_PERIOD_3
+    kind: PARAM_MEASUREMENT_PERIOD
+    scaler: 0
+    unit: 7
+    reset_default: 0
+    max_value: null
+    flags: [WRITABLE, RESETTABLE]

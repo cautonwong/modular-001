@@ -1,0 +1,29 @@
+# Synthetic second-order overlay for the Phase 0 generator/overlay gate.
+# It exercises a symbol-key LN change, a capture/capacity change inside the
+# frozen envelope, a register parameter attribute change, and object add/delete.
+version: 1
+profile: idis_pack3
+object_overrides:
+  ND_OBIS_CLOCK_SHIFT_LIMIT: [1, 0, 0, 9, 90, 255]
+objects_add:
+  - name: ND_OBIS_ORDER_OPTIONAL_PARAM
+    obis: [0, 0, 12, 90, 0, 255]
+objects_delete:
+  - ND_OBIS_MBUS_CLIENT_4
+profiles:
+  - key: ND_OBIS_BILLING_PROFILE
+    capacity: 24
+    captures:
+      - { class_id: 8, key: ND_OBIS_CLOCK, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_ACTIVE_ENERGY_EXPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_IMPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_REACTIVE_ENERGY_EXPORT, attr_id: 2 }
+      - { class_id: 3, key: ND_OBIS_CLOCK_SHIFT_LIMIT, attr_id: 2 }
+register_params:
+  - key: ND_OBIS_PQ_SWELL_TIME
+    scaler: 1
+    unit: 8
+    reset_default: 17
+register_params_delete:
+  - ND_OBIS_POWER_FAILURE_DURATION
