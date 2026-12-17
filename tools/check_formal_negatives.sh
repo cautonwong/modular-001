@@ -14,6 +14,10 @@ strict=0
 [ "${1:-}" = "--strict" ] && strict=1
 cbmc_bin="${CBMC:-cbmc}"
 cases="${FORMAL_NEGATIVE_CASES:-$root/formal/cbmc/negative/cases.txt}"
+jobs="${FORMAL_JOBS:-$(nproc 2>/dev/null || echo 1)}"
+case "$jobs" in
+    ''|*[!0-9]*|0) jobs=1 ;;
+esac
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -41,79 +45,112 @@ for harness in "$root"/formal/cbmc/*.c; do
     fi
 done
 
-while IFS='@' read -r name harness source mode extras opts mutation; do
-    case "$name" in ''|'#'*) continue ;; esac
-    dir="$tmp/$name"
+run_case() {
+    local name="$1" harness="$2" source="$3" mode="$4"
+    local extras="$5" opts="$6" mutation="$7"
+    local dir="$tmp/$name"
+    local out="$dir/out.log"
     mkdir -p "$dir"
-    harness_copy="$dir/$(basename "$harness")"
-    source_copy="$dir/$source"
+    local harness_copy="$dir/$(basename "$harness")"
+    local source_copy="$dir/$source"
     mkdir -p "$(dirname "$source_copy")"
     if ! cp "$root/formal/cbmc/$harness" "$harness_copy" \
         || ! cp "$root/$source" "$source_copy"; then
-        echo "negative: $name: missing harness or source"
-        failed=1
-        continue
+        echo "negative: $name: missing harness or source" >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
-    extra_paths=()
-    extra_copies=()
+    local extra_paths=()
+    local extra_copies=()
     if [ -n "$extras" ]; then
         IFS=',' read -r -a extra_paths <<< "$extras"
+        local extra copy
         for extra in "${extra_paths[@]}"; do
             copy="$dir/$extra"
             mkdir -p "$(dirname "$copy")"
             if ! cp "$root/$extra" "$copy"; then
-                echo "negative: $name: missing extra source $extra"
-                failed=1
-                continue 2
+                echo "negative: $name: missing extra source $extra" >"$out"
+                echo "fail" >"$dir/status"
+                return 0
             fi
             extra_copies+=("$copy")
         done
     fi
     sed -i "$mutation" "$source_copy"
     if cmp -s "$root/$source" "$source_copy"; then
-        echo "negative: $name: mutation did not change the source"
-        failed=1
-        continue
+        echo "negative: $name: mutation did not change the source" >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
-    IFS=' ' read -r -a extra <<< "$opts"
+    local extra_opts=()
+    IFS=' ' read -r -a extra_opts <<< "$opts"
 
-    control_log="$dir/control.log"
+    local control_log="$dir/control.log"
+    local control=() mutant=()
     if [ "$mode" = "include" ]; then
         control=("$cbmc_bin" "$root/formal/cbmc/$harness"
                  "${extra_paths[@]/#/$root/}" -I "$root"
-                 -I "$dlms_include" "${extra[@]}" "${common[@]}")
+                 -I "$dlms_include" "${extra_opts[@]}" "${common[@]}")
         mutant=("$cbmc_bin" "$harness_copy" "${extra_copies[@]}"
                 -I "$tmp" -I "$root" -I "$dlms_include"
-                "${extra[@]}" "${common[@]}")
+                "${extra_opts[@]}" "${common[@]}")
     else
         control=("$cbmc_bin" "$root/formal/cbmc/$harness" "$root/$source"
                  "${extra_paths[@]/#/$root/}" -I "$root"
-                 -I "$dlms_include" "${extra[@]}" "${common[@]}")
+                 -I "$dlms_include" "${extra_opts[@]}" "${common[@]}")
         mutant=("$cbmc_bin" "$harness_copy" "$source_copy" "${extra_copies[@]}"
                 -I "$tmp" -I "$root" -I "$dlms_include"
-                "${extra[@]}" "${common[@]}")
+                "${extra_opts[@]}" "${common[@]}")
     fi
 
     if ! "${control[@]}" >"$control_log" 2>&1; then
-        cat "$control_log"
-        echo "negative: $name: the unmutated control does not verify"
-        failed=1
-        continue
+        {
+            cat "$control_log"
+            echo "negative: $name: the unmutated control does not verify"
+        } >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
     if "${mutant[@]}" >"$dir/mutant.log" 2>&1; then
-        echo "negative: $name: the mutant still verifies"
-        failed=1
-        continue
+        echo "negative: $name: the mutant still verifies" >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
     if ! grep -F "VERIFICATION FAILED" "$dir/mutant.log" >/dev/null; then
-        tail -n 5 "$dir/mutant.log"
-        echo "negative: $name: the mutant failed without a property violation"
-        failed=1
-        continue
+        {
+            tail -n 5 "$dir/mutant.log"
+            echo "negative: $name: the mutant failed without a property violation"
+        } >"$out"
+        echo "fail" >"$dir/status"
+        return 0
     fi
-    ran=$((ran + 1))
-    echo "negative ok: $name"
+    echo "negative ok: $name" >"$out"
+    echo "ok" >"$dir/status"
+}
+
+case_names=()
+active=0
+while IFS='@' read -r name harness source mode extras opts mutation; do
+    case "$name" in ''|'#'*) continue ;; esac
+    case_names+=("$name")
+    run_case "$name" "$harness" "$source" "$mode" "$extras" "$opts" "$mutation" &
+    active=$((active + 1))
+    if [ "$active" -ge "$jobs" ]; then
+        wait -n || true
+        active=$((active - 1))
+    fi
 done < "$cases"
+wait
+
+for name in "${case_names[@]}"; do
+    dir="$tmp/$name"
+    [ -f "$dir/out.log" ] && cat "$dir/out.log"
+    if [ -f "$dir/status" ] && [ "$(cat "$dir/status")" = "ok" ]; then
+        ran=$((ran + 1))
+    else
+        failed=1
+    fi
+done
 
 if [ "$failed" -ne 0 ]; then
     echo "cbmc negatives: FAILED"

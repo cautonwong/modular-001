@@ -191,9 +191,40 @@ jobs:
       - name: Run formal verification
         env:
           TLA2TOOLS: ${{ runner.temp }}/tla/tla2tools.jar
+        run: ./tools/check_formal.sh --strict
+
+  formal-negatives:
+    # Run CBMC mutation negatives in their own parallel job (multi-core via
+    # nproc inside check_formal_negatives.sh) with no Java/TLA+ overhead.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install CBMC host tools
         run: |
-          ./tools/check_formal.sh --strict
-          ./tools/check_formal_negatives.sh --strict
+          sudo apt-get update
+          sudo apt-get install -y gcc minisat
+      - name: Check host compiler
+        run: test "$(gcc -dumpfullversion)" = "11.4.0"
+      - name: Cache CBMC
+        id: cbmc
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cbmc
+          key: cbmc-5.12-5-jammy-amd64
+      - name: Install CBMC 5.12
+        if: steps.cbmc.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/cbmc.deb"             http://archive.ubuntu.com/ubuntu/pool/universe/c/cbmc/cbmc_5.12-5_amd64.deb
+          echo "be7e049151cacb7511ebff2003ebc5e2d0f761cf705b6773eee0837ead94155a  $RUNNER_TEMP/cbmc.deb" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cbmc"
+          dpkg-deb -x "$RUNNER_TEMP/cbmc.deb" "$RUNNER_TEMP/cbmc"
+      - name: Put CBMC on PATH
+        run: echo "$RUNNER_TEMP/cbmc/usr/bin" >> "$GITHUB_PATH"
+      - name: Check CBMC version
+        run: test "$(cbmc --version)" = "5.12 (cbmc-5.12)"
+      - name: Run CBMC mutation negatives
+        run: ./tools/check_formal_negatives.sh --strict
 
   fuzz:
     # Full 10k-run libFuzzer sweep runs in parallel with `verify` and `formal`.
