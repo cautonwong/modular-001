@@ -549,6 +549,16 @@ def main() -> int:
     print("== shared checks ==")
     # Run stateful/multi-core checks serially; run the read-only static checks in parallel.
     for label, command in [
+        ("check:board-modes", [str(root / "tools/checks/check-board-modes.sh")]),
+        ("check:audit", [sys.executable, str(root / "tools/checks/check_idis_audit.py"),
+                         str(host_build / "idis_host_runner")]),
+        ("check:soc-matrix", [sys.executable, str(root / "tools/generators/build_soc_matrix.py"),
+                              "--build-dir", str(build_root / "soc-matrix")]),
+        ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
+                           "--sim", str(host_build / "firmware_sim")]),
+        ("check:perf-baseline", [sys.executable,
+                                 str(root / "tools/checks/check_perf_baseline.py"),
+                                 "--sim", str(host_build / "firmware_sim")]),
     ]:
         matrix.check(label, command)
     with matrix.parallel():
@@ -594,7 +604,6 @@ def main() -> int:
         ("check:evidence-stale", [sys.executable, str(root / "tools/checks/check_evidence_stale.py")]),
         ("check:legacy-compat", [sys.executable, str(root / "tools/checks/check_legacy_compat.py")]),
         ("check:product-callers", [sys.executable, str(root / "tools/checks/check_product_callers.py")]),
-        ("check:board-modes", [str(root / "tools/checks/check-board-modes.sh")]),
         ("check:domain", [sys.executable, str(root / "tools/checks/check_domain_contracts.py")]),
         ("check:domain-definitions", [sys.executable, str(root / "tools/checks/check_domain_definitions.py")]),
         ("check:public-structs", [sys.executable, str(root / "tools/checks/check_public_structs.py")]),
@@ -606,8 +615,6 @@ def main() -> int:
         ("check:doc-evidence", [sys.executable, str(root / "tools/check_doc_evidence.py")]),
         ("check:shell-pipes", [sys.executable, str(root / "tools/checks/check_shell_pipes.py")]),
         ("check:isr-para", [sys.executable, str(root / "tools/checks/check_isr_para.py")]),
-        ("check:audit", [sys.executable, str(root / "tools/checks/check_idis_audit.py"),
-                         str(host_build / "idis_host_runner")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/checks/check_acceptance_matrix.py")]),
         ("check:risk-register", [sys.executable, str(root / "tools/checks/check_risk_register.py")]),
         ("check:board-esam-deferral", [sys.executable, str(root / "tools/checks/check_board_esam_deferral.py")]),
@@ -621,8 +628,6 @@ def main() -> int:
         ("check:target-kernel", [sys.executable, str(root / "tools/checks/check_target_kernel.py")]),
         ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
         ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),
-        ("check:soc-matrix", [sys.executable, str(root / "tools/generators/build_soc_matrix.py"),
-                              "--build-dir", str(build_root / "soc-matrix")]),
         ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),
         ("check:sg645-record",
@@ -651,11 +656,6 @@ def main() -> int:
                                    str(root / "tools/generators/parameter_tables/stategrid_parameter_item_1.yaml"),
                                    "-o", str(root / "components/profiles/stategrid_single/object/param_generated/item_1")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
-        ("check:budgets", [sys.executable, str(root / "tools/checks/check_budgets.py"),
-                           "--sim", str(host_build / "firmware_sim")]),
-        ("check:perf-baseline", [sys.executable,
-                                 str(root / "tools/checks/check_perf_baseline.py"),
-                                 "--sim", str(host_build / "firmware_sim")]),
         ("check:dead-code", [sys.executable, str(root / "tools/checks/check_dead_code.py")]),
         ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),
         ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
