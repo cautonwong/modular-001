@@ -71,15 +71,6 @@ int board_rtc_read(nd_dlms_datetime_t *now)
     return 0;
 }
 
-#define BOARD_UART_FIFO_BYTES 128u
-typedef struct {
-    uint8_t flash_sector[BOARD_FLASH_SECTOR];
-    struct fifo_t uart_fifo[3];
-    uint8_t uart_fifo_buffer[3][BOARD_UART_FIFO_BYTES];
-} board_buffers_t;
-
-static board_buffers_t board_buffers;
-
 static const UART_InitType uart_485_config = {
     UART_MODE_Msk, UART_PARITY_EVEN_LIB, UART_WORDLEN_9B,
     UART_FIRSTBIT_LSB, 9600,
@@ -225,7 +216,7 @@ void board_flash_init(nd_idis_board_state_t *state)
      * access today; do not flip this without landing that lock. */
     nd_sector_store_init(&state->flash_store, state, flash_read, flash_erase,
                          flash_write, BOARD_FLASH_SIZE, BOARD_FLASH_SECTOR,
-                         board_buffers.flash_sector, 0);
+                         state->flash_sector, 0);
 }
 
 static void uart_receive_timeout(void)
@@ -242,8 +233,8 @@ static void uart_channel_init(nd_idis_board_state_t *state, uint8_t channel,
                               uint8_t channel_type)
 {
     struct uart_chl_init_t init = {
-        .tx_fifo = &board_buffers.uart_fifo[channel],
-        .rx_fifo = &board_buffers.uart_fifo[channel],
+        .tx_fifo = &state->uart_fifo[channel],
+        .rx_fifo = &state->uart_fifo[channel],
         .uart_cfg = config,
         .mcu_uart_index = uart_index,
         .chl_type = channel_type,
@@ -255,12 +246,15 @@ static void uart_channel_init(nd_idis_board_state_t *state, uint8_t channel,
 
 void board_uart_init(nd_idis_board_state_t *state)
 {
-    fifoBuf_init(&board_buffers.uart_fifo[0],
-                 board_buffers.uart_fifo_buffer[0], BOARD_UART_FIFO_BYTES);
-    fifoBuf_init(&board_buffers.uart_fifo[1],
-                 board_buffers.uart_fifo_buffer[1], BOARD_UART_FIFO_BYTES);
-    fifoBuf_init(&board_buffers.uart_fifo[2],
-                 board_buffers.uart_fifo_buffer[2], BOARD_UART_FIFO_BYTES);
+    if (state == NULL) {
+        return;
+    }
+    fifoBuf_init(&state->uart_fifo[0], state->uart_fifo_buffer[0],
+                 ND_IDIS_BOARD_UART_FIFO_BYTES);
+    fifoBuf_init(&state->uart_fifo[1], state->uart_fifo_buffer[1],
+                 ND_IDIS_BOARD_UART_FIFO_BYTES);
+    fifoBuf_init(&state->uart_fifo[2], state->uart_fifo_buffer[2],
+                 ND_IDIS_BOARD_UART_FIFO_BYTES);
     uart_channel_init(state, 0, &uart_485_config, ND_UART_RS4851,
                       UART_RS4851_CHL);
     uart_channel_init(state, 1, &uart_module_config, ND_UART_MODULE,
@@ -268,12 +262,13 @@ void board_uart_init(nd_idis_board_state_t *state)
     uart_channel_init(state, 2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
 }
 
-int board_ir_read(uint8_t *byte)
+int board_ir_read(nd_idis_board_state_t *state, uint8_t *byte)
 {
-    if (byte == NULL || fifoBuf_getUsed(&board_buffers.uart_fifo[UART_IR_CHL]) == 0) {
+    if (state == NULL || byte == NULL
+        || fifoBuf_getUsed(&state->uart_fifo[UART_IR_CHL]) == 0) {
         return 0;
     }
-    *byte = (uint8_t)fifoBuf_getByte(&board_buffers.uart_fifo[UART_IR_CHL]);
+    *byte = (uint8_t)fifoBuf_getByte(&state->uart_fifo[UART_IR_CHL]);
     return 1;
 }
 

@@ -201,7 +201,7 @@ int uart_chl_initialize(nd_idis_board_state_t *state,
         tm.tickpara = (void*)dev;
         tm.tickfunc = uart_time_process;
         tm.stoped = false;
-        ndv_timer_create(&ndv_time_link_instance, &tm);
+        ndv_timer_create(&state->time_link, &tm);
 
         IsrReg.IsrFunctionRegister = UartTransmissionHandle;
         IsrReg.para = (void*)dev;

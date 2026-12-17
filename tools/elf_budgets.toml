@@ -44,15 +44,18 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # deferred save ordering, AC-poll pre-drain and FULL-commit guard measure
 # ROM 89520 B and RAM+stack 41,804 B.
 # D3 (2026-12-17): pure brownout count/slot/merge rules move to domains/common
-# (call-site thunk), measure ROM 89540 B and RAM+stack 41,804 B.
-rom_limit = 89412
+# (call-site thunk), measure ROM 89536 B and RAM+stack 41,804 B.
+# D4 batch 1 (2026-12-17): board buffers, ESAM/ESAM pointer, time link and
+# product root state move into existing board/root state; measure ROM 90120 B
+# and RAM+stack 41,900 B.
+rom_limit = 89992
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
-# STEP1: +128 B delta snapshot; RAM+stack 41,804 B = 63.8%.
-ram_limit = 41804
+# STEP1: +128 B delta snapshot; RAM+stack 41,900 B = 63.9%.
+ram_limit = 41900
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -74,12 +77,14 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # ROM 91144 B and RAM+stack 43,348 B.
 # D3: pure brownout count/slot/merge rules move to domains/common, measure
 # ROM 91164 B and RAM+stack 43,348 B.
-rom_limit = 91036
+# D4 batch 1: board/root state consolidation measures ROM 91708 B and
+# RAM+stack 43,444 B.
+rom_limit = 91580
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
-# STEP1: +128 B delta snapshot; RAM+stack 43,348 B = 66.1%.
-ram_limit = 43348
+# STEP1: +128 B delta snapshot; RAM+stack 43,444 B = 66.3%.
+ram_limit = 43444
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -110,10 +115,12 @@ analysis = ["ci-idis_single-freertos-poll"]
 # ROM 95404 B.
 # D3: pure brownout count/slot/merge rules move to domains/common, measure
 # ROM 95424 B.
-rom_limit = 95296
+# D4 batch 1: board/root state consolidation measures ROM 96144 B and
+# RAM+stack 47,968 B.
+rom_limit = 96016
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 47892
+ram_limit = 47968
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -146,10 +153,12 @@ analysis = ["ci-idis_single-freertos-irq"]
 # D3: pure brownout count/slot/merge rules move to domains/common, measure
 # ROM 96016 B and RAM+stack 50,444 B (77.0%); 6,384 B below the 102,400 B
 # ENDSTATE ceiling.
-rom_limit = 95888
+# D4 batch 1: board/root state consolidation measures ROM 96696 B and
+# RAM+stack 50,520 B (77.1%); 5,704 B below the 102,400 B ENDSTATE ceiling.
+rom_limit = 96568
 rom_tolerance = 128
 ram_bytes = 65536
-ram_limit = 50444
+ram_limit = 50520
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 

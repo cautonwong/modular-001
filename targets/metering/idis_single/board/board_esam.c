@@ -58,15 +58,12 @@ static void bus_delay(void *ctx, uint32_t us)
     mcu_delay_us((uint16_t)us);
 }
 
-static nd_esam_storage_t esam_storage;
-static nd_esam_t *esam;
-
 nd_esam_t *board_esam(struct nd_idis_board_state *state)
 {
     if (state == NULL) {
         return NULL;
     }
-    if (esam == NULL) {
+    if (state->esam == NULL) {
         nd_esam_config_t config = {
             .bus = {
                 .ctx = state,
@@ -76,7 +73,7 @@ nd_esam_t *board_esam(struct nd_idis_board_state *state)
                 .delay_us = bus_delay,
             },
         };
-        esam = nd_esam_init(&esam_storage, &config);
+        state->esam = nd_esam_init(&state->esam_storage, &config);
     }
-    return esam;
+    return state->esam;
 }

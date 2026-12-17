@@ -1,6 +1,9 @@
 #include "targets/metering/idis_single/board/time_link_instance.h"
 
-/* The hardware timer instance is board state. Keep it in a non-LTO object so
- * the linker map attributes the .bss bytes to this source, not an ltrans
- * partition. */
-struct ndv_time_link ndv_time_link_instance;
+#include "targets/metering/idis_single/board/board_state.h"
+
+/* The hardware timer table is board state, not a writable global. */
+struct ndv_time_link *nd_idis_board_time_link(nd_idis_board_state_t *state)
+{
+    return state != NULL ? &state->time_link : NULL;
+}

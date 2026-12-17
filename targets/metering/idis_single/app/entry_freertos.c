@@ -9,6 +9,7 @@
 
 #include "app_core.h"
 #include "wiring_idis.h"
+#include "wiring_state.h"
 
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
@@ -30,13 +31,20 @@ static StackType_t worker_stack[WORKER_TASK_STACK_WORDS];
 static StaticTask_t worker_tcb;
 static StackType_t idle_stack[configMINIMAL_STACK_SIZE];
 static StaticTask_t idle_tcb;
-static uint8_t save_queue_storage[SAVE_QUEUE_DEPTH];
 static StaticQueue_t save_queue_buffer;
 static StaticSemaphore_t save_done_buffer;
 
-static QueueHandle_t save_queue;
-static SemaphoreHandle_t save_done;
-static volatile uint8_t critical_pending;
+/* The static storage objects are the queue/semaphore control blocks; the
+ * FreeRTOS static-create API returns the address of that same storage. */
+static QueueHandle_t save_queue_handle(void)
+{
+    return (QueueHandle_t)(void *)&save_queue_buffer;
+}
+
+static SemaphoreHandle_t save_done_handle(void)
+{
+    return (SemaphoreHandle_t)(void *)&save_done_buffer;
+}
 
 /* Single app_core timebase producer: the scheduler tick runs in SysTick
  * context, mirroring the bare-metal SysTick_Handler path. app_task keeps the
@@ -79,17 +87,17 @@ static void worker_task(void *argument)
     (void)argument;
     uint8_t item;
     for (;;) {
-        if (xQueueReceive(save_queue, &item, portMAX_DELAY) == pdPASS
+        if (xQueueReceive(save_queue_handle(), &item, portMAX_DELAY) == pdPASS
             && item == SAVE_WORK_ITEM) {
-            int critical = critical_pending != 0u;
-            critical_pending = 0;
+            int critical = idis_power()->freertos_critical_pending != 0u;
+            idis_power()->freertos_critical_pending = 0;
             if (critical) {
                 idis_app_save_critical_now();
             } else {
                 idis_app_save_periodic_now();
             }
             if (critical) {
-                (void)xSemaphoreGive(save_done);
+                (void)xSemaphoreGive(save_done_handle());
             }
         }
     }
@@ -99,14 +107,11 @@ static int freertos_request_critical_save(void)
 {
     uint8_t item = SAVE_WORK_ITEM;
 
-    if (save_queue == NULL || save_done == NULL) {
-        return -1;
-    }
-    critical_pending = 1;
+    idis_power()->freertos_critical_pending = 1;
     /* Depth-1 coalescing: a queued periodic item is promoted to the critical
      * save because the worker checks this flag before it saves. */
-    (void)xQueueSend(save_queue, &item, 0);
-    if (xSemaphoreTake(save_done, pdMS_TO_TICKS(2000u)) != pdPASS) {
+    (void)xQueueSend(save_queue_handle(), &item, 0);
+    if (xSemaphoreTake(save_done_handle(), pdMS_TO_TICKS(2000u)) != pdPASS) {
         return -1;
     }
     return 0;
@@ -116,9 +121,7 @@ static void freertos_request_periodic_save(void)
 {
     uint8_t item = SAVE_WORK_ITEM;
 
-    if (save_queue != NULL) {
-        (void)xQueueSend(save_queue, &item, 0);
-    }
+    (void)xQueueSend(save_queue_handle(), &item, 0);
 }
 
 static void app_task(void *argument)
@@ -127,7 +130,7 @@ static void app_task(void *argument)
     TickType_t last_wake = xTaskGetTickCount();
 
     for (;;) {
-        ndv_timer_tick(&ndv_time_link_instance);
+        ndv_timer_tick(nd_idis_board_time_link(&idis_storage()->board));
         idis_app_poll();
         idis_app_second_step();
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10));
@@ -139,16 +142,16 @@ int main(void)
     mcu_init(NULL);
     /* FreeRTOS owns SysTick and enables interrupts when the scheduler starts;
      * reset the legacy timer list without arming the bare-metal tick. */
-    ndv_timer_reset(&ndv_time_link_instance);
+    ndv_timer_reset(nd_idis_board_time_link(&idis_storage()->board));
     mcu_clear_watchdog();
     if (idis_app_init() != 0) {
         return -1;
     }
 
-    save_queue = xQueueCreateStatic(SAVE_QUEUE_DEPTH, sizeof(uint8_t),
-                                    save_queue_storage, &save_queue_buffer);
-    save_done = xSemaphoreCreateBinaryStatic(&save_done_buffer);
-    if (save_queue == NULL || save_done == NULL) {
+    if (xQueueCreateStatic(SAVE_QUEUE_DEPTH, sizeof(uint8_t),
+                           &idis_power()->freertos_save_item,
+                           &save_queue_buffer) == NULL
+        || xSemaphoreCreateBinaryStatic(&save_done_buffer) == NULL) {
         return -1;
     }
     app_core_set_save_hooks(idis_app_core(), freertos_request_critical_save,

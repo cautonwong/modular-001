@@ -6,9 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 
-/* Per-unit composition state. Each wiring_*.c owns one static instance; the
- * sibling units read it through the accessor. There is no aggregate god
- * struct across the product. */
+/* Per-unit composition state. One restricted root aggregate holds the four
+ * unit states below; the sibling units read each state through its accessor. */
 
 #include "wiring_idis.h"
 #include "board_ports.h"
@@ -150,32 +149,39 @@ typedef struct {
     /* Set when EVT_BROWNOUT was posted and cleared by brownout_capture();
      * while set, no deferred critical save may run before the event handler. */
     uint8_t brownout_event_pending;
+    volatile uint32_t systick_ticks;
+    uint8_t freertos_save_item;
+    volatile uint8_t freertos_critical_pending;
     nd_app_core_t core;
 } idis_power_state_t;
 
-extern idis_comm_state_t g_idis_comm_state;
-extern idis_metering_state_t g_idis_metering_state;
-extern idis_storage_state_t g_idis_storage_state;
-extern idis_power_state_t g_idis_power_state;
+typedef struct {
+    idis_comm_state_t comm;
+    idis_metering_state_t metering;
+    idis_storage_state_t storage;
+    idis_power_state_t power;
+} idis_root_state_t;
+
+extern idis_root_state_t g_idis_storage_state;
 
 static inline idis_comm_state_t *idis_comm(void)
 {
-    return &g_idis_comm_state;
+    return &g_idis_storage_state.comm;
 }
 
 static inline idis_metering_state_t *idis_metering(void)
 {
-    return &g_idis_metering_state;
+    return &g_idis_storage_state.metering;
 }
 
 static inline idis_storage_state_t *idis_storage(void)
 {
-    return &g_idis_storage_state;
+    return &g_idis_storage_state.storage;
 }
 
 static inline idis_power_state_t *idis_power(void)
 {
-    return &g_idis_power_state;
+    return &g_idis_storage_state.power;
 }
 
 /* Cross-unit composition steps. The orchestration lives in wiring_power.c. */

@@ -4,21 +4,20 @@
 
 #include "app_core.h"
 #include "wiring_idis.h"
+#include "wiring_state.h"
 
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 
-static volatile uint32_t systick_ticks;
-
 uint32_t idis_runtime_uptime_seconds(void)
 {
-    return systick_ticks / 100u;
+    return idis_power()->systick_ticks / 100u;
 }
 
 void SysTick_Handler(void)
 {
-    systick_ticks++;
-    ndv_timer_tick(&ndv_time_link_instance);
+    idis_power()->systick_ticks++;
+    ndv_timer_tick(nd_idis_board_time_link(&idis_storage()->board));
     app_core_tick_from_isr(idis_app_core());
 }
 
@@ -40,7 +39,7 @@ int main(void)
 {
     mcu_init(NULL);
     cm0_systick_init(1);
-    ndv_timer_init(&ndv_time_link_instance);
+    ndv_timer_init(nd_idis_board_time_link(&idis_storage()->board));
     if (idis_app_init() != 0) {
         return -1;
     }

@@ -6,6 +6,8 @@
 /* Relay feedback must stay stable for this many one-second samples. */
 #define Relay_Ck_Time 200
 
-uint8_t Magnetic_hold_relay_Init(void);
+struct nd_idis_board_state;
+
+uint8_t Magnetic_hold_relay_Init(struct nd_idis_board_state *state);
 
 #endif

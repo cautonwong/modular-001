@@ -3,8 +3,9 @@
 
 #include "infra/soc/v85xxp/v8500/time_link.h"
 
-/* One timer table per product instance, owned by the board and passed to the
- * SysTick registration and every caller. */
-extern struct ndv_time_link ndv_time_link_instance;
+struct nd_idis_board_state;
+
+/* One timer table per product instance, owned by the board state. */
+struct ndv_time_link *nd_idis_board_time_link(struct nd_idis_board_state *state);
 
 #endif

@@ -5,11 +5,17 @@
 
 #include "uart_driver.h"
 #include "board_transport.h"
+#include "board_flash.h"
 #include "domains/common/store.h"
 #include "infra/drivers/metering/rn8209/rn8209.h"
+#include "infra/drivers/security/esam/esam.h"
 #include "infra/drivers/storage/eeprom/eeprom.h"
 #include "infra/drivers/storage/mx25l3206e/mx25l3206e.h"
+#include "infra/soc/v85xxp/v8500/time_link.h"
+#include "components/core/fifo/fifo.h"
 #include "components/storage/memory/sector_store.h"
+
+#define ND_IDIS_BOARD_UART_FIFO_BYTES 128u
 
 typedef struct {
     nd_board_uart_rx_t rx;
@@ -37,6 +43,9 @@ struct nd_idis_board_state {
     uint8_t DEVICE_ERR;
     uint8_t error_streak;
     volatile uint8_t key_event;
+    uint8_t flash_sector[BOARD_FLASH_SECTOR];
+    struct fifo_t uart_fifo[CHL_NUM];
+    uint8_t uart_fifo_buffer[CHL_NUM][ND_IDIS_BOARD_UART_FIFO_BYTES];
     nd_eeprom_storage_t eeprom_storage;
     nd_eeprom_t *eeprom;
     nd_store_t store;
@@ -45,6 +54,9 @@ struct nd_idis_board_state {
     nd_sector_store_t flash_store;
     nd_rn8209_storage_t rn8209_storage;
     nd_rn8209_t *rn8209;
+    nd_esam_storage_t esam_storage;
+    nd_esam_t *esam;
+    struct ndv_time_link time_link;
 };
 
 #endif

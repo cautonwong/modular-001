@@ -262,7 +262,7 @@ void on_second(uint32_t seconds)
 {
     mcu_clear_watchdog();
     uint8_t maintenance_byte;
-    while (board_ir_read(&maintenance_byte)) {
+    while (board_ir_read(&idis_storage()->board, &maintenance_byte)) {
         (void)nd_maintenance_feed(idis_comm()->maintenance, maintenance_byte,
                                   maintenance_release, &idis_metering()->objects);
     }

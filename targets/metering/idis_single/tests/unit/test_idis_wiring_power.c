@@ -72,7 +72,7 @@ void accumulate_energy(void)
     accumulate_calls++;
     if (accumulate_pulses) {
         (void)nd_brownout_delta_count_pulse(
-            &g_idis_storage_state.brownout_delta,
+            &idis_storage()->brownout_delta,
             (uint8_t)ND_ENERGY_FORWARD, 1u, 1u);
     }
 }
@@ -158,7 +158,14 @@ nd_store_t *board_flash_port(nd_idis_board_state_t *state) { (void)state; return
 void board_store_init(nd_idis_board_state_t *state) { (void)state; }
 void board_flash_init(nd_idis_board_state_t *state) { (void)state; }
 void board_uart_init(nd_idis_board_state_t *state) { (void)state; }
-int board_ir_read(uint8_t *byte) { if (byte != NULL) { *byte = 0; } return 0; }
+int board_ir_read(nd_idis_board_state_t *state, uint8_t *byte)
+{
+    (void)state;
+    if (byte != NULL) {
+        *byte = 0;
+    }
+    return 0;
+}
 void board_gpio_init(nd_idis_board_state_t *state) { (void)state; }
 int board_key_event_take(nd_idis_board_state_t *state) { (void)state; return 0; }
 int board_rtc_read(nd_dlms_datetime_t *now) { (void)now; return -1; }
@@ -304,17 +311,17 @@ static nd_pulse_store_config_t store_config = {
 
 static void reset_state(void)
 {
-    memset(&g_idis_comm_state, 0, sizeof(g_idis_comm_state));
-    memset(&g_idis_metering_state, 0, sizeof(g_idis_metering_state));
-    memset(&g_idis_storage_state, 0, sizeof(g_idis_storage_state));
-    memset(&g_idis_power_state, 0, sizeof(g_idis_power_state));
-    app_core_init(&g_idis_power_state.core);
-    app_core_set_brownout_capture(&g_idis_power_state.core, brownout_capture);
-    app_core_set_save_hooks(&g_idis_power_state.core, test_critical_save,
+    memset(idis_comm(), 0, sizeof(*idis_comm()));
+    memset(idis_metering(), 0, sizeof(*idis_metering()));
+    memset(idis_storage(), 0, sizeof(*idis_storage()));
+    memset(idis_power(), 0, sizeof(*idis_power()));
+    app_core_init(&idis_power()->core);
+    app_core_set_brownout_capture(&idis_power()->core, brownout_capture);
+    app_core_set_save_hooks(&idis_power()->core, test_critical_save,
                             test_periodic_save);
-    nd_brownout_delta_init(&g_idis_storage_state.brownout_delta);
-    nd_brownout_delta_init(&g_idis_storage_state.brownout_commit);
-    g_idis_storage_state.brownout_dev = board_eeprom(NULL);
+    nd_brownout_delta_init(&idis_storage()->brownout_delta);
+    nd_brownout_delta_init(&idis_storage()->brownout_commit);
+    idis_storage()->brownout_dev = board_eeprom(NULL);
     memset(eeprom_a, 0xFF, sizeof(eeprom_a));
     memset(eeprom_b, 0xFF, sizeof(eeprom_b));
     memset(last_write, 0, sizeof(last_write));
@@ -327,33 +334,33 @@ static void setup_energy_store(void)
     nd_pulse_store_t *store;
 
     TEST_ASSERT_EQUAL_INT(0, nd_pulse_store_init(
-                                 &g_idis_storage_state.energy_pulse_storage,
+                                 &idis_storage()->energy_pulse_storage,
                                  &store_config));
-    store = nd_pulse_store_port(&g_idis_storage_state.energy_pulse_storage);
+    store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     TEST_ASSERT_NOT_NULL(store);
-    g_idis_metering_state.objects.energy = nd_energy_set_of(
-        &g_idis_metering_state.objects.energy_storage);
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
+    idis_metering()->objects.energy = nd_energy_set_of(
+        &idis_metering()->objects.energy_storage);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
 }
 
 static void append_pulses(uint32_t count)
 {
     nd_pulse_store_t *store =
-        nd_pulse_store_port(&g_idis_storage_state.energy_pulse_storage);
+        nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
 
     for (uint32_t pulse = 0; pulse < count; pulse++) {
         TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_pulse(
-                                     g_idis_metering_state.objects.energy,
+                                     idis_metering()->objects.energy,
                                      store, ND_ENERGY_FORWARD, 1u));
     }
 }
 
 static int64_t read_import_pulses(void)
 {
-    return nd_energy_set_read_raw(g_idis_metering_state.objects.energy,
+    return nd_energy_set_read_raw(idis_metering()->objects.energy,
                                   ND_ENERGY_CHANNEL_ACTIVE_IMPORT, 1u);
 }
 
@@ -393,7 +400,7 @@ static void trigger_ac_loss(void)
 static void test_ac_loss_drains_energy_posts_event_and_skips_tail(void)
 {
     accumulate_pulses = 1;
-    g_idis_storage_state.brownout_delta.fwd_pulses[1] = 7u;
+    idis_storage()->brownout_delta.fwd_pulses[1] = 7u;
 
     trigger_ac_loss();
 
@@ -402,11 +409,11 @@ static void test_ac_loss_drains_energy_posts_event_and_skips_tail(void)
     TEST_ASSERT_EQUAL_INT(0, tail_calls);
     TEST_ASSERT_EQUAL_INT(0, critical_calls);
     TEST_ASSERT_EQUAL_INT(0, write_start_calls);
-    TEST_ASSERT_EQUAL_UINT16(8u, g_idis_storage_state.brownout_delta.fwd_pulses[1]);
-    TEST_ASSERT_EQUAL_UINT8(1u, g_idis_power_state.critical_save_deferred);
-    TEST_ASSERT_EQUAL_UINT8(1u, g_idis_power_state.brownout_event_pending);
+    TEST_ASSERT_EQUAL_UINT16(8u, idis_storage()->brownout_delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->critical_save_deferred);
+    TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->brownout_event_pending);
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER,
-                          nd_power_fsm_state(app_core_power(&g_idis_power_state.core)));
+                          nd_power_fsm_state(app_core_power(&idis_power()->core)));
     /* Energy drain precedes the AC poll; the tail is not reached. */
     TEST_ASSERT_EQUAL_INT(0, memcmp(order, "EA", 2u));
 }
@@ -426,48 +433,48 @@ static void test_ac_loss_next_seconds_skip_drain_and_tail(void)
     TEST_ASSERT_EQUAL_INT(1, accumulate_calls);
     TEST_ASSERT_EQUAL_INT(1, demand_calls);
     TEST_ASSERT_EQUAL_INT(0, tail_calls);
-    TEST_ASSERT_EQUAL_UINT8(1u, g_idis_power_state.brownout_event_pending);
+    TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->brownout_event_pending);
 }
 
 static void test_clock_fault_ahead_does_not_flush_critical_save_early(void)
 {
     nd_brownout_delta_t recorded;
 
-    g_idis_storage_state.brownout_delta.fwd_pulses[1] = 5u;
+    idis_storage()->brownout_delta.fwd_pulses[1] = 5u;
     TEST_ASSERT_EQUAL_INT(0, app_core_post_from_isr(
-                                 &g_idis_power_state.core, EVT_CLOCK_FAULT,
+                                 &idis_power()->core, EVT_CLOCK_FAULT,
                                  ND_WAKE_CLOCK_FAULT));
     trigger_ac_loss();
-    TEST_ASSERT_EQUAL_UINT8(1u, g_idis_power_state.brownout_event_pending);
+    TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->brownout_event_pending);
 
     /* First poll consumes only EVT_CLOCK_FAULT; the deferred save must wait. */
     step_result = 0;
     idis_app_poll();
     TEST_ASSERT_EQUAL_INT(0, critical_calls);
     TEST_ASSERT_EQUAL_INT(0, write_start_calls);
-    TEST_ASSERT_EQUAL_UINT8(1u, g_idis_power_state.brownout_event_pending);
+    TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->brownout_event_pending);
 
     /* Second poll handles EVT_BROWNOUT, snapshots the delta and starts the write. */
     idis_app_poll();
     TEST_ASSERT_EQUAL_INT(1, write_start_calls);
     TEST_ASSERT_EQUAL_INT(0, critical_calls);
-    TEST_ASSERT_EQUAL_UINT8(0u, g_idis_power_state.brownout_event_pending);
-    TEST_ASSERT_NOT_NULL(g_idis_storage_state.brownout_op);
+    TEST_ASSERT_EQUAL_UINT8(0u, idis_power()->brownout_event_pending);
+    TEST_ASSERT_NOT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_INT(1, nd_power_fsm_active(
-                                 app_core_power(&g_idis_power_state.core),
+                                 app_core_power(&idis_power()->core),
                                  ND_ACTIVE_STORAGE));
     TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_decode(
                                  last_write, last_write_len, &recorded));
     TEST_ASSERT_EQUAL_UINT16(5u, recorded.fwd_pulses[1]);
 
     /* Live mutation while the async write is in flight must not leak into it. */
-    g_idis_storage_state.brownout_delta.fwd_pulses[1] = 99u;
+    idis_storage()->brownout_delta.fwd_pulses[1] = 99u;
     step_result = 1;
     idis_app_poll();
     TEST_ASSERT_EQUAL_INT(1, critical_calls);
-    TEST_ASSERT_NULL(g_idis_storage_state.brownout_op);
+    TEST_ASSERT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_active(
-                                 app_core_power(&g_idis_power_state.core),
+                                 app_core_power(&idis_power()->core),
                                  ND_ACTIVE_STORAGE));
     TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_decode(
                                  last_write, last_write_len, &recorded));
@@ -488,23 +495,23 @@ static void test_commit_failure_unlocks_fsm_and_flushes_critical_save(void)
     on_second(1u);
     step_result = 0;
     idis_app_poll();
-    TEST_ASSERT_NOT_NULL(g_idis_storage_state.brownout_op);
+    TEST_ASSERT_NOT_NULL(idis_storage()->brownout_op);
 
-    (void)nd_power_fsm_dispatch(app_core_power(&g_idis_power_state.core),
-                                &restored, app_core_rings_empty(&g_idis_power_state.core));
+    (void)nd_power_fsm_dispatch(app_core_power(&idis_power()->core),
+                                &restored, app_core_rings_empty(&idis_power()->core));
     TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING,
-                          nd_power_fsm_state(app_core_power(&g_idis_power_state.core)));
+                          nd_power_fsm_state(app_core_power(&idis_power()->core)));
 
     step_result = -1;
     idis_app_poll();
-    TEST_ASSERT_NULL(g_idis_storage_state.brownout_op);
+    TEST_ASSERT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_INT(1, critical_calls);
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL,
-                          nd_power_fsm_state(app_core_power(&g_idis_power_state.core)));
+                          nd_power_fsm_state(app_core_power(&idis_power()->core)));
     TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_active(
-                                 app_core_power(&g_idis_power_state.core),
+                                 app_core_power(&idis_power()->core),
                                  ND_ACTIVE_STORAGE));
-    TEST_ASSERT_EQUAL_INT(1, app_core_can_sleep(&g_idis_power_state.core));
+    TEST_ASSERT_EQUAL_INT(1, app_core_can_sleep(&idis_power()->core));
 }
 
 static void test_capture_start_failure_clears_latch_and_flushes(void)
@@ -515,15 +522,15 @@ static void test_capture_start_failure_clears_latch_and_flushes(void)
     ac_failed = 1;
     on_second(1u);
     idis_app_poll();
-    TEST_ASSERT_NULL(g_idis_storage_state.brownout_op);
-    TEST_ASSERT_EQUAL_UINT8(0u, g_idis_power_state.brownout_event_pending);
+    TEST_ASSERT_NULL(idis_storage()->brownout_op);
+    TEST_ASSERT_EQUAL_UINT8(0u, idis_power()->brownout_event_pending);
     TEST_ASSERT_EQUAL_INT(1, critical_calls);
     TEST_ASSERT_EQUAL_UINT32(0u, nd_power_fsm_dispatch(
-                                     app_core_power(&g_idis_power_state.core),
+                                     app_core_power(&idis_power()->core),
                                      &restored,
-                                     app_core_rings_empty(&g_idis_power_state.core)));
+                                     app_core_rings_empty(&idis_power()->core)));
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL,
-                          nd_power_fsm_state(app_core_power(&g_idis_power_state.core)));
+                          nd_power_fsm_state(app_core_power(&idis_power()->core)));
 }
 
 static void test_brownout_seed_applies_missing_delta_tail_once(void)
@@ -534,10 +541,10 @@ static void test_brownout_seed_applies_missing_delta_tail_once(void)
     setup_energy_store();
     append_pulses(3u);
     /* Reboot: fresh book, journal replays the three durable pulses. */
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
-    store = nd_pulse_store_port(&g_idis_storage_state.energy_pulse_storage);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
+    store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
     TEST_ASSERT_EQUAL_INT64(3 * PULSE_RAW_UNITS, read_import_pulses());
 
@@ -551,7 +558,7 @@ static void test_brownout_seed_applies_missing_delta_tail_once(void)
     TEST_ASSERT_EQUAL_INT(0, brownout_seed());
     TEST_ASSERT_EQUAL_INT64(5 * PULSE_RAW_UNITS, read_import_pulses());
     TEST_ASSERT_EQUAL_UINT32(2u, nd_pulse_store_journal_generation(store));
-    TEST_ASSERT_EQUAL_UINT16(0u, g_idis_storage_state.brownout_delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(0u, idis_storage()->brownout_delta.fwd_pulses[1]);
 
     /* A second boot sees the stale base generation and must not double count. */
     TEST_ASSERT_EQUAL_INT(0, brownout_seed());
@@ -566,18 +573,18 @@ static void test_brownout_seed_skips_delta_after_later_commit(void)
 
     setup_energy_store();
     append_pulses(3u);
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
-    store = nd_pulse_store_port(&g_idis_storage_state.energy_pulse_storage);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
+    store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_commit(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
     TEST_ASSERT_EQUAL_UINT32(2u, nd_pulse_store_journal_generation(store));
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
 
     nd_brownout_delta_init(&delta);
@@ -599,10 +606,10 @@ static void test_brownout_seed_without_missing_tail_keeps_base(void)
 
     setup_energy_store();
     append_pulses(3u);
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
-    store = nd_pulse_store_port(&g_idis_storage_state.energy_pulse_storage);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
+    store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy, store,
+                                 idis_metering()->objects.energy, store,
                                  NULL, 0u));
     nd_brownout_delta_init(&delta);
     delta.gen_seq = 1u;
@@ -614,7 +621,7 @@ static void test_brownout_seed_without_missing_tail_keeps_base(void)
     TEST_ASSERT_EQUAL_INT(0, brownout_seed());
     TEST_ASSERT_EQUAL_INT64(3 * PULSE_RAW_UNITS, read_import_pulses());
     TEST_ASSERT_EQUAL_UINT32(1u, nd_pulse_store_journal_generation(store));
-    TEST_ASSERT_EQUAL_UINT16(3u, g_idis_storage_state.brownout_delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(3u, idis_storage()->brownout_delta.fwd_pulses[1]);
 }
 
 static void test_capture_snapshots_journal_baseline_and_base_generation(void)
@@ -623,17 +630,17 @@ static void test_capture_snapshots_journal_baseline_and_base_generation(void)
 
     setup_energy_store();
     append_pulses(2u);
-    nd_energy_set_init(&g_idis_metering_state.objects.energy_storage, 2000u);
+    nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000u);
     TEST_ASSERT_EQUAL_INT(0, nd_idis_energy_load(
-                                 g_idis_metering_state.objects.energy,
+                                 idis_metering()->objects.energy,
                                  nd_pulse_store_port(
-                                     &g_idis_storage_state.energy_pulse_storage),
+                                     &idis_storage()->energy_pulse_storage),
                                  NULL, 0u));
     TEST_ASSERT_EQUAL_INT(0, brownout_seed());
-    TEST_ASSERT_EQUAL_UINT16(2u, g_idis_storage_state.brownout_delta.fwd_pulses[1]);
+    TEST_ASSERT_EQUAL_UINT16(2u, idis_storage()->brownout_delta.fwd_pulses[1]);
 
     (void)nd_brownout_delta_count_pulse(
-        &g_idis_storage_state.brownout_delta,
+        &idis_storage()->brownout_delta,
         (uint8_t)ND_ENERGY_FORWARD, 1u, 1u);
     TEST_ASSERT_EQUAL_INT(1, brownout_capture());
     TEST_ASSERT_EQUAL_INT(0, nd_brownout_delta_decode(

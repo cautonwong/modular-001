@@ -36,26 +36,22 @@
 | 树 | `.c/.h` 文件数 | LOC（`wc -l`/换行数） | mutable globals（entries / files） | 树内 `test_*.c` |
 | --- | ---: | ---: | ---: | ---: |
 | `targets/metering/stategrid_single` | 205 | 44,244 | 11 / 4 | 17 |
-| `targets/metering/idis_single` | 95 | 16,118 | 21 / 6 | 40 |
+| `targets/metering/idis_single` | 95 | 16,143 | 9 / 2 | 40 |
 | `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 | 0 |
 | `components/profiles/idis_pack3` | 88 | 15,553 | 0 / 0 | 0 |
-| **合计** | **447** | **87,505** | **32 / 10** | **57** |
+| **合计** | **447** | **87,530** | **20 / 6** | **57** |
 
 - LOC 口径：每个文件计换行符数（等价 `find ... -name '*.c' -o -name '*.h' -print0 | xargs -0 wc -l`，含空行与注释）；不是去注释逻辑行。
-- 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 32 条 / 10 个文件（全部在计量 target），无 header 条目。
-- 全仓基线对照（`tools/mutable_globals_baseline.txt` + `python3 tools/checks/check_mutable_globals.py`）：107 entries / 45 files / 28 in headers；`mutable_globals_exceptions.txt` 中无计量 tree 条目，D1 不新增 exception。
+- 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 20 条 / 6 个文件（全部在计量 target），无 header 条目。
+- 全仓基线对照（`tools/mutable_globals_baseline.txt` + `python3 tools/checks/check_mutable_globals.py`）：95 entries / 41 files / 28 in headers（D4 第 1 批后）；`mutable_globals_exceptions.txt` 中无计量 tree 条目，D1 不新增 exception。
 - 测试基线：全仓 `test_*.c` 共 186（`tests/unit` 129 + idis target 40 + stategrid target 17）；host ctest 188（186 unit + 2 sim），strict ASan/UBSan 186，IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30、143 个 `@case`）。
 
-### 3.2 mutable globals 逐文件基线（D4 输入，32 条）
+### 3.2 mutable globals 逐文件基线（D4 输入，D4 第 1 批后 20 条）
 
 | 文件 | 条数 | 符号@行 |
 | --- | ---: | --- |
-| `targets/metering/idis_single/app/board_ports.c` | 1 | `board_buffers`@81 |
-| `targets/metering/idis_single/app/entry_baremetal.c` | 1 | `systick_ticks`@11 |
-| `targets/metering/idis_single/app/entry_freertos.c` | 12 | `app_stack`@27, `app_tcb`@28, `worker_stack`@29, `worker_tcb`@30, `idle_stack`@31, `idle_tcb`@32, `save_queue_storage`@33, `save_queue_buffer`@34, `save_done_buffer`@35, `save_queue`@37, `save_done`@38, `critical_pending`@39 |
-| `targets/metering/idis_single/app/time_link_instance.c` | 1 | `ndv_time_link_instance`@6 |
-| `targets/metering/idis_single/app/wiring_state.c` | 4 | `g_idis_comm_state`@6, `g_idis_metering_state`@7, `g_idis_storage_state`@8, `g_idis_power_state`@9 |
-| `targets/metering/idis_single/board/board_esam.c` | 2 | `esam_storage`@61, `esam`@62 |
+| `targets/metering/idis_single/app/entry_freertos.c` | 8 | `app_stack`@28, `app_tcb`@29, `worker_stack`@30, `worker_tcb`@31, `idle_stack`@32, `idle_tcb`@33, `save_queue_buffer`@34, `save_done_buffer`@35 |
+| `targets/metering/idis_single/app/wiring_state.c` | 1 | `g_idis_storage_state`@5 |
 | `targets/metering/stategrid_single/app/metering_energy_adapter.c` | 3 | `state_buffer`@25, `energy`@26, `ledger`@46 |
 | `targets/metering/stategrid_single/app/stategrid_meter_entry.c` | 6 | `link_4851`@96, `link_plc`@97, `link_ir`@98, `ctx_645_server`@129, `nd_memory`@566, `stategrid_board`@568 |
 | `targets/metering/stategrid_single/board/cpu_v85xxp_isr.c` | 1 | `Isr_Function`@20 |
@@ -64,7 +60,7 @@
 ### 3.3 包络来源与当前值
 
 - 预算/包络来源文件：`targets/metering/idis_single/product.toml`（`[budgets.*]`）、`targets/metering/stategrid_single/product.toml`（`[budgets.*]`）、`tools/elf_budgets.toml`、`tools/generate_status_report.py`、`status.json`、`docs/ROADMAP.md`；量测工具 `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py`、`tools/checks/check-firmware-link.py`。
-- IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `89,540 B`、裸机 IRQ `91,164 B`、FreeRTOS POLL `95,424 B`、FreeRTOS IRQ `96,016 B`；对应 raw limit `89,412 / 91,036 / 95,296 / 95,888 B`。RAM+stack：`41,804 / 43,348 / 47,892 / 50,444 B`；最紧余量 `6,384 B`（距 `102,400 B` 硬上限）。
+- IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `90,120 B`、裸机 IRQ `91,708 B`、FreeRTOS POLL `96,144 B`、FreeRTOS IRQ `96,696 B`；对应 raw limit `89,992 / 91,580 / 96,016 / 96,568 B`。RAM+stack：`41,900 / 43,444 / 47,968 / 50,520 B`；最紧余量 `5,704 B`（距 `102,400 B` 硬上限）。
 - stategrid GNU link-check：ROM load span `190,312 B`（limit `190,184 B` + `128 B` tolerance，0 B 余量）；静态 RAM `24,788 B`，最坏栈 `1,396 B`，RAM+stack `26,184 B`（79.9%）。
 - 状态绑定：`status.json` 的 `elf_budgets_sha256` 由 18 镜像 `tools/check_elf_budgets.py --build-root ... --json` 生成并 `generate_status_report.py --verify` 校验；本轮 D1 不改这些文件。
 
@@ -171,14 +167,14 @@ PY
 | `targets/metering/stategrid_single/tools/app_resource_tool` | resource_tool.c, resource_tool.h, test_resource.h | 3 / 1675 | targets | target.metering.stategrid_single.tools | freeze | R-TF | `test_param_table_check.c`、`test_stategrid_storage_state.c`、stategrid storage/parameter acceptance |
 | `targets/metering/stategrid_single/upgrade` | upgrade.c, upgrade_info.h | 2 / 165 | targets | platform.stategrid_upgrade | keep | R-T | `test_composition_metering.c`；stategrid upgrade acceptance（无独立单测文件） |
 
-### 4.2 `targets/metering/idis_single`（95 files / 16,118 LOC）
+### 4.2 `targets/metering/idis_single`（95 files / 16,143 LOC）
 
 | 目录 | 文件清单 | files / LOC | plane | owner | 处置 | 依赖规则 | 测试归属 |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
-| `targets/metering/idis_single/app` | FreeRTOSConfig.h, app_core.c, app_core.h, board_ports.c, board_ports.h, entry_baremetal.c, entry_freertos.c, image_stub.c, startup.c, time_link_instance.c, wiring_comm.c, wiring_idis.h, wiring_power.c, wiring_state.c, wiring_state.h, wiring_storage.c | 16 / 1998 | targets | target.metering.idis_single | keep | R-T | `tests/unit/test_idis_app_core.c`、`test_brownout_delta.c`、`test_power_timebase.c`、`test_power_failure.c`、`test_async_storage.c`；target `tests/unit/test_idis_*.c`；IDIS acceptance |
+| `targets/metering/idis_single/app` | FreeRTOSConfig.h, app_core.c, app_core.h, board_ports.c, board_ports.h, entry_baremetal.c, entry_freertos.c, image_stub.c, startup.c, time_link_instance.c, wiring_comm.c, wiring_idis.h, wiring_power.c, wiring_state.c, wiring_state.h, wiring_storage.c | 16 / 2000 | targets | target.metering.idis_single | keep | R-T | `tests/unit/test_idis_app_core.c`、`test_brownout_delta.c`、`test_power_timebase.c`、`test_power_failure.c`、`test_async_storage.c`；target `tests/unit/test_idis_*.c`；IDIS acceptance |
 | `targets/metering/idis_single/app` | wiring_metering.c | 1 / 251 | targets | target.metering.idis_single | keep（D3 已完成纯规则下沉；本文件保留测量/存储绑定） | R-T | `tests/unit/test_brownout_delta.c`（domain 纯规则）、`test_idis_energy_pulse_rate.c`、`test_idis_energy_commit.c`、`test_idis_wiring_power.c` |
-| `targets/metering/idis_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 38 / 2783 | targets | target.metering.idis_single | controlled-copy | R-B | `tests/unit/test_idis_board_eeprom_state.c`、`test_idis_board_esam_state.c`、`test_idis_board_flash_state.c`、`test_idis_board_transport_context.c`、`test_idis_uart_descriptor.c`；共享 `test_eeprom.c`、`test_nor_flash.c`、`test_rn8209.c`、`test_board_transport.c`；D5 契约 |
-| `targets/metering/idis_single/tests/unit` | test_alarm_state.c, test_event_desc.c, test_idis_access.c, test_idis_association.c, test_idis_calendar.c, test_idis_calibration.c, test_idis_clock.c, test_idis_demand.c, test_idis_disconnect.c, test_idis_dlms_wiring.c, test_idis_energy_commit.c, test_idis_energy_pulse_rate.c, test_idis_energy_store.c, test_idis_event_path.c, test_idis_extended.c, test_idis_function.c, test_idis_image.c, test_idis_limiter.c, test_idis_mbus.c, test_idis_monitor.c, test_idis_pq.c, test_idis_pq_params.c, test_idis_profile_path.c, test_idis_profile_table.c, test_idis_profile_window.c, test_idis_push.c, test_idis_register.c, test_idis_registry.c, test_idis_scheduler.c, test_idis_script_table.c, test_idis_setup.c, test_idis_single_action.c, test_idis_special_days.c, test_idis_wiring_power.c, test_profile_power_loss.c, test_profile_ring_property.c, test_profile_store.c, test_profile_store_read_count.c, test_profile_wear.c, test_sector_store_window.c | 40 / 11086 | tests | nd-profiles-idis（module_test_owners） | keep | R-TT | 自持：40 个 `test_*.c`；由 `tests/host/idis_host_main.c` 与 `targets/metering/idis_single/tests/acceptance/` 组成 host/验收 lane |
+| `targets/metering/idis_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 38 / 2799 | targets | target.metering.idis_single | controlled-copy | R-B | `tests/unit/test_idis_board_eeprom_state.c`、`test_idis_board_esam_state.c`、`test_idis_board_flash_state.c`、`test_idis_board_transport_context.c`、`test_idis_uart_descriptor.c`；共享 `test_eeprom.c`、`test_nor_flash.c`、`test_rn8209.c`、`test_board_transport.c`；D5 契约 |
+| `targets/metering/idis_single/tests/unit` | test_alarm_state.c, test_event_desc.c, test_idis_access.c, test_idis_association.c, test_idis_calendar.c, test_idis_calibration.c, test_idis_clock.c, test_idis_demand.c, test_idis_disconnect.c, test_idis_dlms_wiring.c, test_idis_energy_commit.c, test_idis_energy_pulse_rate.c, test_idis_energy_store.c, test_idis_event_path.c, test_idis_extended.c, test_idis_function.c, test_idis_image.c, test_idis_limiter.c, test_idis_mbus.c, test_idis_monitor.c, test_idis_pq.c, test_idis_pq_params.c, test_idis_profile_path.c, test_idis_profile_table.c, test_idis_profile_window.c, test_idis_push.c, test_idis_register.c, test_idis_registry.c, test_idis_scheduler.c, test_idis_script_table.c, test_idis_setup.c, test_idis_single_action.c, test_idis_special_days.c, test_idis_wiring_power.c, test_profile_power_loss.c, test_profile_ring_property.c, test_profile_store.c, test_profile_store_read_count.c, test_profile_wear.c, test_sector_store_window.c | 40 / 11093 | tests | nd-profiles-idis（module_test_owners） | keep | R-TT | 自持：40 个 `test_*.c`；由 `tests/host/idis_host_main.c` 与 `targets/metering/idis_single/tests/acceptance/` 组成 host/验收 lane |
 
 ### 4.3 `components/profiles/stategrid_single`（59 files / 11,590 LOC）
 
