@@ -122,6 +122,23 @@ int main(void)
         || out.len != 3u || buffer[1] != 0u || buffer[2] != 17u) {
         return 10;
     }
+    uint8_t encoded[2];
+    nd_axdr_writer_t in_writer;
+    nd_axdr_writer_init(&in_writer, encoded, sizeof(encoded));
+    nd_axdr_put_tag(&in_writer, ND_AXDR_UNSIGNED);
+    nd_axdr_put_u8(&in_writer, 5u);
+    nd_axdr_reader_t in;
+    nd_axdr_reader_init(&in, encoded, in_writer.len);
+    if (nd_ic_register_set(&objects.reg, 16, &ND_OBIS_MEASUREMENT_PERIOD_3, 2,
+                           &in) != ND_ERR_ACCESS_DENIED
+        || objects.reg.measurement_period_3 != 0u) {
+        return 11;
+    }
+    if (nd_ic_register_action(&objects.reg, 16,
+                              &ND_OBIS_PQ_SAG_THRESHOLD, 1, NULL,
+                              NULL) != ND_ERR_ACCESS_DENIED) {
+        return 12;
+    }
     return 0;
 }
 '''

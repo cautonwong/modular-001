@@ -105,7 +105,7 @@ flash_layout:
   flash_budget_bytes: 655360          # 640 KiB
   release_marker_offset: 0x9F000
   release_marker_bytes: 4096
-  max_captures_per_profile: 16        # 对应 ND_IDIS_PROFILE_MAX_CAPTURES
+  max_captures_per_profile: 12        # 对应 ND_IDIS_PROFILE_MAX_CAPTURES
 profiles:
   - key: ND_OBIS_BILLING_PROFILE
     flash_offset: 0x00000

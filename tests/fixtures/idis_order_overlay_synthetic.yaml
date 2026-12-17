@@ -25,5 +25,9 @@ register_params:
     scaler: 1
     unit: 8
     reset_default: 17
+  - key: ND_OBIS_MEASUREMENT_PERIOD_3
+    flags: [RESETTABLE]
+  - key: ND_OBIS_PQ_SAG_THRESHOLD
+    flags: [WRITABLE, NEEDS_PQ, MAX_65535]
 register_params_delete:
   - ND_OBIS_POWER_FAILURE_DURATION

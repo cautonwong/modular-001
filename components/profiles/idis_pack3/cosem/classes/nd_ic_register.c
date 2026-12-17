@@ -42,6 +42,9 @@ _Static_assert(sizeof(nd_reg_param_row_t) == 12u,
 
 #include "nd_ic_register_params.inc"
 
+_Static_assert(ND_IDIS_REG_PARAM_COUNT <= 255u,
+               "register parameter binary-search index must fit uint8_t");
+
 static const nd_reg_param_row_t *find_param_row(const nd_obis_t *ln)
 {
     uint8_t low = 0u;
@@ -134,6 +137,9 @@ static int32_t param_value(const nd_idis_register_state_t *state,
 static int param_reset(nd_idis_register_state_t *state,
                        const nd_reg_param_row_t *row)
 {
+    if ((row->flags & ND_REG_PARAM_FLAG_RESETTABLE) == 0u) {
+        return ND_ERR_ACCESS_DENIED;
+    }
     nd_pq_config_t pq = nd_pq_config_get(state->pq);
     nd_power_failure_state_view_t power = {0};
     if (state->power != NULL) {
@@ -655,57 +661,62 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (read_unsigned_value(in, &value) != 0) {
         return ND_ERR_TYPE_MISMATCH;
     }
-    if (row->kind == PARAM_MEASUREMENT_PERIOD) {
-        state->measurement_period_3 = value;
-        return ND_OK;
-    }
-    if ((row->flags & ND_REG_PARAM_FLAG_WRITABLE) == 0u) {
+    uint8_t flags = row->flags;
+    if ((flags & ND_REG_PARAM_FLAG_WRITABLE) == 0u) {
         return ND_ERR_ACCESS_DENIED;
     }
-    if ((row->flags & ND_REG_PARAM_FLAG_NEEDS_CLOCK) != 0u) {
-        if (state->clock == NULL) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        if ((row->flags & ND_REG_PARAM_FLAG_MAX_3600) != 0u && value > 3600u) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        state->clock->time_shift_limit = (uint16_t)value;
-        return ND_OK;
-    }
-    if ((row->flags & ND_REG_PARAM_FLAG_NEEDS_POWER) != 0u) {
-        if (state->power == NULL) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        power.threshold_seconds = (uint16_t)value;
-        return ND_OK;
-    }
-    if (state->pq == NULL) {
+    if ((flags & ND_REG_PARAM_FLAG_NEEDS_CLOCK) != 0u
+        && state->clock == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    if ((row->flags & ND_REG_PARAM_FLAG_MAX_65535) != 0u && value > 65535u) {
+    if ((flags & ND_REG_PARAM_FLAG_NEEDS_POWER) != 0u
+        && state->power == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if ((flags & ND_REG_PARAM_FLAG_NEEDS_PQ) != 0u && state->pq == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if ((flags & ND_REG_PARAM_FLAG_MAX_3600) != 0u && value > 3600u) {
         return ND_ERR_TYPE_MISMATCH;
     }
-    if (row->kind == PARAM_PQ_SAG) {
+    if ((flags & ND_REG_PARAM_FLAG_MAX_65535) != 0u && value > 65535u) {
+        return ND_ERR_TYPE_MISMATCH;
+    }
+    switch ((param_kind_t)row->kind) {
+    case PARAM_MEASUREMENT_PERIOD:
+        state->measurement_period_3 = value;
+        return ND_OK;
+    case PARAM_CLOCK_SHIFT:
+        state->clock->time_shift_limit = (uint16_t)value;
+        return ND_OK;
+    case PARAM_POWER_THRESHOLD:
+        power.threshold_seconds = (uint16_t)value;
+        return ND_OK;
+    case PARAM_POWER_DURATION:
+        power.last_duration = value;
+        return ND_OK;
+    case PARAM_PQ_SAG:
         pq.voltage_sag = (int32_t)value;
-    } else if (row->kind == PARAM_PQ_SWELL) {
+        break;
+    case PARAM_PQ_SWELL:
         pq.voltage_swell = (int32_t)value;
-    } else if (row->kind == PARAM_PQ_CUT) {
+        break;
+    case PARAM_PQ_CUT:
         pq.voltage_cut = (int32_t)value;
-    } else {
-        if ((row->flags & ND_REG_PARAM_FLAG_MAX_3600) != 0u && value > 3600u) {
-            return ND_ERR_TYPE_MISMATCH;
-        }
-        if (row->kind == PARAM_PQ_SAG_TIME) {
-            pq.sag_debounce_seconds = (uint16_t)value;
-        } else if (row->kind == PARAM_PQ_SWELL_TIME) {
-            pq.swell_debounce_seconds = (uint16_t)value;
-        } else {
-            pq.cut_debounce_seconds = (uint16_t)value;
-        }
+        break;
+    case PARAM_PQ_SAG_TIME:
+        pq.sag_debounce_seconds = (uint16_t)value;
+        break;
+    case PARAM_PQ_SWELL_TIME:
+        pq.swell_debounce_seconds = (uint16_t)value;
+        break;
+    case PARAM_PQ_CUT_TIME:
+        pq.cut_debounce_seconds = (uint16_t)value;
+        break;
+    default:
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
-    if (state->pq != NULL) {
-        nd_pq_config_set(state->pq, &pq);
-    }
+    nd_pq_config_set(state->pq, &pq);
     return ND_OK;
 }
 

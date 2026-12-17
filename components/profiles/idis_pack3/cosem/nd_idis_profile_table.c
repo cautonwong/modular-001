@@ -29,6 +29,8 @@ _Static_assert(ND_IDIS_PROFILE_GEN_LAYOUT_VERSION == 4u,
 _Static_assert(sizeof(capture_pool) / sizeof(capture_pool[0])
                    == ND_IDIS_PROFILE_GEN_CAPTURE_COUNT,
                "generated capture count mismatch");
+_Static_assert(ND_IDIS_PROFILE_GEN_CAPTURE_COUNT <= 255u,
+               "profile capture_first index must fit uint8_t");
 _Static_assert(ND_IDIS_PROFILE_GEN_END_OFFSET <= ND_IDIS_RELEASE_MARKER_OFFSET,
                "the release marker sector must follow the last region");
 _Static_assert(ND_IDIS_RELEASE_MARKER_OFFSET

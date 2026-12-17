@@ -387,6 +387,9 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
             value = profile.get(field, False)
             if not isinstance(value, bool):
                 raise ValueError(f"{key}.{field}: expected boolean")
+    if captures_total > 255:
+        raise ValueError(
+            f"total capture count {captures_total} exceeds uint8_t index 255")
     if version == 4:
         if seen_profiles != set(V4_ANCHORS):
             raise ValueError("layout_version 4 requires exactly the frozen v4 profiles")
@@ -456,6 +459,9 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
                 raise ValueError(f"{key}: max_value must be 65535 for MAX_65535")
         elif max_value is not None:
             raise ValueError(f"{key}: max_value needs a MAX_* flag")
+    if len(rows) > 255:
+        raise ValueError(
+            f"register param count {len(rows)} exceeds uint8_t index 255")
     return {
         "layout_version": version,
         "sector_bytes": sector,
@@ -666,6 +672,21 @@ def self_check() -> int:
     _expect_error("capture-empty", "capture count out of range",
                   lambda: validate_model(bad, objects, class_ids, max_captures))
     bad = copy.deepcopy(base)
+    bad["profiles"][0]["captures"] = [
+        copy.deepcopy(bad["profiles"][0]["captures"][0]) for _ in range(13)]
+    _expect_error("capture-over-max", "capture count out of range",
+                  lambda: validate_model(bad, objects, class_ids, max_captures))
+    bad = copy.deepcopy(base)
+    for profile in bad["profiles"]:
+        profile["captures"] = [
+            copy.deepcopy(profile["captures"][0]) for _ in range(12)]
+    _expect_error("capture-total", "exceeds uint8_t index 255",
+                  lambda: validate_model(bad, objects, class_ids, max_captures))
+    bad = copy.deepcopy(base)
+    bad["flash_layout"]["release_marker_offset"] = 0x90000
+    _expect_error("region-end", "overlaps release marker",
+                  lambda: validate_model(bad, objects, class_ids, max_captures))
+    bad = copy.deepcopy(base)
     bad["profiles"][0]["captures"][0]["class_id"] = 255
     _expect_error("capture-class", "unknown capture class_id",
                   lambda: validate_model(bad, objects, class_ids, max_captures))
@@ -685,14 +706,10 @@ def self_check() -> int:
     bad["register_params"][1]["kind"] = bad["register_params"][0]["kind"]
     _expect_error("dup-kind", "duplicate kind",
                   lambda: validate_model(bad, objects, class_ids, max_captures))
-    bad = copy.deepcopy(base)
     check_raw = copy.deepcopy(base)
     check_raw["profiles"][0]["captures"][0]["obis"] = [0, 0, 1, 0, 0, 255]
     _expect_error("raw-obis", "raw six-byte OBIS",
                   lambda: check_no_raw_obis(check_raw))
-    output = Path("/nonexistent/idis-profile-check")
-    if output.exists():
-        raise AssertionError("self-check: unexpected output path")
     # Overlay fixture integration check when present.
     fixture = ROOT / "tests/fixtures/idis_order_overlay_synthetic.yaml"
     if fixture.is_file():

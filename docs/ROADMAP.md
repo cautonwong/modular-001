@@ -30,10 +30,10 @@
   宽目录 0（84 个前缀族）；product-link 源例外 0 条；reachability 例外 0 条；
   `shortcut:` 4 条。
 - IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 预算）：
-  裸机 POLL 90,004、裸机 IRQ 90,360、FreeRTOS POLL 94,776、
-  FreeRTOS IRQ 96,612 B；最紧余量 5,788 B（`tools/elf_budgets.toml`
-  raw limit 89,876 / 90,232 / 94,648 / 96,484 B + 128 B LTO tolerance =
-  有效上限 90,004 / 90,360 / 94,776 / 96,612 B）。数字是
+  裸机 POLL 89,984、裸机 IRQ 90,340、FreeRTOS POLL 94,756、
+  FreeRTOS IRQ 95,324 B；最紧余量 7,076 B（`tools/elf_budgets.toml`
+  raw limit 89,856 / 90,212 / 94,628 / 95,196 B + 128 B LTO tolerance =
+  有效上限 89,984 / 90,340 / 94,756 / 95,324 B）。数字是
   ROM load span（含 section 间对齐填充），等于链接产物的 `.bin` 大小。
 - `check_layers`、`check_modules`、`check_units`、`check_platform_boundary` 全 0。
 
@@ -60,8 +60,8 @@
 
 1. **烧可变全局：86 → 0。** 当前 86 条（38 文件，28 在头文件）；每批跑
    `check_mutable_globals.py`，增长需要 `mutable_globals_exceptions.txt`。
-2. **ROM 账。** 按 100 KiB 预算，IRQ 有效上限 96,612 B（raw limit 96,484 B +
-   128 B LTO tolerance；余量 0 B；距 102,400 B 硬上限 5,788 B），新固件功能先
+2. **ROM 账。** 按 100 KiB 预算，IRQ 有效上限 95,324 B（raw limit 95,196 B +
+   128 B LTO tolerance；余量 0 B；距 102,400 B 硬上限 7,076 B），新固件功能先
    看 IRQ 列；数字以 `tools/check_elf_budgets.py` 的 ELF 输出为准。
 
 完成标准：待办清零或明确记录理由，CI 保持全绿。
