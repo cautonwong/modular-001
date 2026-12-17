@@ -1,15 +1,15 @@
 # Domain vs Target 边界台账（D1）
 
-- 基线 HEAD：`972d0b13`（`git log -1 --oneline`）；采样日期：2026-12-17。
-- 范围：`targets/metering/stategrid_single`、`targets/metering/idis_single`、`components/profiles/stategrid_single`、`components/profiles/idis_pack3` 四棵树内全部 `.c` / `.h`；不改变代码、预算、测试和构建脚本。
-- 本轮已确认原则：不加统一 infra 驱动层/`device_ops`/驱动注册表/bus 抽象；`components/profiles/{stategrid_single,idis_pack3}` 保留为产品 profile 组件，不启动迁移；stategrid 冻结 legacy 目录禁止新增协议/业务功能，不做大搬迁；第 1/2 步不得新增可变全局或 `mutable_globals_exceptions`，且必须保持持久化字节兼容。
+- D1 基线 HEAD：`972d0b13`；D6 收口基线 HEAD：`30e27fa3`（D6 文档收口提交在其上）；采样日期：2026-12-17。
+- 范围：`targets/metering/stategrid_single`、`targets/metering/idis_single`、`components/profiles/stategrid_single`、`components/profiles/idis_pack3` 四棵树内全部 `.c` / `.h`；D1 阶段不改变代码、预算、测试和构建脚本（后续 D2–D5 实际变更见第 6–9 节，D6 收口汇总见第 10 节）。
+- 本轮已确认原则：不加统一 infra 驱动层/`device_ops`/驱动注册表/bus 抽象；`components/profiles/{stategrid_single,idis_pack3}` 保留为产品 profile 组件，不启动迁移；stategrid 冻结 legacy 目录禁止新增协议/业务功能，不做大搬迁；不新增可变全局或 `mutable_globals_exceptions`（D4 后计量树仍 0 条 exception；现有 1 条 D2 allowlist 例外见第 6 节），且必须保持持久化字节兼容。
 - 词表：`keep`（源留原 owner，正常维护但受门禁约束）、`freeze`（stategrid legacy target-owned 冻结目录）、`extract`（D3 从 target 抽纯业务规则到 `domains/`）、`controlled-copy`（两 target 各自保有 board 文件，按 D5 契约检查漂移）。
 
 ## 1. 依赖规则（逐行引用）
 
 - `R-C`（components profile）：只可 include `domains/*`、`components/*` 和本 profile 头文件；禁止 `targets/*`、`infra/soc/*`、OS 头；端口由消费者定义；本轮 profiles 留在 `components/profiles/`，不迁 domains。
 - `R-T`（target runtime/board）：只可 include `domains/*`、`components/*`、`infra/*` 和本 target 内头文件；禁止引用其他 target；board 只通过本 target 的 pins/driver/board_state；禁止统一 `device_ops`/驱动注册表/bus 抽象；新增状态进组合根静态不透明实例，不新增可变全局或 exception。
-- `R-TF`（stategrid 冻结 legacy target 目录）：依赖方向同 `R-T`，但行为冻结；禁止新增协议/业务功能或顺手重构；必要修复只能走 D2 allowlist（理由 + 日期 + 文件清单/LOC 不增长）；第 1 步允许的运行时/存储/电源修复需逐项记录并复核，本次 D1 基线冻结目录无第 1 步代码修改。
+- `R-TF`（stategrid 冻结 legacy target 目录）：依赖方向同 `R-T`，但行为冻结；禁止新增协议/业务功能或顺手重构；必要修复只能走 D2 allowlist（理由 + 日期 + 文件清单/LOC 不增长）；第 1 步允许的运行时/存储/电源修复需逐项记录并复核，D1 基线时冻结目录无第 1 步代码修改（D4 仅在 allowlist 登记 `upgrade_645_97.c` 的 const 化，文件集合/逻辑行不变）。
 - `R-TG`（generated）：遵循所属 plane 规则；由 schema/generator 生成，禁止手改；由 `check_protocol_size.py`、`hx schema verify`、`test_schema_generated.c`/`test_param_table_check.c` 把关。
 - `R-B`（board controlled-copy）：依赖方向同 `R-T`；两计量 target 的同名 board 文件是受控副本，不共享驱动框架；D5 用静态/契约漂移检查覆盖引脚、时钟、存储布局、启动行为、EEPROM 页参数和总线模式，并输出 intentional-diff 清单。
 - `R-TT`（target tests）：仅测试构建，不进入产品固件源；可调用被测 target/profile/domain 接口；由 `tools/module_test_owners.txt` 登记测试归属；替身不得进入产品源。
@@ -29,7 +29,7 @@
 4. 未列入冻结清单的 stategrid target 目录（`app/` 根、`app/display/`、`app/wiring/`、`board/`、`firmware/gnu/`、`tests/unit/`、`upgrade/`）按表中 `keep`/`controlled-copy`/`R-TT` 管理，不属于可自由扩 scope 的协议业务区。
 5. 第 1 步已允许的运行时/存储/电源修复范围仅指运行时状态机、掉电保存/恢复、存储所有权与看门狗相关、逐项记录的修复；本 D1 基线的冻结目录没有第 1 步修改（第 1 步 stategrid 落盘只有 `docs/design/timing-budget.md` 与 `board/meter_config.h` 注释，后者不在冻结目录）。后续若在冻结目录做此类修复，仍按逐项记录或 allowlist 处理。
 
-## 3. 基线指标（当前树；D1 在 972d0b13 采样，D3/D4 后更新 LOC）
+## 3. 基线指标（当前树；D1 基线在 972d0b13 采样，D3/D4 更新 LOC，D5/D6 未改四树）
 
 ### 3.1 四棵树文件数、LOC、可变全局与测试
 
@@ -59,7 +59,7 @@
 - 预算/包络来源文件：`targets/metering/idis_single/product.toml`（`[budgets.*]`）、`targets/metering/stategrid_single/product.toml`（`[budgets.*]`）、`tools/elf_budgets.toml`、`tools/generate_status_report.py`、`status.json`、`docs/ROADMAP.md`；量测工具 `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py`、`tools/checks/check-firmware-link.py`。
 - IDIS 实测/有效 ROM 上限（含 128 B LTO tolerance）：裸机 POLL `90,120 B`、裸机 IRQ `91,708 B`、FreeRTOS POLL `96,144 B`、FreeRTOS IRQ `96,696 B`；对应 raw limit `89,992 / 91,580 / 96,016 / 96,568 B`。RAM+stack：`41,900 / 43,444 / 47,968 / 50,520 B`；最紧余量 `5,704 B`（距 `102,400 B` 硬上限）。
 - stategrid GNU link-check：ROM load span `191,652 B`（limit `191,524 B` + `128 B` tolerance，0 B 余量；仍在 W0-02 原 191,736 B 上限内，余 84 B）；静态 RAM `24,800 B`，最坏栈 `1,412 B`，RAM+stack `26,212 B`（80.0%，距 26,214 B ENDSTATE 上限 2 B）。
-- 状态绑定：`status.json` 的 `elf_budgets_sha256` 由 18 镜像 `tools/check_elf_budgets.py --build-root ... --json` 生成并 `generate_status_report.py --verify` 校验；本轮 D1 不改这些文件。
+- 状态绑定：`status.json` 的 `elf_budgets_sha256` 由 18 镜像 `tools/check_elf_budgets.py --build-root ... --json` 生成并 `generate_status_report.py --verify` 校验；D1 基线阶段不改这些文件，D3/D4 已按预算重新绑定更新 `status.json`/ELF budgets，D5/D6 未改预算，当前值见 3.3 与第 10 节。
 
 ### 3.4 采样命令（可直接复跑）
 
@@ -201,7 +201,7 @@ PY
 - **D3 纯规则下沉出口**：从 `targets/metering/idis_single/app/wiring_metering.c` 抽出 brownout delta 计数/饱和加法（以及 `brownout_count_pulse` 的槽位 fold 纯规则）到 `domains/common/brownout_delta`；target 只保留测量、pulse store、能量账与硬件存储绑定；不得引入平台/OS 头或改变持久化字节；目标文件 LOC 下降，domain 单测 + IDIS unit/acceptance/ELF 预算全部通过。D3 已完成，见第 7 节。
 - **D4 可变全局清理出口**：以第 3.2 节 32 条 / 10 文件为输入，逐文件分类为“可消除”与“必要静态（RTOS 内核/任务栈/TCB 或组合根静态根存储）”；按文件小批次清理，每批 `mutable_globals_baseline` 净减少、无新增 exception、`domains/` 与 `components/` 保持 0，必要静态条目在台账逐条写理由且总数非增，全量门禁通过。D4 已完成，见第 8 节。
 - **D5 板级受控复制一致性出口**：保留两 target 各自 `board/`、不共享驱动框架；新增静态/契约漂移检查（引脚、时钟、存储布局、启动行为、EEPROM `page_write_ms`/页参数、总线模式），输出 intentional-diff 清单；检查器自检负例通过；两产品构建、验收和 ELF 预算通过，且无 `board_ops` 或运行期分发。D5 已完成，见第 9 节。
-- D1 只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入，见第 6 节。
+- D1 阶段只落台账与可复核脚本/命令，不改代码/预算/测试；D2 冻结/漂移门禁已接入（见第 6 节），D3/D4/D5 已完成（见第 7/8/9 节），D6 汇总见第 10 节。
 
 ## 6. D2 冻结与漂移门禁（已接入）
 
@@ -238,8 +238,8 @@ PY
   - `nd_brownout_delta_merge_lanes(delta, counts[ND_BROWNOUT_DELTA_PULSE_LANES])`：按 `lane = (tariff - 1) * 2 + (reverse ? 1 : 0)` 逐 lane 合并 replay 增量并饱和累加。
 - 依赖说明：`brownout_delta.h` 不 include `pulse_lane.h`/`energy.h`；虽然允许引用 domain 头，但 `check_units` 禁止 `domain.common -> domain.metering` 环（`domain.metering -> domain.common` 已经由 `demand_history.h -> calendar.h` 建立）。API 因此用 `uint8_t direction/tariff` 与固定 24 lane 参数，tariff/lane 映射在 `brownout_delta.c` 内镜像实现，并由 domain 测试对 `pulse_lane.h` 的 `nd_energy_pulse_tariff` 全 256 个 tariff 与全 24 lane 逐项交叉校验；`wiring_power.c` 用 `_Static_assert` 绑定 `ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES`。没有引入 `components/`、`targets/`、`infra/` 或 OS 头；所有函数只操作传入 `nd_brownout_delta_t *`/参数，不访问 `idis_storage()` 或任何 target 全局；128 B 布局、字段偏移、CRC 语义未变。
 - 调用方：`wiring_metering.c` 调用 `nd_brownout_delta_count_pulse(..., direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u)`；`wiring_power.c` 的 `brownout_seed_live` 调用 `nd_brownout_delta_merge_lanes`，`brownout_recover` 的 energy/journal 绑定保持不变；`wiring_state.h` 删除两条 target 私有规则声明；`test_idis_wiring_power.c` 的替身改为调用 domain API，原 9 用例保留。
-- LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。当时四树 447 files / 87,505 LOC（当前值见 3.1）；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
-- 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 未改 D4/D5 代码；D4/D5 当前已完成（见第 8/9 节）。
+- LOC 变化：`wiring_metering.c` 273 → 251（-22）；`wiring_power.c` 457 → 448（-9）；`wiring_state.h` 208 → 206（-2）；`domains/common/brownout_delta.c` 130 → 181（+51）；`domains/common/brownout_delta.h` 72 → 90（+18）；`tests/unit/test_brownout_delta.c` 138 → 287（+149，新增 4 组 domain 纯规则用例）；`test_idis_wiring_power.c` 681 → 660（-21）。当时四树 447 files / 87,505 LOC（D3 当时值；D4 后当前值 447 files / 87,572 LOC，见 3.1 与第 10 节）；D2 冻结基线 91 files / 24,671 logical lines 与 profiles 147 files 未变，D2 门禁仍通过。
+- 实测证据：`test_brownout_delta` 新增饱和边界、FWD/REV slot、tariff 映射与越界忽略、多次累加与 replay 合并用例；`test_idis_wiring_power` 原 9 用例通过；host ctest 188/188、strict 186/186、IDIS 验收 17/17；IDIS ROM 重新绑定 89,540 / 91,164 / 95,424 / 96,016 B（RAM+stack 41,804 / 43,348 / 47,892 / 50,444 B）；formal brownout delta 251 properties、pulse header 1863 properties，`tools/check_formal.sh --strict` 通过。D3 当时未改 D4/D5 代码；D4/D5 后续已完成（见第 8/9 节）。
 
 ## 8. D4 可变全局清理落地状态（已完成）
 
@@ -276,7 +276,7 @@ PY
   - `wiring_state.c` `g_idis_storage_state`@5：唯一受限组合根根聚合（comm/metering/storage/power），沿用既有符号避免新增可变全局；被四个 accessor 持久引用。
   - `stategrid_meter_entry.c` `nd_memory`@559：`__no_init` RAM arena 后备数组，所有实例/资源块从该可写 arena 分配，不能 const。
   - `stategrid_meter_entry.c` `stategrid_board`@561：唯一板级/组合根状态（硬件驱动状态、显示/队列/时间链路、ISR 表与 app 绑定），不能 const。
-- 持久化字节/布局与 D5 板级行为未改；未迁 profiles、未引入统一驱动模型；D5 当前已完成（见第 9 节）。
+- D4 持久化字节/布局与 D5 板级行为未改；未迁 profiles、未引入统一驱动模型；D5 后续已完成（见第 9 节）。
 - 最终门禁与预算证据：`./ci.sh` 全绿（`== all targets ok ==`；环境：Zephyr workspace + 离线 west/PYTHONPATH + cross-compile 工具链）；host ctest 188/188、strict ASan/UBSan 186/186、IDIS 验收 17/17；IDIS 4 固件 ROM 90,120 / 91,708 / 96,144 / 96,696 B 与 RAM+stack 41,900 / 43,444 / 47,968 / 50,520 B；stategrid ROM 191,652 B（raw limit 191,524 + 128 tolerance）/ static RAM 24,800 B / stack 1,412 B / RAM+stack 26,212 B = 80.0%（2 B ENDSTATE 余量）；`check_elf_budgets.py` 全 18 镜像与 `generate_status_report.py --verify` 通过；`FORMAL_JOBS=2 tools/check_formal.sh --strict` → `formal: ok`（brownout delta 251、pulse header 1863 properties）；evidence revisions `adapters-rewrite 47` / `acceptance-matrix 60`；`user_alloc_baseline.txt` 因 `legacy_energy_store.c energy` 符号消失而清空并同步（0 entries）；`mutable globals ok (86 entries in 38 files, 28 in headers)`；D2 drift 扫描通过（frozen 91 / 24,671；stategrid 2/1、idis 9/2、profiles 0/0 ×2）。首次 `./ci.sh` 仅因上述 `user_alloc_baseline` 旧条目与随之未生成的 `elf-budgets.json` 失败，更新后第二次全量通过。
 
 ## 9. D5 板级受控复制一致性契约/漂移落地状态（已完成）
@@ -464,3 +464,65 @@ python3 tools/checks/check_ci_registry.py
 - D1/D2 复核：四树文件台账/指标不变（447 files / 87,572 LOC，台账 447/447 0 missing/0 extra）；D2 冻结仍为 91 files / 24,671 logical lines；mutable globals 仍为 stategrid 2/1、idis 9/2、profiles 0/0 ×2（全仓 86 entries / 38 files / 28 headers，计量树 exception 0）；未新增 exception 或可变全局，未改 ELF 预算与测试语义。
 - 最终门禁与预算证据：`./ci.sh` 全绿（rc=0，`== all targets ok ==`；环境：Zephyr workspace + 离线 west/PYTHONPATH + cross-compile 工具链）；host ctest 188/188、strict ASan/UBSan 186/186、IDIS 验收 17/17；IDIS 4 固件 ROM 90,120 / 91,708 / 96,144 / 96,696 B 与 RAM+stack 41,900 / 43,444 / 47,968 / 50,520 B；stategrid ROM 191,652 B（raw limit 191,524 + 128 tolerance）/ static RAM 24,800 B / worst stack 1,412 B / RAM+stack 26,212 B = 80.0%（2 B ENDSTATE 余量）；`check_elf_budgets.py` 全 18 镜像、`generate_status_report.py --verify`、`check_ci_registry.py`（10 top-level tools entries）通过；`FORMAL_JOBS=2 tools/check_formal.sh --strict` → `formal: ok`（brownout delta 251、pulse header 1863 properties）；`check_doc_evidence.py` → `design evidence ok`；`check_evidence_stale.py` → `evidence revisions ok (2 ids)`；D1 台账 447/447、D2 `domain-target drift ok`、`mutable globals ok` 与 D5 扫描上述输出全部实跑通过。
 - D5 完成状态：检查器、baseline/intentional-diff 清单、CI 接入、D1/D2 门禁与全量门禁证据在本节闭环；D5 无遗留源码改动。
+
+## 10. D6 收口与验收汇总（已完成）
+
+### 10.1 D1–D5 本地提交与结果
+
+| 阶段 | 本地提交 | 内容与结果 |
+| --- | --- | --- |
+| D1 | `c3175099` | `docs(design): add D1 domain-target boundary ledger`；建立四树边界台账（447 个 `.c/.h` 全量覆盖）、依赖规则 `R-C/R-T/R-TF/R-TG/R-B/R-TT` 与基线；D1 阶段不改代码、预算、测试或构建脚本。 |
+| D2 | `ab84ae30` | `feat(checks): add D2 domain-target drift and frozen scope gate`；冻结 stategrid legacy 目录 **91 文件 / 24,671 逻辑行**，锁定 profiles **147 文件**与 mutable 上限，新增 self-check 与 CI lane `check:domain-target-drift`。 |
+| D3 | `e47acae4` | `feat(domain): extract D3 brownout delta pure rules to domain common`；从 `wiring_metering.c`/`wiring_power.c` 抽出 brownout delta 纯规则到 `domains/common/brownout_delta.{h,c}`（128 B 布局/CRC 不变），纯净 domain 单测通过；D3 时点四树 447 文件 / 87,505 LOC。 |
+| D4 第 1 批 | `78f7a522` | `refactor(target): clean IDIS mutable globals (D4 batch 1)`；IDIS mutable 21/6 → 9/2，四树 32/10 → 20/6，全仓 107/45 → 95/41。 |
+| D4 第 2 批 | `2ea7aeaa` | `refactor(target): clean stategrid mutable globals (D4 batch 2)`；stategrid 11/4 → 2/1，四树 11/3，全仓 86/38；同步 D2 上限/fixture、预算/status 与 D1 台账。 |
+| D4 收口 | `63a8b993` | `docs(design): close D4 mutable-global cleanup and evidence`；补齐第 8 节、`user_alloc_baseline` 清空同步、evidence revisions `adapters-rewrite 47` / `acceptance-matrix 60` 与 D4 最终全量门禁证据。 |
+| D5 | `30e27fa3` | `feat(checks): add D5 board controlled-copy contract drift gate`；新增 `check_board_contract_drift.py` + baseline（59 shared / 15 intentional / 38 pins / board 39:39）、18 个负例 self-check、CI lane `check:board-contract-drift` 与第 9 节精确清单。 |
+
+### 10.2 最终实测基线
+
+| 四棵树 | `.c/.h` 文件数 | LOC（`wc -l`/换行数） | mutable globals（entries / files） |
+| --- | ---: | ---: | ---: |
+| `targets/metering/stategrid_single` | 205 | 44,286 | 2 / 1 |
+| `targets/metering/idis_single` | 95 | 16,143 | 9 / 2 |
+| `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 |
+| `components/profiles/idis_pack3` | 88 | 15,553 | 0 / 0 |
+| **合计** | **447** | **87,572** | **11 / 3** |
+
+- D1 台账覆盖 **447/447**（0 missing / 0 extra / 0 duplicates）；全仓 mutable globals **86 entries / 38 files / 28 in headers**，计量树 exception 0；`mutable_globals_baseline.txt` 与 `mutable_globals_exceptions.txt` 无新增计量树条目。
+- D2 冻结基线 **91 文件 / 24,671 逻辑行** + profiles **147 文件**（59 + 88）仍成立；`domain_target_drift_allowlist.txt` 仅有 1 条 D4 例外（`protocol645/upgrade_645_97.c` 的 const 化，文件集合/逻辑行未变）；D5 受控复制 **59 shared / 15 intentional / 38 pins / board files 39/39**。
+- 测试与验收：全仓 `test_*.c` **186**；host ctest **188/188**（186 unit + 2 sim）；strict ASan/UBSan **186/186**；IDIS 验收 **17/17**；stategrid 验收矩阵 169 行（A=139、X=30、143 个 `@case`）。
+- IDIS 4 固件 ROM：**90,120 / 91,708 / 96,144 / 96,696 B**（对应 raw limit `89,992 / 91,580 / 96,016 / 96,568 B` + 128 B tolerance）；RAM+stack：**41,900 / 43,444 / 47,968 / 50,520 B**；距 102,400 B 硬上限最紧余量 **5,704 B**。
+- stategrid GNU link-check：ROM **191,652 B**（raw limit `191,524 B` + 128 B tolerance；W0-02 原 `191,736 B` 上限余 **84 B**）；static RAM **24,800 B**，worst stack **1,412 B**，RAM+stack **26,212 B**（**80.0%**，距 26,214 B ENDSTATE 上限余 **2 B**）。
+- Formal：brownout delta **251 properties**、pulse header **1863 properties**，目标为 `tools/check_formal.sh --strict` 通过；`status.json` 由 18 镜像预算生成并 `generate_status_report.py --verify` 校验；evidence revisions `adapters-rewrite 47` / `acceptance-matrix 60`。
+
+### 10.3 D3 domain 纯规则与 LOC 前后
+
+- 纯规则 API：`nd_brownout_delta_count_add`、`nd_brownout_delta_count_slot`、`nd_brownout_delta_count_pulse`、`nd_brownout_delta_merge_lanes`；只操作传入状态/参数，不引入 `components/`、`targets/`、`infra/` 或 OS/平台头；128 B 布局、字段偏移、CRC 语义与持久化字节未变。
+- D3 时点 LOC 前后（`wc -l`/换行数）：
+
+| 文件 | D3 前 | D3 后 | 变化 |
+| --- | ---: | ---: | ---: |
+| `targets/metering/idis_single/app/wiring_metering.c` | 273 | 251 | -22 |
+| `targets/metering/idis_single/app/wiring_power.c` | 457 | 448 | -9 |
+| `targets/metering/idis_single/app/wiring_state.h` | 208 | 206 | -2 |
+| `domains/common/brownout_delta.c` | 130 | 181 | +51 |
+| `domains/common/brownout_delta.h` | 72 | 90 | +18 |
+| `tests/unit/test_brownout_delta.c` | 138 | 287 | +149 |
+| `targets/metering/idis_single/tests/unit/test_idis_wiring_power.c` | 681 | 660 | -21 |
+
+- D3 当时四树 **447 文件 / 87,505 LOC**；随后 D4 清理后最终为 **447 文件 / 87,572 LOC**（`wiring_state.h` 当前 212 行、`test_idis_wiring_power.c` 当前 667 行均为 D4 后值；最终基线以 10.2/3.1 为准）。
+
+### 10.4 遗留与未声称完成项
+
+- **HIL 与 IAR 仍 pending**：没有真实硬件 HIL 测量；未做 IAR 真机/工程生成；stategrid GNU 镜像只是 link-check，运行时时序、保持电容、I2C 最坏耗时/重试与喂狗间隔仍按 `docs/design/timing-budget.md` 保持 HIL pending（不声称 verified）。
+- **ESAM/DLMS/698 端到端按基线 deferred**：未声称完成或验证端到端 ESAM/DLMS/698 产品流程。
+- **stategrid `page_write_ms`**：仍走 `board_eeprom.c` 未设置时的 driver 默认 **3 ms**（已登记 D5 intentional diff `storage.eeprom_page_write_ms`；`meter_config.h` 的 5 ms 断言用于 hold-up 约束，两者不一致列入 `timing-budget.md` 待办，D5/D6 未改 board 行为）。
+- **stategrid 预算余量很紧**：ROM 191,652 B（raw limit 191,524 + 128 tolerance；W0-02 余 84 B）与 RAM+stack 26,212 B（ENDSTATE 余 2 B）已接近上限，后续不得增长；增加喂狗点/配置等需先做预算/ADR 决策或等量减重。
+- **D5 检查边界**：D5 是静态源码事实抽取与受控复制契约检查，不是通用 C 语义分析器；只覆盖已登记的 pins/clock/storage/startup/page-write/bus/structure 7 维契约。
+- **未迁 profiles**：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 仍保留在 `components/`，未迁 `domains/`；未引入统一驱动层、`board_ops`、`device_ops`、设备/板抽象或运行期驱动注册表；整体产品化后续步骤不声称已完成。
+
+### 10.5 D6 收口边界
+
+- D6 基于 `30e27fa3` 仅更新本文档（第 10 节与过时措辞清理）；不改代码、预算、测试语义、持久化字节，不新增可变全局或 exception，不 push。
+- 最终收口验证在本文档定稿后重跑完整 `./ci.sh`（Zephyr workspace + 离线 west/PYTHONPATH + cross-compile）以及 D1 覆盖脚本、D2/D5 self-check 与扫描、`check_mutable_globals.py`、`check_doc_evidence.py`、`check_evidence_stale.py`、`generate_status_report.py --verify`、`check_ci_registry.py`。
