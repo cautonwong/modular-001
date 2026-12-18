@@ -30,6 +30,8 @@
 
 | 你想做什么 | 看哪份文档 |
 | --- | --- |
+| 快速上手 SDK、查 7 运行时矩阵、API 清单或打包发布 | [SDK 门户](docs/sdk/README.md)、[SDK 编程指南](docs/sdk/api-programming-guide.md)、[仓库清单](docs/sdk/repo-inventory.md) |
+| 查看样板工程说明与自动生成的全量测试报告 | [样板工程测试报告](docs/sdk/sample-projects-test-report.md)、[IDIS 样板](targets/metering/idis_single/README.md)、[国网样板](targets/metering/stategrid_single/README.md) |
 | 搭建本地环境、跑全量 `./ci.sh` 或单条门禁 lane | [搭建本地环境并运行 CI](docs/guides/how-to-setup-and-run-ci.md) |
 | 排查 ROM/RAM/栈预算并重钉 `status.json` | [排查并重钉 ROM/RAM/栈预算](docs/guides/how-to-update-budgets-and-status.md) |
 | 在 D2 冻结目录与 D5 板级契约内维护国网单相表 | [在冻结边界内维护国网单相表](docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md) |
