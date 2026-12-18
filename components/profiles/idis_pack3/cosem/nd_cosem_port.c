@@ -36,6 +36,13 @@ _Static_assert(sizeof(nd_port_calendar_row_t) == 8u,
 
 #include "nd_cosem_port_rules.inc"
 
+_Static_assert(ND_PORT_LOCAL_ONLY_SCRIPT_COUNT <= 255u,
+               "local-only script rule count must fit uint8_t");
+_Static_assert(ND_PORT_CALENDAR_SLOT_COUNT <= 255u,
+               "calendar rule count must fit uint8_t");
+_Static_assert(ND_PORT_EXTENDED_TO_REGISTER_COUNT <= 255u,
+               "extended register rule count must fit uint8_t");
+
 int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right);
 
 enum {
@@ -44,13 +51,31 @@ enum {
     ND_ACCESS_ACTION = 4,
 };
 
+static int obis_in_list(const nd_obis_t *ln, const nd_obis_t *list,
+                        uint8_t count)
+{
+    if (ln == NULL || list == NULL) {
+        return 0;
+    }
+    while (count > 0u) {
+        if (nd_obis_eq(ln, list)) {
+            return 1;
+        }
+        list++;
+        count--;
+    }
+    return 0;
+}
+
 static int local_only_script_table(const nd_obis_t *ln)
 {
-    return nd_obis_eq(ln, &nd_port_local_only_script_lns[0])
-        || nd_obis_eq(ln, &nd_port_local_only_script_lns[1])
-        || nd_obis_eq(ln, &nd_port_local_only_script_lns[2])
-        || nd_obis_eq(ln, &nd_port_local_only_script_lns[3])
-        || nd_obis_eq(ln, &nd_port_local_only_script_lns[4]);
+#if ND_PORT_LOCAL_ONLY_SCRIPT_COUNT > 0u
+    return obis_in_list(ln, nd_port_local_only_script_lns,
+                        (uint8_t)ND_PORT_LOCAL_ONLY_SCRIPT_COUNT);
+#else
+    (void)ln;
+    return 0;
+#endif
 }
 
 static int access_allowed(const nd_idis_objects_t *objects, uint8_t sap,
@@ -69,6 +94,19 @@ static int access_allowed(const nd_idis_objects_t *objects, uint8_t sap,
     default:
         return 0;
     }
+}
+
+static int is_setup_class(uint16_t class_id)
+{
+    /* One bit per setup class id from nd_cosem_classes.h. */
+    static const uint32_t setup_masks[4] = {
+        0x38880000u, 0x0001BE00u, 0x1C000000u, 0x00000010u,
+    };
+
+    if (class_id >= 128u) {
+        return 0;
+    }
+    return ((setup_masks[class_id >> 5] >> (class_id & 31u)) & 1u) != 0u;
 }
 
 /* Not a COSEM method: a front end cannot carry RELG in class-7 reset().
@@ -151,9 +189,8 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
             return nd_ic_mbus_value_get(&objects->mbus, client_sap, ln,
                                         attribute_id, selector, out);
         }
-        if (ln != NULL
-            && (nd_obis_eq(ln, &nd_port_extended_to_register_lns[0])
-                || nd_obis_eq(ln, &nd_port_extended_to_register_lns[1]))) {
+        if (obis_in_list(ln, nd_port_extended_to_register_lns,
+                         (uint8_t)ND_PORT_EXTENDED_TO_REGISTER_COUNT)) {
             return nd_ic_register_get(&objects->reg, client_sap, ln,
                                       attribute_id, selector, out);
         }
@@ -205,25 +242,11 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
     case ND_IC_SECURITY_SETUP:
         return nd_ic_association_get(&objects->association, client_sap, ln,
                                      attribute_id, selector, out);
-    case ND_IC_IEC_LOCAL_PORT:
-    case ND_IC_IEC_HDLC_SETUP:
-    case ND_IC_MODEM_CONFIG:
-    case ND_IC_AUTO_ANSWER:
-    case ND_IC_AUTO_CONNECT:
-    case ND_IC_TCP_UDP_SETUP:
-    case ND_IC_IPV4_SETUP:
-    case ND_IC_MAC_SETUP:
-    case ND_IC_PPP_SETUP:
-    case ND_IC_GPRS_SETUP:
-    case ND_IC_GSM_DIAGNOSTIC:
-    case ND_IC_IPV6_SETUP:
-    case ND_IC_G3_MAC_COUNTERS:
-    case ND_IC_G3_MAC_SETUP:
-    case ND_IC_G3_ADP_SETUP:
-    case ND_IC_NTP_SETUP:
-        return nd_ic_setup_get(&objects->setup, client_sap, ln, attribute_id,
-                               selector, out);
     default:
+        if (is_setup_class(class_id)) {
+            return nd_ic_setup_get(&objects->setup, client_sap, ln,
+                                   attribute_id, selector, out);
+        }
         return ND_ERR_OBJECT_UNDEFINED;
     }
 }
@@ -295,15 +318,7 @@ int nd_cosem_port_set(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_association_set(&objects->association, client_sap, ln,
                                      attribute_id, in);
     }
-    if (class_id == ND_IC_IEC_LOCAL_PORT || class_id == ND_IC_IEC_HDLC_SETUP
-        || class_id == ND_IC_MODEM_CONFIG || class_id == ND_IC_AUTO_ANSWER
-        || class_id == ND_IC_AUTO_CONNECT || class_id == ND_IC_TCP_UDP_SETUP
-        || class_id == ND_IC_IPV4_SETUP || class_id == ND_IC_MAC_SETUP
-        || class_id == ND_IC_PPP_SETUP || class_id == ND_IC_GPRS_SETUP
-        || class_id == ND_IC_GSM_DIAGNOSTIC || class_id == ND_IC_IPV6_SETUP
-        || class_id == ND_IC_G3_MAC_COUNTERS
-        || class_id == ND_IC_G3_MAC_SETUP || class_id == ND_IC_G3_ADP_SETUP
-        || class_id == ND_IC_NTP_SETUP) {
+    if (is_setup_class(class_id)) {
         return nd_ic_setup_set(&objects->setup, client_sap, ln, attribute_id,
                                in);
     }
@@ -336,8 +351,8 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                                    in, out);
     }
     if (class_id == ND_IC_EXTENDED_REGISTER
-        && (nd_obis_eq(ln, &nd_port_extended_to_register_lns[0])
-            || nd_obis_eq(ln, &nd_port_extended_to_register_lns[1]))) {
+        && obis_in_list(ln, nd_port_extended_to_register_lns,
+                        (uint8_t)ND_PORT_EXTENDED_TO_REGISTER_COUNT)) {
         return nd_ic_register_action(&objects->reg, client_sap, ln, method_id,
                                      in, out);
     }
@@ -408,15 +423,7 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
         return nd_ic_association_action(&objects->association, client_sap, ln,
                                         method_id, in, out);
     }
-    if (class_id == ND_IC_IEC_LOCAL_PORT || class_id == ND_IC_IEC_HDLC_SETUP
-        || class_id == ND_IC_MODEM_CONFIG || class_id == ND_IC_AUTO_ANSWER
-        || class_id == ND_IC_AUTO_CONNECT || class_id == ND_IC_TCP_UDP_SETUP
-        || class_id == ND_IC_IPV4_SETUP || class_id == ND_IC_MAC_SETUP
-        || class_id == ND_IC_PPP_SETUP || class_id == ND_IC_GPRS_SETUP
-        || class_id == ND_IC_GSM_DIAGNOSTIC || class_id == ND_IC_IPV6_SETUP
-        || class_id == ND_IC_G3_MAC_COUNTERS
-        || class_id == ND_IC_G3_MAC_SETUP || class_id == ND_IC_G3_ADP_SETUP
-        || class_id == ND_IC_NTP_SETUP) {
+    if (is_setup_class(class_id)) {
         return nd_ic_setup_action(&objects->setup, client_sap, ln, method_id,
                                   in, out);
     }

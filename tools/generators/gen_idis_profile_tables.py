@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import argparse
 import copy
+import os
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -32,6 +35,8 @@ CLASSES_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_cosem_classes.h
 PROFILE_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_profile.h"
 SCRIPT_HEADER = (ROOT / "components/profiles/idis_pack3/cosem/classes/"
                  "nd_ic_script_table.h")
+REGISTRY_HEADER = (ROOT / "components/profiles/idis_pack3/cosem/"
+                   "nd_idis_registry.h")
 OUT_DIR = ROOT / "components/profiles/idis_pack3/cosem/generated"
 PROFILE_INC = OUT_DIR / "nd_idis_profile_table.inc"
 REGISTER_INC = OUT_DIR / "nd_ic_register_params.inc"
@@ -291,6 +296,14 @@ def parse_max_captures(path: Path = PROFILE_HEADER) -> int:
                       path.read_text(encoding="utf-8"))
     if not match:
         raise ValueError(f"ND_IDIS_PROFILE_MAX_CAPTURES missing from {path}")
+    return int(match.group(1))
+
+
+def parse_registry_max(path: Path = REGISTRY_HEADER) -> int:
+    match = re.search(r"#define\s+ND_IDIS_REGISTRY_MAX\s+(\d+)",
+                      path.read_text(encoding="utf-8"))
+    if not match:
+        raise ValueError(f"ND_IDIS_REGISTRY_MAX missing from {path}")
     return int(match.group(1))
 
 
@@ -778,6 +791,13 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     script_tables = model.get("script_tables")
     if not isinstance(script_tables, list) or not script_tables:
         raise ValueError("script_tables list missing")
+    local_only_count = sum(
+        1 for table in script_tables
+        if isinstance(table, dict) and table.get("local_only") is True)
+    if local_only_count > 255:
+        raise ValueError(
+            f"local_only script count {local_only_count} exceeds "
+            "uint8_t index 255")
     if len(script_tables) > table_max:
         raise ValueError(
             f"script table count {len(script_tables)} exceeds "
@@ -785,7 +805,6 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     seen_script_tables: set[str] = set()
     script_total = 0
     action_total = 0
-    local_only_count = 0
     for index, table in enumerate(script_tables):
         where = f"script_tables[{index}]"
         if not isinstance(table, dict):
@@ -799,8 +818,6 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
         local_only = table.get("local_only")
         if not isinstance(local_only, bool):
             raise ValueError(f"{key}: local_only must be boolean")
-        if local_only:
-            local_only_count += 1
         scripts = table.get("scripts")
         if not isinstance(scripts, list):
             raise ValueError(f"{key}: scripts must be a list")
@@ -862,6 +879,10 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     calendar_slots = port_rules.get("calendar_slots")
     if not isinstance(calendar_slots, list) or not calendar_slots:
         raise ValueError("port_rules calendar_slots missing")
+    if len(calendar_slots) > 255:
+        raise ValueError(
+            f"calendar_slots count {len(calendar_slots)} exceeds "
+            "uint8_t index 255")
     seen_calendar_keys: set[str] = set()
     for index, row in enumerate(calendar_slots):
         where = f"calendar_slots[{index}]"
@@ -879,6 +900,10 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     extended = port_rules.get("extended_to_register_keys")
     if not isinstance(extended, list) or not extended:
         raise ValueError("port_rules extended_to_register_keys missing")
+    if len(extended) > 255:
+        raise ValueError(
+            f"extended_to_register_keys count {len(extended)} exceeds "
+            "uint8_t index 255")
     seen_extended: set[str] = set()
     for key in extended:
         if not isinstance(key, str) or key not in objects:
@@ -906,6 +931,15 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     seeds = association.get("seeds")
     if not isinstance(seeds, list) or not seeds:
         raise ValueError("association_fallback seeds empty")
+    registry_max = parse_registry_max()
+    if len(seeds) > registry_max:
+        raise ValueError(
+            f"association seed count {len(seeds)} exceeds "
+            f"ND_IDIS_REGISTRY_MAX {registry_max}")
+    if len(seeds) > 255:
+        raise ValueError(
+            f"association seed count {len(seeds)} exceeds "
+            "uint8_t index 255")
     for index, seed in enumerate(seeds):
         where = f"association_fallback.seeds[{index}]"
         if not isinstance(seed, dict):
@@ -1219,14 +1253,18 @@ def render_port_rules_inc(model: dict,
         f"#define ND_PORT_CALENDAR_SLOT_COUNT {len(calendar_rows)}u",
         f"#define ND_PORT_EXTENDED_TO_REGISTER_COUNT {len(extended_keys)}u",
         "",
-        "static const nd_obis_t nd_port_local_only_script_lns"
-        "[ND_PORT_LOCAL_ONLY_SCRIPT_COUNT] = {",
     ]
-    for key in local_keys:
-        lines.append(f"    {_obis_literal(objects[key])},")
-    lines += ["};", "",
-              "static const nd_port_calendar_row_t nd_port_calendar_slots"
-              "[ND_PORT_CALENDAR_SLOT_COUNT] = {"]
+    if local_keys:
+        lines.append(
+            "static const nd_obis_t nd_port_local_only_script_lns"
+            "[ND_PORT_LOCAL_ONLY_SCRIPT_COUNT] = {")
+        for key in local_keys:
+            lines.append(f"    {_obis_literal(objects[key])},")
+        lines += ["};", ""]
+    lines += [
+        "static const nd_port_calendar_row_t nd_port_calendar_slots"
+        "[ND_PORT_CALENDAR_SLOT_COUNT] = {",
+    ]
     for row in calendar_rows:
         lines.append(
             f"    {{ .ln = {_obis_literal(objects[row['key']])}, "
@@ -1330,6 +1368,33 @@ def self_check() -> int:
     if "ND_ASSOC_SEED_COUNT 5u" not in association_text \
             or "ND_ASSOC_DEFAULT_CLIENT_SAP 16u" not in association_text:
         raise AssertionError("self-check: association seed counts missing")
+    # Zero local-only scripts must stay legal C11 (no zero-length array).
+    zero_local = copy.deepcopy(base)
+    for table in zero_local["script_tables"]:
+        table["local_only"] = False
+    zero_stats = validate_model(zero_local, objects, class_ids, max_captures)
+    if zero_stats["local_only_count"] != 0:
+        raise AssertionError("self-check: zero local_only count mismatch")
+    zero_texts = generate(zero_local, objects)
+    if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 0u" not in zero_texts[5] \
+            or "nd_port_local_only_script_lns" in zero_texts[5]:
+        raise AssertionError(
+            "self-check: zero local_only rule list must be omitted")
+    with tempfile.TemporaryDirectory() as temp:
+        probe = Path(temp) / "zero_local_only.c"
+        probe.write_text(
+            "typedef struct { unsigned char a, b, c, d, e, f; } nd_obis_t;\n"
+            "typedef struct { nd_obis_t ln; unsigned char slot; "
+            "unsigned char pad; } nd_port_calendar_row_t;\n"
+            + zero_texts[5], encoding="utf-8")
+        compile_result = subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=c11", "-pedantic-errors",
+             "-fsyntax-only", str(probe)],
+            capture_output=True, text=True)
+        if compile_result.returncode != 0:
+            raise AssertionError(
+                "self-check: zero local_only table is not C11: "
+                + compile_result.stderr.strip())
     # Dual-source set mismatch ("0 silent loss").
     header_tuples, named = parse_ids_tuples()
     check_dual_source_sets(header_tuples, named, objects)
@@ -1576,6 +1641,11 @@ def self_check() -> int:
     expect_bad("script-local-only", "local_only must be boolean",
                lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
                .__setitem__("local_only", 1))
+    expect_bad("local-only-count", "local_only script count 256",
+               lambda m: m.__setitem__(
+                   "script_tables",
+                   [copy.deepcopy(script_table(m, "ND_OBIS_SCRIPT_LOAD_MGMT"))
+                    for _ in range(256)]))
     expect_bad("script-dup-id", "duplicate script id",
                lambda m: script_table(m, "ND_OBIS_SCRIPT_TARIFF")
                ["scripts"][1].__setitem__(
@@ -1617,6 +1687,11 @@ def self_check() -> int:
                lambda m: m["port_rules"]["calendar_slots"][1]
                .__setitem__("key",
                             m["port_rules"]["calendar_slots"][0]["key"]))
+    expect_bad("calendar-count", "calendar_slots count 256",
+               lambda m: m["port_rules"].__setitem__(
+                   "calendar_slots",
+                   [copy.deepcopy(m["port_rules"]["calendar_slots"][0])
+                    for _ in range(256)]))
     expect_bad("extended-key", "unknown extended key",
                lambda m: m["port_rules"]["extended_to_register_keys"]
                .__setitem__(0, "ND_OBIS_MISSING"))
@@ -1624,6 +1699,10 @@ def self_check() -> int:
                lambda m: m["port_rules"]["extended_to_register_keys"]
                .__setitem__(1, m["port_rules"]
                             ["extended_to_register_keys"][0]))
+    expect_bad("extended-count", "extended_to_register_keys count 256",
+               lambda m: m["port_rules"].__setitem__(
+                   "extended_to_register_keys",
+                   [m["port_rules"]["extended_to_register_keys"][0]] * 256))
     expect_bad("billing-unknown", "billing_profile_key",
                lambda m: m["port_rules"].__setitem__(
                    "billing_profile_key", "ND_OBIS_MISSING"))
@@ -1647,6 +1726,16 @@ def self_check() -> int:
     expect_bad("assoc-seed-version", "association_fallback version out of range",
                lambda m: m["association_fallback"]["seeds"][0]
                .__setitem__("version", 256))
+    expect_bad("assoc-seed-count", "association seed count 256",
+               lambda m: m["association_fallback"].__setitem__(
+                   "seeds",
+                   [copy.deepcopy(m["association_fallback"]["seeds"][0])
+                    for _ in range(256)]))
+    expect_bad("assoc-seed-registry", "ND_IDIS_REGISTRY_MAX 360",
+               lambda m: m["association_fallback"].__setitem__(
+                   "seeds",
+                   [copy.deepcopy(m["association_fallback"]["seeds"][0])
+                    for _ in range(361)]))
     bad = copy.deepcopy(base)
     script_table(bad, "ND_OBIS_SCRIPT_MDI")["scripts"][0]["actions"][0][
         "param"] = [0, 0, 1, 0, 0, 255]
@@ -1677,8 +1766,14 @@ def self_check() -> int:
             raise AssertionError("self-check: overlay data target count")
         if "ND_IDIS_SCRIPT_GEN_TABLE_COUNT 10u" not in overlay_script:
             raise AssertionError("self-check: overlay script table count")
-        if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 6u" not in overlay_port_rules:
-            raise AssertionError("self-check: overlay local-only count")
+        if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 6u" not in overlay_port_rules \
+                or "ND_PORT_EXTENDED_TO_REGISTER_COUNT 3u" \
+                not in overlay_port_rules:
+            raise AssertionError("self-check: overlay port rule counts")
+        if merged["port_rules"]["extended_to_register_keys"][-1] \
+                != "ND_OBIS_PQ_SAG_DURATION_L1":
+            raise AssertionError(
+                "self-check: overlay extended key append missing")
         if "ND_ASSOC_SEED_COUNT 5u" not in overlay_association:
             raise AssertionError("self-check: overlay association count")
         _expect_error(

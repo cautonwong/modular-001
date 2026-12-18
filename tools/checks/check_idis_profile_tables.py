@@ -239,6 +239,12 @@ int main(void)
         || out.len != 6u || buffer[3] != 1u || buffer[5] != 8u) {
         return 19;
     }
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    if (nd_cosem_port_get(&objects, 16, ND_IC_EXTENDED_REGISTER,
+                          &new_pq_dur, 3, NULL, &out) != ND_OK
+        || out.len != 6u || buffer[3] != 1u || buffer[5] != 8u) {
+        return 37;
+    }
 
     const nd_obis_t old_ldn = {0, 0, 42, 0, 0, 255};
     const nd_obis_t new_ldn = {0, 0, 42, 0, 90, 255};
@@ -297,6 +303,11 @@ int main(void)
                              &ND_OBIS_SCRIPT_TARIFF, 1, NULL, NULL)
         != ND_ERR_ACCESS_DENIED) {
         return 28;
+    }
+    if (nd_cosem_port_action(&objects, 1, ND_IC_SCRIPT_TABLE,
+                             &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL, 1,
+                             NULL, NULL) != ND_ERR_ACCESS_DENIED) {
+        return 36;
     }
     objects.remote_client = 0u;
     int found_image = 0;
@@ -430,6 +441,9 @@ def check_overlay_model() -> None:
         raise SystemExit("overlay script action param change missing")
     if merged["port_rules"]["billing_profile_key"] != "ND_OBIS_BILLING_PROFILE":
         raise SystemExit("overlay port rules billing key missing")
+    extended = merged["port_rules"]["extended_to_register_keys"]
+    if len(extended) != 3 or extended[-1] != "ND_OBIS_PQ_SAG_DURATION_L1":
+        raise SystemExit("overlay extended_to_register_keys append missing")
 
 
 def compile_overlay(host_build: Path, overlay_dir: Path) -> None:
@@ -565,6 +579,10 @@ def main(argv: list[str]) -> int:
             raise SystemExit("overlay script action param change missing")
         if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 6u" not in port_rules_inc:
             raise SystemExit("overlay local-only count missing")
+        if "ND_PORT_EXTENDED_TO_REGISTER_COUNT 3u" not in port_rules_inc:
+            raise SystemExit("overlay extended-to-register count missing")
+        if "{ 1, 0, 32, 33, 90, 255 }" not in port_rules_inc:
+            raise SystemExit("overlay extended-to-register tail LN missing")
         if "{ 0, 0, 10, 0, 100, 255 }" not in port_rules_inc:
             raise SystemExit("overlay local-only TARIFF missing")
         if "0, 0, 98, 1, 0, 255" in port_rules_inc:

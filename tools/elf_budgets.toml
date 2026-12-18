@@ -54,7 +54,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 88672 B and RAM+stack 41,900 B (net -1312 B).
 # Phase 2 (2026-12-18): generated script/rule/association tables measure ROM
 # 88656 B and RAM+stack 41,900 B (net -16 B).
-rom_limit = 88528
+# P2 BUG-P2-1 (2026-12-18): bounded obis_in_list helper and shared setup-class
+# lookup measure ROM 88352 B and RAM+stack 41,900 B (net -304 B).
+rom_limit = 88224
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -91,7 +93,9 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # 89044 B and RAM+stack 43,444 B (net -1296 B).
 # Phase 2 (2026-12-18): generated script/rule/association tables measure ROM
 # 89028 B and RAM+stack 43,444 B (net -16 B).
-rom_limit = 88900
+# P2 BUG-P2-1 (2026-12-18): bounded obis_in_list helper and shared setup-class
+# lookup measure ROM 88704 B and RAM+stack 43,444 B (net -324 B).
+rom_limit = 88576
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -135,7 +139,9 @@ analysis = ["ci-idis_single-freertos-poll"]
 # 93460 B and RAM+stack 47,968 B (net -1296 B).
 # Phase 2 (2026-12-18): generated script/rule/association tables measure ROM
 # 93444 B and RAM+stack 47,968 B (net -16 B).
-rom_limit = 93316
+# P2 BUG-P2-1 (2026-12-18): bounded obis_in_list helper and shared setup-class
+# lookup measure ROM 93112 B and RAM+stack 47,968 B (net -332 B).
+rom_limit = 92984
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47968
@@ -182,7 +188,10 @@ analysis = ["ci-idis_single-freertos-irq"]
 # Phase 2 (2026-12-18): generated script/rule/association tables measure ROM
 # 95308 B and RAM+stack 50,520 B (77.1%); 7,092 B below the 102,400 B
 # ENDSTATE ceiling (net -8 B).
-rom_limit = 95180
+# P2 BUG-P2-1 (2026-12-18): bounded obis_in_list helper and shared setup-class
+# lookup measure ROM 94832 B and RAM+stack 50,520 B (77.1%); 7,568 B below the
+# 102,400 B ENDSTATE ceiling (net -476 B).
+rom_limit = 94704
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50520

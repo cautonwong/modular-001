@@ -15,6 +15,11 @@ _Static_assert(sizeof(nd_assoc_seed_row_t) == 8u,
 
 #include "nd_ic_association_seeds.inc"
 
+_Static_assert(ND_ASSOC_SEED_COUNT <= 255u,
+               "association seed count must fit uint8_t index");
+_Static_assert(ND_ASSOC_SEED_COUNT <= ND_IDIS_REGISTRY_MAX,
+               "association seed count exceeds registry capacity");
+
 void nd_idis_association_init(nd_idis_association_t *state)
 {
     if (state == NULL) {

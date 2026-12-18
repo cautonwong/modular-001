@@ -54,3 +54,8 @@ script_tables:
       - id: 1
         actions:
           - { service_id: ACTION, class_id: ND_IC_IMAGE_TRANSFER, target_key: ND_OBIS_IMAGE_TRANSFER, member: 4, param: [0x0F, 0x01] }
+port_rules:
+  extended_to_register_keys:
+    - ND_OBIS_POWER_FACTOR_MIN
+    - ND_OBIS_POWER_FACTOR_AVG
+    - ND_OBIS_PQ_SAG_DURATION_L1
