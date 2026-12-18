@@ -16,6 +16,11 @@
       "module": "nd-profiles-stategrid",
       "path": "stategrid_698.yaml",
       "sha256": "3e32186b2751c0e0806bdc91e824e986f65ee64017ab8773e499c08ff830e12d"
+    },
+    {
+      "module": "nd-profiles-stategrid",
+      "path": "stategrid_698_meta.yaml",
+      "sha256": "f43f03cf5ce3aed092e131c4d3cb67e718ba461d347b42f0f8d284caf4a12319"
     }
   ],
   "outputs": []

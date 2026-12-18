@@ -600,6 +600,8 @@ def main() -> int:
         ("check:idis-profile-tables", [sys.executable,
                                        str(root / "tools/checks/check_idis_profile_tables.py"),
                                        "--host-build", str(host_build)]),
+        ("check:sg698-object-tables", [sys.executable,
+                                       str(root / "tools/checks/check_sg698_object_tables.py")]),
         ("check:modules", [sys.executable, str(root / "tools/checks/check_modules.py")]),
         ("check:units", [sys.executable, str(root / "tools/checks/check_units.py")]),
         ("check:protocol-size", [sys.executable, str(root / "tools/checks/check_protocol_size.py")]),

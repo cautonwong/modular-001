@@ -29,7 +29,7 @@
 4. 未列入冻结清单的 stategrid target 目录（`app/` 根、`app/display/`、`app/wiring/`、`board/`、`firmware/gnu/`、`tests/unit/`、`upgrade/`）按表中 `keep`/`controlled-copy`/`R-TT` 管理，不属于可自由扩 scope 的协议业务区。
 5. 第 1 步已允许的运行时/存储/电源修复范围仅指运行时状态机、掉电保存/恢复、存储所有权与看门狗相关、逐项记录的修复；本 D1 基线的冻结目录没有第 1 步修改（第 1 步 stategrid 落盘只有 `docs/design/timing-budget.md` 与 `board/meter_config.h` 注释，后者不在冻结目录）。后续若在冻结目录做此类修复，仍按逐项记录或 allowlist 处理。
 
-## 3. 基线指标（当前树；D1 基线在 972d0b13 采样，D3/D4 与 Phase 0/1/2 生成表改造后更新 LOC；D5/D6 未改四树源码）
+## 3. 基线指标（当前树；D1 基线在 972d0b13 采样，D3/D4、Phase 0/1/2 与 State Grid 对象表切片后更新 LOC；D5/D6 未改四树源码）
 
 ### 3.1 四棵树文件数、LOC、可变全局与测试
 
@@ -37,9 +37,9 @@
 | --- | ---: | ---: | ---: | ---: |
 | `targets/metering/stategrid_single` | 205 | 44,286 | 2 / 1 | 17 |
 | `targets/metering/idis_single` | 95 | 17,112 | 9 / 2 | 40 |
-| `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 | 0 |
+| `components/profiles/stategrid_single` | 59 | 11,512 | 0 / 0 | 0 |
 | `components/profiles/idis_pack3` | 88 | 14,914 | 0 / 0 | 0 |
-| **合计** | **447** | **87,902** | **11 / 3** | **57** |
+| **合计** | **447** | **87,824** | **11 / 3** | **57** |
 
 - LOC 口径：每个文件计换行符数（等价 `find ... -name '*.c' -o -name '*.h' -print0 | xargs -0 wc -l`，含空行与注释）；不是去注释逻辑行。
 - 四棵 profile 树 `components/profiles/*` 的 mutable globals 为 0；四棵树合计 11 条 / 3 个文件（全部在计量 target），无 header 条目。
@@ -173,12 +173,12 @@ PY
 | `targets/metering/idis_single/board` | board_eeprom.c, board_eeprom.h, board_esam.c, board_esam.h, board_flash.c, board_flash.h, board_io.c, board_io.h, board_rn8209.c, board_rn8209.h, board_state.h, board_transport.c, board_transport.h, board_transport_soc.c, esam_pins.c, esam_pins.h, iic_driver.c, iic_driver.h, iic_pins.c, iic_pins.h, meter_config.h, meter_status.h, pin_ops.h, relay.c, relay_config.h, relay_pins.c, relay_pins.h, rn8209_pins.c, rn8209_pins.h, spi_driver.c, spi_driver.h, spi_pins.c, spi_pins.h, time_link_instance.h, uart_driver.c, uart_driver.h, uart_pins.c, uart_pins.h | 38 / 2799 | targets | target.metering.idis_single | controlled-copy | R-B | `tests/unit/test_idis_board_eeprom_state.c`、`test_idis_board_esam_state.c`、`test_idis_board_flash_state.c`、`test_idis_board_transport_context.c`、`test_idis_uart_descriptor.c`；共享 `test_eeprom.c`、`test_nor_flash.c`、`test_rn8209.c`、`test_board_transport.c`；D5 契约 |
 | `targets/metering/idis_single/tests/unit` | test_alarm_state.c, test_event_desc.c, test_idis_access.c, test_idis_association.c, test_idis_calendar.c, test_idis_calibration.c, test_idis_clock.c, test_idis_demand.c, test_idis_disconnect.c, test_idis_dlms_wiring.c, test_idis_energy_commit.c, test_idis_energy_pulse_rate.c, test_idis_energy_store.c, test_idis_event_path.c, test_idis_extended.c, test_idis_function.c, test_idis_image.c, test_idis_limiter.c, test_idis_mbus.c, test_idis_monitor.c, test_idis_pq.c, test_idis_pq_params.c, test_idis_profile_path.c, test_idis_profile_table.c, test_idis_profile_window.c, test_idis_push.c, test_idis_register.c, test_idis_registry.c, test_idis_scheduler.c, test_idis_script_table.c, test_idis_setup.c, test_idis_single_action.c, test_idis_special_days.c, test_idis_wiring_power.c, test_profile_power_loss.c, test_profile_ring_property.c, test_profile_store.c, test_profile_store_read_count.c, test_profile_wear.c, test_sector_store_window.c | 40 / 12062 | tests | nd-profiles-idis（module_test_owners） | keep | R-TT | 自持：40 个 `test_*.c`；由 `tests/host/idis_host_main.c` 与 `targets/metering/idis_single/tests/acceptance/` 组成 host/验收 lane |
 
-### 4.3 `components/profiles/stategrid_single`（59 files / 11,590 LOC）
+### 4.3 `components/profiles/stategrid_single`（59 files / 11,512 LOC）
 
 | 目录 | 文件清单 | files / LOC | plane | owner | 处置 | 依赖规则 | 测试归属 |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
 | `components/profiles/stategrid_single/include` | app_config.h, context_view.h, demand_adapter.h, display_applications.h, dl698_report_adapter.h, dl698_report_port.h, event_data_port.h, fr_645_report.h, freeze_applications.h, freeze_data_port.h, gs_record.h, message.h, meter_flags.h, meter_wire_status.h, nd_sg_generated.h, port.h, resource_blocks.h, resource_ids.h, tariff_applications.h | 19 / 1326 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-C | stategrid target tests + 共享 `test_freeze_*.c`、`test_event_*.c`、`test_display_*.c`、`test_meter_base_port.c`、`test_nd698_*.c`、`test_nd645_*.c`、`test_host_composition.c` |
-| `components/profiles/stategrid_single/object` | nd_obj_capture.c, nd_obj_control.c, nd_obj_demand.c, nd_obj_energy.c, nd_obj_event.c, nd_obj_freeze.c, nd_obj_freeze.h, nd_obj_freeze_key.c, nd_obj_meter_type.c, nd_obj_meter_type.h, nd_obj_model.h, nd_obj_monitor.c, nd_obj_other.c, nd_obj_parameter.c, nd_obj_record.c, nd_obj_record.h, nd_obj_variable.c, nd_obj_variable_set.c | 18 / 4525 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-C | `test_nd698_*.c`、`test_dl645_*.c`、`test_event_*.c`、`test_freeze_*.c`、`test_parameter_store.c`、`test_param_table_check.c`、`test_schema_generated.c` |
+| `components/profiles/stategrid_single/object` | nd_obj_capture.c, nd_obj_control.c, nd_obj_demand.c, nd_obj_energy.c, nd_obj_event.c, nd_obj_freeze.c, nd_obj_freeze.h, nd_obj_freeze_key.c, nd_obj_meter_type.c, nd_obj_meter_type.h, nd_obj_model.h, nd_obj_monitor.c, nd_obj_other.c, nd_obj_parameter.c, nd_obj_record.c, nd_obj_record.h, nd_obj_variable.c, nd_obj_variable_set.c | 18 / 4447 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-C | `test_nd698_*.c`、`test_dl645_*.c`、`test_event_*.c`、`test_freeze_*.c`、`test_parameter_store.c`、`test_param_table_check.c`、`test_schema_generated.c` |
 | `components/profiles/stategrid_single/object/generated` | nd_obj_catalog_ids.h, nd_obj_dispatch.c, nd_persist_layout.h, nd_persist_migrate.c, nd_schema_compliance.h, nd_sg645_table.c | 6 / 2514 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-TG | `test_schema_generated.c`、`test_param_table_check.c`、`tools/checks/check_protocol_size.py` |
 | `components/profiles/stategrid_single/object/param_generated/item` | stategrid_parameter_item_param_table.h | 1 / 818 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-TG | `test_param_table_check.c`、`test_schema_generated.c`；stategrid parameters acceptance |
 | `components/profiles/stategrid_single/object/param_generated/item_1` | stategrid_parameter_item_1_param_table.h | 1 / 210 | components | profiles.stategrid_single（module nd-profiles-stategrid） | keep | R-TG | `test_param_table_check.c`、`test_schema_generated.c`；stategrid parameters acceptance |
@@ -485,15 +485,17 @@ python3 tools/checks/check_ci_registry.py
 | --- | ---: | ---: | ---: |
 | `targets/metering/stategrid_single` | 205 | 44,286 | 2 / 1 |
 | `targets/metering/idis_single` | 95 | 17,112 | 9 / 2 |
-| `components/profiles/stategrid_single` | 59 | 11,590 | 0 / 0 |
+| `components/profiles/stategrid_single` | 59 | 11,512 | 0 / 0 |
 | `components/profiles/idis_pack3` | 88 | 14,914 | 0 / 0 |
-| **合计** | **447** | **87,902** | **11 / 3** |
+| **合计** | **447** | **87,824** | **11 / 3** |
 
 - D1 台账覆盖 **447/447**（0 missing / 0 extra / 0 duplicates）；全仓 mutable globals **86 entries / 38 files / 28 in headers**，计量树 exception 0；`mutable_globals_baseline.txt` 与 `mutable_globals_exceptions.txt` 无新增计量树条目。
 - D2 冻结基线 **91 文件 / 24,671 逻辑行** + profiles **147 文件**（59 + 88）仍成立；`domain_target_drift_allowlist.txt` 仅有 1 条 D4 例外（`protocol645/upgrade_645_97.c` 的 const 化，文件集合/逻辑行未变）；D5 受控复制 **59 shared / 15 intentional / 38 pins / board files 39/39**。
 - 测试与验收：全仓 `test_*.c` **186**；host ctest **188/188**（186 unit + 2 sim）；strict ASan/UBSan **186/186**；IDIS 验收 **17/17**；stategrid 验收矩阵 169 行（A=139、X=30、143 个 `@case`）。
 - IDIS 4 固件 ROM：**88,656 / 89,028 / 93,444 / 95,308 B**（对应 raw limit `88,528 / 88,900 / 93,316 / 95,180 B` + 128 B tolerance）；RAM+stack：**41,900 / 43,444 / 47,968 / 50,520 B**；距 102,400 B 硬上限最紧余量 **7,092 B**。
-- Phase 0/1/2 生成表改造后四树当前为 **447 文件 / 87,902 LOC**（stategrid 205/44,286，IDIS target 95/17,112，profiles 59/11,590 与 88/14,914），比 D6 收口时 87,572 增 330 行（Phase 0 +26，Phase 1 +149，Phase 2 +155）；`nd_idis_profile_table.c` 521→153、`nd_ic_register.c` 820→737、`nd_ic_data.c` 469→441、`nd_ic_script_table.c` 842→567、`nd_cosem_port.c` 410→424、`nd_idis_capture.c` 202→196、`nd_ic_association.c` 664→671，target 测试 11,388→12,062（+674），生成 OBIS 表 196→287，Phase 0–2 生成 `.inc` 表覆盖 profile/register/data/script/port-rules/association-seeds；D1/D2/D5 门禁保持不变。
+- Phase 0/1/2 生成表改造后四树为 **447 文件 / 87,902 LOC**（stategrid 205/44,286，IDIS target 95/17,112，profiles 59/11,590 与 88/14,914），比 D6 收口时 87,572 增 330 行（Phase 0 +26，Phase 1 +149，Phase 2 +155）；`nd_idis_profile_table.c` 521→153、`nd_ic_register.c` 820→737、`nd_ic_data.c` 469→441、`nd_ic_script_table.c` 842→567、`nd_cosem_port.c` 410→424、`nd_idis_capture.c` 202→196、`nd_ic_association.c` 664→671，target 测试 11,388→12,062（+674），生成 OBIS 表 196→287，Phase 0–2 生成 `.inc` 表覆盖 profile/register/data/script/port-rules/association-seeds；D1/D2/D5 门禁保持不变。
+- State Grid 对象元数据表零开销切片：5 组手写 `static const` 表（15 标度、27 预付费 OI、23 事件 OAD、8 记录头、16+10 参数行）移入 `components/profiles/stategrid_single/object/generated/meta/`（`hx --object-gen` 只接受其 7 个产物，故生成器产物置于 `generated/` 子目录），由 `stategrid_698_meta.yaml` + `gen_sg698_object_tables.py` 生成；`nd_obj_variable.c` 423→403、`nd_obj_meter_type.c` 32→26、`nd_obj_event.c` 836→831、`nd_obj_record.c` 90→73、`nd_obj_parameter.c` 1012→982（合计 -78），四树当前为 **447 文件 / 87,824 LOC**（stategrid target 205/44,286，IDIS target 95/17,112，profiles 59/11,512 与 88/14,914）；`protocol_size_baseline.txt` 经 `--update` 降为 `object_total 4,238`、`total 9,929`；`nd_obj_row_t`、`nd_obj_record_table.inc`、持久化/板级/D2/D5 契约与 `targets/metering/stategrid_single/**` 零改动。
+- stategrid GNU link-check 在状态网格切片后保持严格零增长：ROM **191,652 B**（raw limit `191,524 B` + 128 B tolerance；W0-02 原 `191,736 B` 上限余 **84 B**）；static RAM **24,800 B**，worst stack **1,412 B**，RAM+stack **26,212 B**（**80.0%**，距 ENDSTATE 上限余 **2 B**）；`unresolved_indirect_calls` **123**。
 - stategrid GNU link-check：ROM **191,652 B**（raw limit `191,524 B` + 128 B tolerance；W0-02 原 `191,736 B` 上限余 **84 B**）；static RAM **24,800 B**，worst stack **1,412 B**，RAM+stack **26,212 B**（**80.0%**，距 26,214 B ENDSTATE 上限余 **2 B**）。
 - Formal：brownout delta **251 properties**、pulse header **1863 properties**，目标为 `tools/check_formal.sh --strict` 通过；`status.json` 由 18 镜像预算生成并 `generate_status_report.py --verify` 校验；evidence revisions `adapters-rewrite 47` / `acceptance-matrix 63`。
 
@@ -512,7 +514,7 @@ python3 tools/checks/check_ci_registry.py
 | `tests/unit/test_brownout_delta.c` | 138 | 287 | +149 |
 | `targets/metering/idis_single/tests/unit/test_idis_wiring_power.c` | 681 | 660 | -21 |
 
-- D3 当时四树 **447 文件 / 87,505 LOC**；D4 清理后为 **447 文件 / 87,572 LOC**；Phase 0/1/2 生成表改造后当前为 **447 文件 / 87,902 LOC**（`wiring_state.h` 当前 212 行、`test_idis_wiring_power.c` 当前 667 行均为 D4 后值；最终基线以 10.2/3.1 为准）。
+- D3 当时四树 **447 文件 / 87,505 LOC**；D4 清理后为 **447 文件 / 87,572 LOC**；Phase 0/1/2 生成表改造后为 **447 文件 / 87,902 LOC**；State Grid 对象表切片后当前为 **447 文件 / 87,824 LOC**（`wiring_state.h` 当前 212 行、`test_idis_wiring_power.c` 当前 667 行均为 D4 后值；最终基线以 10.2/3.1 为准）。
 
 ### 10.4 遗留与未声称完成项
 

@@ -8,24 +8,7 @@
 
 /* Record heads moved from mapper_698.c: the first element is the OAD count,
  * the rest are the captured OADs. */
-static const uint32_t head_freez[] = { 2, 0x20230200, 0x20210200 };
-static const uint32_t head_t0[] = { 5, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200 };
-static const uint32_t head_t1[] = { 4, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x33000200 };
-static const uint32_t head_t3[] = { 6, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200, 0x330C0206 };
-static const uint32_t head_t4[] = { 6, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200, 0x33020206 };
-static const uint32_t head_t5[] = { 7, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200, 0x33140206,
-                                    0x33140207 };
-static const uint32_t head_t6[] = { 7, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200, 0x33150206,
-                                    0x33150207 };
-static const uint32_t head_t9[] = { 7, 0x20220200, 0x201E0200, 0x20200200,
-                                    0x20240200, 0x33000200, 0xFFFE0000,
-                                    0xFFFE0001 };
+#include "nd_obj_record_heads.inc"
 
 #include "components/profiles/stategrid_single/object/generated/nd_obj_record_table.inc"
 

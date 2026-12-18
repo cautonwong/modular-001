@@ -115,6 +115,8 @@ def main() -> int:
         "-fcallgraph-info=su",
         "-I",
         str(ROOT),
+        "-I",
+        str(ROOT / "components/profiles/stategrid_single/object/generated/meta"),
     ]
     for path in includes:
         flags += ["-I", path]

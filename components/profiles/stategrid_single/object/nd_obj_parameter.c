@@ -25,25 +25,6 @@ typedef struct {
     uint8_t len;
 } param_item_t;
 
-static const param_item_t param_items[] = {
-    { ND_OBJ_SRC_PARAM_BEFOR_SET_TIME, BeforSetT_Time, 7 },
-    { ND_OBJ_SRC_PARAM_AFTER_SET_TIME, AfterSetT_Time, 7 },
-    { ND_OBJ_SRC_PARAM_LOCATION1, Meter_Location1, 10 },
-    { ND_OBJ_SRC_PARAM_LOCATION2, Meter_Location2, 10 },
-    { ND_OBJ_SRC_PARAM_LOCATION3, Meter_Location3, 5 },
-    { ND_OBJ_SRC_SEASONDAY_PARA, SeasonDay_Para, 1 },
-    { ND_OBJ_SRC_HOLIDAY_TABLE, HoliDay_Table, 6 },
-    { ND_OBJ_SRC_PARAM_BEFOR_SET_SEASON, BeforSet_SeasonT, 114 },
-    { ND_OBJ_SRC_SEASON_TABLE0, Season_Table0, 3 },
-    { ND_OBJ_SRC_SEASON_TABLE1, Season_Table1, 3 },
-    { ND_OBJ_SRC_DAY_TABLE00, Day_Table00, 42 },
-    { ND_OBJ_SRC_DAY_TABLE10, Day_Table10, 42 },
-    { ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE, BeforSet_Balance, 20 },
-    { ND_OBJ_SRC_BALANCE_TIME, Balance_Time, 2 },
-    { ND_OBJ_SRC_PARAM_4013_22, BeforSet_WeekTab, 2 },
-    { ND_OBJ_SRC_PARAM_4112_22, BeforSet_ActCom, 3 },
-};
-
 /* Device-info sub-objects of OI 0x4300 (legacy get4300_table). The low 16
  * OAD bits select the row; tag and length describe the wire shape. */
 typedef struct {
@@ -53,18 +34,7 @@ typedef struct {
     uint16_t index;
 } param_get4300_item_t;
 
-static const param_get4300_item_t param_get4300_items[] = {
-    { 0x0301, TYPE_visible_string, 4, Factory_No },
-    { 0x0302, TYPE_visible_string, 4, Version_SoftWare },
-    { 0x0303, TYPE_visible_string, 6, Date_SoftWare },
-    { 0x0304, TYPE_visible_string, 4, Version_HardWare },
-    { 0x0305, TYPE_visible_string, 6, Date_HardWare },
-    { 0x0306, TYPE_visible_string, 8, Extend_Info },
-    { 0x0400, TYPE_date_time_s, 7, Produced_Date },
-    { 0x0700, TYPE_bool, 1, FollowReport_en },
-    { 0x0800, TYPE_bool, 1, ActiveReport_en },
-    { 0x0900, TYPE_bool, 1, Comm_Master_en },
-};
+#include "nd_obj_parameter_tables.inc"
 
 static uint32_t param_addr(uint16_t index)
 {

@@ -76,7 +76,8 @@ def main():
     # -fpermissive keeps GCC 14 from promoting the old code's implicit
     # declarations to errors; GCC 10 only warned.
     flags = ["-std=gnu11", "-mcpu=cortex-m0", "-mthumb", "-ffreestanding", "-w",
-             "-fpermissive", "-I", ROOT]
+             "-fpermissive", "-I", ROOT,
+             "-I", os.path.join(ROOT, "components/profiles/stategrid_single/object/generated/meta")]
     for path in includes:
         flags += ["-I", path]
     for define in defines:

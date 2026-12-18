@@ -19,27 +19,7 @@
  * the legacy did; every other value is byte-swapped. The six record OIs
  * answer only a no-context request. */
 
-static const struct {
-    uint16_t oi;
-    int8_t convert;
-    uint8_t unit;
-} variable_scalers[] = {
-    { 0x2000, -1, unit_V },
-    { 0x2001, -3, unit_A },
-    { 0x2004, -1, unit_W },
-    { 0x2006, -1, unit_VA },
-    { 0x2007, -1, unit_W },
-    { 0x200A, -3, unit_undefined },
-    { 0x200F, -2, unit_Hz },
-    { 0x2010, -1, unit_tempture },
-    { 0x2011, -2, unit_V },
-    { 0x2013, 0, unit_minute },
-    { 0x2014, 0, unit_undefined },
-    { 0x2015, 0, 0 },
-    { 0x2031, -2, unit_kWh },
-    { 0x2040, 0, unit_undefined },
-    { 0x2041, 0, unit_undefined },
-};
+#include "nd_obj_variable_scalers.inc"
 
 /* A-XDR scalar as the legacy wrote it: tag, then the storage bytes reversed. */
 static uint8_t *put_be(uint8_t *p, uint8_t tag, uint8_t *raw, uint16_t len)

@@ -51,7 +51,8 @@ def ewp_sources() -> list[str]:
 
 def ewp_includes() -> list[str]:
     text = EWP.read_text(encoding="latin-1")
-    result = ["tests/sim/include", "tests", "."]
+    result = ["tests/sim/include", "tests", ".",
+              "components/profiles/stategrid_single/object/generated/meta"]
     for name in re.findall(r"<state>\$PROJ_DIR\$([^<]+)</state>", text):
         path = os.path.normpath(os.path.join(PROJECT_DIR, name.replace("\\", "/").lstrip("/")))
         if not os.path.isdir(path):

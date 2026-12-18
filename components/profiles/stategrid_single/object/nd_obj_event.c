@@ -26,12 +26,7 @@
 
 /* Event OADs reported by 0x3320 attribute 3, moved from mapper_698.c. The
  * 0xFF000000 entry is the 645 self-extension event and never reports. */
-static const uint32_t event_oad_list[] = {
-    0x30050700, 0x30110200, 0x30120200, 0x30130200, 0x30150200, 0x30160200,
-    0x30170200, 0x30180200, 0x30190200, 0x301A0200, 0x301B0200, 0x301F0200,
-    0x30200200, 0x30210200, 0x30220200, 0x30260200, 0x302B0200, 0x302C0200,
-    0x302E0200, 0x302F0200, 0x303C0200, 0x30400200, 0xFF310000,
-};
+#include "nd_obj_event_oad_list.inc"
 #define EVENT_OAD_COUNT (sizeof(event_oad_list) / sizeof(event_oad_list[0]))
 
 static uint32_t event_parameter_addr(uint16_t id)
