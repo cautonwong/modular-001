@@ -1,10 +1,15 @@
-# Synthetic second-order overlay for the Phase 0 generator/overlay gate.
-# It exercises a symbol-key LN change, a capture/capacity change inside the
-# frozen envelope, a register parameter attribute change, and object add/delete.
+# Synthetic second-order overlay for the P1 generator/overlay gate.
+# It exercises symbol-key LN changes (including a profile key referenced
+# across profile/data tables), a capture/capacity change inside the frozen
+# envelope, register parameter/object attribute changes, data flags/rows, and
+# object add/delete.
 version: 1
 profile: idis_pack3
 object_overrides:
   ND_OBIS_CLOCK_SHIFT_LIMIT: [1, 0, 0, 9, 90, 255]
+  ND_OBIS_LOAD_PROFILE_1: [1, 0, 99, 1, 90, 255]
+  ND_OBIS_PQ_SAG_DURATION_L1: [1, 0, 32, 33, 90, 255]
+  ND_OBIS_LDN: [0, 0, 42, 0, 90, 255]
 objects_add:
   - name: ND_OBIS_ORDER_OPTIONAL_PARAM
     obis: [0, 0, 12, 90, 0, 255]
@@ -31,3 +36,10 @@ register_params:
     flags: [WRITABLE, NEEDS_PQ, MAX_65535]
 register_params_delete:
   - ND_OBIS_POWER_FAILURE_DURATION
+register_objects:
+  - key: ND_OBIS_PQ_SAG_DURATION_L1
+    scaler: 1
+    unit: 8
+data_objects:
+  - key: ND_OBIS_ERROR_REGISTER
+    flags: []

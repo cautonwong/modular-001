@@ -10,6 +10,119 @@
 #include "components/profiles/idis_pack3/cosem/nd_idis_event_map.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
+
+typedef enum {
+    ND_DATA_KIND_SECURITY_FC = 1,
+    ND_DATA_KIND_FIRMWARE_ID = 2,
+    ND_DATA_KIND_FIRMWARE_SIG = 3,
+    ND_DATA_KIND_PROFILE_STATUS = 4,
+    ND_DATA_KIND_EVENT_OBJECT = 5,
+    ND_DATA_KIND_ALARM_REG_1 = 6,
+    ND_DATA_KIND_EVENT_COUNTER = 7,
+    ND_DATA_KIND_U32_SLOT = 8,
+    ND_DATA_KIND_POWER_FAIL_COUNT = 9,
+    ND_DATA_KIND_LOCAL_CLOCK = 10,
+    ND_DATA_KIND_CONSUMER = 11,
+    ND_DATA_KIND_LDN = 12,
+    ND_DATA_KIND_DEVICE_ID = 13,
+    ND_DATA_KIND_MBUS_DEVICE_ID = 14,
+    ND_DATA_KIND_ACTIVE_TARIFF = 15,
+} nd_data_kind_t;
+
+#define ND_DATA_FLAG_WRITABLE 0x01u
+#define ND_DATA_FLAG_CAPTURE_U32 0x02u
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t kind;
+    uint8_t index;
+    uint8_t flags;
+    uint8_t aux;
+} nd_data_row_t;
+
+#include "nd_ic_data_table.inc"
+
+static const nd_obis_t k_frozen_data_profile_targets[] = {
+    { 1, 0, 99, 1, 0, 255 },
+    { 1, 0, 99, 2, 0, 255 },
+    { 1, 0, 99, 14, 0, 255 },
+    { 0, 1, 24, 3, 0, 255 },
+    { 0, 2, 24, 3, 0, 255 },
+    { 0, 3, 24, 3, 0, 255 },
+    { 0, 4, 24, 3, 0, 255 },
+};
+
+static const nd_data_row_t k_frozen_data_rows[] = {
+    { .ln = { 0, 0, 42, 0, 0, 255 }, .kind = ND_DATA_KIND_LDN, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 43, 1, 0, 255 }, .kind = ND_DATA_KIND_SECURITY_FC, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 43, 1, 1, 255 }, .kind = ND_DATA_KIND_SECURITY_FC, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 0, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 1, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 2, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 3, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 4, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 4u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 1, 5, 255 }, .kind = ND_DATA_KIND_DEVICE_ID, .index = 5u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 7, 9, 255 }, .kind = ND_DATA_KIND_POWER_FAIL_COUNT, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 7, 21, 255 }, .kind = ND_DATA_KIND_POWER_FAIL_COUNT, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 10, 1, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 10, 2, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 10, 4, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 0, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 1, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 2, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 3, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 4, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 4u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 5, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 5u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 11, 6, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 5u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 13, 0, 255 }, .kind = ND_DATA_KIND_CONSUMER, .index = 0u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 96, 13, 1, 255 }, .kind = ND_DATA_KIND_CONSUMER, .index = 1u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 96, 14, 0, 255 }, .kind = ND_DATA_KIND_ACTIVE_TARIFF, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 0, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 0u, .flags = (ND_DATA_FLAG_CAPTURE_U32), .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 1, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 2, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 3, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 4, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 4u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 5, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 5u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 6, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 6u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 7, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 7u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 8, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 8u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 9, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 9u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 10, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 10u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 96, 15, 11, 255 }, .kind = ND_DATA_KIND_EVENT_COUNTER, .index = 11u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 0, 97, 97, 0, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 5u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 0, 255 }, .kind = ND_DATA_KIND_ALARM_REG_1, .index = 0u, .flags = (ND_DATA_FLAG_CAPTURE_U32), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 1, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 0u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 10, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 1u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 11, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 2u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 20, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 3u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 0, 97, 98, 21, 255 }, .kind = ND_DATA_KIND_U32_SLOT, .index = 4u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 1, 96, 1, 0, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 0u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 1, 96, 1, 1, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 0u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 1u },
+    { .ln = { 0, 1, 96, 10, 3, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 1, 96, 11, 4, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 2, 96, 1, 0, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 1u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 2, 96, 1, 1, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 1u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 1u },
+    { .ln = { 0, 2, 96, 10, 3, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 4u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 2, 96, 11, 4, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 3, 96, 1, 0, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 2u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 3, 96, 1, 1, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 2u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 1u },
+    { .ln = { 0, 3, 96, 10, 3, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 5u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 3, 96, 11, 4, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 4, 96, 1, 0, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 3u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 0u },
+    { .ln = { 0, 4, 96, 1, 1, 255 }, .kind = ND_DATA_KIND_MBUS_DEVICE_ID, .index = 3u, .flags = (ND_DATA_FLAG_WRITABLE), .aux = 1u },
+    { .ln = { 0, 4, 96, 10, 3, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 6u, .flags = 0, .aux = 0u },
+    { .ln = { 0, 4, 96, 11, 4, 255 }, .kind = ND_DATA_KIND_EVENT_OBJECT, .index = 3u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 0, 0, 2, 0, 255 }, .kind = ND_DATA_KIND_FIRMWARE_ID, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 0, 0, 2, 8, 255 }, .kind = ND_DATA_KIND_FIRMWARE_SIG, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 0, 0, 9, 1, 255 }, .kind = ND_DATA_KIND_LOCAL_CLOCK, .index = 0u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 0, 0, 9, 2, 255 }, .kind = ND_DATA_KIND_LOCAL_CLOCK, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 0, 96, 10, 1, 255 }, .kind = ND_DATA_KIND_PROFILE_STATUS, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 1, 0, 2, 0, 255 }, .kind = ND_DATA_KIND_FIRMWARE_ID, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 1, 0, 2, 8, 255 }, .kind = ND_DATA_KIND_FIRMWARE_SIG, .index = 1u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 2, 0, 2, 0, 255 }, .kind = ND_DATA_KIND_FIRMWARE_ID, .index = 2u, .flags = 0, .aux = 0u },
+    { .ln = { 1, 2, 0, 2, 8, 255 }, .kind = ND_DATA_KIND_FIRMWARE_SIG, .index = 2u, .flags = 0, .aux = 0u },
+};
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -338,6 +451,56 @@ static void test_communication_events_26_to_29(void)
     TEST_ASSERT_EQUAL_UINT32(4, objects.event.counters[0]);
 }
 
+static int data_obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    for (size_t i = 0; i < 6u; i++) {
+        raw[i] = ((const uint8_t *)ln)[i];
+    }
+    return nd_idis_obis_supported(raw);
+}
+
+static void test_generated_data_table_matches_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(68u, ND_IDIS_DATA_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(7u, ND_IDIS_DATA_PROFILE_TARGET_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(68u, sizeof(k_frozen_data_rows)
+                                    / sizeof(k_frozen_data_rows[0]));
+    TEST_ASSERT_EQUAL_UINT32(7u,
+                             sizeof(k_frozen_data_profile_targets)
+                                 / sizeof(k_frozen_data_profile_targets[0]));
+    for (uint32_t i = 0; i < ND_IDIS_DATA_COUNT; i++) {
+        const nd_data_row_t *actual = &nd_data_rows[i];
+        const nd_data_row_t *frozen = &k_frozen_data_rows[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&frozen->ln,
+                                       (const uint8_t *)&actual->ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(frozen->kind, actual->kind);
+        TEST_ASSERT_EQUAL_UINT8(frozen->index, actual->index);
+        TEST_ASSERT_EQUAL_UINT8(frozen->flags, actual->flags);
+        TEST_ASSERT_EQUAL_UINT8(frozen->aux, actual->aux);
+        TEST_ASSERT_TRUE(data_obis_in_canonical_table(&actual->ln));
+    }
+    for (uint32_t i = 0; i < ND_IDIS_DATA_PROFILE_TARGET_COUNT; i++) {
+        const nd_obis_t *actual = &nd_data_profile_targets[i];
+        const nd_obis_t *frozen = &k_frozen_data_profile_targets[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)frozen,
+                                       (const uint8_t *)actual, 6);
+        TEST_ASSERT_TRUE(data_obis_in_canonical_table(actual));
+    }
+    uint32_t capture_count = 0u;
+    const nd_obis_t alarm1 = {0, 0, 97, 98, 0, 255};
+    const nd_obis_t counter1 = {0, 0, 96, 15, 0, 255};
+    for (uint32_t i = 0; i < ND_IDIS_DATA_COUNT; i++) {
+        if ((nd_data_rows[i].flags & ND_DATA_FLAG_CAPTURE_U32) == 0u) {
+            continue;
+        }
+        capture_count++;
+        TEST_ASSERT_TRUE(memcmp(&nd_data_rows[i].ln, &alarm1, 6) == 0
+                         || memcmp(&nd_data_rows[i].ln, &counter1, 6) == 0);
+    }
+    TEST_ASSERT_EQUAL_UINT32(2u, capture_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -348,5 +511,6 @@ int main(void)
     RUN_TEST(test_event_raise_ex_keeps_business_fields);
     RUN_TEST(test_event_data_objects);
     RUN_TEST(test_communication_events_26_to_29);
+    RUN_TEST(test_generated_data_table_matches_frozen_golden);
     return UNITY_END();
 }

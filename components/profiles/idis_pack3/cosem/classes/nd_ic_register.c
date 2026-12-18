@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_energy.h"
-#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
 /* Parameter registers backed by target configuration. */
 typedef enum {
@@ -40,10 +39,67 @@ typedef struct {
 _Static_assert(sizeof(nd_reg_param_row_t) == 12u,
                "register parameter row must stay 12 bytes");
 
+typedef enum {
+    ND_REG_FAMILY_PQ_STAT = 1,
+    ND_REG_FAMILY_AVERAGE = 2,
+    ND_REG_FAMILY_MEASUREMENT = 3,
+} nd_reg_obj_family_t;
+
+typedef enum {
+    ND_PQ_STAT_SAG_COUNT = 0,
+    ND_PQ_STAT_SAG_DURATION = 1,
+    ND_PQ_STAT_SAG_MAGNITUDE = 2,
+    ND_PQ_STAT_SWELL_COUNT = 3,
+    ND_PQ_STAT_SWELL_DURATION = 4,
+    ND_PQ_STAT_SWELL_MAGNITUDE = 5,
+} nd_pq_stat_kind_t;
+
+#define ND_REG_OBJ_FLAG_HAS_UNIT 0x01u
+
+typedef struct {
+    nd_obis_t ln;      /* 6 B: canonical logical name */
+    uint8_t family;    /* 1 B: nd_reg_obj_family_t */
+    uint8_t sub_id;    /* 1 B: kind / average channel / measure quantity */
+    uint8_t phase;     /* 1 B: 1..3 (PQ_STAT, AVERAGE); 0..3 (MEASUREMENT) */
+    int8_t scaler;     /* 1 B: PQ_STAT scaler */
+    uint8_t unit;      /* 1 B: PQ_STAT unit */
+    uint8_t flags;     /* 1 B: ND_REG_OBJ_FLAG_HAS_UNIT */
+} nd_reg_obj_row_t;
+
+_Static_assert(sizeof(nd_reg_obj_row_t) == 12u,
+               "register object row must stay 12 bytes");
+
 #include "nd_ic_register_params.inc"
+#include "nd_ic_register_objects.inc"
 
 _Static_assert(ND_IDIS_REG_PARAM_COUNT <= 255u,
                "register parameter binary-search index must fit uint8_t");
+_Static_assert(ND_IDIS_REG_OBJ_COUNT <= 255u,
+               "register object binary-search index must fit uint8_t");
+
+static const nd_reg_obj_row_t *find_reg_obj_row(const nd_obis_t *ln)
+{
+    uint8_t low = 0u;
+    uint8_t high = (uint8_t)ND_IDIS_REG_OBJ_COUNT;
+
+    if (ln == NULL) {
+        return NULL;
+    }
+    while (low < high) {
+        uint8_t middle = (uint8_t)(low + (high - low) / 2u);
+        int order = memcmp(ln, &nd_reg_obj_rows[middle].ln,
+                           sizeof(nd_obis_t));
+        if (order == 0) {
+            return &nd_reg_obj_rows[middle];
+        }
+        if (order < 0) {
+            high = middle;
+        } else {
+            low = (uint8_t)(middle + 1u);
+        }
+    }
+    return NULL;
+}
 
 static const nd_reg_param_row_t *find_param_row(const nd_obis_t *ln)
 {
@@ -225,70 +281,6 @@ static int param_reset(nd_idis_register_state_t *state,
     }
 }
 
-static int pq_stat_phase(const nd_obis_t *ln)
-{
-    for (uint8_t phase = 0; phase < 3; phase++) {
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            return (int)phase;
-        }
-    }
-    return -1;
-}
-
-static int pq_stat_for(const nd_obis_t *ln, const nd_pq_state_t *pq,
-                       int32_t *value, int8_t *scaler, uint8_t *unit,
-                       int *has_unit)
-{
-    nd_pq_state_view_t view;
-    nd_pq_state_get(pq, &view);
-    for (uint8_t phase = 0; phase < 3; phase++) {
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])) {
-            *value = view.sag_phase_count[phase];
-            *has_unit = 0;
-            return 0;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])) {
-            *value = (int32_t)view.sag_phase_duration[phase];
-            *scaler = 0;
-            *unit = 7;
-            *has_unit = 1;
-            return 0;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
-            *value = view.sag_phase_magnitude[phase];
-            *scaler = -1;
-            *unit = 35;
-            *has_unit = 1;
-            return 0;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])) {
-            *value = view.swell_phase_count[phase];
-            *has_unit = 0;
-            return 0;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])) {
-            *value = (int32_t)view.swell_phase_duration[phase];
-            *scaler = 0;
-            *unit = 7;
-            *has_unit = 1;
-            return 0;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            *value = view.swell_phase_magnitude[phase];
-            *scaler = -1;
-            *unit = 35;
-            *has_unit = 1;
-            return 0;
-        }
-    }
-    return -1;
-}
-
 static int put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
 {
     nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -346,253 +338,110 @@ static uint8_t wire_unit(nd_measurement_unit_t unit)
     }
 }
 
-static int average_channel_for(const nd_obis_t *ln)
+static int get_pq_stat(const nd_idis_register_state_t *state,
+                       const nd_reg_obj_row_t *row,
+                       uint8_t attribute_id, nd_axdr_writer_t *out)
 {
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L1)) {
-        return 0;
+    if (state->pq == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L2)) {
-        return 1;
+    if (state->phases != 0u && row->phase > state->phases) {
+        return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_VOLTAGE_L3)) {
-        return 2;
+    if (attribute_id == 1u) {
+        return put_logical_name(out, &row->ln);
     }
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L1)) {
-        return 3;
+    nd_pq_state_view_t view;
+    nd_pq_state_get(state->pq, &view);
+    uint8_t index = (uint8_t)(row->phase - 1u);
+    int32_t value = 0;
+    switch ((nd_pq_stat_kind_t)row->sub_id) {
+    case ND_PQ_STAT_SAG_COUNT:
+        value = view.sag_phase_count[index];
+        break;
+    case ND_PQ_STAT_SAG_DURATION:
+        value = (int32_t)view.sag_phase_duration[index];
+        break;
+    case ND_PQ_STAT_SAG_MAGNITUDE:
+        value = view.sag_phase_magnitude[index];
+        break;
+    case ND_PQ_STAT_SWELL_COUNT:
+        value = view.swell_phase_count[index];
+        break;
+    case ND_PQ_STAT_SWELL_DURATION:
+        value = (int32_t)view.swell_phase_duration[index];
+        break;
+    case ND_PQ_STAT_SWELL_MAGNITUDE:
+        value = view.swell_phase_magnitude[index];
+        break;
+    default:
+        return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L2)) {
-        return 4;
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_AVERAGE_CURRENT_L3)) {
-        return 5;
-    }
-    return -1;
-}
-
-static int measurement_for(const nd_obis_t *ln, nd_measure_quantity_t *quantity,
-                           uint8_t *phase)
-{
-    if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L1)) {
-        *quantity = ND_MEASURE_VOLTAGE;
-        *phase = 1;
-    } else if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L2)) {
-        *quantity = ND_MEASURE_VOLTAGE;
-        *phase = 2;
-    } else if (nd_obis_eq(ln, &ND_OBIS_VOLTAGE_L3)) {
-        *quantity = ND_MEASURE_VOLTAGE;
-        *phase = 3;
-    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L1)) {
-        *quantity = ND_MEASURE_CURRENT;
-        *phase = 1;
-    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L2)) {
-        *quantity = ND_MEASURE_CURRENT;
-        *phase = 2;
-    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_L3)) {
-        *quantity = ND_MEASURE_CURRENT;
-        *phase = 3;
-    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_IMPORT)) {
-        *quantity = ND_MEASURE_ACTIVE_POWER;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_EXPORT)) {
-        *quantity = ND_MEASURE_ACTIVE_POWER_EXPORT;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_REACTIVE_POWER_IMPORT)) {
-        *quantity = ND_MEASURE_REACTIVE_POWER_IMPORT;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_REACTIVE_POWER_EXPORT)) {
-        *quantity = ND_MEASURE_REACTIVE_POWER_EXPORT;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_APPARENT_POWER_IMPORT)) {
-        *quantity = ND_MEASURE_APPARENT_POWER_IMPORT;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_APPARENT_POWER_EXPORT)) {
-        *quantity = ND_MEASURE_APPARENT_POWER_EXPORT;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_COMBINED)) {
-        *quantity = ND_MEASURE_TOTAL_ACTIVE_POWER;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_POWER_NET)) {
-        *quantity = ND_MEASURE_ACTIVE_POWER_NET;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_CURRENT_SUM)) {
-        *quantity = ND_MEASURE_CURRENT_SUM;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)) {
-        *quantity = ND_MEASURE_POWER_FACTOR_MIN;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG)) {
-        *quantity = ND_MEASURE_POWER_FACTOR_AVG;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR)) {
-        *quantity = ND_MEASURE_POWER_FACTOR;
-        *phase = 0;
-    } else if (nd_obis_eq(ln, &ND_OBIS_FREQUENCY)) {
-        *quantity = ND_MEASURE_FREQUENCY;
-        *phase = 0;
+    if (attribute_id == 2u) {
+        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
+        nd_axdr_put_u16(out, (uint16_t)value);
+    } else if (attribute_id == 3u
+               && (row->flags & ND_REG_OBJ_FLAG_HAS_UNIT) != 0u) {
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, (uint8_t)row->scaler);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, row->unit);
     } else {
-        return -1;
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
-    return 0;
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
-int nd_ic_pq_stat_matches(const nd_obis_t *ln)
+static int get_average(const nd_idis_register_state_t *state,
+                       const nd_reg_obj_row_t *row,
+                       uint8_t attribute_id, nd_axdr_writer_t *out)
 {
-    if (ln == NULL) {
-        return 0;
-    }
-    for (uint8_t phase = 0; phase < 3; phase++) {
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
-                       uint8_t attribute_id,
-                       const nd_axdr_reader_t *selector,
-                       nd_axdr_writer_t *out)
-{
-    nd_idis_register_state_t *state = ctx;
-    (void)client_sap;
-    (void)selector;
-    if (state == NULL || ln == NULL || out == NULL) {
+    if (state->phases != 0u && row->phase > state->phases) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    const nd_reg_param_row_t *param = find_param_row(ln);
-    if (param != NULL) {
-        if (attribute_id == 1) {
-            return put_logical_name(out, ln);
-        }
-        return get_param(state, param, attribute_id, out);
+    if (attribute_id == 1u) {
+        return put_logical_name(out, &row->ln);
     }
-    if (state->pq != NULL) {
-        int pq_phase = pq_stat_phase(ln);
-        if (state->phases != 0 && pq_phase >= state->phases) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        int32_t value = 0;
-        int8_t scaler = 0;
-        uint8_t unit = 0;
-        int has_unit = 0;
-        if (pq_stat_for(ln, state->pq, &value, &scaler, &unit, &has_unit)
-            == 0) {
-            if (attribute_id == 1) {
-                return put_logical_name(out, ln);
-            }
-            if (attribute_id == 2) {
-                nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-                nd_axdr_put_u16(out, (uint16_t)value);
-            } else if (attribute_id == 3 && has_unit) {
-                nd_axdr_put_structure_header(out, 2);
-                nd_axdr_put_tag(out, ND_AXDR_INTEGER);
-                nd_axdr_put_u8(out, (uint8_t)scaler);
-                nd_axdr_put_tag(out, ND_AXDR_ENUM);
-                nd_axdr_put_u8(out, unit);
-            } else {
-                return ND_ERR_ATTRIBUTE_UNDEFINED;
-            }
-            return nd_axdr_writer_ok(out) ? ND_OK
-                                          : ND_ERR_OPERATION_NOT_POSSIBLE;
-        }
-    }
-    int average_channel = average_channel_for(ln);
-    if (average_channel >= 0) {
-        uint8_t average_phase = average_channel < 3
-            ? (uint8_t)(average_channel + 1)
-            : (uint8_t)(average_channel - 2);
-        if (state->phases != 0 && average_phase > state->phases) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        if (attribute_id == 1) {
-            return put_logical_name(out, ln);
-        }
-        if (state->average == NULL) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        nd_measurement_value_t value;
-        if (nd_idis_average_get(state->average, (uint8_t)average_channel,
-                                &value) != 0) {
-            return ND_ERR_OPERATION_NOT_POSSIBLE;
-        }
-        if (attribute_id == 2) {
-            nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-            nd_axdr_put_u32(out, (uint32_t)value.value);
-        } else if (attribute_id == 3) {
-            nd_axdr_put_structure_header(out, 2);
-            nd_axdr_put_tag(out, ND_AXDR_INTEGER);
-            nd_axdr_put_u8(out, (uint8_t)value.scaler);
-            nd_axdr_put_tag(out, ND_AXDR_ENUM);
-            nd_axdr_put_u8(out, wire_unit(value.unit));
-        } else {
-            return ND_ERR_ATTRIBUTE_UNDEFINED;
-        }
-        return nd_axdr_writer_ok(out) ? ND_OK
-                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
-    }
-    nd_idis_energy_map_t map;
-    if (nd_idis_energy_map(ln, &map) == 0) {
-        if (attribute_id == 1) {
-            return put_logical_name(out, ln);
-        }
-        if (state->energy == NULL) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        int64_t value = nd_energy_set_read_raw(state->energy, map.first,
-                                               map.tariff);
-        if (map.combine != 0) {
-            int64_t second = nd_energy_set_read_raw(state->energy, map.second,
-                                                    map.tariff);
-            value += map.combine * second;
-        }
-        if (map.divisor != 0) {
-            value /= map.divisor;
-        }
-        if (attribute_id == 2) {
-            if (map.signed_value) {
-                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG);
-                nd_axdr_put_u32(out, (uint32_t)(int32_t)value);
-            } else {
-                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-                nd_axdr_put_u32(out, (uint32_t)value);
-            }
-        } else if (attribute_id == 3) {
-            nd_axdr_put_structure_header(out, 2);
-            nd_axdr_put_tag(out, ND_AXDR_INTEGER);
-            nd_axdr_put_u8(out, 0);
-            nd_axdr_put_tag(out, ND_AXDR_ENUM);
-            nd_axdr_put_u8(out, map.unit);
-        } else {
-            return ND_ERR_ATTRIBUTE_UNDEFINED;
-        }
-        return nd_axdr_writer_ok(out) ? ND_OK
-                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
-    }
-    if (state->measurement == NULL || state->measurement->read == NULL) {
-        return ND_ERR_OBJECT_UNDEFINED;
-    }
-    nd_measure_quantity_t quantity;
-    uint8_t phase;
-    if (measurement_for(ln, &quantity, &phase) != 0) {
-        return ND_ERR_OBJECT_UNDEFINED;
-    }
-    if (state->phases != 0 && phase > state->phases) {
-        return ND_ERR_OBJECT_UNDEFINED;
-    }
-    if (attribute_id == 1) {
-        return put_logical_name(out, ln);
-    }
-    if (state->measurement == NULL) {
+    if (state->average == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
     nd_measurement_value_t value;
-    if (state->measurement->read(state->measurement->ctx, quantity, phase,
-                                 &value) != 0) {
+    if (nd_idis_average_get(state->average, row->sub_id, &value) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    if (attribute_id == 2u) {
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, (uint32_t)value.value);
+    } else if (attribute_id == 3u) {
+        nd_axdr_put_structure_header(out, 2);
+        nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+        nd_axdr_put_u8(out, (uint8_t)value.scaler);
+        nd_axdr_put_tag(out, ND_AXDR_ENUM);
+        nd_axdr_put_u8(out, wire_unit(value.unit));
+    } else {
+        return ND_ERR_ATTRIBUTE_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+static int get_measurement(const nd_idis_register_state_t *state,
+                           const nd_reg_obj_row_t *row,
+                           uint8_t attribute_id, nd_axdr_writer_t *out)
+{
+    if (state->measurement == NULL || state->measurement->read == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (state->phases != 0u && row->phase > state->phases) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    if (attribute_id == 1u) {
+        return put_logical_name(out, &row->ln);
+    }
+    nd_measurement_value_t value;
+    if (state->measurement->read(state->measurement->ctx,
+                                 (nd_measure_quantity_t)row->sub_id,
+                                 row->phase, &value) != 0) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
     }
     switch (attribute_id) {
@@ -633,8 +482,85 @@ int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     default:
         return ND_ERR_ATTRIBUTE_UNDEFINED;
     }
-    return nd_axdr_writer_ok(out) ? ND_OK
-                                  : ND_ERR_OPERATION_NOT_POSSIBLE;
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
+}
+
+int nd_ic_pq_stat_matches(const nd_obis_t *ln)
+{
+    const nd_reg_obj_row_t *row = find_reg_obj_row(ln);
+    return row != NULL && row->family == ND_REG_FAMILY_PQ_STAT;
+}
+
+int nd_ic_register_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
+                       uint8_t attribute_id,
+                       const nd_axdr_reader_t *selector,
+                       nd_axdr_writer_t *out)
+{
+    nd_idis_register_state_t *state = ctx;
+    (void)client_sap;
+    (void)selector;
+    if (state == NULL || ln == NULL || out == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    const nd_reg_param_row_t *param = find_param_row(ln);
+    if (param != NULL) {
+        if (attribute_id == 1) {
+            return put_logical_name(out, ln);
+        }
+        return get_param(state, param, attribute_id, out);
+    }
+    const nd_reg_obj_row_t *row = find_reg_obj_row(ln);
+    if (row != NULL) {
+        switch ((nd_reg_obj_family_t)row->family) {
+        case ND_REG_FAMILY_PQ_STAT:
+            return get_pq_stat(state, row, attribute_id, out);
+        case ND_REG_FAMILY_AVERAGE:
+            return get_average(state, row, attribute_id, out);
+        case ND_REG_FAMILY_MEASUREMENT:
+            return get_measurement(state, row, attribute_id, out);
+        default:
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+    }
+    nd_idis_energy_map_t map;
+    if (nd_idis_energy_map(ln, &map) == 0) {
+        if (attribute_id == 1) {
+            return put_logical_name(out, ln);
+        }
+        if (state->energy == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        int64_t value = nd_energy_set_read_raw(state->energy, map.first,
+                                               map.tariff);
+        if (map.combine != 0) {
+            int64_t second = nd_energy_set_read_raw(state->energy, map.second,
+                                                    map.tariff);
+            value += map.combine * second;
+        }
+        if (map.divisor != 0) {
+            value /= map.divisor;
+        }
+        if (attribute_id == 2) {
+            if (map.signed_value) {
+                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG);
+                nd_axdr_put_u32(out, (uint32_t)(int32_t)value);
+            } else {
+                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+                nd_axdr_put_u32(out, (uint32_t)value);
+            }
+        } else if (attribute_id == 3) {
+            nd_axdr_put_structure_header(out, 2);
+            nd_axdr_put_tag(out, ND_AXDR_INTEGER);
+            nd_axdr_put_u8(out, 0);
+            nd_axdr_put_tag(out, ND_AXDR_ENUM);
+            nd_axdr_put_u8(out, map.unit);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        return nd_axdr_writer_ok(out) ? ND_OK
+                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    return ND_ERR_OBJECT_UNDEFINED;
 }
 
 int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -720,33 +646,34 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     return ND_OK;
 }
 
-static void reset_pq_phase(nd_pq_state_t *pq, const nd_obis_t *ln)
+static void reset_pq_phase(nd_pq_state_t *pq, const nd_reg_obj_row_t *row)
 {
     nd_pq_state_view_t view;
     nd_pq_state_get(pq, &view);
-    for (uint8_t phase = 0; phase < 3; phase++) {
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SAG_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SAG_MAGNITUDE[phase])) {
-            view.sag_phase_count[phase] = 0;
-            view.sag_phase_duration[phase] = 0;
-            view.sag_phase_magnitude[phase] = 0;
-            view.sag_phase_timer[phase] = 0;
-            view.sag_phase_active[phase] = 0;
-            nd_pq_state_set(pq, &view);
-            return;
-        }
-        if (nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_COUNT[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_DURATION[phase])
-            || nd_obis_eq(ln, &ND_OBIS_PQ_SWELL_MAGNITUDE[phase])) {
-            view.swell_phase_count[phase] = 0;
-            view.swell_phase_duration[phase] = 0;
-            view.swell_phase_magnitude[phase] = 0;
-            view.swell_phase_timer[phase] = 0;
-            view.swell_phase_active[phase] = 0;
-            nd_pq_state_set(pq, &view);
-            return;
-        }
+    uint8_t index = (uint8_t)(row->phase - 1u);
+    switch ((nd_pq_stat_kind_t)row->sub_id) {
+    case ND_PQ_STAT_SAG_COUNT:
+    case ND_PQ_STAT_SAG_DURATION:
+    case ND_PQ_STAT_SAG_MAGNITUDE:
+        view.sag_phase_count[index] = 0;
+        view.sag_phase_duration[index] = 0;
+        view.sag_phase_magnitude[index] = 0;
+        view.sag_phase_timer[index] = 0;
+        view.sag_phase_active[index] = 0;
+        nd_pq_state_set(pq, &view);
+        return;
+    case ND_PQ_STAT_SWELL_COUNT:
+    case ND_PQ_STAT_SWELL_DURATION:
+    case ND_PQ_STAT_SWELL_MAGNITUDE:
+        view.swell_phase_count[index] = 0;
+        view.swell_phase_duration[index] = 0;
+        view.swell_phase_magnitude[index] = 0;
+        view.swell_phase_timer[index] = 0;
+        view.swell_phase_active[index] = 0;
+        nd_pq_state_set(pq, &view);
+        return;
+    default:
+        return;
     }
 }
 
@@ -768,37 +695,27 @@ int nd_ic_register_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (param != NULL) {
         return param_reset(state, param);
     }
-    if (state->pq != NULL) {
-        int pq_phase = pq_stat_phase(ln);
-        if (state->phases != 0 && pq_phase >= state->phases) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        int32_t value = 0;
-        int8_t scaler = 0;
-        uint8_t unit = 0;
-        int has_unit = 0;
-        if (pq_stat_for(ln, state->pq, &value, &scaler, &unit, &has_unit) == 0) {
-            reset_pq_phase(state->pq, ln);
+    const nd_reg_obj_row_t *obj = find_reg_obj_row(ln);
+    if (obj != NULL) {
+        switch ((nd_reg_obj_family_t)obj->family) {
+        case ND_REG_FAMILY_PQ_STAT:
+            if (state->pq == NULL) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+            if (state->phases != 0u && obj->phase > state->phases) {
+                return ND_ERR_OBJECT_UNDEFINED;
+            }
+            reset_pq_phase(state->pq, obj);
             return ND_OK;
+        case ND_REG_FAMILY_AVERAGE:
+        case ND_REG_FAMILY_MEASUREMENT:
+            if (state->phases != 0u && obj->phase > state->phases) {
+                return ND_ERR_OBJECT_UNDEFINED;
+            }
+            return ND_OK;
+        default:
+            return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
-    }
-    int average_channel = average_channel_for(ln);
-    if (average_channel >= 0) {
-        uint8_t average_phase = average_channel < 3
-            ? (uint8_t)(average_channel + 1)
-            : (uint8_t)(average_channel - 2);
-        if (state->phases != 0 && average_phase > state->phases) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        return ND_OK; /* instantaneous average has no accumulator */
-    }
-    nd_measure_quantity_t quantity;
-    uint8_t phase;
-    if (measurement_for(ln, &quantity, &phase) == 0) {
-        if (state->phases != 0 && phase > state->phases) {
-            return ND_ERR_OBJECT_UNDEFINED;
-        }
-        return ND_OK; /* instantaneous value has no accumulator */
     }
     nd_idis_energy_map_t map;
     if (nd_idis_energy_map(ln, &map) == 0) {

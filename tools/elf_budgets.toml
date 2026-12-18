@@ -50,7 +50,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # and RAM+stack 41,900 B.
 # Phase 0 (2026-12-17): generated profile/register tables measure ROM 89984 B
 # and RAM+stack 41,900 B (net -136 B).
-rom_limit = 89856
+# Phase 1 (2026-12-18): generated register object/data tables measure ROM
+# 88672 B and RAM+stack 41,900 B (net -1312 B).
+rom_limit = 88544
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -83,7 +85,9 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # RAM+stack 43,444 B.
 # Phase 0 (2026-12-17): generated profile/register tables measure ROM 90340 B
 # and RAM+stack 43,444 B (net -1368 B).
-rom_limit = 90212
+# Phase 1 (2026-12-18): generated register object/data tables measure ROM
+# 89044 B and RAM+stack 43,444 B (net -1296 B).
+rom_limit = 88916
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -123,7 +127,9 @@ analysis = ["ci-idis_single-freertos-poll"]
 # RAM+stack 47,968 B.
 # Phase 0 (2026-12-17): generated profile/register tables measure ROM 94756 B
 # and RAM+stack 47,968 B (net -1388 B).
-rom_limit = 94628
+# Phase 1 (2026-12-18): generated register object/data tables measure ROM
+# 93460 B and RAM+stack 47,968 B (net -1296 B).
+rom_limit = 93332
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 47968
@@ -164,7 +170,10 @@ analysis = ["ci-idis_single-freertos-irq"]
 # Phase 0 (2026-12-17): generated profile/register tables measure ROM 95324 B
 # and RAM+stack 50,520 B (77.1%); 7,076 B below the 102,400 B ENDSTATE
 # ceiling (net -1372 B).
-rom_limit = 95196
+# Phase 1 (2026-12-18): generated register object/data tables measure ROM
+# 95316 B and RAM+stack 50,520 B (77.1%); 7,084 B below the 102,400 B
+# ENDSTATE ceiling (net -8 B).
+rom_limit = 95188
 rom_tolerance = 128
 ram_bytes = 65536
 ram_limit = 50520

@@ -1,7 +1,70 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
 
+#include <string.h>
+
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
-#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+
+typedef enum {
+    ND_DATA_KIND_SECURITY_FC = 1,
+    ND_DATA_KIND_FIRMWARE_ID = 2,
+    ND_DATA_KIND_FIRMWARE_SIG = 3,
+    ND_DATA_KIND_PROFILE_STATUS = 4,
+    ND_DATA_KIND_EVENT_OBJECT = 5,
+    ND_DATA_KIND_ALARM_REG_1 = 6,
+    ND_DATA_KIND_EVENT_COUNTER = 7,
+    ND_DATA_KIND_U32_SLOT = 8,
+    ND_DATA_KIND_POWER_FAIL_COUNT = 9,
+    ND_DATA_KIND_LOCAL_CLOCK = 10,
+    ND_DATA_KIND_CONSUMER = 11,
+    ND_DATA_KIND_LDN = 12,
+    ND_DATA_KIND_DEVICE_ID = 13,
+    ND_DATA_KIND_MBUS_DEVICE_ID = 14,
+    ND_DATA_KIND_ACTIVE_TARIFF = 15,
+} nd_data_kind_t;
+
+#define ND_DATA_FLAG_WRITABLE 0x01u
+#define ND_DATA_FLAG_CAPTURE_U32 0x02u
+
+typedef struct {
+    nd_obis_t ln;     /* 6 B: canonical logical name */
+    uint8_t kind;     /* 1 B: nd_data_kind_t */
+    uint8_t index;    /* 1 B: slot / channel / category / target index */
+    uint8_t flags;    /* 1 B: ND_DATA_FLAG_* */
+    uint8_t aux;      /* 1 B: MBUS device id sub-index */
+} nd_data_row_t;
+
+_Static_assert(sizeof(nd_data_row_t) == 10u,
+               "data object row must stay 10 bytes");
+
+#include "nd_ic_data_table.inc"
+
+_Static_assert(ND_IDIS_DATA_COUNT <= 255u,
+               "data object binary-search index must fit uint8_t");
+_Static_assert(ND_IDIS_DATA_PROFILE_TARGET_COUNT <= 255u,
+               "profile target index must fit uint8_t");
+
+static const nd_data_row_t *find_data_row(const nd_obis_t *ln)
+{
+    uint8_t low = 0u;
+    uint8_t high = (uint8_t)ND_IDIS_DATA_COUNT;
+
+    if (ln == NULL) {
+        return NULL;
+    }
+    while (low < high) {
+        uint8_t middle = (uint8_t)(low + (high - low) / 2u);
+        int order = memcmp(ln, &nd_data_rows[middle].ln, sizeof(nd_obis_t));
+        if (order == 0) {
+            return &nd_data_rows[middle];
+        }
+        if (order < 0) {
+            high = middle;
+        } else {
+            low = (uint8_t)(middle + 1u);
+        }
+    }
+    return NULL;
+}
 
 static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
 {
@@ -10,121 +73,24 @@ static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
     nd_axdr_put_octets(out, (const uint8_t *)ln, 6);
 }
 
-static int product_device_index(const nd_obis_t *ln)
+static uint32_t *data_u32_slot(nd_idis_objects_t *objects, uint8_t index)
 {
-    for (uint8_t index = 0; index < 6; index++) {
-        if (nd_obis_eq(ln, &ND_OBIS_DEVICE_IDS[index])) {
-            return index;
-        }
-    }
-    return -1;
-}
-
-static int mbus_device_index(const nd_obis_t *ln, uint8_t *channel,
-                             uint8_t *index)
-{
-    for (uint8_t ch = 0; ch < 4; ch++) {
-        for (uint8_t id = 0; id < 2; id++) {
-            if (nd_obis_eq(ln, &ND_OBIS_MBUS_DEVICE_IDS[ch][id])) {
-                *channel = ch;
-                *index = id;
-                return 0;
-            }
-        }
-    }
-    return -1;
-}
-
-static int event_counter_index(const nd_obis_t *ln)
-{
-    for (uint8_t index = 0; index < 12; index++) {
-        if (nd_obis_eq(ln, &ND_OBIS_EVENT_COUNTERS[index])) {
-            return index;
-        }
-    }
-    return -1;
-}
-
-static uint32_t *u32_object(nd_idis_objects_t *objects, const nd_obis_t *ln)
-{
-    if (nd_obis_eq(ln, &ND_OBIS_ALARM_REGISTER_2)) {
+    switch (index) {
+    case 0u:
         return &objects->event.alarm.registers[1];
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_ALARM_FILTER_1)) {
+    case 1u:
         return &objects->event.alarm.filters[0];
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_ALARM_FILTER_2)) {
+    case 2u:
         return &objects->event.alarm.filters[1];
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_ALARM_DESCRIPTOR_1)) {
+    case 3u:
         return &objects->event.descriptors[0];
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_ALARM_DESCRIPTOR_2)) {
+    case 4u:
         return &objects->event.descriptors[1];
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_ERROR_REGISTER)) {
+    case 5u:
         return &objects->event.error_register;
+    default:
+        return NULL;
     }
-    return NULL;
-}
-
-static nd_idis_profile_state_t *status_profile(nd_idis_objects_t *objects,
-                                                const nd_obis_t *ln)
-{
-    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_1)) {
-        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_LOAD_PROFILE_1);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_2)) {
-        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_LOAD_PROFILE_2);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ)
-        || nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_PQ_ALT)) {
-        return nd_idis_profiles_find(&objects->profiles, &ND_OBIS_PQ_PROFILE);
-    }
-    for (uint8_t channel = 0; channel < 4; channel++) {
-        if (nd_obis_eq(ln, &ND_OBIS_PROFILE_STATUS_MBUS[channel])) {
-            static const nd_obis_t loads[4] = {
-                {0, 1, 24, 3, 0, 255}, {0, 2, 24, 3, 0, 255},
-                {0, 3, 24, 3, 0, 255}, {0, 4, 24, 3, 0, 255},
-            };
-            return nd_idis_profiles_find(&objects->profiles,
-                                         &loads[channel]);
-        }
-    }
-    return NULL;
-}
-
-static int event_object_category(const nd_obis_t *ln,
-                                 nd_idis_event_log_category_t *category)
-{
-    if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_STANDARD)) {
-        *category = ND_IDIS_EVENT_LOG_STANDARD;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_FRAUD)) {
-        *category = ND_IDIS_EVENT_LOG_FRAUD;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_DISCONNECTOR)) {
-        *category = ND_IDIS_EVENT_LOG_DISCONNECTOR;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_MBUS)) {
-        *category = ND_IDIS_EVENT_LOG_MBUS;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_PQ)) {
-        *category = ND_IDIS_EVENT_LOG_PQ;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_COMM)) {
-        *category = ND_IDIS_EVENT_LOG_COMMUNICATION;
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_OBJECT_COMM_DETAILS)) {
-        *category = ND_IDIS_EVENT_LOG_COMMUNICATION;
-    } else {
-        int matched = 0;
-        for (uint8_t channel = 0; channel < 4; channel++) {
-            if (nd_obis_eq(ln, &ND_OBIS_MBUS_EVENT_OBJECTS[channel])) {
-                *category = ND_IDIS_EVENT_LOG_MBUS;
-                matched = 1;
-                break;
-            }
-        }
-        if (!matched) {
-            return -1;
-        }
-    }
-    return 0;
 }
 
 int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -138,139 +104,129 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     if (objects == NULL || ln == NULL || out == NULL) {
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    for (uint8_t index = 0; index < 2; index++) {
-        const nd_obis_t *counter = index == 0 ? &ND_OBIS_SECURITY_FC_UNICAST
-                                              : &ND_OBIS_SECURITY_FC_BROADCAST;
-        if (nd_obis_eq(ln, counter)) {
-            if (attribute_id == 1) {
-                put_logical_name(out, ln);
-            } else if (attribute_id == 2) {
-                nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-                nd_axdr_put_u32(out, objects->security_fc_rx[index]);
-            } else {
-                return ND_ERR_ATTRIBUTE_UNDEFINED;
-            }
-            return nd_axdr_writer_ok(out) ? ND_OK
-                                          : ND_ERR_OPERATION_NOT_POSSIBLE;
-        }
+    const nd_data_row_t *row = find_data_row(ln);
+    if (row == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
     }
-    for (uint8_t index = 0; index < 3; index++) {
-        int is_id = nd_obis_eq(ln, &ND_OBIS_FIRMWARE_IDS[index]);
-        int is_sig = nd_obis_eq(ln, &ND_OBIS_FIRMWARE_SIGNATURES[index]);
-        if (!is_id && !is_sig) {
-            continue;
-        }
-        if (attribute_id == 1) {
+    nd_idis_event_state_t *state = &objects->event;
+    switch ((nd_data_kind_t)row->kind) {
+    case ND_DATA_KIND_SECURITY_FC:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
-            const uint8_t *data = is_id ? objects->firmware_id[index]
-                                        : objects->firmware_sig[index];
-            uint8_t length = is_id ? objects->firmware_id_len[index]
-                                   : objects->firmware_sig_len[index];
+        } else if (attribute_id == 2u) {
+            nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+            nd_axdr_put_u32(out, objects->security_fc_rx[row->index]);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        break;
+    case ND_DATA_KIND_FIRMWARE_ID:
+    case ND_DATA_KIND_FIRMWARE_SIG:
+        if (attribute_id == 1u) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2u) {
+            int is_id = row->kind == ND_DATA_KIND_FIRMWARE_ID;
+            const uint8_t *data = is_id
+                ? objects->firmware_id[row->index]
+                : objects->firmware_sig[row->index];
+            uint8_t length = is_id
+                ? objects->firmware_id_len[row->index]
+                : objects->firmware_sig_len[row->index];
             nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
             nd_axdr_put_length(out, length);
             nd_axdr_put_octets(out, data, length);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-        return nd_axdr_writer_ok(out) ? ND_OK
-                                      : ND_ERR_OPERATION_NOT_POSSIBLE;
-    }
-    nd_idis_event_state_t *state = &objects->event;
-    nd_idis_profile_state_t *profile = status_profile(objects, ln);
-    nd_idis_event_log_category_t category;
-    if (profile != NULL) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_PROFILE_STATUS: {
+        nd_idis_profile_state_t *profile = nd_idis_profiles_find(
+            &objects->profiles, &nd_data_profile_targets[row->index]);
+        if (profile == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
             nd_axdr_put_u8(out, profile->status);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (event_object_category(ln, &category) == 0) {
-        if (attribute_id == 1) {
+        break;
+    }
+    case ND_DATA_KIND_EVENT_OBJECT:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_UNSIGNED);
-            nd_axdr_put_u8(out, nd_idis_event_latest_code(state, category));
+            nd_axdr_put_u8(
+                out, nd_idis_event_latest_code(
+                         state, (nd_idis_event_log_category_t)row->index));
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_ALARM_REGISTER_1)) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_ALARM_REG_1:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
             nd_axdr_put_u32(out, nd_alarm_bits(&state->alarm, 0));
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_EVENT_COUNTER_1)) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_EVENT_COUNTER:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-            nd_axdr_put_u32(out, state->counters[0]);
+            nd_axdr_put_u32(out, state->counters[row->index]);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (event_counter_index(ln) >= 0) {
-        int index = event_counter_index(ln);
-        if (attribute_id == 1) {
-            put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
-            nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
-            nd_axdr_put_u32(out, state->counters[index]);
-        } else {
-            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        break;
+    case ND_DATA_KIND_U32_SLOT: {
+        const uint32_t *value = data_u32_slot(objects, row->index);
+        if (value == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
         }
-    } else if (u32_object(objects, ln) != NULL) {
-        const uint32_t *value = u32_object(objects, ln);
-        if (attribute_id == 1) {
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
             nd_axdr_put_u32(out, *value);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FAILURE_COUNT)) {
-        if (attribute_id == 1) {
+        break;
+    }
+    case ND_DATA_KIND_POWER_FAIL_COUNT:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
             nd_power_failure_state_view_t pf;
             nd_power_failure_state_get(
                 nd_power_failure_state_of(&objects->power_failure), &pf);
-            nd_axdr_put_u16(out, pf.count);
+            nd_axdr_put_u16(out, row->index == 0u ? pf.count
+                                                  : pf.long_count);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_POWER_FAILURE_LONG_COUNT)) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_LOCAL_CLOCK:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
-            nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-            nd_power_failure_state_view_t pf;
-            nd_power_failure_state_get(
-                nd_power_failure_state_of(&objects->power_failure), &pf);
-            nd_axdr_put_u16(out, pf.long_count);
-        } else {
-            return ND_ERR_ATTRIBUTE_UNDEFINED;
-        }
-    } else if (nd_obis_eq(ln, &ND_OBIS_LOCAL_TIME)
-               || nd_obis_eq(ln, &ND_OBIS_LOCAL_DATE)) {
-        if (attribute_id == 1) {
-            put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_dlms_datetime_t now = {0};
             if (objects->clock.port != NULL
                 && objects->clock.port->read != NULL) {
                 (void)objects->clock.port->read(objects->clock.port->ctx,
                                                 &now);
             }
-            if (nd_obis_eq(ln, &ND_OBIS_LOCAL_TIME)) {
+            if (row->index == 0u) {
                 uint8_t time[4] = {now.hour, now.minute, now.second,
                                    now.hundredths};
                 nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
@@ -287,12 +243,12 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT)
-               || nd_obis_eq(ln, &ND_OBIS_CONSUMER_CODE)) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_CONSUMER:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
-            int text = nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT);
+        } else if (attribute_id == 2u) {
+            int text = row->index == 0u;
             const uint8_t *data =
                 text ? objects->consumer_text : objects->consumer_code;
             uint8_t length =
@@ -303,62 +259,63 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (nd_obis_eq(ln, &ND_OBIS_LDN)) {
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_LDN:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
             nd_axdr_put_length(out, objects->ldn_len);
             nd_axdr_put_octets(out, objects->ldn, objects->ldn_len);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else if (product_device_index(ln) >= 0) {
-        int index = product_device_index(ln);
-        if (attribute_id == 1) {
+        break;
+    case ND_DATA_KIND_DEVICE_ID:
+        if (attribute_id == 1u) {
             put_logical_name(out, ln);
-        } else if (attribute_id == 2) {
+        } else if (attribute_id == 2u) {
             nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-            nd_axdr_put_length(out, objects->device_id_len[index]);
-            nd_axdr_put_octets(out, objects->device_id[index],
-                               objects->device_id_len[index]);
+            nd_axdr_put_length(out, objects->device_id_len[row->index]);
+            nd_axdr_put_octets(out, objects->device_id[row->index],
+                               objects->device_id_len[row->index]);
         } else {
             return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
-    } else {
-        uint8_t channel = 0;
-        uint8_t id = 0;
-        if (mbus_device_index(ln, &channel, &id) == 0) {
-            if (attribute_id == 1) {
-                put_logical_name(out, ln);
-            } else if (attribute_id == 2) {
-                nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-                nd_axdr_put_length(out,
-                                   objects->mbus.device_id_len[channel][id]);
-                nd_axdr_put_octets(out, objects->mbus.device_id[channel][id],
-                                   objects->mbus.device_id_len[channel][id]);
-            } else {
-                return ND_ERR_ATTRIBUTE_UNDEFINED;
-            }
-        } else if (nd_obis_eq(ln, &ND_OBIS_ACTIVE_TARIFF)) {
-            if (attribute_id == 1) {
-                put_logical_name(out, ln);
-            } else if (attribute_id == 2) {
-                /* Mask name of the active Register activation - Energy. */
-                const nd_register_activation_state_t *active =
-                    &objects->activation.energy;
-                nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-                nd_axdr_put_length(out, active->length);
-                nd_axdr_put_octets(out, active->mask, active->length);
-            } else {
-                return ND_ERR_ATTRIBUTE_UNDEFINED;
-            }
+        break;
+    case ND_DATA_KIND_MBUS_DEVICE_ID: {
+        uint8_t channel = row->index;
+        uint8_t id = row->aux;
+        if (attribute_id == 1u) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2u) {
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out,
+                               objects->mbus.device_id_len[channel][id]);
+            nd_axdr_put_octets(out, objects->mbus.device_id[channel][id],
+                               objects->mbus.device_id_len[channel][id]);
         } else {
-            return ND_ERR_OBJECT_UNDEFINED;
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
         }
+        break;
     }
-    return nd_axdr_writer_ok(out) ? ND_OK
-                                  : ND_ERR_OPERATION_NOT_POSSIBLE;
+    case ND_DATA_KIND_ACTIVE_TARIFF:
+        if (attribute_id == 1u) {
+            put_logical_name(out, ln);
+        } else if (attribute_id == 2u) {
+            const nd_register_activation_state_t *active =
+                &objects->activation.energy;
+            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+            nd_axdr_put_length(out, active->length);
+            nd_axdr_put_octets(out, active->mask, active->length);
+        } else {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        break;
+    default:
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    return nd_axdr_writer_ok(out) ? ND_OK : ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
 int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
@@ -366,40 +323,44 @@ int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
 {
     nd_idis_objects_t *objects = ctx;
     (void)client_sap;
-    if (objects != NULL) {
-        uint8_t channel = 0;
-        uint8_t id = 0;
-        if (mbus_device_index(ln, &channel, &id) == 0) {
-            if (attribute_id != 2 || in == NULL
-                || nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
-                return ND_ERR_TYPE_MISMATCH;
-            }
-            uint16_t length = nd_axdr_get_length(in);
-            if (length > sizeof(objects->mbus.device_id[channel][id])) {
-                return ND_ERR_TYPE_MISMATCH;
-            }
-            nd_axdr_get_octets(in, objects->mbus.device_id[channel][id],
-                               length);
-            if (!nd_axdr_reader_ok(in)) {
-                return ND_ERR_TYPE_MISMATCH;
-            }
-            objects->mbus.device_id_len[channel][id] = (uint8_t)length;
-            return ND_OK;
-        }
+    const nd_data_row_t *row = find_data_row(ln);
+    if (objects == NULL || row == NULL) {
+        return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (objects != NULL
-        && (nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT)
-            || nd_obis_eq(ln, &ND_OBIS_CONSUMER_CODE))) {
-        int text = nd_obis_eq(ln, &ND_OBIS_CONSUMER_TEXT);
+    if ((row->flags & ND_DATA_FLAG_WRITABLE) == 0u) {
+        return ND_ERR_OBJECT_UNDEFINED;
+    }
+    switch ((nd_data_kind_t)row->kind) {
+    case ND_DATA_KIND_MBUS_DEVICE_ID: {
+        uint8_t channel = row->index;
+        uint8_t id = row->aux;
+        if (attribute_id != 2u || in == NULL
+            || nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        uint16_t length = nd_axdr_get_length(in);
+        if (length > sizeof(objects->mbus.device_id[channel][id])) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        nd_axdr_get_octets(in, objects->mbus.device_id[channel][id],
+                           length);
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        objects->mbus.device_id_len[channel][id] = (uint8_t)length;
+        return ND_OK;
+    }
+    case ND_DATA_KIND_CONSUMER: {
+        int text = row->index == 0u;
         uint8_t *data = text ? objects->consumer_text : objects->consumer_code;
         uint8_t *length = text ? &objects->consumer_text_len
                                : &objects->consumer_code_len;
-        if (attribute_id != 2 || in == NULL
+        if (attribute_id != 2u || in == NULL
             || nd_axdr_get_tag(in) != ND_AXDR_OCTET_STRING) {
             return ND_ERR_TYPE_MISMATCH;
         }
         uint16_t size = nd_axdr_get_length(in);
-        if (size > 64) {
+        if (size > 64u) {
             return ND_ERR_TYPE_MISMATCH;
         }
         nd_axdr_get_octets(in, data, size);
@@ -409,29 +370,34 @@ int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         *length = (uint8_t)size;
         return ND_OK;
     }
-    uint32_t *target = objects != NULL ? u32_object(objects, ln) : NULL;
-    if (target == NULL || in == NULL) {
+    case ND_DATA_KIND_U32_SLOT: {
+        uint32_t *target = data_u32_slot(objects, row->index);
+        if (target == NULL || in == NULL) {
+            return ND_ERR_OBJECT_UNDEFINED;
+        }
+        if (attribute_id != 2u) {
+            return ND_ERR_ATTRIBUTE_UNDEFINED;
+        }
+        uint8_t tag = nd_axdr_get_tag(in);
+        uint32_t value = 0;
+        if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
+            value = nd_axdr_get_u32(in);
+        } else if (tag == ND_AXDR_LONG_UNSIGNED) {
+            value = nd_axdr_get_u16(in);
+        } else if (tag == ND_AXDR_UNSIGNED) {
+            value = nd_axdr_get_u8(in);
+        } else {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        if (!nd_axdr_reader_ok(in)) {
+            return ND_ERR_TYPE_MISMATCH;
+        }
+        *target = value;
+        return ND_OK;
+    }
+    default:
         return ND_ERR_OBJECT_UNDEFINED;
     }
-    if (attribute_id != 2) {
-        return ND_ERR_ATTRIBUTE_UNDEFINED;
-    }
-    uint8_t tag = nd_axdr_get_tag(in);
-    uint32_t value = 0;
-    if (tag == ND_AXDR_DOUBLE_LONG_UNSIGNED) {
-        value = nd_axdr_get_u32(in);
-    } else if (tag == ND_AXDR_LONG_UNSIGNED) {
-        value = nd_axdr_get_u16(in);
-    } else if (tag == ND_AXDR_UNSIGNED) {
-        value = nd_axdr_get_u8(in);
-    } else {
-        return ND_ERR_TYPE_MISMATCH;
-    }
-    if (!nd_axdr_reader_ok(in)) {
-        return ND_ERR_TYPE_MISMATCH;
-    }
-    *target = value;
-    return ND_OK;
 }
 
 #define ND_IDIS_POWER_MAGIC 0x504F5731u

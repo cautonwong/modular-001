@@ -1,5 +1,7 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "components/protocol/dlms/include/nd_dlms_server.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_register.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
@@ -506,6 +508,81 @@ typedef struct {
 
 #include "nd_ic_register_params.inc"
 
+typedef enum {
+    ND_REG_FAMILY_PQ_STAT = 1,
+    ND_REG_FAMILY_AVERAGE = 2,
+    ND_REG_FAMILY_MEASUREMENT = 3,
+} nd_reg_obj_family_t;
+
+typedef enum {
+    ND_PQ_STAT_SAG_COUNT = 0,
+    ND_PQ_STAT_SAG_DURATION = 1,
+    ND_PQ_STAT_SAG_MAGNITUDE = 2,
+    ND_PQ_STAT_SWELL_COUNT = 3,
+    ND_PQ_STAT_SWELL_DURATION = 4,
+    ND_PQ_STAT_SWELL_MAGNITUDE = 5,
+} nd_pq_stat_kind_t;
+
+#define ND_REG_OBJ_FLAG_HAS_UNIT 0x01u
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t family;
+    uint8_t sub_id;
+    uint8_t phase;
+    int8_t scaler;
+    uint8_t unit;
+    uint8_t flags;
+} nd_reg_obj_row_t;
+
+#include "nd_ic_register_objects.inc"
+
+static const nd_reg_obj_row_t k_frozen_register_objects[] = {
+    { .ln = { 1, 0, 1, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_ACTIVE_POWER, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 2, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_ACTIVE_POWER_EXPORT, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 3, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_REACTIVE_POWER_IMPORT, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 4, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_REACTIVE_POWER_EXPORT, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 9, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_APPARENT_POWER_IMPORT, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 10, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_APPARENT_POWER_EXPORT, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 13, 3, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_POWER_FACTOR_MIN, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 13, 5, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_POWER_FACTOR_AVG, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 13, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_POWER_FACTOR, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 14, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_FREQUENCY, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 15, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_TOTAL_ACTIVE_POWER, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 16, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_ACTIVE_POWER_NET, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 31, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_CURRENT, .phase = 1u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 31, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 3, .phase = 1u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 32, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_VOLTAGE, .phase = 1u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 32, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 0, .phase = 1u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 32, 32, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_COUNT, .phase = 1u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 32, 33, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_DURATION, .phase = 1u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 32, 34, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_MAGNITUDE, .phase = 1u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 32, 36, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_COUNT, .phase = 1u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 32, 37, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_DURATION, .phase = 1u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 32, 38, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE, .phase = 1u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 51, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_CURRENT, .phase = 2u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 51, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 4, .phase = 2u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 52, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_VOLTAGE, .phase = 2u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 52, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 1, .phase = 2u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 52, 32, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_COUNT, .phase = 2u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 52, 33, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_DURATION, .phase = 2u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 52, 34, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_MAGNITUDE, .phase = 2u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 52, 36, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_COUNT, .phase = 2u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 52, 37, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_DURATION, .phase = 2u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 52, 38, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE, .phase = 2u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 71, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_CURRENT, .phase = 3u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 71, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 5, .phase = 3u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 72, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_VOLTAGE, .phase = 3u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 72, 24, 0, 255 }, .family = ND_REG_FAMILY_AVERAGE, .sub_id = 2, .phase = 3u, .scaler = 0, .unit = 0u, .flags = 0 },
+    { .ln = { 1, 0, 72, 32, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_COUNT, .phase = 3u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 72, 33, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_DURATION, .phase = 3u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 72, 34, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SAG_MAGNITUDE, .phase = 3u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 72, 36, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_COUNT, .phase = 3u, .scaler = 0, .unit = 255u, .flags = 0 },
+    { .ln = { 1, 0, 72, 37, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_DURATION, .phase = 3u, .scaler = 0, .unit = 7u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 72, 38, 0, 255 }, .family = ND_REG_FAMILY_PQ_STAT, .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE, .phase = 3u, .scaler = -1, .unit = 35u, .flags = (ND_REG_OBJ_FLAG_HAS_UNIT) },
+    { .ln = { 1, 0, 90, 7, 0, 255 }, .family = ND_REG_FAMILY_MEASUREMENT, .sub_id = ND_MEASURE_CURRENT_SUM, .phase = 0u, .scaler = 0, .unit = 0u, .flags = 0 },
+};
+
 static const nd_reg_param_row_t k_frozen_register_params[] = {
     { .ln = { 0, 0, 96, 7, 19, 255 }, .kind = PARAM_POWER_DURATION, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_POWER), .reset_val = 0u },
     { .ln = { 0, 0, 96, 7, 20, 255 }, .kind = PARAM_POWER_THRESHOLD, .scaler = 0, .unit = 7u, .flags = (ND_REG_PARAM_FLAG_WRITABLE | ND_REG_PARAM_FLAG_RESETTABLE | ND_REG_PARAM_FLAG_NEEDS_POWER), .reset_val = 0u },
@@ -558,7 +635,31 @@ static void test_generated_register_param_table_matches_frozen_golden(void)
     }
 }
 
-
+static void test_generated_register_object_table_matches_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(43u, ND_IDIS_REG_OBJ_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(43u,
+                             sizeof(k_frozen_register_objects)
+                                 / sizeof(k_frozen_register_objects[0]));
+    for (uint32_t i = 0; i < ND_IDIS_REG_OBJ_COUNT; i++) {
+        const nd_reg_obj_row_t *actual = &nd_reg_obj_rows[i];
+        const nd_reg_obj_row_t *frozen = &k_frozen_register_objects[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&frozen->ln,
+                                       (const uint8_t *)&actual->ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(frozen->family, actual->family);
+        TEST_ASSERT_EQUAL_UINT8(frozen->sub_id, actual->sub_id);
+        TEST_ASSERT_EQUAL_UINT8(frozen->phase, actual->phase);
+        TEST_ASSERT_EQUAL_INT8(frozen->scaler, actual->scaler);
+        TEST_ASSERT_EQUAL_UINT8(frozen->unit, actual->unit);
+        TEST_ASSERT_EQUAL_UINT8(frozen->flags, actual->flags);
+        TEST_ASSERT_TRUE(reg_obis_in_canonical_table(&actual->ln));
+        for (uint32_t j = 0; j < ND_IDIS_REG_PARAM_COUNT; j++) {
+            TEST_ASSERT_FALSE(memcmp(&actual->ln, &nd_reg_param_rows[j].ln,
+                                     sizeof(nd_obis_t))
+                              == 0);
+        }
+    }
+}
 
 int main(void)
 {
@@ -576,5 +677,6 @@ int main(void)
     RUN_TEST(test_single_phase_rejects_l2_and_l3);
     RUN_TEST(test_energy_reset_commits_before_success);
     RUN_TEST(test_generated_register_param_table_matches_frozen_golden);
+    RUN_TEST(test_generated_register_object_table_matches_frozen_golden);
     return UNITY_END();
 }
