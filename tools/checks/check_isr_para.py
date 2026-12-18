@@ -70,9 +70,12 @@ def scan_text(text: str) -> list[tuple[int, str]]:
 
 def scan(root: Path) -> list[str]:
     errors = []
-    for path in sorted(root.rglob("*.c")):
+    targets = root / "targets"
+    if not targets.is_dir():
+        return errors
+    for path in sorted(targets.rglob("*.c")):
         parts = path.relative_to(root).parts
-        if parts[0] != "targets" or "build" in parts:
+        if "build" in parts:
             continue
         try:
             text = path.read_text(encoding="utf-8")
