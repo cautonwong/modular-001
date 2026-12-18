@@ -1,12 +1,18 @@
 # 产品线平台扩展指南
 
-本文面向产品线和平台组。目录归属和可见性规则见 `ARCHITECTURE.md`；module 与 unit 的形状由 `check:modules`/`check:units` 约束；端口绑定见 `docs/guides/port-binding.md`，验收用例见 `tests/acceptance/README.md`。这里只给步骤和检查清单。
+本文面向产品线和平台组，给出六条扩展轴的操作步骤与门禁清单。目录归属与依赖规则见 [ARCHITECTURE.md](../../ARCHITECTURE.md)，端口规范见 [port-binding.md](port-binding.md)，器件驱动规范见 [device-driver.md](device-driver.md)，验证分层见 [verification.md](verification.md)，验收写法见 [tests/acceptance/README.md](../../tests/acceptance/README.md)。
 
-扩展按六条轴组织。SoC、Domain、Target、已有 Domain 演进、Protocol、Board。共同规则是显式选择、新代码只进入 `product.toml` 声明的闭包、不复制 target 目录、不在共享层写产品 `#ifdef`、不建 `infra/boards/`。已有产品的字节和行为是兼容性基线。
+所有扩展遵守五条共同规则。
 
-## 0. 先选组合
+- 显式选择：新代码只进入 `product.toml` 声明的依赖闭包。
+- 禁止孪生目录：不同运行模式与硬件变体留在同一个 target 目录内。
+- 禁止共享层产品宏：不在 `domains/` 或 `components/` 中写产品 `#ifdef`。
+- 不建共享板级层：不建 `infra/boards/`，每产品独立持有 `targets/<line>/<product>/board/`。
+- 兼容既有产品：已有产品的持久化字节与协议行为作为回归基线。
 
-一个产品在 `targets/<line>/<product>/product.toml` 里选择平台、组件和预算。
+## 0. 先在 `product.toml` 选择组合
+
+每个产品在 `targets/<line>/<product>/product.toml` 中声明平台、组件闭包与预算。当前三个产品线目录分别是 `targets/metering/`、`targets/energy_control/` 与 `targets/edge_ai/`。
 
 ```toml
 name = "meter_electricity_single_phase_idis"
@@ -26,329 +32,238 @@ profiles = ["profiles.idis_pack3"]
 components = ["core.types", "protocol.dlms", "soc.v85xxp_v8500", "driver.metering_rn8209"]
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 87244
+rom_bytes = 88672
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 ```
 
-产品目录只放组合根。
+产品目录只保留组合根与板级装配。
 
-```
-targets/<product>/
-  app/          main、对象创建、端口绑定、entry_<runtime>.c
+```text
+targets/<line>/<product>/
+  app/          入口、对象创建、端口绑定、entry_<runtime>.c
   board/        产品 board 包，引脚、器件实例、初始化
-  config/       产品参数
-  build/        IAR/CMake/链接脚本
-  tests/        产品单元和验收测试
+  config/       产品参数默认值
+  build/        CMake/IAR/链接脚本
+  tests/        产品单元测试与验收测试
 ```
 
-`runtimes` 和 `transports` 是构建开关。一个 target 目录出多个镜像，不复制目录。
+`runtimes` 与 `transports` 是构建开关，由单个 target 目录生成多个固件镜像。
 
 ## 1. 新增 SoC
 
-适用场景。引入一颗新的计量 MCU。
+适用场景：引入一颗新的 MCU 或双核芯片。
 
-1. 建目录 `infra/soc/<vendor>/<soc>/`。现有例子是 `infra/soc/v85xxp/v8500`，厂商头放在其 `vendor/` 子目录。
-2. 原样放入厂商 HAL、启动文件、链接脚本和 CMSIS 依赖。不要改厂商文件。
-3. 在 `nd-hal-<vendor>` 的 `modules/nd-hal-<vendor>/module.cmake` 里声明 unit。
+1. 创建目录 `infra/soc/<vendor>/<soc>/`（参考 `infra/soc/v85xxp/v8500`），将厂商头文件放在 `vendor/` 子目录。
+2. 原样保留厂商 HAL、启动文件、链接脚本与 CMSIS 依赖，不修改上游文件。
+3. 在 `modules/nd-hal-<vendor>/module.cmake` 中声明 `platform` 层 unit，逐文件列出源文件。不参与编译的厂商源文件登记在 `tools/module_excludes.txt`。
 
-```
+```cmake
 hfp_module_unit(soc.<vendor>_<soc> platform)
-hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<启动文件>.c)
-hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<头文件>.h)
+hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<startup>.c)
+hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 ```
 
-   每个源逐文件列出；不编译的厂商源登记到 `tools/module_excludes.txt`。
+4. 实现最小启动路径：时钟、看门狗、系统节拍与 UART 控制台。
+5. 在 `product.toml` 的 `[platform]` 写入 `soc = "<vendor>/<soc>"`，并在 `[selection] components` 中选中 `soc.<vendor>_<soc>`。
+6. 在 `targets/<line>/<product>/app/` 与 `board/` 中完成时钟、存储、计量等端口接线。
+7. 添加主机编译冒烟测试，无硬件外设部分用假端口替代。
+8. 若引入 RISC-V SoC（参考 `targets/edge_ai/rnc406_ref` 与 `targets/energy_control/rn8615_dualcore`），按以下约束配置工具链与内核环境变量。
+   - 在 `build/toolchain` marker 文件中填写 `riscv64-unknown-elf.cmake`（只写 `cmake/toolchains/` 下的文件名），并通过 `RISCV_TOOLCHAIN_DIR` 指向工具链目录。
+   - SoC 包通过 `startup.S` 提供 `_start` 与 direct-mode trap entry；芯片相关的 ThreadX 底层胶水（`mtvec`、`mtime`、trap 包装与 RV32 `tx_thread_context_restore.S` 覆盖）放在产品 target 的 `core0/`，不整体复制上游 `ports/risc-v64/gnu`。
+   - 外部 RTOS 内核通过环境变量指定：`FREERTOS_KERNEL_DIR`（11.3.3）、`THREADX_KERNEL_DIR`（6.4.3）、`RTTHREAD_KERNEL_DIR`（5.1.0）、`UCOS3_KERNEL_DIR` 与 `ZEPHYR_KERNEL_DIR`（4.3.0 workspace，含 `.west/config`，并配 `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile` 与 `CROSS_COMPILE`）。
+   - `product.toml` 的 `runtimes` 允许取值：`baremetal`、`freertos`、`threadx`、`zephyr`、`rtems`、`ucos3`、`rtthread`。
 
-4. 提供最小启动路径。时钟、看门狗、系统节拍、UART 控制台。
-5. 在 `product.toml` 的 `[platform]` 选择 `soc = "<vendor>/<soc>"`，并在 `[selection] components` 列出 `soc.<vendor>_<soc>`。
-6. 在 `targets/<product>/app` 和 `board/` 里绑定 `nd_clock_port_t`、`nd_store_t`、`nd_measurement_port_t` 等端口。
-7. 加 host 编译冒烟测试。没有硬件的部分用 fake 端口。
-8. RISC-V SoC（例如 RNC406）：`build/toolchain` 写
-   `riscv64-unknown-elf.cmake`（marker 文件的内容是 `cmake/toolchains/` 下的文件名，
-   不是路径），构建环境设置
-   `RISCV_TOOLCHAIN_DIR` 指向 `riscv64-unknown-elf` GNU 10.2 工具链。SoC 包用
-   `startup.S` 提供 `_start` 和 direct-mode trap entry；芯片相关 ThreadX
-   low-level 胶水（mtvec、mtime、trap 包装）放 product target 的 `core0/`，
-   上游 `ports/risc-v64/gnu` 的上下文代码不整体复制进仓库；`tx_thread_context_restore.S` 因上游 RV64 的 `240(sp)` 槽位必须在 target 的 `core0/` 提供 RV32 覆盖。ThreadX 变体需要
-   `THREADX_KERNEL_DIR` 指向 6.4.3 checkout；RT-Thread 外部内核用
-   `RTTHREAD_KERNEL_DIR` 指向 5.1.0 checkout；uC/OS-III 用 `UCOS3_KERNEL_DIR`；
-   Zephyr 用 `ZEPHYR_KERNEL_DIR` 指向含 `.west/config` 的 4.3.0 workspace，
-   本地实构建还需安装 `west` 与 Zephyr Python 依赖，并设置
-   `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile` 和 `CROSS_COMPILE` 指向
-   `arm-zephyr-eabi` 工具链前缀（CI 已设置）；
-   `product.toml` 的 `runtimes`
-   允许 `baremetal`、`freertos`、`threadx`、`zephyr`、`rtems`、`ucos3`、`rtthread`。
-
-不要做。不要把 SoC 头文件暴露给 domain 或 components。不要在 `infra/soc` 里写产品业务。
+禁止把 SoC 头文件暴露给 `domains/` 或 `components/`，禁止在 `infra/soc/` 中写产品业务。
 
 ## 2. 新增或修改 board
 
-适用场景。同一 SoC 换一块板，引脚、器件、电源时序不同。
+适用场景：同一 SoC 换用新 PCB，引脚、器件或电源时序发生变化。
 
-默认规则是一块 board 对应一个产品，board 放 `targets/<product>/board/`。
+默认一块 board 对应一个产品，放在 `targets/<line>/<product>/board/`。
 
-1. 建目录 `targets/<product>/board/`。
-2. 放板级文件。`board.c`、`pins.c`、`devices.c`、`board.h`。
-3. 板级文件只做三件事。配置引脚，实例化 `infra/drivers` 里的器件，按顺序初始化。
-4. 产品选择自己的 board。`product.toml` 里不把 board 当组件，board 随产品 target 构建。
-5. 多个产品需要同一块 board 时，复制到各自的 `targets/<product>/board/`。不建 `infra/boards/`，也不做共享 board 组件。
-6. 同一产品需要多个硬件版本时，保留一个 target 和一个 `app/`，把 PCB 差异（引脚、器件、电源时序、链接内存映射）放 `board/<variant>/`，由 target 的 CMake 选择 board 目录。不要复制出 `targets/<product>_revb/` 这样的孪生 target。
-7. 复制后各产品可以独立修改引脚和器件，不需要向后兼容另一块板。
+1. 在 `targets/<line>/<product>/board/` 中放入板级文件，只完成三件事：配置引脚、实例化 `infra/drivers/` 器件、按顺序初始化。
+2. 不把 board 登记为 `product.toml` 组件；board 随 target 构建，并将运行期状态放入组合根持有的 `board_state`，不新增文件级可变全局。
+3. 多产品共用同一块硬件时，采用受控复制到各自的 `targets/<line>/<product>/board/`，不建 `infra/boards/`，也不抽共享驱动框架。计量双 target 的板级契约由 `tools/checks/check_board_contract_drift.py`（`check:board-contract-drift`）自动校验。
+4. 同一产品存在多个硬件版本时，保留单一 target 与 `app/`，把 PCB 差异放到 `board/<variant>/` 并由 CMake 选择，不复制孪生 target。
 
-检查。board 不 include 其他 `targets/`。board 不写费率、对象模型、事件规则。新增硬件版本不改 `app/` 业务接线。
+检查：board 不得包含其他 `targets/` 的头文件，不得出现费率、对象模型或事件业务规则。
 
-## 3. 新增 RTOS
+## 3. 新增或切换 RTOS
 
-适用场景。从裸机换到 FreeRTOS 或 Zephyr。
+适用场景：从裸机扩展到 FreeRTOS、ThreadX、RT-Thread、uC/OS-III 或 Zephyr。
 
-`nidavellir` 已删除，不再作为新产品的选项；产品 target 自带主循环。
+仓库已删除 `nidavellir`，不做通用 RTOS 抽象层，不定义 `nd_os_port_t`。
 
-FreeRTOS 按 `docs/device-model.md` 的 target 边界处理，不做通用 RTOS 适配层。
+1. 外部内核放在 `infra/third_party/<rtos>/`（不提交到 git）或通过对应 `*_KERNEL_DIR` 环境变量注入。
+2. 保留单一 target 目录与 `app/`，在 `product.toml` 的 `[platform] runtimes` 中同时列出多个运行时。
+3. 在 `app/` 中放置 `entry_<rtos>.c` 与内核配置文件（如 `FreeRTOSConfig.h`），`app_core.c` 保持零 OS 头文件。
+4. `infra/rtos/` 只保留 README 与必要的 `overrides/`，不放公共适配层。
+5. target CMake 直接链接外部内核源码，不把内核文件复制进 `targets/`。
+6. target 入口直接调用内核静态创建 API（例如 `xTaskCreateStatic` 与 `xSemaphoreCreateBinaryStatic`），避免动态内核堆分配；共享层严禁出现任何 OS 头文件或符号。
 
-1. 外部内核 checkout 放 `infra/third_party/freertos/`（目录不提交），或在构建时设置 `FREERTOS_KERNEL_DIR` 指向 FreeRTOS 11.3.3；保留 LICENSE、`portable/GCC/ARM_CM0`、`portable/MemMang`。
-2. 保持一个 target 目录和一个 `app/`。在 `product.toml` 的 `[platform] runtimes` 里同时列出 `baremetal` 和 `freertos`；不复制 `targets/<product>_freertos/` 孪生目录。
-3. 在 `app/` 放 `FreeRTOSConfig.h` 和 `entry_freertos.c`；入口只做任务、队列、工作队列、ISR 投递和端口接线，`app_core.c` 保持零 OS 头文件。
-4. `infra/rtos/` 只保留 README 和可选的 `overrides/`；入口、配置和胶水放 target 的 `app/`。它不是共享抽象层，不定义 `nd_os_port_t`，不提供公共 adapter。
-5. target 的 CMake 直接加入内核、CM0 port、heap 和 `FreeRTOSConfig.h`；内核源码不复制到 target。
-6. target 直接 include `FreeRTOS.h` 并调用 `xTaskCreateStatic` 等 API；共享层仍不得出现这些头或调用。
-7. 换其他 RTOS 沿用同一模式。`entry_<rtos>.c` 进同一 `app/`，`runtimes` 选中，不复制 target，不做通用 OS 端口。
+门禁 `tools/checks/check_rtos_targets.py`（`check:rtos`）、`tools/checks/check_rtos_model.py`（`check:rtos-model`）与 `tools/checks/check_platform_boundary.py`（`check:platform`）强制执行这些约束。
 
-检查。`tools/checks/check_rtos_targets.py` 要求 `app/` 同时有 `entry_baremetal.c`、`entry_freertos.c`、`app_core.c` 和 `FreeRTOSConfig.h`，并拒绝内核被复制进 target。`tools/checks/check_platform_boundary.py` 只检查 domain、components 和 `infra` 非平台实现；target 可以直接调 RTOS API。新代码不要让 domain 出现 `k_thread`、`ndv_tasklet` 或 `xTaskCreate`。
+## 4. 新增器件驱动
 
-## 4. 新增驱动
+适用场景：新增计量芯片、EEPROM、NOR Flash、ESAM、显示、IO、通信或 NPU 驱动。
 
-适用场景。新增计量芯片、EEPROM、LCD、继电器、M-Bus 收发器。
+1. 创建目录 `infra/drivers/<class>/<chip>/`，`<class>` 取 `metering`、`storage`、`security`、`npu`、`display`、`io` 或 `comm`。
+2. 驱动通过注入的总线函数指针通信，不读取 board 全局变量。
+3. 在所属模块的 `module.cmake` 中声明 `driver.<class>_<chip>`（`platform` 层），逐文件列出 `hfp_module_source`。
+4. 在 `board/` 中实例化驱动并传入引脚与总线回调，状态块放入 `board_state`。
+5. 在 `tests/unit/test_<chip>.c` 中用假总线覆盖正常与异常路径。
 
-1. 建目录 `infra/drivers/<class>/<chip>/`。`<class>` 用 `metering`、`storage`、`display`、`io`、`comm`。
-2. 驱动只依赖总线和 GPIO 端口，不直接读 board 全局变量。
-3. 在 owning module 的 `module.cmake` 里声明 `driver.<class>_<chip>`（`platform` 层），逐文件列 `hfp_module_source`。
-4. board 负责实例化驱动并传入引脚和总线配置。
-5. 驱动加 host 测试。用 fake 总线验证寄存器序列。
-
-检查。驱动不 include `targets/`。驱动不包含产品校准参数。校准属于 target 的配置。
+细节见 [device-driver.md](device-driver.md)，门禁为 `check:drivers`。
 
 ## 5. 引入第三方库
 
-适用场景。lwIP、mbedTLS、FreeRTOS、CMSIS。
+适用场景：lwIP、mbedTLS、FreeRTOS、CMSIS 等上游代码。
 
-1. 放 `infra/third_party/<vendor>/<library>/`，保留上游目录结构和 LICENSE。
-2. 不改上游源码。需要配置时用编译宏或适配层包装。
-3. 建 `infra/<domain>/<vendor>_adapter/`，把上游 API 翻译成消费者端口。
-4. 只有 `infra` 适配层和 `targets` 可以 include `infra/third_party`。
-5. 在适配层 unit 的 `hfp_module_uses` 里记录依赖，不把上游类型写进公开头。
+1. 将上游代码原样放入 `infra/third_party/<vendor>/<library>/`，保留目录结构与 LICENSE。
+2. 不修改上游源码；需要配置时通过编译宏或外层适配器处理。
+3. 在 `infra/<domain>/<vendor>_adapter/` 中把上游 API 翻译为消费者端口。
+4. 只允许 `infra/` 适配层与 `targets/` 包含 `infra/third_party/` 头文件。
+5. 在适配层 unit 的 `hfp_module_uses` 中登记依赖，公开头文件只暴露值对象与不透明句柄。
 
-检查。domain 和 components 不得出现 `infra/third_party/` 或厂商头。适配层公开头只暴露值对象和不透明句柄。
+## 6. 新增或演进 Domain
 
-## 6. 新增或修改 Domain
+新增 Domain 的步骤如下。
 
-新增 Domain。
+1. 在 `domains/<context>/<name>/` 中建立静态不透明公开头、纯 C11 实现与主机单测。
+2. 在 `modules/nd-core/module.cmake`（或对应模块）声明 `hfp_module_unit(domain.<context>.<name> domain)` 并逐文件列出源文件。
+3. 用显式状态枚举加纯状态转移函数或 `const` 描述符表表达逻辑，外部依赖通过消费者端口注入。
+4. 在产品 `product.toml` 的 `[selection] domains` 中选中并接入产品闭包；`check:product-callers` 会拒绝无调用者的组件。
 
-1. 在 `domains/<context>/<name>/` 建静态不透明公开头、纯 `.c` 和 host 单测；在 `nd-core` 的 `modules/nd-core/module.cmake` 加 `hfp_module_unit(domain.<context>.<name> domain)` 和逐文件的 `hfp_module_source`。
-2. 状态用显式状态枚举加 `step(ctx, event) -> effects` 纯函数，或 `const` 描述符表；外部依赖声明成消费者定义的 `void *ctx` 端口。
-3. 在 target 的 `product.toml` 的 `[selection] domains` 里选中，并由产品闭包调用；`check_product_callers.py` 拒绝无人调用的组件。
+修改已有 Domain 按三档规则执行。
 
-修改已有 Domain 按三档执行。
-
-| 变更档 | 允许 | 规则 | 强制 |
-|---|---|---|---|
-| Tier 1 修 bug 或内部优化 | 原地改 | 公开头、存储字节数、wire/NVM 格式、不变量都不变；修根因，不留 workaround | 该 domain 的全部产品跑单测、验收、CBMC/TLA replay、ELF 预算和 golden NVM |
-| Tier 2 增量扩展 | 原地加 | 只加纯函数、零默认值可选字段、只追加枚举或表行；不改签名、不重编号、不缩小 `*_STORAGE_BYTES` | 现有调用方原样编译，验收和 `check_public_structs.py` 证明零回归 |
-| Tier 3 破坏性变更或 NVM 布局变更 | 按规则迁移 | 扩展-收缩：加新 API，单次改完所有仓库内调用方，再删旧 API；产品永久分歧抽成调用方 `const` 策略结构；NVM 变更升版本并保留读迁移器 | `check_legacy_compat.py`、`check_product_callers.py`、形式化门禁和 golden 语料 |
-
-禁止在 `domains/` 里写产品名 `#ifdef`。产品差异用策略结构、描述符表或消费者端口表达。
+| 变更档位 | 方式 | 规则 | 强制验证 |
+| --- | --- | --- | --- |
+| Tier 1 修 bug 或内部优化 | 原地修改 | 公开头、存储字节数、线格式与 NVM 布局、不变量全部不变 | 覆盖全部使用该 domain 的单测、验收、CBMC/TLA replay、ELF 预算与 golden NVM |
+| Tier 2 增量扩展 | 原地追加 | 只追加纯函数、零默认值可选字段、枚举尾项或表行；不改旧签名、不缩小 `*_STORAGE_BYTES` | 既有调用方原样编译，`check:public-structs` 与验收零回归 |
+| Tier 3 破坏性或 NVM 变更 | 扩展后收缩 | 先增新 API 并一次迁完全仓调用方，再删旧 API；产品分歧抽成调用方 `const` 策略；NVM 变更升版本号并保留读迁移 | `check:legacy-compat`、`check:product-callers`、形式化门禁与 golden 语料 |
 
 ## 7. 新增 Protocol
 
-1. 在对应 module 的 `modules/<module>/schemas/<proto>.yaml` 声明 wire、register 或 object 表，用 `.local/linux-x86_64/bin/hx schema generate` 生成，`hx schema verify --strict-stale` 守漂移。
-2. 建 `components/protocol/<proto>/`，在 `nd-proto-<proto>` 的 `module.cmake` 用 `hfp_module_unit(protocol.<proto> protocol)` 声明，只依赖 core、domain、services 和同层协议 unit；复用 `nd_wire_r_t`/`nd_wire_w_t` 游标、显式会话状态机和 `const` 功能码表；产品数据只经消费者定义的 `nd_<proto>_port_t`（`void *ctx`）。
-3. 加 `tests/fuzz/fuzz_<proto>.c` 和 ASan/UBSan 单测；`tools/checks/check_fuzz.sh --strict` 跑 10k。
-4. 在 `product.toml` 的 `[selection] components` 选中，在 `app/wiring_comm.c` 绑定端口。
+1. 在所属模块的 `modules/<module>/schemas/<proto>.yaml` 中声明协议表，使用 `.local/linux-x86_64/bin/hx schema gen`（计量捆绑包用 `hx schema hfp-bundle gen`）生成确定性头文件，并用 `hx schema verify --strict-stale` 守漂移。
+2. 在 `components/protocol/<proto>/` 中实现协议状态机，在 `modules/nd-proto-<proto>/module.cmake` 中声明 `hfp_module_unit(protocol.<proto> protocol)`。复用 `nd_wire_r_t` / `nd_wire_w_t` 游标与 `const` 功能码表，产品数据经消费者端口访问。
+3. 添加 `tests/fuzz/fuzz_<proto>.c` 与 ASan/UBSan 单测；`tools/checks/check_fuzz.sh --strict` 跑满语料。
+4. 在目标产品 `product.toml` 的 `[selection] components` 中选中，并在 `app/wiring_comm.c` 绑定端口。
 
-检查。未选中的产品不编译、不链接新协议。不得出现 `nd_get`、`nd_set`、`nd_action` 之类弱类型查找接口。
+检查：未选中新协议的产品不得编译或链接该协议；禁止弱类型通用查找接口（如 `nd_get` / `nd_set` / `nd_action`）。
 
 ## 8. 新增产品或 Target
 
-1. 建 `targets/<line>/<product>/product.toml`，声明 `[platform]`（soc、runtimes、transports）、`[selection]` 和 `[budgets.*]`，需要时加 `[modules]`。
-2. 建 `targets/<product>/`，只放 `app/`、`config/`、`build/`、`tests/` 和必要的 `board/`。
-3. 在 `app/` 里创建对象、绑定端口、启动节拍；`app_core.c` 保持零 OS 头文件。
-4. 加 `tests/acceptance/`，至少覆盖启动、端口绑定、一次完整业务链；缺入口时 `ci_matrix.py` 直接失败。
-5. 跑 `tools/checks/check-idis-prep.sh` 或对应产品的检查脚本。
-6. 确认 `product.toml` 里每个名字都能解析到 `module.cmake` 声明的 unit。
+1. 创建 `targets/<line>/<product>/product.toml`，声明 `[platform]`、`[selection]` 与 `[budgets.*]`。
+2. 在 `targets/<line>/<product>/` 下按需建立 `app/`、`board/`、`config/`、`build/`、`tests/`；保持 `app_core.c` 零 OS 头文件。
+3. 在 `app/` 中创建静态聚合对象、注入端口并启动节拍或调度器。
+4. 添加 `tests/acceptance/` 覆盖启动、端口接线与完整业务链；缺少验收入口时 `tools/ci_matrix.py` 直接失败。
+5. 将构建描述符（`app/CMakeLists.txt`、`build/CMakeLists.txt` 或 IAR `.ewp`）与预算项接入 `tools/elf_budgets.toml` 和 `tools/ci_matrix.py`，确认 `product.toml` 中所有 unit 均可解析。
 
 ## 9. 定制已有产品
 
-按改动类型选位置。
+按变更性质选择唯一落点。
 
-| 改动 | 放哪里 |
-|---|---|
-| 引脚、器件、电源时序 | `targets/<product>/board` |
-| 计量芯片型号 | `infra/drivers/metering/<chip>` |
-| 费率、对象模型、事件规则 | `domain` 或 `components` |
-| 协议版本 | `components/protocol/<protocol>` |
-| 产品参数默认值 | `targets/<product>/config` |
-| 一次性产品差异 | `targets/<product>` |
+| 变更类型 | 落点 |
+| --- | --- |
+| 引脚、器件、电源时序 | `targets/<line>/<product>/board/` |
+| 计量/存储/安全芯片型号 | `infra/drivers/<class>/<chip>/` |
+| IDIS 订单对象/Profile/参数表定制 | `modules/nd-profiles-idis/schemas/`（`idis_obis.yaml`、`idis_profile.yaml` 或 order overlay，见 [ADR-0010](../adr/0010-idis-profile-data-driven.md)） |
+| 通用业务规则（费率、计量、事件、冻结） | `domains/` 或 `components/services/` |
+| 协议编解码与会话规则 | `components/protocol/<protocol>/` |
+| 产品参数默认值 | `targets/<line>/<product>/config/` |
+| 国网存量冻结目录内必要修复 | 先查 [domain-target-boundary.md](../design/domain-target-boundary.md) 冻结清单并登记 `tools/checks/domain_target_drift_allowlist.txt` |
 
-不要为了一个产品改 `infra/soc` 的厂商文件。不要为了一个产品在 domain 加 `#ifdef`。
+不要为了单个产品修改 `infra/soc/` 的厂商文件，不要在 `domains/` 中加产品 `#ifdef`。
 
-## 10. 提交前检查
+## 10. 提交前检查清单
 
-- `tools/checks/check_layers.py` 通过。
-- `tools/checks/check_platform_boundary.py` 通过，baseline 没有新增。
-- `tools/checks/check_modules.py` 和 `tools/checks/check_units.py` 通过，`product.toml` 的选择都能解析。
-- `tools/checks/check_rtos_targets.py` 通过，`entry_<rtos>.c` 和配置齐全且未复制内核。
-- 新目录在 `module.cmake` 里有 unit 声明，`layer` 正确，源逐文件列全。
-- domain 和 components 没有平台头。
-- `targets` 之外没有 include `targets/`。
-- `infra/third_party` 只被 `infra` 适配层和 `targets` include。
-- 新驱动有 host 测试，新 board 有冒烟启动测试，新产品有完整业务链测试。
-- 新 Domain 有 `check_public_structs.py` 和 `check_mutable_globals.py` 覆盖；新 Protocol 有 hx schema、libFuzzer 目标和 ASan/UBSan 单测。
+- `check:layers`、`check:platform`、`check:modules`、`check:units`、`check:products`、`check:product-callers`、`check:product-link` 全部通过。
+- `check:rtos` 与 `check:rtos-model` 通过，`entry_<rtos>.c` 齐全且未复制内核。
+- `check:drivers` 通过；新目录在 `module.cmake` 中声明了正确 `layer` 且源文件列全。
+- `check:mutable-globals`、`check:domain-target-drift`、`check:board-contract-drift` 通过，无新增未登记可变全局。
+- `domains/` 与 `components/` 不含平台头或 `targets/` 头文件；`infra/third_party/` 只被 `infra/` 适配层与 `targets/` 包含。
+- 新驱动配假总线单测，新 Domain 配 `check:public-structs` 与单测，新 Protocol 配 `hx schema`、libFuzzer 与 ASan/UBSan 单测。
 
-## 11. 裸机还是 RTOS
+## 11. 裸机与 RTOS 选型
 
-先看业务需要的并发度，不要先选内核。
+先评估业务并发需求，再决定是否引入内核。
 
-| 条件 | 选择 |
-|---|---|
-| 所有业务能在一个秒级 tick 里顺序跑完，驱动是轮询或短事务 | 裸机 |
-| 有阻塞式驱动、协议栈、持久化后台任务或明确的优先级 | RTOS |
-| RAM 余量小于 8 KiB，或 ROM 余量小于 2 KiB | 裸机，先做预算 |
+| 场景 | 建议 |
+| --- | --- |
+| 全部业务可在秒级 tick 内顺序完成，驱动为轮询或短事务 | 裸机 |
+| 需要后台持久化、阻塞式通信栈或明确抢占优先级 | RTOS |
+| RAM 余量小于 8 KiB 或 ROM 余量小于 2 KiB | 先保持裸机并做预算评估 |
 
-裸机和 RTOS 的参考都是 `targets/metering/idis_single`。同一个 target 同时出
-裸机和 FreeRTOS 镜像，共用业务对象，不共用任务模型。
+`targets/metering/idis_single` 同时构建裸机与 FreeRTOS 四条镜像，共用零 OS 的 `app_core.c`，不共用任务入口。共享层严禁出现 `FreeRTOS.h`、`xTaskCreate`、`k_thread` 或 `nd_os_port_t`。
 
-规则。共享层不出现 OS API。domain 和 components 不 include
-`FreeRTOS.h`，也不定义 `nd_os_port_t`。target 直接调用内核 API。不做通用
-RTOS 抽象层。
+## 12. RTOS 编程约定
 
-## 12. RTOS 下怎么编程
+推荐采用“单业务任务 + 单持久化/慢速工作任务”模型，按职责拆任务，不按外设拆任务。具体设计见 [freertos-thread-model.md](../design/freertos-thread-model.md)。
 
-推荐模型。一个业务 task 加一个工作 task，按职责分，不按外设分。
+1. 业务 task 周期运行，秒变化时推进一次业务 tick（参考 `targets/metering/idis_single/app/entry_freertos.c` 的 `app_task`）。
+2. 慢速写盘与异步保存放入 worker task，通过有界队列传递请求并合并重复写入。
+3. 任务间只通过队列或静态二值信号量同步，禁止全局忙等。
+4. 领域对象只允许单一任务修改；IDIS 当前让持久化 worker 优先级高于 `app_task`，而 `app_task` 是唯一对象修改者。
+5. ISR 只调用 `FromISR` API 投递事件或通知，禁止在 ISR 中执行业务逻辑、阻塞等待或写 EEPROM。
+6. 掉电保存设置有限超时，超时值严格受 PMU 保持时间约束（见 [timing-budget.md](../design/timing-budget.md)）。
+7. 长耗时存储操作前后必须喂狗。
+8. 栈大小按 `tools/check_elf_budgets.py` 的 `.ci` 最坏路径加 64 B 上下文帧校核，并保留 `vApplicationStackOverflowHook`。
+9. 避免多个任务共用同一优先级导致时间片不可预测。
 
-1. 业务 task 周期延迟 10 ms，秒变化时执行一次业务 tick。参考
-   `targets/metering/idis_single/app/entry_freertos.c` 的 `app_task`。
-2. 慢操作放工作 task。持久化、慢总线、文件写入走队列，请求合并。
-3. 跨 task 只传消息或完成信号。队列传请求，二值信号量传完成，不用全局忙等。
-4. 对象模型只允许一个 task 修改。写者 task 的优先级要低于修改者，或者写者在
-   保存期间暂停修改者。当前 IDIS FreeRTOS target 让持久化 worker 优先级高于
-   app task，app task 是唯一对象修改者。
-5. ISR 只用 `FromISR` API，投递队列或任务通知。ISR 不调用业务逻辑、不阻塞、
-   不写 EEPROM。
-6. 掉电保存走队列加有限超时。超时值按 PMU 保持时间定，写在代码注释里。
-7. 看门狗在长操作里也要喂。EEPROM 写端口已经在每次写前后清看门狗。
-8. 栈按最坏路径测量。`vApplicationStackOverflowHook` 必须保留。
-9. 优先级不要全相同。相同优先级的 task 用时间片，行为难复现。
+## 13. Target 组合根接线顺序
 
-检查。没有在 ISR 里调用阻塞 API。没有无界队列。没有两个 task 同时写同一个
-对象或同一路 EEPROM。没有在 domain 出现 `xTaskCreate`、`k_thread`、
-`ndv_tasklet`。
+组合根按固定顺序装配，便于排错和跨产品对照。
 
-## 13. target 的组织和接线
+1. 启动 SoC 时钟、看门狗与系统节拍。
+2. 初始化 board（GPIO、I2C/SPI/UART、继电器与显示引脚）。
+3. 初始化存储与 Flash 端口。
+4. 创建静态对象模型与根状态。
+5. 注入时钟、存储、计量、继电器、显示与通信端口并逐项判空。
+6. 加载持久化状态与恢复检查（含掉电增量与 legacy probe）。
+7. 应用产品默认参数。
+8. 启动裸机主循环或 RTOS 调度器。
 
-target 是组合根，只做选择、创建和绑定。
+## 14. 演进已有 unit 的兼容规则
 
-```
-targets/<product>/
-  app/          main、对象创建、端口绑定、任务入口
-  board/        引脚、器件实例、上电顺序
-  config/       产品参数默认值
-  build/        CMake/IAR/链接脚本
-  tests/        产品单元和验收测试
-```
+产品清单按 unit 名称声明依赖，修改 unit 名称属于破坏性变更。
 
-接线顺序固定，方便对照和排错。
+1. **改名**：必须同步更新全部 `targets/*/*/product.toml`、所属模块 `module.cmake` 与所有 `hfp_module_uses`，再跑 `check:modules`、`check:units` 与 `check:products`。
+2. **公开头**：只追加函数与尾部字段，不改旧签名，不重排已有结构体字段。
+3. **持久化布局**：偏移与字节格式冻结，由 `tools/checks/check-persistence.sh`、`tools/legacy_probe.c` 与 golden 测试锁定；任何布局变更必须升版本号并保留迁移路径。
+4. **端口**：优先在端口尾部追加可选函数指针并判 NULL，或拆新端口。
+5. **枚举与 OBIS**：只追加不重编号；IDIS OBIS 由 `modules/nd-profiles-idis/schemas/idis_obis.yaml` 统一管理。
+6. **旧 API 退场**：先迁完全部调用方，再删除旧接口，不留长期转发壳。
+7. **前向兼容**：新字段放尾部，读侧忽略未知尾部字节并接受零默认值。
+8. **联合回归**：同时通过 `check-persistence.sh`、`check_idis_audit.py`、`check:products` 与全部产品验收。
 
-1. 启动 SoC。时钟、看门狗、系统节拍。
-2. 初始化 board。GPIO、I2C/SPI/UART、继电器和显示引脚。
-3. 打开存储和 flash 端口。
-4. 创建对象模型。静态实例或组合根分配的实例。
-5. 绑定端口。时钟、存储、计量、继电器、显示、通信，逐个检查非 NULL。
-6. 加载持久化状态。
-7. 应用产品默认值。
-8. 启动节拍或调度器。
+## 15. CI 与门禁总览
 
-端口用编译期结构体或函数指针绑定，不做运行时注册表。target 可以 include
-平台头和 RTOS API，共享层不可以。board 放 `targets/<product>/board`，多个产品
-共享时复制，不建 `infra/boards/`。
-
-验收。target 自己的外部契约由 `targets/<target>/tests/acceptance/` 覆盖，
-共享测试只测共享逻辑。
-
-## 14. 改已有 unit 时怎么保持兼容
-
-产品清单按名字引用 unit，改名就是破坏性改动。
-
-1. unit 改名。同时更新所有 `targets/metering/*/product.toml`、owning module 的
-   `module.cmake` 和相关 `hfp_module_uses`，跑 `./ci.sh` 的
-   `check:products`。不能只改一边。
-2. 公共头。只加新函数、新字段。不改已有签名，不重排已有结构体字段。
-3. 持久化布局。字段顺序和偏移是冻结的。`tools/checks/check-persistence.sh` 和
-   `tools/legacy_probe.c` 会检查。加字段要版本化记录并写迁移。
-4. 端口。端口由消费者定义。给端口加方法会打到所有 target 实现。优先新增
-   可选函数指针并判 NULL，或者新增端口。
-5. 枚举和 OBIS 常量。只追加，不重编号。脚本表和 profile 会引用编号。
-6. 旧 API。先迁移所有调用方，再删除旧实现。不要留长期转发壳。
-7. 前向兼容。新字段放尾部，读取方忽略未知尾部字节，默认值取零。
-8. 回归门禁。`check-persistence.sh`、`check_idis_audit.py`、target 验收和
-   `check:products` 必须一起过。
-
-## 15. 门禁清单
-
-统一入口只有一个。
+仓库统一验证入口只有一个。
 
 ```sh
-FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> ./ci.sh
+FREERTOS_KERNEL_DIR=<freertos-11.3.3> \
+RTTHREAD_KERNEL_DIR=<rt-thread-5.1.0> \
+./ci.sh
 ```
 
-`ci.sh` 调用 `tools/ci_matrix.py`，按 target 发现并执行。
+`ci.sh` 调用 `tools/ci_matrix.py`，自动发现并运行全部主机测试、交叉编译与静态门禁。主机测试分四层：`host:test`（常规单测）、`host:strict`（严格告警 + ASan/UBSan）、`host:analyzer`（GCC `-fanalyzer` 路径分析）、`host:sim-san`（整机仿真、国网验收矩阵与 IDIS 17 用例验收）。
 
-host 验证分四层。`host:test` 用默认优化跑单元测试；`host:strict` 用
-`-Wall -Wextra -Werror -Wshadow -Wundef -Wstrict-prototypes
--Wmissing-prototypes -Wvla` 加 AddressSanitizer/UndefinedBehaviorSanitizer
-重跑同一批测试；`host:analyzer` 用 GCC `-fanalyzer` 对生产库做路径敏感分析；
-`host:sim-san` 用 ASan 和 UBSan 跑整机仿真、stategrid 验收矩阵和两个 IDIS 验收套件。
-任何一层失败都算 CI 失败。约束写法、穷举边界和已知盲区见
-`docs/guides/verification.md`。
-
-干净检出验证。它把 HEAD 导出到临时目录并在那里跑同一份 `ci.sh`，只依赖 git
-跟踪的文件。失败时保留目录，成功后可加 `--keep` 保留。
+如需在干净检出树中复现 CI（排除未跟踪文件干扰），运行以下命令。
 
 ```sh
-FREERTOS_KERNEL_DIR=<FreeRTOS 11.3.3 checkout> \
-  python3 tools/clean_clone_check.py
+FREERTOS_KERNEL_DIR=<freertos-11.3.3> \
+RTTHREAD_KERNEL_DIR=<rt-thread-5.1.0> \
+python3 tools/clean_clone_check.py
 ```
 
-共享检查。
+关键共享门禁按职责分组如下。
 
-- `check:modules`。module descriptor 语法、module DAG、source 归属和覆盖、登记表。
-- `check:units`。unit 依赖方向、include 归属和产品选择闭包。
-- `check:domain`。domain 契约。
-- `check:rtos`。`entry_<rtos>.c` 和配置齐全，内核未被复制。
-- `check:ids`。IDIS OBIS 常量表。
-- `check:id-docs`。docs/idis 存在时跑 Blue Book、对象缺口和脚本目标校验；
-  缺失时明确跳过。
-- `check:audit`。IDIS 属性、方法和脚本的失败预算。
-- `check:acceptance-matrix`。stategrid 169 行验收矩阵和用例一致性。
-- `check:layers`。分层方向。
-- `check:target-kernel`。target 里残留的旧 kernel 类型棘轮，当前为 0。
-- `check:platform`。平台边界 baseline。
-- `check:status-report`。`status.json` 的 schema、gate 证据和 pending 项自洽。
-- `check:meter-record`。计量记录生成结果。
-- `check:param-tables`。mapper_698 参数表长度不超过编译后的数组大小。
-- `check:conversion`。生产库的转换告警不新增类别、不增长计数。
-- `check:dead-code`。`#if 0` 死代码块不新增、不增长。
-- `check:products`。产品 unit 闭包和依赖环。
+- **模块与分层**：`check:modules`、`check:units`、`check:layers`、`check:build-visibility`、`check:platform`、`check:drivers`、`check:products`、`check:product-callers`、`check:product-link`、`check:module-contracts`。
+- **边界与漂移**：`check:domain`、`check:domain-definitions`、`check:domain-target-drift`（D2 冻结目录与 profile 守卫）、`check:board-contract-drift`（D5 板级受控复制 7 维契约）、`check:mutable-globals`、`check:public-structs`、`check:target-kernel`、`check:rtos`、`check:rtos-model`、`check:isr-para`。
+- **Schema 与生成物**：`check:schema-self`、`check:schema`、`check:idis-profile-tables`、`check:sg645-record`、`check:meter-record`、`check:param-tables`、`check:param-table-extract`、`check:param-headers`、`check:protocol-size`。
+- **预算与证据**：`check:elf-budgets`（全部 18 个 ARM + RV32 镜像，含 IDIS 100 KiB ROM 硬上限、80% RAM+stack 上限与 `unresolved_indirect_calls`）、`check:status-report`、`check:status-report-budgets`、`check:rom-budget-docs`、`check:doc-evidence`、`check:evidence-stale`、`check:ci-registry`、`check:renode-parity`。
+- **产品与代码质量**：`check:ids`、`check:id-docs`、`check:audit`、`check:acceptance-matrix`、`check:legacy-compat`、`check:port-bindings-sim`、`check:conversion`、`check:dead-code`、`check:unused-result`、`check:shell-pipes`、`check:risk-register`。
 
-target 检查。
-
-- `stategrid_meter`。legacy 编译、ARM 严格编译、持久化偏移、实例边界、
-  mbase 访问、固件链接。
-- `idis_single`。一个 CMake 目录构建四个镜像（裸机/FreeRTOS × poll/irq）、
-  `check_idis_firmware.py`（ELF section RAM/ROM、wired symbols、100 KiB
-  预算断言）、17 个 Python 验收用例。
-- `host`。共享单元测试，另跑 strict 和 analyzer 两层。
-- `msta`。没有 build descriptor，矩阵跳过。
-
-新 target 接入。放 `app/CMakeLists.txt`、`build/CMakeLists.txt` 或 IAR `.ewp`，矩阵会自动发现。
-没有构建描述符的目录会被跳过，不会静默当成功。
+当前 6 个固件 target 由 `ci_matrix.py` 自动覆盖：`targets/metering/stategrid_single`、`targets/metering/idis_single`（单 CMake 目录出裸机/FreeRTOS × poll/irq 4 镜像，受 `check_idis_firmware.py` 与 100 KiB 断言约束）、`targets/energy_control/bms_pcs_dualcore`、`targets/energy_control/rn8615_dualcore`、`targets/edge_ai/arc_diag_node` 与 `targets/edge_ai/rnc406_ref`。无构建描述符的目录会被显式报告跳过，不会静默通过。

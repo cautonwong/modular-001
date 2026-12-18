@@ -1,61 +1,77 @@
 # modular-001
 
-`modular-001` 是一个面向智能电表、通信模块及多 SoC、board、RTOS 产品的组件化 C11 单体仓库。项目使用领域驱动的分层架构、消费者定义端口和 target 组合根装配，覆盖 Cortex-M0、Cortex-M33 与 RISC-V RV32 平台，并保留存量设备 EEPROM 布局兼容。
+`modular-001` 是面向智能电表、能源控制与边缘 AI 多 SoC、多 RTOS 产品的组件化 C11 单体仓库。仓库采用领域驱动分层、消费者定义端口与 target 组合根装配，覆盖 Cortex-M0、Cortex-M33 与 RISC-V RV32 平台，并保持存量电表 EEPROM 与 Flash 持久化字节兼容。
 
 ## 当前状态
 
-- 主语言为 C，并包含少量 Python、Assembly、CMake、C++ 和 Go。
-- 已落地领域、应用、协议、服务、基础设施和产品 target 分层。
-- 固件产品覆盖 6 个 target：`stategrid_single`、`idis_single`、`bms_pcs_dualcore`、`rn8615_dualcore`、`arc_diag_node`、`rnc406_ref`，分布在 Cortex-M0、Cortex-M33 与 RV32 SoC。
-- 产品运行时由 `product.toml` 声明，当前产品覆盖裸机、FreeRTOS、ThreadX 与 RT-Thread（`bms_pcs_dualcore` core0）；多 RTOS 平台矩阵中 FreeRTOS、ThreadX、uC/OS-III、RT-Thread 与 Zephyr 实构建，RTEMS 目前为入口契约编译。host 是仿真 target。
-- 业务组件和平台组件通过 `product.toml` 选择。
-- 持久化兼容、依赖方向、组件归属、Cortex-M0/Cortex-M33/RV32 编译和固件链接受自动检查约束。
+- 主语言为 C11，辅以 Python、Assembly、CMake、C++ 与 Go（工具链脚本）。
+- 固件覆盖 6 个产品 target：`stategrid_single`、`idis_single`、`bms_pcs_dualcore`、`rn8615_dualcore`、`arc_diag_node` 与 `rnc406_ref`。
+- 产品通过 `targets/<line>/<product>/product.toml` 声明平台、组件闭包与资源预算。当前覆盖裸机、FreeRTOS、ThreadX 与 RT-Thread；多 RTOS 平台矩阵同时实构建 uC/OS-III 与 Zephyr，RTEMS 目前做入口契约编译，host 作为主机仿真 target。
+- 分层依赖、模块归属、持久化兼容、板级受控复制契约、可变全局、Cortex-M0/M33/RV32 交叉编译与 18 个固件 ELF 预算均由自动化门禁约束。
 
 ## 仓库布局
 
 | 路径 | 职责 |
-|---|---|
-| `domains/` | 纯领域能力：计量、费率、冻结、事件、负荷控制、安全策略和语义状态 |
-| `components/` | 可复用 core、protocol 和 services 组件；用例编排在 `components/services`，协议适配在 `components/protocol` |
-| `infra/` | SoC、驱动、RTOS、第三方代码及基础设施适配 |
-| `targets/` | 产品组合根、board 包、应用入口、配置和构建脚本 |
-| `targets/<line>/<product>/product.toml` | 产品描述：组件选择、平台选择与预算 |
-| `tests/` | 主机单元测试、验收用例、协议语料和仿真测试 |
-| `formal/` | CBMC、TLA+ 模型与 C Trace 回放 |
-| `tools/` | 架构门禁、构建清单、固件检查和验收工具 |
-| `docs/` | 架构、平台、协议、验证和迁移文档；架构蓝图在 `docs/architecture/diagrams/`，终态见 `ENDSTATE.md` |
+| --- | --- |
+| `domains/` | 纯领域规则：计量、费率、冻结、事件、负荷控制、安全策略与语义状态 |
+| `components/` | 可复用组件：`core/`、`protocol/`、`profiles/`、`services/`、`security/`、`storage/`、`ipc/`、`mod_abi/`、`ai/` |
+| `modules/` | ADR-0009 模块清单（`module.cmake`）与各模块独占的 `schemas/` 和 `schema.lock` |
+| `infra/` | SoC HAL、板外器件驱动、外部 RTOS 覆盖与第三方库 |
+| `targets/` | 产品组合根、board 包、应用入口、参数配置、构建脚本与产品测试 |
+| `targets/<line>/<product>/product.toml` | 产品描述：平台选择、组件闭包与 ROM/RAM 预算 |
+| `tests/` | 主机单元测试、验收用例、协议语料、libFuzzer 目标与仿真测试 |
+| `formal/` | CBMC 证明、TLA+ 模型与 C Trace 回放 |
+| `tools/` | 架构门禁、代码生成器、固件预算检查与状态报告工具 |
+| `docs/` | 架构蓝图、设计记录、ADR、平台指南与演进路线 |
+
+## 按任务找指南
+
+查阅规范或执行日常工程任务时，按具体目标进入对应文档，避免在多份文档中重复维护同一套规则。
+
+| 你想做什么 | 看哪份文档 |
+| --- | --- |
+| 搭建本地环境、跑全量 `./ci.sh` 或单条门禁 lane | [搭建本地环境并运行 CI](docs/guides/how-to-setup-and-run-ci.md) |
+| 排查 ROM/RAM/栈预算并重钉 `status.json` | [排查并重钉 ROM/RAM/栈预算](docs/guides/how-to-update-budgets-and-status.md) |
+| 在 D2 冻结目录与 D5 板级契约内维护国网单相表 | [在冻结边界内维护国网单相表](docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md) |
+| 新增单测、固件验收用例、CBMC、TLA+ 或 libFuzzer | [新增单测、验收与形式化验证](docs/guides/how-to-add-tests-acceptance-and-formal.md) |
+| 安全演进 Flash / EEPROM 持久化布局与掉电恢复 | [安全演进持久化布局与掉电恢复](docs/guides/how-to-change-persistence-safely.md) |
+| 新增 SoC、board、RTOS、Domain、Protocol 或产品 Target | [产品线平台扩展指南](docs/guides/product-platform-extension.md) |
+| 定义消费者端口或排查 `*_bind` 绑定门禁 | [端口绑定模板](docs/guides/port-binding.md) |
+| 编写 `infra/drivers/` 板外器件驱动 | [器件驱动规范](docs/guides/device-driver.md) |
+| 了解验证分层、形式化证明与编译期约束 | [验证与约束](docs/guides/verification.md) |
+| 查看 Domain / Target 边界、国网冻结清单与 D1–D6 台账 | [Domain vs Target 边界台账](docs/design/domain-target-boundary.md) |
+| 了解 IDIS Pack3 数据驱动紧凑表架构与止损门 | [ADR-0010](docs/adr/0010-idis-profile-data-driven.md) |
+| 查看系统架构规则、终态判据与演进路线 | [ARCHITECTURE.md](ARCHITECTURE.md)、[ENDSTATE.md](ENDSTATE.md)、[ROADMAP.md](docs/ROADMAP.md) |
 
 ## 架构约束
 
-- `domain` 不依赖平台、协议或具体 target。
-- 依赖方向按 `domains` -> `components` -> `infra` -> `targets`；用例编排在 `components/services`，协议适配在 `components/protocol`，二者依赖领域契约并通过消费者定义的端口工作。
-- `components` 不得直接依赖 SoC、board、RTOS、target 或产品目录。
-- `targets/<product>` 是唯一装配点：创建对象、绑定端口、启动调度。
-- 平台差异只出现在 `infra/soc`、`infra/drivers`、产品 target（RTOS 入口与配置）和产品 board；`infra/rtos` 只保留 README 和可选的 `overrides/`。
-- 聚合和资源由调用方持入或注入，不读可变全局状态，不由 domain 调用宿主 `malloc`。
-- 存量电表持久化布局必须逐字节兼容；布局偏移由静态断言和回归测试锁定。
+- `domains/` 不依赖平台、协议或具体 target，不调用宿主 `malloc`，不读取可变全局状态。
+- 依赖方向固定为 `domains/` -> `components/` -> `infra/` -> `targets/`；用例编排在 `components/services/`，协议编解码在 `components/protocol/`，产品对象配置在 `components/profiles/`。
+- `components/` 不得依赖 SoC、board、RTOS 或任何 `targets/` 目录。
+- `targets/<line>/<product>/` 是唯一装配点：创建静态聚合对象、注入端口并启动调度器或主循环。
+- 平台差异仅存在于 `infra/soc/`、`infra/drivers/`、产品 target 的 RTOS 入口与 `board/` 目录；`infra/rtos/` 只保留 README 与可选 `overrides/`。
+- 存量电表持久化布局必须逐字节兼容，偏移由编译期 `_Static_assert`、schema 锚点与 golden 回归测试锁定。
 
 ## 变化频率与层的位置
 
-架构设计的一个核心目标，是把变化限制在局部：高频变化发生在边缘，低频变化留在中心。变化不是随机散布在代码库，而是被有意识地赶到边缘。
+架构分层把高频变化收敛到边缘，把低频不变量留在中心。
 
-| 变化强度（由低到高） | 本仓库的落点 |
-|---|---|
-| 核心业务不变量 | `domains/` 的计算、状态机、持久化兼容布局；布局由静态断言和回归测试锁定 |
-| 契约 / 接口 | `domains/common` 的消费者端口和组件公开契约头；消费者定义，保持稳定 |
-| 领域模型 | `domains/` 的实体、值对象和领域服务 |
-| 应用用例 | 用例编排在 `components/services`；产品编排在 `targets/<product>/app` |
-| 业务策略 / 规则 | 语义策略在 `domains/`；客户策略数据在 `targets/<line>/<product>/product.toml` 和 target 目录；不下沉到适配器 |
-| 工作流 / Agent / Skill | `tools/` 与开发侧脚本，不进产品固件 |
-| 客户定制逻辑 | `targets/<line>/<product>/` 和 board 包 |
-| 外部系统适配器 | `components/protocol/`、`components/protocol`、`components/services`、`infra/` |
-| UI / 页面 / 交互 | `targets/` 的人机交互与显示代码 |
+| 变化频率（由低到高） | 本仓库落点 |
+| --- | --- |
+| 核心业务不变量 | `domains/` 中的纯计算、状态机与持久化兼容布局 |
+| 契约与端口接口 | `domains/common/`、`components/core/ports/` 与各消费者组件公开头 |
+| 领域模型 | `domains/` 的值对象、实体与领域服务 |
+| 通用用例与协议引擎 | `components/services/` 与 `components/protocol/` |
+| 产品对象与订单配置 | `modules/nd-profiles-*/schemas/` 生成表与 `components/profiles/` |
+| 工程门禁与工具脚本 | `tools/`，不进入产品固件 |
+| 客户定制与板级接线 | `targets/<line>/<product>/` 与产品 `board/` |
+| 人机交互与显示 | `targets/` 内的显示适配与页面逻辑 |
 
-判据：新增或修改逻辑时，先问它变化的频率有多高，再问它该待在哪一层。`check:layers`、`check:modules` 和 `check:units` 固定依赖方向，`check:product-callers` 固定产品闭包；变化频率是它们管不到的语义判据。
+判断新增代码归属时，先看变化频率，再看依赖方向。`check:layers`、`check:modules`、`check:units` 与 `check:product-callers` 负责机械防漂移，变化频率负责语义边界。
 
 ## C4 模型
 
-下面的七张图按 C4 模型的四个抽象层及关键横切视图组织。
+下面七张图按 C4 四个抽象层及关键运行视图展示仓库结构。
 
 ### 1. 系统上下文
 
@@ -75,133 +91,134 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph Repo["modular-001 仓库"]
-        Domain["Domain 容器<br/>计量、费率、冻结、事件、安全"]
-        Application["Application 容器<br/>用例与协议适配"]
-        Components["Components 容器<br/>core / protocol / services"]
-        Infra["Infrastructure 容器<br/>SOC / driver / RTOS / third-party"]
-        Target["Target 容器<br/>host 与产品固件组合根"]
-        Tools["Tools 与 Tests<br/>门禁、单元、验收、仿真"]
+        Domain["Domains 容器<br/>计量、费率、冻结、事件、安全"]
+        Components["Components 容器<br/>core / protocol / profiles / services"]
+        Infra["Infra 容器<br/>SoC / drivers / RTOS / third_party"]
+        Target["Targets 容器<br/>host 与产品固件组合根"]
+        Tools["Tools 与 Tests<br/>门禁、单元、验收、形式化"]
     end
 
-    Target --> Application
     Target --> Domain
     Target --> Components
     Target --> Infra
-    Application --> Domain
     Components --> Domain
-    Infra -->|实现端口| Application
+    Infra -->|实现端口| Components
     Tools --> Domain
     Tools --> Components
     Tools --> Target
 ```
 
-### 3. 组件视图：领域与应用
+### 3. 组件视图：领域、服务与协议
 
 ```mermaid
 flowchart LR
-    subgraph Domain["Domain 组件"]
-        Metering["Metering<br/>能量、需量、瞬时量"]
-        Tariff["Tariff<br/>费率、阶梯、日历"]
-        Freeze["Freeze<br/>冻结计划与序号"]
-        Events["Events<br/>去抖、记录、告警"]
-        Control["Load Control<br/>继电器与负荷控制"]
-        Security["Security<br/>权限与认证结果"]
+    subgraph Domain["domains/"]
+        Metering["metering<br/>能量、需量、瞬时量"]
+        Tariff["power_control/tariff<br/>费率、阶梯、日历"]
+        Freeze["telemetry/freeze<br/>冻结计划与序号"]
+        Events["telemetry/events<br/>去抖、记录、告警"]
+        Control["power_control/load_control<br/>继电器与负荷控制"]
+        Security["common/security<br/>权限与认证结果"]
     end
 
-    subgraph Application["Application 组件"]
-        MeterUse["计量秒用例"]
-        Adapters["698 / 645 协议适配"]
-        Ports["消费者定义端口"]
+    subgraph Components["components/"]
+        Services["services<br/>用例编排与通用服务"]
+        Protocols["protocol<br/>698 / 645 / DLMS"]
+        Profiles["profiles<br/>产品对象映射与生成表"]
+        Ports["core/ports<br/>消费者定义端口"]
     end
 
-    MeterUse --> Metering
-    MeterUse --> Freeze
-    Adapters --> Metering
-    Adapters --> Tariff
-    Adapters --> Events
-    Adapters --> Security
-    Adapters --> Control
-    Adapters --> Ports
+    Services --> Metering
+    Services --> Freeze
+    Profiles --> Protocols
+    Profiles --> Metering
+    Profiles --> Tariff
+    Profiles --> Events
+    Profiles --> Security
+    Profiles --> Control
+    Protocols --> Ports
+    Services --> Ports
 ```
 
 ### 4. 组件视图：可复用组件与基础设施
 
 ```mermaid
 flowchart TB
-    subgraph Foundation["components/core"]
+    subgraph Core["components/core"]
         Types["types / bytes"]
         Buf["buf / fifo"]
-        Bus["bus"]
-    end
-
-    subgraph Application["components/protocol"]
-        DL698["DL/T 698 适配"]
-        DL645["DL/T 645 适配"]
+        Bus["bus / ports"]
     end
 
     subgraph Protocol["components/protocol"]
-        DLMS["DLMS"]
+        DL698["dl698"]
+        DL645["dl645"]
+        DLMS["dlms"]
+    end
+
+    subgraph Profiles["components/profiles"]
+        StateGrid["stategrid_single"]
+        Idis["idis_pack3"]
     end
 
     subgraph Services["components/services"]
         TimeFormat["time_format"]
         Security["security"]
-        Push["push"]
-        Mbus["mbus"]
+        Push["push / mbus"]
         IpMaintenance["ip / maintenance"]
     end
 
-    subgraph Infra["infra"]
-        SOC["SOC HAL"]
-        Board["Board adapter"]
-        Drivers["器件驱动"]
-        RTOS["RTOS / 裸机"]
+    subgraph Infra["infra/"]
+        SOC["soc HAL"]
+        Drivers["drivers"]
+        RTOS["rtos / third_party"]
     end
 
-    Target["Target 组合根"]
+    Target["targets 组合根与 board"]
 
-    Target --> Application
     Target --> Core
     Target --> Protocol
+    Target --> Profiles
     Target --> Services
     Target --> Infra
-    Application --> Core
-    Application --> Services
+    Profiles --> Protocol
+    Profiles --> Services
+    Profiles --> Core
     Protocol --> Core
     Services --> Core
-    Infra -->|实现端口| Application
+    Infra -->|实现端口| Protocol
 ```
 
 ### 5. 产品装配视图
 
 ```mermaid
 flowchart LR
-    Manifest["targets/<line>/<product>/product.toml"] --> Resolver["component manifest resolver"]
-    Resolver --> DomainProfile["domain profile"]
-    Resolver --> ProtocolSet["protocol components"]
-    Resolver --> PlatformSet["SOC / board / RTOS"]
+    Manifest["targets/<line>/<product>/product.toml"] --> Resolver["module / unit 闭包解析"]
+    Resolver --> DomainSet["domains"]
+    Resolver --> ComponentSet["components（protocol / profiles / services）"]
+    Resolver --> PlatformSet["SoC / drivers / RTOS"]
 
-    subgraph Target["targets/<product>"]
-        Main["main / app 装配"]
+    subgraph Target["targets/<line>/<product>"]
+        Main["app 入口与端口接线"]
         Board["board 引脚与器件实例"]
-        Config["产品参数"]
+        Config["config 产品参数"]
         Build["CMake / IAR / linker"]
     end
 
-    DomainProfile --> Main
-    ProtocolSet --> Main
+    DomainSet --> Main
+    ComponentSet --> Main
     PlatformSet --> Main
     Board --> Main
     Config --> Main
-    Main --> Firmware["固件产物"]
+    Main --> Firmware["固件产物与 ELF 预算报告"]
 ```
 
-### 6.运行时交互：协议帧到领域用例
+### 6. 运行时交互：协议帧到领域用例
 
 ```mermaid
 sequenceDiagram
     participant RX as 通道 / UART / PLC
-    participant P as Protocol Adapter
+    participant P as Protocol & Profile
     participant D as Domain Use Case
     participant S as Storage / Metering
     participant TX as Channel / Radio / UART
@@ -220,48 +237,48 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Source["Source changes"] --> Static["层依赖 / 组件 / 可变全局检查"]
-    Source --> Host["host strict / sanitizer 测试"]
-    Source --> ARM["Cortex-M0 编译检查"]
-    Source --> Link["固件链接与 section 预算"]
-    Source --> Accept["产品验收矩阵"]
-    Source --> Formal["CBMC / TLA+ / Trace replay"]
+    Source["源码与 schema 变更"] --> Static["层依赖 / 模块 / 漂移 / 可变全局"]
+    Source --> Host["host test / strict / analyzer / sim-san"]
+    Source --> Cross["Cortex-M0 / M33 / RV32 交叉编译"]
+    Source --> Link["18 镜像链接与 ELF 预算"]
+    Source --> Accept["国网与 IDIS 验收矩阵"]
+    Source --> Formal["CBMC / TLA+ / libFuzzer"]
 
-    Static --> Verdict["Verdict"]
+    Static --> Verdict["门禁结论"]
     Host --> Verdict
-    ARM --> Verdict
+    Cross --> Verdict
     Link --> Verdict
     Accept --> Verdict
     Formal --> Verdict
 
-    Verdict -->|clean| Artifact["固件与验收证据"]
+    Verdict -->|全绿| Artifact["固件、status.json 与验收证据"]
     Verdict -->|失败| Fix["修复并重跑门禁"]
 ```
 
 ## 构建与验证
 
-仓库提供统一入口：
+统一验证入口：
 
 ```bash
 ./ci.sh
 ```
 
-常用验证内容包括：
+完整固件矩阵按需传入外部内核路径（例如 `FREERTOS_KERNEL_DIR` 与 `RTTHREAD_KERNEL_DIR`）。主要覆盖以下内容。
 
-- `host:strict` 与 sanitizer 测试。
-- `host:sim-san` 整机仿真。
-- Cortex-M0 严格编译。
-- 层、组件、平台边界、产品闭包 caller 和可变全局检查。
-- 产品清单、固件链接和 ROM/RAM 预算检查。
-- stategrid 与 IDIS 验收矩阵。
+- `host:test`、`host:strict`（ASan/UBSan）、`host:analyzer`（`-fanalyzer`）与 `host:sim-san`。
+- Cortex-M0、Cortex-M33 与 RISC-V RV32 严格编译及 18 镜像 ROM/RAM/栈预算检查。
+- 分层、模块、板级受控复制契约、冻结目录、产品闭包、可变全局与 schema 确定性检查。
+- 国网 169 行验收矩阵与 IDIS 17 用例验收。
 - CBMC 正例与变异负例、TLA+ 模型与 C Trace 回放、libFuzzer。
 
-补充架构文档：
+相关核心文档：
 
 - [终态与完成判据](ENDSTATE.md)
 - [架构与依赖规则](ARCHITECTURE.md)
 - [设备模型与 target 边界](docs/device-model.md)
+- [Domain vs Target 边界台账](docs/design/domain-target-boundary.md)
 - [产品线平台扩展指南](docs/guides/product-platform-extension.md)
-- [端口绑定](docs/guides/port-binding.md)
-- [验证分层](docs/guides/verification.md)
+- [端口绑定模板](docs/guides/port-binding.md)
+- [器件驱动规范](docs/guides/device-driver.md)
+- [验证与约束](docs/guides/verification.md)
 - [ROADMAP](docs/ROADMAP.md)
