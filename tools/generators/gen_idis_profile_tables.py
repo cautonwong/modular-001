@@ -30,12 +30,21 @@ IDS_HEADER = ROOT / "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 IDS_SOURCE = ROOT / "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c"
 CLASSES_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 PROFILE_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_profile.h"
+SCRIPT_HEADER = (ROOT / "components/profiles/idis_pack3/cosem/classes/"
+                 "nd_ic_script_table.h")
 OUT_DIR = ROOT / "components/profiles/idis_pack3/cosem/generated"
 PROFILE_INC = OUT_DIR / "nd_idis_profile_table.inc"
 REGISTER_INC = OUT_DIR / "nd_ic_register_params.inc"
 REGISTER_OBJECTS_INC = OUT_DIR / "nd_ic_register_objects.inc"
 DATA_INC = OUT_DIR / "nd_ic_data_table.inc"
+SCRIPT_INC = OUT_DIR / "nd_ic_script_table.inc"
+PORT_RULES_INC = OUT_DIR / "nd_cosem_port_rules.inc"
+ASSOCIATION_SEEDS_INC = OUT_DIR / "nd_ic_association_seeds.inc"
 OVERLAY_DEFAULT = ROOT / "build/idis-profile-overlay"
+SERVICE_IDS = {
+    "SET": 1,
+    "ACTION": 2,
+}
 
 REG_FAMILIES = {
     "PQ_STAT": 1,
@@ -251,13 +260,30 @@ def load_objects(path: Path = OBIS_SCHEMA) -> dict[str, tuple[int, ...]]:
     return objects
 
 
-def parse_class_ids(path: Path = CLASSES_HEADER) -> set[int]:
+def parse_class_id_map(path: Path = CLASSES_HEADER) -> dict[str, int]:
     text = path.read_text(encoding="utf-8")
-    ids = {int(m.group(2)) for m in re.finditer(
+    mapping = {m.group(1): int(m.group(2)) for m in re.finditer(
         r"#define\s+(ND_IC_[A-Z0-9_]+)\s+(\d+)", text)}
-    if not ids:
+    if not mapping:
         raise ValueError(f"no ND_IC class ids in {path}")
-    return ids
+    return mapping
+
+
+def parse_class_ids(path: Path = CLASSES_HEADER) -> set[int]:
+    return set(parse_class_id_map(path).values())
+
+
+def parse_script_limits(path: Path = SCRIPT_HEADER) -> tuple[int, int, int]:
+    text = path.read_text(encoding="utf-8")
+    values = {}
+    for name in ("ND_SCRIPT_TABLE_MAX", "ND_SCRIPT_PARAM_MAX",
+                 "ND_SCRIPT_RAM_ACTIONS"):
+        match = re.search(rf"#define\s+{name}\s+(\d+)", text)
+        if not match:
+            raise ValueError(f"{name} missing from {path}")
+        values[name] = int(match.group(1))
+    return (values["ND_SCRIPT_TABLE_MAX"], values["ND_SCRIPT_PARAM_MAX"],
+            values["ND_SCRIPT_RAM_ACTIONS"])
 
 
 def parse_max_captures(path: Path = PROFILE_HEADER) -> int:
@@ -278,6 +304,8 @@ def load_profile(path: Path = PROFILE_SCHEMA) -> dict:
 def check_no_raw_obis(value, where: str = "schema") -> None:
     if isinstance(value, dict):
         for key, item in value.items():
+            if key == "param":
+                continue
             check_no_raw_obis(item, f"{where}.{key}")
     elif isinstance(value, list):
         if (len(value) == 6 and all(
@@ -286,6 +314,17 @@ def check_no_raw_obis(value, where: str = "schema") -> None:
             raise ValueError(f"{where}: raw six-byte OBIS literal is not allowed; reference a key")
         for index, item in enumerate(value):
             check_no_raw_obis(item, f"{where}[{index}]")
+
+
+def resolve_class_id(value, class_map: dict[str, int], where: str) -> int:
+    if isinstance(value, str):
+        if value not in class_map:
+            raise ValueError(f"{where}: unknown class_id {value!r}")
+        return class_map[value]
+    if isinstance(value, bool) or not isinstance(value, int) \
+            or value not in set(class_map.values()):
+        raise ValueError(f"{where}: unknown class_id {value!r}")
+    return value
 
 
 def parse_ids_tuples(header: Path = IDS_HEADER,
@@ -390,7 +429,8 @@ def merge_overlay(base_model: dict, base_objects: dict[str, tuple[int, ...]],
                 rows.append(copy.deepcopy(override))
     for field, delete_field, label in (
             ("register_objects", "register_objects_delete", "register object"),
-            ("data_objects", "data_objects_delete", "data object")):
+            ("data_objects", "data_objects_delete", "data object"),
+            ("script_tables", "script_tables_delete", "script table")):
         if field not in overlay and delete_field not in overlay:
             continue
         rows = model.get(field, [])
@@ -412,6 +452,16 @@ def merge_overlay(base_model: dict, base_objects: dict[str, tuple[int, ...]],
                 by_key[key].update(copy.deepcopy(override))
             else:
                 rows.append(copy.deepcopy(override))
+    for field in ("port_rules", "association_fallback"):
+        if field not in overlay:
+            continue
+        override = overlay[field]
+        if not isinstance(override, dict):
+            raise ValueError(f"{overlay_path}: {field} must be a mapping")
+        target = model.get(field)
+        if not isinstance(target, dict):
+            raise ValueError(f"{overlay_path}: {field} missing in base model")
+        target.update(copy.deepcopy(override))
     validate_objects_dict(objects, f"{overlay_path}: merged objects")
     return model, objects
 
@@ -722,6 +772,155 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
     if len(seen_target_keys) > 255:
         raise ValueError(
             f"data profile target count {len(seen_target_keys)} exceeds uint8_t index 255")
+
+    class_map = parse_class_id_map()
+    table_max, param_max, ram_actions = parse_script_limits()
+    script_tables = model.get("script_tables")
+    if not isinstance(script_tables, list) or not script_tables:
+        raise ValueError("script_tables list missing")
+    if len(script_tables) > table_max:
+        raise ValueError(
+            f"script table count {len(script_tables)} exceeds "
+            f"ND_SCRIPT_TABLE_MAX {table_max}")
+    seen_script_tables: set[str] = set()
+    script_total = 0
+    action_total = 0
+    local_only_count = 0
+    for index, table in enumerate(script_tables):
+        where = f"script_tables[{index}]"
+        if not isinstance(table, dict):
+            raise ValueError(f"{where}: expected mapping")
+        key = table.get("key")
+        if not isinstance(key, str) or key not in objects:
+            raise ValueError(f"{where}: unknown script table key {key!r}")
+        if key in seen_script_tables:
+            raise ValueError(f"duplicate script table key {key}")
+        seen_script_tables.add(key)
+        local_only = table.get("local_only")
+        if not isinstance(local_only, bool):
+            raise ValueError(f"{key}: local_only must be boolean")
+        if local_only:
+            local_only_count += 1
+        scripts = table.get("scripts")
+        if not isinstance(scripts, list):
+            raise ValueError(f"{key}: scripts must be a list")
+        seen_script_ids: set[int] = set()
+        for s_index, script in enumerate(scripts):
+            s_where = f"{key}.scripts[{s_index}]"
+            if not isinstance(script, dict):
+                raise ValueError(f"{s_where}: expected mapping")
+            script_id = _int(script.get("id"), f"{s_where}.id")
+            if not 1 <= script_id <= 65535:
+                raise ValueError(f"{key}: script id out of range")
+            if script_id in seen_script_ids:
+                raise ValueError(f"{key}: duplicate script id {script_id}")
+            seen_script_ids.add(script_id)
+            actions = script.get("actions")
+            if not isinstance(actions, list) \
+                    or not 1 <= len(actions) <= ram_actions:
+                raise ValueError(f"{key}: script {script_id} action count out of range")
+            for a_index, action in enumerate(actions):
+                a_where = f"{key}.script[{script_id}].actions[{a_index}]"
+                if not isinstance(action, dict):
+                    raise ValueError(f"{a_where}: expected mapping")
+                service = action.get("service_id")
+                if isinstance(service, str):
+                    if service not in SERVICE_IDS:
+                        raise ValueError(f"{key}: invalid service_id {service!r}")
+                    service_value = SERVICE_IDS[service]
+                else:
+                    service_value = _int(service, f"{a_where}.service_id")
+                    if service_value not in (1, 2):
+                        raise ValueError(
+                            f"{key}: invalid service_id {service_value}")
+                resolve_class_id(action.get("class_id"), class_map,
+                                 f"{key}.class_id")
+                target = action.get("target_key")
+                if not isinstance(target, str) or target not in objects:
+                    raise ValueError(
+                        f"{key}: unknown script target_key {target!r}")
+                member = _int(action.get("member"), f"{a_where}.member")
+                if not 1 <= member <= 255:
+                    raise ValueError(f"{key}: member out of range")
+                param = action.get("param", [])
+                if not isinstance(param, list):
+                    raise ValueError(f"{key}: action param must be a list")
+                if len(param) > param_max:
+                    raise ValueError(
+                        f"{key}: action param length {len(param)} exceeds "
+                        f"ND_SCRIPT_PARAM_MAX {param_max}")
+                for byte in param:
+                    value = _int(byte, f"{a_where}.param")
+                    if not 0 <= value <= 255:
+                        raise ValueError(f"{key}: action param byte out of range")
+                action_total += 1
+            script_total += 1
+
+    port_rules = model.get("port_rules")
+    if not isinstance(port_rules, dict):
+        raise ValueError("port_rules missing")
+    calendar_slots = port_rules.get("calendar_slots")
+    if not isinstance(calendar_slots, list) or not calendar_slots:
+        raise ValueError("port_rules calendar_slots missing")
+    seen_calendar_keys: set[str] = set()
+    for index, row in enumerate(calendar_slots):
+        where = f"calendar_slots[{index}]"
+        if not isinstance(row, dict):
+            raise ValueError(f"{where}: expected mapping")
+        key = row.get("key")
+        if not isinstance(key, str) or key not in objects:
+            raise ValueError(f"{where}: unknown calendar key {key!r}")
+        if key in seen_calendar_keys:
+            raise ValueError(f"duplicate calendar slot key {key}")
+        seen_calendar_keys.add(key)
+        slot = _int(row.get("slot"), f"{key}.slot")
+        if not 0 <= slot <= 3:
+            raise ValueError(f"{key}: calendar slot out of range")
+    extended = port_rules.get("extended_to_register_keys")
+    if not isinstance(extended, list) or not extended:
+        raise ValueError("port_rules extended_to_register_keys missing")
+    seen_extended: set[str] = set()
+    for key in extended:
+        if not isinstance(key, str) or key not in objects:
+            raise ValueError(f"unknown extended key {key!r}")
+        if key in seen_extended:
+            raise ValueError(f"duplicate extended key {key}")
+        seen_extended.add(key)
+    billing = port_rules.get("billing_profile_key")
+    if not isinstance(billing, str) or billing not in objects \
+            or billing not in seen_profiles:
+        raise ValueError(
+            f"billing_profile_key {billing!r} is not a profile")
+
+    association = model.get("association_fallback")
+    if not isinstance(association, dict):
+        raise ValueError("association_fallback missing")
+    client_sap = _int(association.get("client_sap"),
+                      "association_fallback.client_sap")
+    if not 0 <= client_sap <= 255:
+        raise ValueError("association_fallback client_sap out of range")
+    sap_ln_key = association.get("sap_ln_key")
+    if not isinstance(sap_ln_key, str) or sap_ln_key not in objects:
+        raise ValueError(
+            f"unknown association_fallback sap_ln_key {sap_ln_key!r}")
+    seeds = association.get("seeds")
+    if not isinstance(seeds, list) or not seeds:
+        raise ValueError("association_fallback seeds empty")
+    for index, seed in enumerate(seeds):
+        where = f"association_fallback.seeds[{index}]"
+        if not isinstance(seed, dict):
+            raise ValueError(f"{where}: expected mapping")
+        cls = _int(seed.get("class_id"), f"{where}.class_id")
+        ver = _int(seed.get("version"), f"{where}.version")
+        if not 0 <= cls <= 255:
+            raise ValueError("association_fallback class_id out of range")
+        if not 0 <= ver <= 255:
+            raise ValueError("association_fallback version out of range")
+        key = seed.get("key")
+        if not isinstance(key, str) or key not in objects:
+            raise ValueError(
+                f"unknown association_fallback seed key {key!r}")
+
     return {
         "layout_version": version,
         "sector_bytes": sector,
@@ -733,6 +932,10 @@ def validate_model(model: dict, objects: dict[str, tuple[int, ...]],
         "register_object_count": len(reg_objects),
         "data_count": len(data_rows),
         "data_target_count": len(seen_target_keys),
+        "script_table_count": len(script_tables),
+        "script_count": script_total,
+        "action_count": action_total,
+        "local_only_count": local_only_count,
     }
 
 
@@ -934,8 +1137,141 @@ def render_data_inc(model: dict,
     return "\n".join(lines)
 
 
+def render_script_table_inc(model: dict,
+                            objects: dict[str, tuple[int, ...]]) -> str:
+    class_map = parse_class_id_map()
+    class_names = {value: name for name, value in class_map.items()}
+    tables = model["script_tables"]
+    script_total = sum(len(table["scripts"]) for table in tables)
+    action_total = sum(len(script["actions"]) for table in tables
+                       for script in table["scripts"])
+    lines = [
+        "/* Generated by tools/generators/gen_idis_profile_tables.py from",
+        " * modules/nd-profiles-idis/schemas/idis_profile.yaml; do not edit. */",
+        f"#define ND_IDIS_SCRIPT_GEN_TABLE_COUNT {len(tables)}u",
+        f"#define ND_IDIS_SCRIPT_GEN_SCRIPT_COUNT {script_total}u",
+        f"#define ND_IDIS_SCRIPT_GEN_ACTION_COUNT {action_total}u",
+        "",
+    ]
+    for t_index, table in enumerate(tables):
+        for s_index, script in enumerate(table["scripts"]):
+            actions = script["actions"]
+            action_name = f"nd_script_actions_{t_index}_{s_index}"
+            lines.append(
+                f"static const nd_script_action_t {action_name}"
+                f"[{len(actions)}] = {{")
+            for action in actions:
+                service = action["service_id"]
+                if isinstance(service, str):
+                    service_value = SERVICE_IDS[service]
+                else:
+                    service_value = service
+                class_value = resolve_class_id(
+                    action["class_id"], class_map, table["key"])
+                param = action.get("param", [])
+                param_text = ("{ " + ", ".join(f"0x{b:02X}" for b in param)
+                              + " }") if param else "{ 0x00 }"
+                lines.append(
+                    f"    {{ {service_value}u, {class_names[class_value]}, "
+                    f"{_obis_literal(objects[action['target_key']])}, "
+                    f"{action['member']}u, {len(param)}u, {param_text} }},")
+            lines += ["};", ""]
+        if table["scripts"]:
+            script_name = f"nd_script_scripts_{t_index}"
+            lines.append(
+                f"static const nd_script_t {script_name}"
+                f"[{len(table['scripts'])}] = {{")
+            for s_index, script in enumerate(table["scripts"]):
+                lines.append(
+                    f"    {{ {script['id']}u, {len(script['actions'])}u, "
+                    f"nd_script_actions_{t_index}_{s_index} }},")
+            lines += ["};", ""]
+    lines.append(
+        "static const nd_script_table_t predefined_tables"
+        "[ND_IDIS_SCRIPT_GEN_TABLE_COUNT] = {")
+    for t_index, table in enumerate(tables):
+        count = len(table["scripts"])
+        pointer = f"nd_script_scripts_{t_index}" if count else "NULL"
+        lines.append(
+            f"    {{ {_obis_literal(objects[table['key']])}, {count}u, "
+            f"{pointer} }},")
+    lines += ["};", ""]
+    return "\n".join(lines)
+
+
+def render_port_rules_inc(model: dict,
+                          objects: dict[str, tuple[int, ...]]) -> str:
+    local_keys = sorted(
+        (table["key"] for table in model["script_tables"]
+         if table["local_only"]),
+        key=lambda key: objects[key])
+    calendar_rows = sorted(
+        model["port_rules"]["calendar_slots"],
+        key=lambda row: objects[row["key"]])
+    extended_keys = sorted(
+        model["port_rules"]["extended_to_register_keys"],
+        key=lambda key: objects[key])
+    billing_key = model["port_rules"]["billing_profile_key"]
+    lines = [
+        "/* Generated by tools/generators/gen_idis_profile_tables.py from",
+        " * modules/nd-profiles-idis/schemas/idis_profile.yaml; do not edit. */",
+        f"#define ND_PORT_LOCAL_ONLY_SCRIPT_COUNT {len(local_keys)}u",
+        f"#define ND_PORT_CALENDAR_SLOT_COUNT {len(calendar_rows)}u",
+        f"#define ND_PORT_EXTENDED_TO_REGISTER_COUNT {len(extended_keys)}u",
+        "",
+        "static const nd_obis_t nd_port_local_only_script_lns"
+        "[ND_PORT_LOCAL_ONLY_SCRIPT_COUNT] = {",
+    ]
+    for key in local_keys:
+        lines.append(f"    {_obis_literal(objects[key])},")
+    lines += ["};", "",
+              "static const nd_port_calendar_row_t nd_port_calendar_slots"
+              "[ND_PORT_CALENDAR_SLOT_COUNT] = {"]
+    for row in calendar_rows:
+        lines.append(
+            f"    {{ .ln = {_obis_literal(objects[row['key']])}, "
+            f".slot = {row['slot']}u, .pad = 0u }},")
+    lines += ["};", "",
+              "static const nd_obis_t nd_port_extended_to_register_lns"
+              "[ND_PORT_EXTENDED_TO_REGISTER_COUNT] = {"]
+    for key in extended_keys:
+        lines.append(f"    {_obis_literal(objects[key])},")
+    lines += ["};", "",
+              f"static const nd_obis_t nd_port_billing_profile_ln = "
+              f"{_obis_literal(objects[billing_key])};", ""]
+    return "\n".join(lines)
+
+
+def render_association_seeds_inc(model: dict,
+                                 objects: dict[str, tuple[int, ...]]) -> str:
+    association = model["association_fallback"]
+    seeds = association["seeds"]
+    lines = [
+        "/* Generated by tools/generators/gen_idis_profile_tables.py from",
+        " * modules/nd-profiles-idis/schemas/idis_profile.yaml; do not edit. */",
+        f"#define ND_ASSOC_DEFAULT_CLIENT_SAP {association['client_sap']}u",
+        f"#define ND_ASSOC_SEED_COUNT {len(seeds)}u",
+        "",
+        "static const nd_assoc_seed_row_t nd_assoc_seed_rows"
+        "[ND_ASSOC_SEED_COUNT] = {",
+    ]
+    for seed in seeds:
+        lines.append(
+            f"    {{ .ln = {_obis_literal(objects[seed['key']])}, "
+            f".class_id = {seed['class_id']}u, "
+            f".version = {seed['version']}u }},")
+    lines += [
+        "};",
+        "",
+        f"static const nd_obis_t nd_assoc_default_sap_ln = "
+        f"{_obis_literal(objects[association['sap_ln_key']])};",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def generate(model: dict, objects: dict[str, tuple[int, ...]],
-             overlay: bool = False) -> tuple[str, str, str, str]:
+             overlay: bool = False) -> tuple[str, str, str, str, str, str, str]:
     check_no_raw_obis({k: v for k, v in model.items()
                        if k not in ("objects", "object_overrides")},
                       "idis_profile.yaml")
@@ -945,7 +1281,11 @@ def generate(model: dict, objects: dict[str, tuple[int, ...]],
     register_text = render_register_inc(model, objects)
     register_objects_text = render_register_objects_inc(model, objects)
     data_text = render_data_inc(model, objects)
-    return profile_text, register_text, register_objects_text, data_text
+    script_text = render_script_table_inc(model, objects)
+    port_rules_text = render_port_rules_inc(model, objects)
+    association_text = render_association_seeds_inc(model, objects)
+    return (profile_text, register_text, register_objects_text, data_text,
+            script_text, port_rules_text, association_text)
 
 
 def _expect_error(label: str, substring: str, action) -> None:
@@ -967,8 +1307,8 @@ def self_check() -> int:
     max_captures = parse_max_captures()
     base = copy.deepcopy(model)
     validate_model(base, objects, class_ids, max_captures)
-    profile_text, register_text, register_objects_text, data_text = generate(
-        base, objects)
+    (profile_text, register_text, register_objects_text, data_text,
+     script_text, port_rules_text, association_text) = generate(base, objects)
     if "ND_IDIS_PROFILE_GEN_COUNT 22u" not in profile_text:
         raise AssertionError("self-check: profile count missing")
     if "ND_IDIS_REG_PARAM_COUNT 10u" not in register_text:
@@ -979,6 +1319,17 @@ def self_check() -> int:
         raise AssertionError("self-check: data count missing")
     if "ND_IDIS_DATA_PROFILE_TARGET_COUNT 7u" not in data_text:
         raise AssertionError("self-check: data target count missing")
+    if "ND_IDIS_SCRIPT_GEN_TABLE_COUNT 10u" not in script_text \
+            or "ND_IDIS_SCRIPT_GEN_SCRIPT_COUNT 50u" not in script_text \
+            or "ND_IDIS_SCRIPT_GEN_ACTION_COUNT 54u" not in script_text:
+        raise AssertionError("self-check: script table counts missing")
+    if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 5u" not in port_rules_text \
+            or "ND_PORT_CALENDAR_SLOT_COUNT 8u" not in port_rules_text \
+            or "ND_PORT_EXTENDED_TO_REGISTER_COUNT 2u" not in port_rules_text:
+        raise AssertionError("self-check: port rule counts missing")
+    if "ND_ASSOC_SEED_COUNT 5u" not in association_text \
+            or "ND_ASSOC_DEFAULT_CLIENT_SAP 16u" not in association_text:
+        raise AssertionError("self-check: association seed counts missing")
     # Dual-source set mismatch ("0 silent loss").
     header_tuples, named = parse_ids_tuples()
     check_dual_source_sets(header_tuples, named, objects)
@@ -1206,6 +1557,105 @@ def self_check() -> int:
     expect_bad("data-ldn-flag", "flag WRITABLE not allowed",
                lambda m: data_obj(m, "ND_OBIS_LDN")
                .__setitem__("flags", ["WRITABLE"]))
+
+    def script_table(model: dict, key: str) -> dict:
+        return next(row for row in model["script_tables"]
+                    if row["key"] == key)
+
+    expect_bad("script-count", "exceeds ND_SCRIPT_TABLE_MAX",
+               lambda m: m.__setitem__(
+                   "script_tables",
+                   m["script_tables"]
+                   + [copy.deepcopy(m["script_tables"][0])]))
+    expect_bad("script-key", "unknown script table key",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               .__setitem__("key", "ND_OBIS_MISSING"))
+    expect_bad("script-dup-table", "duplicate script table key",
+               lambda m: m["script_tables"][1]
+               .__setitem__("key", m["script_tables"][0]["key"]))
+    expect_bad("script-local-only", "local_only must be boolean",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               .__setitem__("local_only", 1))
+    expect_bad("script-dup-id", "duplicate script id",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_TARIFF")
+               ["scripts"][1].__setitem__(
+                   "id", m["script_tables"][0]["scripts"][0]["id"]))
+    expect_bad("script-id-range", "script id out of range",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0].__setitem__("id", 0))
+    expect_bad("script-actions-empty", "action count out of range",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0].__setitem__("actions", []))
+    expect_bad("script-service", "invalid service_id",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__("service_id", 3))
+    expect_bad("script-class", "unknown class_id",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__("class_id", 255))
+    expect_bad("script-target", "unknown script target_key",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__(
+                   "target_key", "ND_OBIS_MISSING"))
+    expect_bad("script-member", "member out of range",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__("member", 0))
+    expect_bad("script-param-len", "exceeds ND_SCRIPT_PARAM_MAX",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__(
+                   "param", [0] * 33))
+    expect_bad("script-param-byte", "action param byte out of range",
+               lambda m: script_table(m, "ND_OBIS_SCRIPT_MDI")
+               ["scripts"][0]["actions"][0].__setitem__(
+                   "param", [256]))
+    expect_bad("calendar-slot", "calendar slot out of range",
+               lambda m: m["port_rules"]["calendar_slots"][0]
+               .__setitem__("slot", 4))
+    expect_bad("calendar-key", "unknown calendar key",
+               lambda m: m["port_rules"]["calendar_slots"][0]
+               .__setitem__("key", "ND_OBIS_MISSING"))
+    expect_bad("calendar-dup", "duplicate calendar slot key",
+               lambda m: m["port_rules"]["calendar_slots"][1]
+               .__setitem__("key",
+                            m["port_rules"]["calendar_slots"][0]["key"]))
+    expect_bad("extended-key", "unknown extended key",
+               lambda m: m["port_rules"]["extended_to_register_keys"]
+               .__setitem__(0, "ND_OBIS_MISSING"))
+    expect_bad("extended-dup", "duplicate extended key",
+               lambda m: m["port_rules"]["extended_to_register_keys"]
+               .__setitem__(1, m["port_rules"]
+                            ["extended_to_register_keys"][0]))
+    expect_bad("billing-unknown", "billing_profile_key",
+               lambda m: m["port_rules"].__setitem__(
+                   "billing_profile_key", "ND_OBIS_MISSING"))
+    expect_bad("billing-object", "is not a profile",
+               lambda m: m["port_rules"].__setitem__(
+                   "billing_profile_key", "ND_OBIS_CLOCK"))
+    expect_bad("assoc-sap", "client_sap out of range",
+               lambda m: m["association_fallback"].__setitem__(
+                   "client_sap", 256))
+    expect_bad("assoc-sap-key", "unknown association_fallback sap_ln_key",
+               lambda m: m["association_fallback"].__setitem__(
+                   "sap_ln_key", "ND_OBIS_MISSING"))
+    expect_bad("assoc-seeds-empty", "association_fallback seeds empty",
+               lambda m: m["association_fallback"].__setitem__("seeds", []))
+    expect_bad("assoc-seed-key", "unknown association_fallback seed key",
+               lambda m: m["association_fallback"]["seeds"][0]
+               .__setitem__("key", "ND_OBIS_MISSING"))
+    expect_bad("assoc-seed-class", "association_fallback class_id out of range",
+               lambda m: m["association_fallback"]["seeds"][0]
+               .__setitem__("class_id", 256))
+    expect_bad("assoc-seed-version", "association_fallback version out of range",
+               lambda m: m["association_fallback"]["seeds"][0]
+               .__setitem__("version", 256))
+    bad = copy.deepcopy(base)
+    script_table(bad, "ND_OBIS_SCRIPT_MDI")["scripts"][0]["actions"][0][
+        "param"] = [0, 0, 1, 0, 0, 255]
+    validate_model(bad, objects, class_ids, max_captures)
+    bad = copy.deepcopy(base)
+    script_table(bad, "ND_OBIS_SCRIPT_MDI")["scripts"][0]["actions"][0][
+        "ln"] = [0, 0, 1, 0, 0, 255]
+    _expect_error("script-raw-obis", "raw six-byte OBIS",
+                  lambda: check_no_raw_obis(bad))
     check_raw = copy.deepcopy(base)
     check_raw["profiles"][0]["captures"][0]["obis"] = [0, 0, 1, 0, 0, 255]
     _expect_error("raw-obis", "raw six-byte OBIS",
@@ -1215,7 +1665,8 @@ def self_check() -> int:
     if fixture.is_file():
         merged, overlay_objects = merge_overlay(base, objects, fixture)
         (overlay_profile, overlay_register, overlay_register_objects,
-         overlay_data) = generate(merged, overlay_objects, overlay=True)
+         overlay_data, overlay_script, overlay_port_rules,
+         overlay_association) = generate(merged, overlay_objects, overlay=True)
         if "ND_IDIS_REG_PARAM_COUNT 9u" not in overlay_register:
             raise AssertionError("self-check: overlay register count")
         if "ND_IDIS_REG_OBJ_COUNT 43u" not in overlay_register_objects:
@@ -1224,6 +1675,12 @@ def self_check() -> int:
             raise AssertionError("self-check: overlay data count")
         if "ND_IDIS_DATA_PROFILE_TARGET_COUNT 7u" not in overlay_data:
             raise AssertionError("self-check: overlay data target count")
+        if "ND_IDIS_SCRIPT_GEN_TABLE_COUNT 10u" not in overlay_script:
+            raise AssertionError("self-check: overlay script table count")
+        if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 6u" not in overlay_port_rules:
+            raise AssertionError("self-check: overlay local-only count")
+        if "ND_ASSOC_SEED_COUNT 5u" not in overlay_association:
+            raise AssertionError("self-check: overlay association count")
         _expect_error(
             "overlay-delete-reg-obj", "cannot delete unknown register object",
             lambda: merge_overlay_with_temp(base, objects,
@@ -1232,9 +1689,26 @@ def self_check() -> int:
             "overlay-delete-data", "cannot delete unknown data object",
             lambda: merge_overlay_with_temp(base, objects,
                 {"data_objects_delete": ["ND_OBIS_NOPE"]}))
+        _expect_error(
+            "overlay-delete-script", "cannot delete unknown script table",
+            lambda: merge_overlay_with_temp(base, objects,
+                {"script_tables_delete": ["ND_OBIS_NOPE"]}))
+        merged_port, _ = merge_overlay_with_temp(
+            base, objects,
+            {"port_rules": {"billing_profile_key": "ND_OBIS_LOAD_PROFILE_1"}})
+        if merged_port["port_rules"]["billing_profile_key"] \
+                != "ND_OBIS_LOAD_PROFILE_1":
+            raise AssertionError("self-check: overlay port_rules update missing")
+        merged_assoc, _ = merge_overlay_with_temp(
+            base, objects,
+            {"association_fallback": {"client_sap": 17}})
+        if merged_assoc["association_fallback"]["client_sap"] != 17:
+            raise AssertionError(
+                "self-check: overlay association_fallback update missing")
     print("idis profile tables self-check ok (245 objects, 22 profiles, "
           "10 register params, 43 register objects, 68 data objects, "
-          "negative fixtures rejected)")
+          "10 script tables / 50 scripts / 54 actions, 5 local-only rules, "
+          "8 calendar slots, 5 association seeds, negative fixtures rejected)")
     return 0
 
 
@@ -1279,6 +1753,9 @@ def main(argv: list[str]) -> int:
         register_text = render_register_inc(model, objects)
         register_objects_text = render_register_objects_inc(model, objects)
         data_text = render_data_inc(model, objects)
+        script_text = render_script_table_inc(model, objects)
+        port_rules_text = render_port_rules_inc(model, objects)
+        association_text = render_association_seeds_inc(model, objects)
         out_dir = args.out_dir or OVERLAY_DEFAULT
         if not out_dir.is_absolute():
             out_dir = ROOT / out_dir
@@ -1287,6 +1764,9 @@ def main(argv: list[str]) -> int:
         (out_dir / "nd_ic_register_params.inc").write_text(register_text, encoding="utf-8")
         (out_dir / "nd_ic_register_objects.inc").write_text(register_objects_text, encoding="utf-8")
         (out_dir / "nd_ic_data_table.inc").write_text(data_text, encoding="utf-8")
+        (out_dir / "nd_ic_script_table.inc").write_text(script_text, encoding="utf-8")
+        (out_dir / "nd_cosem_port_rules.inc").write_text(port_rules_text, encoding="utf-8")
+        (out_dir / "nd_ic_association_seeds.inc").write_text(association_text, encoding="utf-8")
         print(f"wrote overlay tables to {out_dir.relative_to(ROOT) if out_dir.is_relative_to(ROOT) else out_dir}")
         return 0
     validate_model(base_model, base_objects, class_ids, max_captures)
@@ -1297,11 +1777,17 @@ def main(argv: list[str]) -> int:
     register_text = render_register_inc(base_model, base_objects)
     register_objects_text = render_register_objects_inc(base_model, base_objects)
     data_text = render_data_inc(base_model, base_objects)
+    script_text = render_script_table_inc(base_model, base_objects)
+    port_rules_text = render_port_rules_inc(base_model, base_objects)
+    association_text = render_association_seeds_inc(base_model, base_objects)
     if args.check:
         for path, expected in ((PROFILE_INC, profile_text),
                                (REGISTER_INC, register_text),
                                (REGISTER_OBJECTS_INC, register_objects_text),
-                               (DATA_INC, data_text)):
+                               (DATA_INC, data_text),
+                               (SCRIPT_INC, script_text),
+                               (PORT_RULES_INC, port_rules_text),
+                               (ASSOCIATION_SEEDS_INC, association_text)):
             current = path.read_text(encoding="utf-8") if path.is_file() else ""
             if current != expected:
                 print(f"{path.relative_to(ROOT)} is stale; run "
@@ -1311,17 +1797,24 @@ def main(argv: list[str]) -> int:
               f"{sum(len(p['captures']) for p in base_model['profiles'])} captures, "
               f"{len(base_model['register_params'])} register params, "
               f"{len(base_model['register_objects'])} register objects, "
-              f"{len(base_model['data_objects'])} data objects)")
+              f"{len(base_model['data_objects'])} data objects, "
+              f"{len(base_model['script_tables'])} script tables)")
         return 0
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     PROFILE_INC.write_text(profile_text, encoding="utf-8")
     REGISTER_INC.write_text(register_text, encoding="utf-8")
     REGISTER_OBJECTS_INC.write_text(register_objects_text, encoding="utf-8")
     DATA_INC.write_text(data_text, encoding="utf-8")
+    SCRIPT_INC.write_text(script_text, encoding="utf-8")
+    PORT_RULES_INC.write_text(port_rules_text, encoding="utf-8")
+    ASSOCIATION_SEEDS_INC.write_text(association_text, encoding="utf-8")
     print(f"wrote {PROFILE_INC.relative_to(ROOT)}, "
           f"{REGISTER_INC.relative_to(ROOT)}, "
-          f"{REGISTER_OBJECTS_INC.relative_to(ROOT)} and "
-          f"{DATA_INC.relative_to(ROOT)}")
+          f"{REGISTER_OBJECTS_INC.relative_to(ROOT)}, "
+          f"{DATA_INC.relative_to(ROOT)}, "
+          f"{SCRIPT_INC.relative_to(ROOT)}, "
+          f"{PORT_RULES_INC.relative_to(ROOT)} and "
+          f"{ASSOCIATION_SEEDS_INC.relative_to(ROOT)}")
     return 0
 
 

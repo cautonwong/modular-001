@@ -4,27 +4,34 @@
 
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
+typedef struct {
+    nd_obis_t ln;
+    uint8_t class_id;
+    uint8_t version;
+} nd_assoc_seed_row_t;
+
+_Static_assert(sizeof(nd_assoc_seed_row_t) == 8u,
+               "association seed row must stay 8 bytes");
+
+#include "nd_ic_association_seeds.inc"
+
 void nd_idis_association_init(nd_idis_association_t *state)
 {
     if (state == NULL) {
         return;
     }
     memset(state, 0, sizeof(*state));
-    state->association.client_sap = 16;
+    state->association.client_sap = (uint16_t)ND_ASSOC_DEFAULT_CLIENT_SAP;
     state->association.status = 1;
-    (void)nd_idis_registry_add(&state->association.base, 8, 0,
-                               &ND_OBIS_CLOCK);
-    (void)nd_idis_registry_add(&state->association.base, 3, 0,
-                               &ND_OBIS_ACTIVE_ENERGY_IMPORT);
-    (void)nd_idis_registry_add(&state->association.base, 15, 0,
-                               &ND_OBIS_ASSOCIATION);
-    (void)nd_idis_registry_add(&state->association.base, 64, 0,
-                               &ND_OBIS_SECURITY_SETUP);
-    (void)nd_idis_registry_add(&state->association.base, 17, 0,
-                               &ND_OBIS_SAP_ASSIGNMENT);
+    for (uint8_t index = 0; index < (uint8_t)ND_ASSOC_SEED_COUNT; index++) {
+        (void)nd_idis_registry_add(
+            &state->association.base, nd_assoc_seed_rows[index].class_id,
+            nd_assoc_seed_rows[index].version,
+            &nd_assoc_seed_rows[index].ln);
+    }
     state->sap_count = 1;
-    state->sap_list[0].sap = 16;
-    state->sap_list[0].ln = ND_OBIS_ASSOCIATION;
+    state->sap_list[0].sap = (uint8_t)ND_ASSOC_DEFAULT_CLIENT_SAP;
+    state->sap_list[0].ln = nd_assoc_default_sap_ln;
     state->security.policy = 0;
     state->security.suite = 0;
     state->consumer = state->security;

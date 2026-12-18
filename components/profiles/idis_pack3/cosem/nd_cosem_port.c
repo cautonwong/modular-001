@@ -24,7 +24,19 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_association.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
-#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t slot;
+    uint8_t pad;
+} nd_port_calendar_row_t;
+
+_Static_assert(sizeof(nd_port_calendar_row_t) == 8u,
+               "calendar rule row must stay 8 bytes");
+
+#include "nd_cosem_port_rules.inc"
+
+int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right);
 
 enum {
     ND_ACCESS_GET = 1,
@@ -34,11 +46,11 @@ enum {
 
 static int local_only_script_table(const nd_obis_t *ln)
 {
-    return nd_obis_eq(ln, &ND_OBIS_SCRIPT_LOAD_MGMT)
-        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_DISCONNECT)
-        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_MBUS_DISCONNECT)
-        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_FUNCTION_CONTROL)
-        || nd_obis_eq(ln, &ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL);
+    return nd_obis_eq(ln, &nd_port_local_only_script_lns[0])
+        || nd_obis_eq(ln, &nd_port_local_only_script_lns[1])
+        || nd_obis_eq(ln, &nd_port_local_only_script_lns[2])
+        || nd_obis_eq(ln, &nd_port_local_only_script_lns[3])
+        || nd_obis_eq(ln, &nd_port_local_only_script_lns[4]);
 }
 
 static int access_allowed(const nd_idis_objects_t *objects, uint8_t sap,
@@ -79,11 +91,13 @@ int nd_cosem_port_release_legacy(void *ctx, uint8_t client_sap,
 static nd_idis_calendar_state_t *calendar_state_for(
     nd_idis_objects_t *objects, const nd_obis_t *ln)
 {
-    for (uint8_t index = 0; index < 4; index++) {
-        if (nd_obis_eq(ln, &ND_OBIS_ACTIVITY_CALENDARS[index])
-            || nd_obis_eq(ln, &ND_OBIS_SPECIAL_DAYS_TABLES[index])) {
-            return index == 0 ? &objects->calendar
-                              : &objects->calendar_extra[index - 1];
+    for (uint8_t index = 0; index < (uint8_t)ND_PORT_CALENDAR_SLOT_COUNT;
+         index++) {
+        if (nd_obis_eq(ln, &nd_port_calendar_slots[index].ln)) {
+            uint8_t slot = nd_port_calendar_slots[index].slot;
+            return slot == 0u
+                       ? &objects->calendar
+                       : &objects->calendar_extra[(uint8_t)(slot - 1u)];
         }
     }
     return NULL;
@@ -138,8 +152,8 @@ int nd_cosem_port_get(void *ctx, uint8_t client_sap, uint16_t class_id,
                                         attribute_id, selector, out);
         }
         if (ln != NULL
-            && (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)
-                || nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG))) {
+            && (nd_obis_eq(ln, &nd_port_extended_to_register_lns[0])
+                || nd_obis_eq(ln, &nd_port_extended_to_register_lns[1]))) {
             return nd_ic_register_get(&objects->reg, client_sap, ln,
                                       attribute_id, selector, out);
         }
@@ -312,7 +326,7 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
         int result = nd_ic_profile_generic_action(
             &objects->profiles, client_sap, ln, method_id, in, out);
         if (result == ND_OK && method_id == 2
-            && nd_obis_eq(ln, &ND_OBIS_BILLING_PROFILE)) {
+            && nd_obis_eq(ln, &nd_port_billing_profile_ln)) {
             objects->event.counters[1]++;
         }
         return result;
@@ -322,8 +336,8 @@ int nd_cosem_port_action(void *ctx, uint8_t client_sap, uint16_t class_id,
                                    in, out);
     }
     if (class_id == ND_IC_EXTENDED_REGISTER
-        && (nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_MIN)
-            || nd_obis_eq(ln, &ND_OBIS_POWER_FACTOR_AVG))) {
+        && (nd_obis_eq(ln, &nd_port_extended_to_register_lns[0])
+            || nd_obis_eq(ln, &nd_port_extended_to_register_lns[1]))) {
         return nd_ic_register_action(&objects->reg, client_sap, ln, method_id,
                                      in, out);
     }

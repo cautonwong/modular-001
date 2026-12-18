@@ -26,6 +26,12 @@ PROFILE_SOURCE = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_profile_ta
 REGISTER_SOURCE = (
     ROOT / "components/profiles/idis_pack3/cosem/classes/nd_ic_register.c")
 DATA_SOURCE = ROOT / "components/profiles/idis_pack3/cosem/classes/nd_ic_data.c"
+SCRIPT_SOURCE = (
+    ROOT / "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.c")
+ASSOCIATION_SOURCE = (
+    ROOT / "components/profiles/idis_pack3/cosem/classes/nd_ic_association.c")
+COSEM_PORT_SOURCE = ROOT / "components/profiles/idis_pack3/cosem/nd_cosem_port.c"
+CAPTURE_SOURCE = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_capture.c"
 CLASSES_DIR = ROOT / "components/profiles/idis_pack3/cosem/classes"
 GENERATED_DIR = ROOT / "components/profiles/idis_pack3/cosem/generated"
 
@@ -33,18 +39,33 @@ HARNESS = r'''
 #include <stdint.h>
 #include <string.h>
 
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_association.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_register.h"
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_capture.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_profile_table.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 #include "components/storage/memory/byte_store.h"
 
+static int fake_clock_read(void *ctx, nd_dlms_datetime_t *now)
+{
+    (void)ctx;
+    *now = (nd_dlms_datetime_t){
+        .year = 2026,
+        .month = 11,
+        .day = 11,
+        .hour = 12,
+    };
+    return 0;
+}
+
 int main(void)
 {
-    nd_clock_port_t clock = {0};
+    nd_clock_port_t clock = {.ctx = NULL, .read = fake_clock_read};
     nd_store_t store = {0};
     nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
     if (nd_idis_profile_table_build(configs, ND_IDIS_PROFILE_TABLE_COUNT,
@@ -54,11 +75,17 @@ int main(void)
     }
     const nd_obis_t new_load1 = {1, 0, 99, 1, 90, 255};
     const nd_obis_t old_load1 = {1, 0, 99, 1, 0, 255};
+    const nd_obis_t new_billing = {0, 0, 98, 1, 90, 255};
+    const nd_obis_t old_billing = {0, 0, 98, 1, 0, 255};
     if (memcmp(&configs[1].ln, &new_load1, sizeof(new_load1)) != 0) {
         return 13;
     }
+    if (memcmp(&configs[0].ln, &new_billing, sizeof(new_billing)) != 0) {
+        return 24;
+    }
     for (uint8_t i = 0; i < ND_IDIS_PROFILE_TABLE_COUNT; i++) {
-        if (memcmp(&configs[i].ln, &old_load1, sizeof(old_load1)) == 0) {
+        if (memcmp(&configs[i].ln, &old_load1, sizeof(old_load1)) == 0
+            || memcmp(&configs[i].ln, &old_billing, sizeof(old_billing)) == 0) {
             return 14;
         }
     }
@@ -153,21 +180,38 @@ int main(void)
         return 12;
     }
 
+    static uint8_t billing_memory[1024];
+    nd_byte_store_t billing_byte_store;
+    nd_byte_store_init(&billing_byte_store, billing_memory,
+                       sizeof(billing_memory));
     static uint8_t profile_memory[1024];
     nd_byte_store_t profile_byte_store;
     nd_byte_store_init(&profile_byte_store, profile_memory,
                        sizeof(profile_memory));
-    nd_idis_profile_config_t single = configs[1];
-    single.store = nd_byte_store_port(&profile_byte_store);
-    single.base_offset = 0u;
-    single.capacity = 2u;
-    single.slot_size = 128u;
-    single.sector_size = 4096u;
-    single.store_opts.legacy_base_offset = ND_PROFILE_STORE_LEGACY_NONE;
-    single.store_opts.watchdog = NULL;
-    if (nd_idis_profiles_init(&objects.profiles, &single, 1, 0, NULL) != 0) {
+    nd_idis_profile_config_t profile_configs[2];
+    profile_configs[0] = configs[0];
+    profile_configs[0].store = nd_byte_store_port(&billing_byte_store);
+    profile_configs[0].base_offset = 0u;
+    profile_configs[0].capacity = 2u;
+    profile_configs[0].slot_size = 128u;
+    profile_configs[0].sector_size = 4096u;
+    profile_configs[0].store_opts.legacy_base_offset =
+        ND_PROFILE_STORE_LEGACY_NONE;
+    profile_configs[0].store_opts.watchdog = NULL;
+    profile_configs[1] = configs[1];
+    profile_configs[1].store = nd_byte_store_port(&profile_byte_store);
+    profile_configs[1].base_offset = 0u;
+    profile_configs[1].capacity = 2u;
+    profile_configs[1].slot_size = 128u;
+    profile_configs[1].sector_size = 4096u;
+    profile_configs[1].store_opts.legacy_base_offset =
+        ND_PROFILE_STORE_LEGACY_NONE;
+    profile_configs[1].store_opts.watchdog = NULL;
+    if (nd_idis_profiles_init(&objects.profiles, profile_configs, 2, 0, NULL)
+        != 0) {
         return 15;
     }
+    nd_idis_profiles_bind_port(&objects.profiles, &objects);
     nd_idis_profile_state_t *load1 =
         nd_idis_profiles_find(&objects.profiles, &new_load1);
     if (load1 == NULL
@@ -236,6 +280,79 @@ int main(void)
         || objects.event.alarm.filters[0] != 0x77u) {
         return 23;
     }
+
+    nd_idis_script_init(&objects.scripts);
+    nd_idis_script_bind_port(&objects.scripts, &objects);
+    objects.event.counters[0] = 0u;
+    objects.event.counters[1] = 0u;
+    if (nd_idis_script_execute(&objects.scripts, &objects, 1,
+                               &ND_OBIS_SCRIPT_MDI, 1) != ND_OK) {
+        return 26;
+    }
+    if (objects.event.counters[1] != 1u) {
+        return 27;
+    }
+    objects.remote_client = 1u;
+    if (nd_cosem_port_action(&objects, 1, ND_IC_SCRIPT_TABLE,
+                             &ND_OBIS_SCRIPT_TARIFF, 1, NULL, NULL)
+        != ND_ERR_ACCESS_DENIED) {
+        return 28;
+    }
+    objects.remote_client = 0u;
+    int found_image = 0;
+    for (uint8_t index = 0; index < objects.scripts.count; index++) {
+        const nd_script_table_t *script_table = &objects.scripts.tables[index];
+        if (memcmp(&script_table->ln, &ND_OBIS_SCRIPT_IMAGE,
+                   sizeof(nd_obis_t)) != 0) {
+            continue;
+        }
+        found_image = 1;
+        if (script_table->script_count != 1u
+            || script_table->scripts[0].action_count != 1u
+            || script_table->scripts[0].actions[0].param_len != 2u
+            || script_table->scripts[0].actions[0].param[0] != 0x0Fu
+            || script_table->scripts[0].actions[0].param[1] != 0x01u) {
+            return 29;
+        }
+    }
+    if (!found_image) {
+        return 30;
+    }
+
+    if (nd_ic_data_is_capture_u32(&ND_OBIS_ALARM_REGISTER_1) != 0
+        || nd_ic_data_is_capture_u32(&ND_OBIS_EVENT_COUNTER_1) != 1) {
+        return 31;
+    }
+    nd_capture_object_t capture = {
+        .class_id = ND_IC_DATA,
+        .ln = ND_OBIS_ALARM_REGISTER_1,
+        .attribute_id = 2u,
+        .data_index = 0u,
+    };
+    nd_capture_value_t capture_value = {.type = ND_CAPTURE_UNSIGNED};
+    capture_value.value.unsigned_value = 0x42u;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    if (nd_idis_capture_write(&capture, &capture_value, &out) != 0
+        || out.len != 2u || buffer[0] != ND_AXDR_UNSIGNED
+        || buffer[1] != 0x42u) {
+        return 33;
+    }
+    capture.ln = ND_OBIS_EVENT_COUNTER_1;
+    nd_axdr_writer_init(&out, buffer, sizeof(buffer));
+    if (nd_idis_capture_write(&capture, &capture_value, &out) != 0
+        || out.len != 5u || buffer[0] != ND_AXDR_DOUBLE_LONG_UNSIGNED
+        || buffer[1] != 0u || buffer[4] != 0x42u) {
+        return 34;
+    }
+
+    nd_idis_association_t association;
+    nd_idis_association_init(&association);
+    if (association.association.base.count != 5u
+        || association.sap_count != 1u
+        || memcmp(&association.sap_list[0].ln, &ND_OBIS_ASSOCIATION,
+                  sizeof(nd_obis_t)) != 0) {
+        return 35;
+    }
     return 0;
 }
 '''
@@ -246,7 +363,8 @@ def sha256(path: Path) -> str:
 
 
 def source_snapshot() -> dict[str, str]:
-    paths = [PROFILE_SOURCE] + sorted(CLASSES_DIR.glob("*.c"))
+    paths = [PROFILE_SOURCE, COSEM_PORT_SOURCE, CAPTURE_SOURCE] + sorted(
+        CLASSES_DIR.glob("*.c"))
     return {str(path.relative_to(ROOT)): sha256(path) for path in paths}
 
 
@@ -296,6 +414,22 @@ def check_overlay_model() -> None:
                      if row["key"] == "ND_OBIS_ERROR_REGISTER")
     if error_reg.get("flags", []) != []:
         raise SystemExit("overlay data WRITABLE clear missing")
+    if overlay_objects["ND_OBIS_BILLING_PROFILE"] != (0, 0, 98, 1, 90, 255):
+        raise SystemExit("overlay billing profile LN change missing")
+    alarm_reg = next(row for row in merged["data_objects"]
+                     if row["key"] == "ND_OBIS_ALARM_REGISTER_1")
+    if alarm_reg.get("flags", []) != []:
+        raise SystemExit("overlay CAPTURE_U32 clear missing")
+    tariff = next(row for row in merged["script_tables"]
+                  if row["key"] == "ND_OBIS_SCRIPT_TARIFF")
+    if tariff.get("local_only") is not True:
+        raise SystemExit("overlay local_only flip missing")
+    image = next(row for row in merged["script_tables"]
+                 if row["key"] == "ND_OBIS_SCRIPT_IMAGE")
+    if image["scripts"][0]["actions"][0]["param"] != [0x0F, 0x01]:
+        raise SystemExit("overlay script action param change missing")
+    if merged["port_rules"]["billing_profile_key"] != "ND_OBIS_BILLING_PROFILE":
+        raise SystemExit("overlay port rules billing key missing")
 
 
 def compile_overlay(host_build: Path, overlay_dir: Path) -> None:
@@ -306,6 +440,10 @@ def compile_overlay(host_build: Path, overlay_dir: Path) -> None:
     profile_obj = overlay_dir / "nd_idis_profile_table.o"
     register_obj = overlay_dir / "nd_ic_register.o"
     data_obj = overlay_dir / "nd_ic_data.o"
+    script_obj = overlay_dir / "nd_ic_script_table.o"
+    port_obj = overlay_dir / "nd_cosem_port.o"
+    capture_obj = overlay_dir / "nd_idis_capture.o"
+    association_obj = overlay_dir / "nd_ic_association.o"
     harness_obj = overlay_dir / "overlay_check.o"
     exe = overlay_dir / "overlay_check"
     includes = [
@@ -315,7 +453,11 @@ def compile_overlay(host_build: Path, overlay_dir: Path) -> None:
     ]
     for source, obj in ((PROFILE_SOURCE, profile_obj),
                         (REGISTER_SOURCE, register_obj),
-                        (DATA_SOURCE, data_obj)):
+                        (DATA_SOURCE, data_obj),
+                        (SCRIPT_SOURCE, script_obj),
+                        (COSEM_PORT_SOURCE, port_obj),
+                        (CAPTURE_SOURCE, capture_obj),
+                        (ASSOCIATION_SOURCE, association_obj)):
         subprocess.run([cc, "-std=gnu11", *includes, "-c", str(source),
                         "-o", str(obj)], check=True)
     subprocess.run([cc, "-std=gnu11", "-I", str(ROOT), "-I", str(GENERATED_DIR),
@@ -336,7 +478,8 @@ def compile_overlay(host_build: Path, overlay_dir: Path) -> None:
     if missing:
         raise SystemExit("missing host-build libraries: " + ", ".join(missing))
     subprocess.run([cc, str(harness_obj), str(profile_obj), str(register_obj),
-                    str(data_obj), "-o", str(exe),
+                    str(data_obj), str(script_obj), str(port_obj),
+                    str(capture_obj), str(association_obj), "-o", str(exe),
                     *[str(path) for path in libs]], check=True)
     result = subprocess.run([str(exe)])
     if result.returncode != 0:
@@ -367,6 +510,13 @@ def main(argv: list[str]) -> int:
                 encoding="utf-8")
         data_inc = (overlay_dir / "nd_ic_data_table.inc").read_text(
             encoding="utf-8")
+        script_inc = (overlay_dir / "nd_ic_script_table.inc").read_text(
+            encoding="utf-8")
+        port_rules_inc = (overlay_dir / "nd_cosem_port_rules.inc").read_text(
+            encoding="utf-8")
+        association_inc = (
+            overlay_dir / "nd_ic_association_seeds.inc").read_text(
+                encoding="utf-8")
         if "ND_IDIS_PROFILE_GEN_CAPTURE_COUNT 97u" not in profile_inc:
             raise SystemExit("overlay profile capture count missing")
         if ".capacity = 24u," not in profile_inc:
@@ -403,6 +553,30 @@ def main(argv: list[str]) -> int:
                           if "0, 0, 97, 97, 0, 255" in line)
         if "ND_DATA_FLAG_WRITABLE" in error_line or ".flags = 0u" not in error_line:
             raise SystemExit("overlay data WRITABLE clear missing")
+        if "ND_IDIS_SCRIPT_GEN_TABLE_COUNT 10u" not in script_inc \
+                or "ND_IDIS_SCRIPT_GEN_SCRIPT_COUNT 50u" not in script_inc \
+                or "ND_IDIS_SCRIPT_GEN_ACTION_COUNT 54u" not in script_inc:
+            raise SystemExit("overlay script table counts missing")
+        if "0, 0, 98, 1, 0, 255" in script_inc:
+            raise SystemExit("overlay old billing LN still in script table")
+        if "0, 0, 98, 1, 90, 255" not in script_inc:
+            raise SystemExit("overlay new billing LN missing from script table")
+        if "0x0F, 0x01" not in script_inc:
+            raise SystemExit("overlay script action param change missing")
+        if "ND_PORT_LOCAL_ONLY_SCRIPT_COUNT 6u" not in port_rules_inc:
+            raise SystemExit("overlay local-only count missing")
+        if "{ 0, 0, 10, 0, 100, 255 }" not in port_rules_inc:
+            raise SystemExit("overlay local-only TARIFF missing")
+        if "0, 0, 98, 1, 0, 255" in port_rules_inc:
+            raise SystemExit("overlay old billing LN still in port rules")
+        if "0, 0, 98, 1, 90, 255" not in port_rules_inc:
+            raise SystemExit("overlay new billing LN missing from port rules")
+        if "0, 0, 98, 1, 0, 255" in profile_inc \
+                or "0, 0, 98, 1, 90, 255" not in profile_inc:
+            raise SystemExit("overlay billing LN not synced into profile table")
+        if "ND_ASSOC_SEED_COUNT 5u" not in association_inc \
+                or "ND_ASSOC_DEFAULT_CLIENT_SAP 16u" not in association_inc:
+            raise SystemExit("overlay association seeds missing")
         compile_overlay(host_build, overlay_dir)
         if source_snapshot() != snapshot:
             raise SystemExit("overlay path modified classes/*.c or profile table source")

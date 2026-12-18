@@ -4,10 +4,48 @@
 
 #include "components/protocol/dlms/include/nd_axdr.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t slot;
+    uint8_t pad;
+} nd_port_calendar_row_t;
+
+_Static_assert(sizeof(nd_port_calendar_row_t) == 8u,
+               "calendar rule row must stay 8 bytes");
+
+#include "nd_cosem_port_rules.inc"
+
+static const nd_obis_t k_frozen_local_only_script_lns[] = {
+    { 0, 0, 10, 0, 103, 255 },
+    { 0, 0, 10, 0, 106, 255 },
+    { 0, 0, 10, 0, 111, 255 },
+    { 0, 1, 10, 0, 106, 255 },
+    { 0, 1, 10, 0, 111, 255 },
+};
+
+static const nd_port_calendar_row_t k_frozen_calendar_slots[] = {
+    { .ln = { 0, 0, 11, 0, 0, 255 }, .slot = 0u, .pad = 0u },
+    { .ln = { 0, 0, 11, 0, 1, 255 }, .slot = 1u, .pad = 0u },
+    { .ln = { 0, 0, 11, 0, 2, 255 }, .slot = 2u, .pad = 0u },
+    { .ln = { 0, 0, 13, 0, 0, 255 }, .slot = 0u, .pad = 0u },
+    { .ln = { 0, 0, 13, 0, 1, 255 }, .slot = 1u, .pad = 0u },
+    { .ln = { 0, 0, 13, 0, 2, 255 }, .slot = 2u, .pad = 0u },
+    { .ln = { 0, 1, 11, 0, 1, 255 }, .slot = 3u, .pad = 0u },
+    { .ln = { 0, 1, 13, 0, 1, 255 }, .slot = 3u, .pad = 0u },
+};
+
+static const nd_obis_t k_frozen_extended_to_register_lns[] = {
+    { 1, 0, 13, 3, 0, 255 },
+    { 1, 0, 13, 5, 0, 255 },
+};
+
+static const nd_obis_t k_frozen_billing_profile_ln = { 0, 0, 98, 1, 0, 255 };
 
 static nd_idis_objects_t objects;
 
@@ -112,6 +150,56 @@ static void test_internal_script_execution_uses_management_sap(void)
     TEST_ASSERT_EQUAL_INT(0, result);
 }
 
+static void test_generated_port_rules_match_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(5u, ND_PORT_LOCAL_ONLY_SCRIPT_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(8u, ND_PORT_CALENDAR_SLOT_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(2u, ND_PORT_EXTENDED_TO_REGISTER_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(5u, sizeof(k_frozen_local_only_script_lns)
+                                    / sizeof(k_frozen_local_only_script_lns[0]));
+    for (uint32_t i = 0; i < ND_PORT_LOCAL_ONLY_SCRIPT_COUNT; i++) {
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(
+            (const uint8_t *)&k_frozen_local_only_script_lns[i],
+            (const uint8_t *)&nd_port_local_only_script_lns[i], 6);
+    }
+    TEST_ASSERT_EQUAL_UINT32(8u, sizeof(k_frozen_calendar_slots)
+                                    / sizeof(k_frozen_calendar_slots[0]));
+    for (uint32_t i = 0; i < ND_PORT_CALENDAR_SLOT_COUNT; i++) {
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(
+            (const uint8_t *)&k_frozen_calendar_slots[i].ln,
+            (const uint8_t *)&nd_port_calendar_slots[i].ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(k_frozen_calendar_slots[i].slot,
+                                nd_port_calendar_slots[i].slot);
+        TEST_ASSERT_EQUAL_UINT8(k_frozen_calendar_slots[i].pad,
+                                nd_port_calendar_slots[i].pad);
+    }
+    TEST_ASSERT_EQUAL_UINT32(2u, sizeof(k_frozen_extended_to_register_lns)
+                                    / sizeof(k_frozen_extended_to_register_lns[0]));
+    for (uint32_t i = 0; i < ND_PORT_EXTENDED_TO_REGISTER_COUNT; i++) {
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(
+            (const uint8_t *)&k_frozen_extended_to_register_lns[i],
+            (const uint8_t *)&nd_port_extended_to_register_lns[i], 6);
+    }
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&k_frozen_billing_profile_ln,
+                                   (const uint8_t *)&nd_port_billing_profile_ln,
+                                   6);
+}
+
+static void test_capture_u32_flag_matches_exactly_two_objects(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, nd_ic_data_is_capture_u32(
+                                 &ND_OBIS_ALARM_REGISTER_1));
+    TEST_ASSERT_EQUAL_INT(1, nd_ic_data_is_capture_u32(
+                                 &ND_OBIS_EVENT_COUNTER_1));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(&ND_OBIS_LDN));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(&ND_OBIS_ALARM_FILTER_1));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(
+                                 &ND_OBIS_EVENT_COUNTERS[1]));
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(NULL));
+    const nd_obis_t unknown = {1, 0, 99, 7, 0, 255};
+    TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(&unknown));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -122,5 +210,7 @@ int main(void)
     RUN_TEST(test_policy_is_opt_in_for_unit_tests);
     RUN_TEST(test_remote_client_cannot_execute_local_script);
     RUN_TEST(test_internal_script_execution_uses_management_sap);
+    RUN_TEST(test_generated_port_rules_match_frozen_golden);
+    RUN_TEST(test_capture_u32_flag_matches_exactly_two_objects);
     return UNITY_END();
 }

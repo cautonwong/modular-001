@@ -1,11 +1,150 @@
 #include "unity.h"
 
+#include <string.h>
+
 #include "components/storage/memory/byte_store.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+
+#include "nd_ic_script_table.inc"
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t script_count;
+    uint8_t first_script;
+} frozen_script_table_t;
+
+typedef struct {
+    uint16_t id;
+    uint8_t action_count;
+    uint8_t first_action;
+} frozen_script_slot_t;
+
+static const frozen_script_table_t k_frozen_script_tables[] = {
+    { .ln = { 0, 0, 10, 0, 100, 255 }, .script_count = 4u, .first_script = 0u },
+    { .ln = { 0, 0, 10, 0, 1, 255 }, .script_count = 1u, .first_script = 4u },
+    { .ln = { 0, 0, 10, 0, 106, 255 }, .script_count = 4u, .first_script = 5u },
+    { .ln = { 0, 0, 10, 0, 103, 255 }, .script_count = 8u, .first_script = 9u },
+    { .ln = { 0, 0, 10, 0, 107, 255 }, .script_count = 1u, .first_script = 17u },
+    { .ln = { 0, 0, 10, 0, 108, 255 }, .script_count = 8u, .first_script = 18u },
+    { .ln = { 0, 0, 10, 0, 111, 255 }, .script_count = 8u, .first_script = 26u },
+    { .ln = { 0, 1, 10, 0, 106, 255 }, .script_count = 8u, .first_script = 34u },
+    { .ln = { 0, 1, 10, 0, 111, 255 }, .script_count = 8u, .first_script = 42u },
+    { .ln = { 0, 11, 10, 0, 110, 255 }, .script_count = 0u, .first_script = 50u },
+};
+
+static const frozen_script_slot_t k_frozen_script_slots[] = {
+    { 1u, 2u, 0u },
+    { 2u, 2u, 2u },
+    { 3u, 2u, 4u },
+    { 4u, 2u, 6u },
+    { 1u, 1u, 8u },
+    { 1u, 1u, 9u },
+    { 2u, 1u, 10u },
+    { 3u, 1u, 11u },
+    { 4u, 1u, 12u },
+    { 1u, 1u, 13u },
+    { 2u, 1u, 14u },
+    { 3u, 1u, 15u },
+    { 4u, 1u, 16u },
+    { 5u, 1u, 17u },
+    { 6u, 1u, 18u },
+    { 7u, 1u, 19u },
+    { 8u, 1u, 20u },
+    { 1u, 1u, 21u },
+    { 1u, 1u, 22u },
+    { 2u, 1u, 23u },
+    { 3u, 1u, 24u },
+    { 4u, 1u, 25u },
+    { 5u, 1u, 26u },
+    { 6u, 1u, 27u },
+    { 7u, 1u, 28u },
+    { 8u, 1u, 29u },
+    { 1u, 1u, 30u },
+    { 2u, 1u, 31u },
+    { 3u, 1u, 32u },
+    { 4u, 1u, 33u },
+    { 5u, 1u, 34u },
+    { 6u, 1u, 35u },
+    { 7u, 1u, 36u },
+    { 8u, 1u, 37u },
+    { 1u, 1u, 38u },
+    { 2u, 1u, 39u },
+    { 3u, 1u, 40u },
+    { 4u, 1u, 41u },
+    { 5u, 1u, 42u },
+    { 6u, 1u, 43u },
+    { 7u, 1u, 44u },
+    { 8u, 1u, 45u },
+    { 1u, 1u, 46u },
+    { 2u, 1u, 47u },
+    { 3u, 1u, 48u },
+    { 4u, 1u, 49u },
+    { 5u, 1u, 50u },
+    { 6u, 1u, 51u },
+    { 7u, 1u, 52u },
+    { 8u, 1u, 53u },
+};
+
+static const nd_script_action_t k_frozen_script_actions[] = {
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 1, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x31 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 2, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x31 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 1, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x32 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 2, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x32 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 1, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x33 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 2, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x33 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 1, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x34 } },
+    { .service_id = 1u, .class_id = 6u, .ln = { 0, 0, 14, 0, 2, 255 }, .member = 4u, .param_len = 3u, .param = { 0x09, 0x01, 0x34 } },
+    { .service_id = 2u, .class_id = 7u, .ln = { 0, 0, 98, 1, 0, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 0, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x02 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 0, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x01 } },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 0, 96, 3, 10, 255 }, .member = 1u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 0, 96, 3, 10, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 1, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x02 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 1, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x01 } },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 1, 96, 3, 10, 255 }, .member = 1u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 1, 96, 3, 10, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 2, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x02 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 2, 96, 3, 10, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x01 } },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 2, 96, 3, 10, 255 }, .member = 1u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 2, 96, 3, 10, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 18u, .ln = { 0, 0, 44, 0, 0, 255 }, .member = 4u, .param_len = 2u, .param = { 0x0F, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 1, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 2, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 3, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 4, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 0, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 7, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 5, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 40u, .ln = { 0, 6, 25, 9, 0, 255 }, .member = 1u, .param_len = 2u, .param = { 0x11, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 28u, .param = { 0x01, 0x02, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 28u, .param = { 0x01, 0x02, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x00, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 15u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 15u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 15u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 15u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x49, 0x46, 0x5F, 0x4C, 0x4F, 0x5F, 0x32, 0x57, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 0, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x49, 0x46, 0x5F, 0x4C, 0x4F, 0x5F, 0x32, 0x57, 0x03, 0x00 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 1, 24, 4, 0, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x02 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 1, 24, 4, 0, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x01 } },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 1, 24, 4, 0, 255 }, .member = 1u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 1, 24, 4, 0, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 2, 24, 4, 0, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x02 } },
+    { .service_id = 1u, .class_id = 70u, .ln = { 0, 2, 24, 4, 0, 255 }, .member = 3u, .param_len = 2u, .param = { 0x16, 0x01 } },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 2, 24, 4, 0, 255 }, .member = 1u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 70u, .ln = { 0, 2, 24, 4, 0, 255 }, .member = 2u, .param_len = 0u },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x31, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x31, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x32, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x32, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x33, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x33, 0x03, 0x00 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x34, 0x03, 0x01 } },
+    { .service_id = 2u, .class_id = 122u, .ln = { 0, 1, 44, 1, 0, 255 }, .member = 1u, .param_len = 16u, .param = { 0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x34, 0x03, 0x00 } },
+};
 
 static nd_idis_objects_t objects;
 static nd_clock_port_t clock_port;
@@ -389,6 +528,77 @@ static void test_script_action_rejects_reentry(void)
                           execute_script(&ND_OBIS_SCRIPT_DISCONNECT, 5));
 }
 
+static void test_generated_script_table_matches_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(10u, ND_IDIS_SCRIPT_GEN_TABLE_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(50u, ND_IDIS_SCRIPT_GEN_SCRIPT_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(54u, ND_IDIS_SCRIPT_GEN_ACTION_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(10u, sizeof(k_frozen_script_tables)
+                                    / sizeof(k_frozen_script_tables[0]));
+    TEST_ASSERT_EQUAL_UINT32(50u, sizeof(k_frozen_script_slots)
+                                    / sizeof(k_frozen_script_slots[0]));
+    TEST_ASSERT_EQUAL_UINT32(54u, sizeof(k_frozen_script_actions)
+                                    / sizeof(k_frozen_script_actions[0]));
+    uint32_t script_cursor = 0u;
+    uint32_t action_cursor = 0u;
+    for (uint32_t table_index = 0;
+         table_index < ND_IDIS_SCRIPT_GEN_TABLE_COUNT; table_index++) {
+        const nd_script_table_t *actual = &predefined_tables[table_index];
+        const frozen_script_table_t *frozen =
+            &k_frozen_script_tables[table_index];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&frozen->ln,
+                                       (const uint8_t *)&actual->ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(frozen->script_count,
+                                actual->script_count);
+        TEST_ASSERT_EQUAL_UINT32(frozen->first_script, script_cursor);
+        if (actual->script_count == 0u) {
+            TEST_ASSERT_NULL(actual->scripts);
+            continue;
+        }
+        TEST_ASSERT_NOT_NULL(actual->scripts);
+        for (uint32_t script_index = 0;
+             script_index < actual->script_count; script_index++) {
+            const nd_script_t *actual_script =
+                &actual->scripts[script_index];
+            const frozen_script_slot_t *frozen_slot =
+                &k_frozen_script_slots[script_cursor];
+            TEST_ASSERT_EQUAL_UINT16(frozen_slot->id, actual_script->id);
+            TEST_ASSERT_EQUAL_UINT8(frozen_slot->action_count,
+                                    actual_script->action_count);
+            TEST_ASSERT_EQUAL_UINT32(frozen_slot->first_action,
+                                     action_cursor);
+            TEST_ASSERT_NOT_NULL(actual_script->actions);
+            for (uint32_t action_index = 0;
+                 action_index < actual_script->action_count; action_index++) {
+                const nd_script_action_t *actual_action =
+                    &actual_script->actions[action_index];
+                const nd_script_action_t *frozen_action =
+                    &k_frozen_script_actions[action_cursor];
+                TEST_ASSERT_EQUAL_UINT8(frozen_action->service_id,
+                                        actual_action->service_id);
+                TEST_ASSERT_EQUAL_UINT16(frozen_action->class_id,
+                                         actual_action->class_id);
+                TEST_ASSERT_EQUAL_UINT8_ARRAY(
+                    (const uint8_t *)&frozen_action->ln,
+                    (const uint8_t *)&actual_action->ln, 6);
+                TEST_ASSERT_EQUAL_UINT8(frozen_action->member,
+                                        actual_action->member);
+                TEST_ASSERT_EQUAL_UINT8(frozen_action->param_len,
+                                        actual_action->param_len);
+                if (frozen_action->param_len > 0u) {
+                    TEST_ASSERT_EQUAL_UINT8_ARRAY(frozen_action->param,
+                                                   actual_action->param,
+                                                   frozen_action->param_len);
+                }
+                action_cursor++;
+            }
+            script_cursor++;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT32(50u, script_cursor);
+    TEST_ASSERT_EQUAL_UINT32(54u, action_cursor);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -404,5 +614,6 @@ int main(void)
     RUN_TEST(test_script_table_set_persists);
     RUN_TEST(test_script_table_load_rejects_corrupt_record);
     RUN_TEST(test_script_action_rejects_reentry);
+    RUN_TEST(test_generated_script_table_matches_frozen_golden);
     return UNITY_END();
 }

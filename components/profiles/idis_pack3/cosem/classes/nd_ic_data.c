@@ -66,6 +66,12 @@ static const nd_data_row_t *find_data_row(const nd_obis_t *ln)
     return NULL;
 }
 
+int nd_ic_data_is_capture_u32(const nd_obis_t *ln)
+{
+    const nd_data_row_t *row = find_data_row(ln);
+    return row != NULL && (row->flags & ND_DATA_FLAG_CAPTURE_U32) != 0u;
+}
+
 static void put_logical_name(nd_axdr_writer_t *out, const nd_obis_t *ln)
 {
     nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);

@@ -8,6 +8,7 @@ profile: idis_pack3
 object_overrides:
   ND_OBIS_CLOCK_SHIFT_LIMIT: [1, 0, 0, 9, 90, 255]
   ND_OBIS_LOAD_PROFILE_1: [1, 0, 99, 1, 90, 255]
+  ND_OBIS_BILLING_PROFILE: [0, 0, 98, 1, 90, 255]
   ND_OBIS_PQ_SAG_DURATION_L1: [1, 0, 32, 33, 90, 255]
   ND_OBIS_LDN: [0, 0, 42, 0, 90, 255]
 objects_add:
@@ -43,3 +44,13 @@ register_objects:
 data_objects:
   - key: ND_OBIS_ERROR_REGISTER
     flags: []
+  - key: ND_OBIS_ALARM_REGISTER_1
+    flags: []
+script_tables:
+  - key: ND_OBIS_SCRIPT_TARIFF
+    local_only: true
+  - key: ND_OBIS_SCRIPT_IMAGE
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_IMAGE_TRANSFER, target_key: ND_OBIS_IMAGE_TRANSFER, member: 4, param: [0x0F, 0x01] }

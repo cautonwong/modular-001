@@ -1,8 +1,8 @@
 #include "components/profiles/idis_pack3/cosem/nd_idis_capture.h"
 
 #include "domains/common/calendar.h"
+#include "components/profiles/idis_pack3/cosem/classes/nd_ic_data.h"
 #include "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
-#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
 static int read_unsigned(nd_axdr_reader_t *in, uint64_t *value)
 {
@@ -58,12 +58,6 @@ static int read_clock(nd_axdr_reader_t *in, nd_clock_value_t *clock)
     clock->deviation = nd_axdr_get_i16(in);
     clock->status = nd_axdr_get_u8(in);
     return nd_axdr_reader_ok(in) ? 0 : -1;
-}
-
-static int data_is_u32(const nd_obis_t *ln)
-{
-    return nd_obis_eq(ln, &ND_OBIS_ALARM_REGISTER_1)
-        || nd_obis_eq(ln, &ND_OBIS_EVENT_COUNTER_1);
 }
 
 int nd_idis_capture_read(const nd_capture_object_t *capture,
@@ -182,7 +176,7 @@ int nd_idis_capture_write(const nd_capture_object_t *capture,
     }
     if (capture->class_id == ND_IC_DATA && capture->attribute_id == 2
         && value->type == ND_CAPTURE_UNSIGNED) {
-        if (data_is_u32(&capture->ln)) {
+        if (nd_ic_data_is_capture_u32(&capture->ln)) {
             nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
             nd_axdr_put_u32(out, (uint32_t)value->value.unsigned_value);
         } else {

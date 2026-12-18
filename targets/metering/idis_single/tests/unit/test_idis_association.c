@@ -6,7 +6,30 @@
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_clock.h"
+#include "components/profiles/idis_pack3/cosem/nd_idis_calibration.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
+
+typedef struct {
+    nd_obis_t ln;
+    uint8_t class_id;
+    uint8_t version;
+} nd_assoc_seed_row_t;
+
+_Static_assert(sizeof(nd_assoc_seed_row_t) == 8u,
+               "association seed row must stay 8 bytes");
+
+#include "nd_ic_association_seeds.inc"
+
+static const nd_assoc_seed_row_t k_frozen_assoc_seeds[] = {
+    { .ln = { 0, 0, 1, 0, 0, 255 }, .class_id = 8u, .version = 0u },
+    { .ln = { 1, 0, 1, 8, 0, 255 }, .class_id = 3u, .version = 0u },
+    { .ln = { 0, 0, 40, 0, 0, 255 }, .class_id = 15u, .version = 0u },
+    { .ln = { 0, 0, 43, 0, 0, 255 }, .class_id = 64u, .version = 0u },
+    { .ln = { 0, 0, 41, 0, 0, 255 }, .class_id = 17u, .version = 0u },
+};
+
+static const nd_obis_t k_frozen_default_sap_ln = { 0, 0, 40, 0, 0, 255 };
 
 static nd_idis_objects_t objects;
 static nd_dlms_datetime_t clock_now;
@@ -328,6 +351,71 @@ static void test_add_and_remove_object_round_trip(void)
                                  + objects.association.association.extra_count);
 }
 
+static int assoc_obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    for (size_t i = 0; i < 6u; i++) {
+        raw[i] = ((const uint8_t *)ln)[i];
+    }
+    return nd_idis_obis_supported(raw);
+}
+
+static void test_generated_association_seeds_match_frozen_golden(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(16u, ND_ASSOC_DEFAULT_CLIENT_SAP);
+    TEST_ASSERT_EQUAL_UINT32(5u, ND_ASSOC_SEED_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(5u, sizeof(k_frozen_assoc_seeds)
+                                    / sizeof(k_frozen_assoc_seeds[0]));
+    for (uint32_t i = 0; i < ND_ASSOC_SEED_COUNT; i++) {
+        const nd_assoc_seed_row_t *actual = &nd_assoc_seed_rows[i];
+        const nd_assoc_seed_row_t *frozen = &k_frozen_assoc_seeds[i];
+        TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&frozen->ln,
+                                       (const uint8_t *)&actual->ln, 6);
+        TEST_ASSERT_EQUAL_UINT8(frozen->class_id, actual->class_id);
+        TEST_ASSERT_EQUAL_UINT8(frozen->version, actual->version);
+        TEST_ASSERT_TRUE(assoc_obis_in_canonical_table(&actual->ln));
+    }
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&k_frozen_default_sap_ln,
+                                   (const uint8_t *)&nd_assoc_default_sap_ln, 6);
+    TEST_ASSERT_TRUE(assoc_obis_in_canonical_table(&nd_assoc_default_sap_ln));
+
+    nd_idis_association_t state;
+    nd_idis_association_init(&state);
+    TEST_ASSERT_EQUAL_UINT16(16u, state.association.client_sap);
+    TEST_ASSERT_EQUAL_UINT16(5u, state.association.base.count);
+    for (uint32_t i = 0; i < ND_ASSOC_SEED_COUNT; i++) {
+        TEST_ASSERT_EQUAL_UINT8(nd_assoc_seed_rows[i].class_id,
+                                state.association.base.entries[i].class_id);
+        TEST_ASSERT_EQUAL_UINT8(nd_assoc_seed_rows[i].version,
+                                state.association.base.entries[i].version);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(
+            (const uint8_t *)&nd_assoc_seed_rows[i].ln,
+            (const uint8_t *)&state.association.base.entries[i].ln, 6);
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, state.sap_count);
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)ND_ASSOC_DEFAULT_CLIENT_SAP,
+                            state.sap_list[0].sap);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(
+        (const uint8_t *)&nd_assoc_default_sap_ln,
+        (const uint8_t *)&state.sap_list[0].ln, 6);
+}
+
+static void test_registry_and_calibration_layout_stay_isolated(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(0xD800u, ND_IDIS_REGISTRY_EEPROM_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xE400u, ND_IDIS_CALIBRATION_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xE800u, ND_IDIS_ENERGY_BASE_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(0xEC00u, ND_IDIS_ENERGY_BASE_ALT_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(2890u,
+                             nd_idis_registry_blob_size(ND_IDIS_REGISTRY_MAX));
+    TEST_ASSERT_TRUE(ND_IDIS_REGISTRY_EEPROM_OFFSET
+                         + nd_idis_registry_blob_size(ND_IDIS_REGISTRY_MAX)
+                     <= ND_IDIS_CALIBRATION_OFFSET);
+    TEST_ASSERT_TRUE(ND_IDIS_CALIBRATION_OFFSET
+                         + ND_IDIS_CALIBRATION_RECORD_SIZE
+                     <= ND_IDIS_ENERGY_BASE_OFFSET);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -340,5 +428,7 @@ int main(void)
     RUN_TEST(test_sap_assignment_rejects_unsigned);
     RUN_TEST(test_add_object_rejects_integer_class_id);
     RUN_TEST(test_add_and_remove_object_round_trip);
+    RUN_TEST(test_generated_association_seeds_match_frozen_golden);
+    RUN_TEST(test_registry_and_calibration_layout_stay_isolated);
     return UNITY_END();
 }

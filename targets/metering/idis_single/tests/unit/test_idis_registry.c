@@ -186,6 +186,22 @@ static void test_every_single_byte_corruption_is_rejected(void)
     TEST_ASSERT_EQUAL_INT(0, nd_idis_registry_load(&registry, &store, 0));
 }
 
+static void test_loaded_ndrg_keeps_default_sap_assignment(void)
+{
+    make_blob(2);
+    nd_idis_association_t association;
+    nd_idis_association_init(&association);
+    TEST_ASSERT_EQUAL_UINT16(5, association.association.base.count);
+    TEST_ASSERT_EQUAL_INT(0, nd_idis_registry_load(&association.association.base,
+                                                   &store, 0));
+    TEST_ASSERT_EQUAL_UINT16(2, association.association.base.count);
+    TEST_ASSERT_EQUAL_UINT8(1, association.sap_count);
+    TEST_ASSERT_EQUAL_UINT8(16, association.sap_list[0].sap);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)&ND_OBIS_ASSOCIATION,
+                                   (const uint8_t *)&association.sap_list[0].ln,
+                                   6);
+}
+
 void setUp(void)
 {
     memset(store_data, 0, sizeof(store_data));
@@ -204,5 +220,6 @@ int main(void)
     RUN_TEST(test_blob_fits_the_documented_budget);
     RUN_TEST(test_object_list_encodes_loaded_registry);
     RUN_TEST(test_every_single_byte_corruption_is_rejected);
+    RUN_TEST(test_loaded_ndrg_keeps_default_sap_assignment);
     return UNITY_END();
 }

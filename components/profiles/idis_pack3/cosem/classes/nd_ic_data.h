@@ -12,6 +12,7 @@ int nd_ic_data_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                    nd_axdr_writer_t *out);
 int nd_ic_data_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
                    uint8_t attribute_id, nd_axdr_reader_t *in);
+int nd_ic_data_is_capture_u32(const nd_obis_t *ln);
 int nd_idis_power_save(const nd_power_failure_state_t *state,
                        nd_store_t *store, uint32_t offset);
 int nd_idis_power_load(nd_power_failure_state_t *state, nd_store_t *store,

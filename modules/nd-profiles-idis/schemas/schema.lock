@@ -10,7 +10,7 @@
     {
       "module": "nd-profiles-idis",
       "path": "idis_profile.yaml",
-      "sha256": "a3123319bf2999e298aa415e0b7dcafe73cb1b4a1243420bdcb49c32207a8148"
+      "sha256": "6d63f6db85568cd85ead6fbd0d5f46ef91ed37f1162ee06549725d9eca3d5a31"
     }
   ],
   "outputs": []

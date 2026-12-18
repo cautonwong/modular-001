@@ -509,3 +509,207 @@ data_objects:
   - { key: ND_OBIS_MBUS_DEVICE_ID_4_0, kind: MBUS_DEVICE_ID, index: 3, aux: 0, flags: [WRITABLE] }
   - { key: ND_OBIS_MBUS_DEVICE_ID_4_1, kind: MBUS_DEVICE_ID, index: 3, aux: 1, flags: [WRITABLE] }
   - { key: ND_OBIS_ACTIVE_TARIFF, kind: ACTIVE_TARIFF, index: 0 }
+script_tables:
+  - key: ND_OBIS_SCRIPT_TARIFF
+    local_only: false
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_1, member: 4, param: [0x09, 0x01, 0x31] }
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_2, member: 4, param: [0x09, 0x01, 0x31] }
+      - id: 2
+        actions:
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_1, member: 4, param: [0x09, 0x01, 0x32] }
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_2, member: 4, param: [0x09, 0x01, 0x32] }
+      - id: 3
+        actions:
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_1, member: 4, param: [0x09, 0x01, 0x33] }
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_2, member: 4, param: [0x09, 0x01, 0x33] }
+      - id: 4
+        actions:
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_1, member: 4, param: [0x09, 0x01, 0x34] }
+          - { service_id: SET, class_id: ND_IC_REGISTER_ACTIVATION, target_key: ND_OBIS_TARIFF_ACTIVE_MASK_2, member: 4, param: [0x09, 0x01, 0x34] }
+  - key: ND_OBIS_SCRIPT_MDI
+    local_only: false
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PROFILE_GENERIC, target_key: ND_OBIS_BILLING_PROFILE, member: 2, param: [] }
+  - key: ND_OBIS_SCRIPT_DISCONNECT
+    local_only: true
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_DISCONNECT_CONTROL, member: 3, param: [0x16, 0x02] }
+      - id: 2
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_DISCONNECT_CONTROL, member: 3, param: [0x16, 0x01] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_DISCONNECT_CONTROL, member: 1, param: [] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_DISCONNECT_CONTROL, member: 2, param: [] }
+  - key: ND_OBIS_SCRIPT_LOAD_MGMT
+    local_only: true
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_1, member: 3, param: [0x16, 0x02] }
+      - id: 2
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_1, member: 3, param: [0x16, 0x01] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_1, member: 1, param: [] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_1, member: 2, param: [] }
+      - id: 5
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_2, member: 3, param: [0x16, 0x02] }
+      - id: 6
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_2, member: 3, param: [0x16, 0x01] }
+      - id: 7
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_2, member: 1, param: [] }
+      - id: 8
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_LOAD_CONTROL_2, member: 2, param: [] }
+  - key: ND_OBIS_SCRIPT_IMAGE
+    local_only: false
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_IMAGE_TRANSFER, target_key: ND_OBIS_IMAGE_TRANSFER, member: 4, param: [0x0F, 0x00] }
+  - key: ND_OBIS_SCRIPT_PUSH
+    local_only: false
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_1, member: 1, param: [0x11, 0x00] }
+      - id: 2
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_2, member: 1, param: [0x11, 0x00] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_3, member: 1, param: [0x11, 0x00] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_4, member: 1, param: [0x11, 0x00] }
+      - id: 5
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_0, member: 1, param: [0x11, 0x00] }
+      - id: 6
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_7, member: 1, param: [0x11, 0x00] }
+      - id: 7
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_5, member: 1, param: [0x11, 0x00] }
+      - id: 8
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_PUSH_SETUP, target_key: ND_OBIS_PUSH_6, member: 1, param: [0x11, 0x00] }
+  - key: ND_OBIS_SCRIPT_FUNCTION_CONTROL
+    local_only: true
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x02, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x01] }
+      - id: 2
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x02, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x00, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x00] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x01] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x31, 0x03, 0x00] }
+      - id: 5
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x01] }
+      - id: 6
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x07, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x32, 0x03, 0x00] }
+      - id: 7
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x49, 0x46, 0x5F, 0x4C, 0x4F, 0x5F, 0x32, 0x57, 0x03, 0x01] }
+      - id: 8
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x49, 0x46, 0x5F, 0x4C, 0x4F, 0x5F, 0x32, 0x57, 0x03, 0x00] }
+  - key: ND_OBIS_SCRIPT_MBUS_DISCONNECT
+    local_only: true
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_1, member: 3, param: [0x16, 0x02] }
+      - id: 2
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_1, member: 3, param: [0x16, 0x01] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_1, member: 1, param: [] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_1, member: 2, param: [] }
+      - id: 5
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_2, member: 3, param: [0x16, 0x02] }
+      - id: 6
+        actions:
+          - { service_id: SET, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_2, member: 3, param: [0x16, 0x01] }
+      - id: 7
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_2, member: 1, param: [] }
+      - id: 8
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_DISCONNECT_CONTROL, target_key: ND_OBIS_MBUS_DISCONNECT_2, member: 2, param: [] }
+  - key: ND_OBIS_SCRIPT_MBUS_FUNCTION_CONTROL
+    local_only: true
+    scripts:
+      - id: 1
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x31, 0x03, 0x01] }
+      - id: 2
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x31, 0x03, 0x00] }
+      - id: 3
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x32, 0x03, 0x01] }
+      - id: 4
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x32, 0x03, 0x00] }
+      - id: 5
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x33, 0x03, 0x01] }
+      - id: 6
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x33, 0x03, 0x00] }
+      - id: 7
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x34, 0x03, 0x01] }
+      - id: 8
+        actions:
+          - { service_id: ACTION, class_id: ND_IC_FUNCTION_CONTROL, target_key: ND_OBIS_MBUS_FUNCTION_CONTROL, member: 1, param: [0x01, 0x01, 0x02, 0x02, 0x0A, 0x08, 0x4C, 0x50, 0x43, 0x41, 0x50, 0x5F, 0x4D, 0x34, 0x03, 0x00] }
+  - { key: ND_OBIS_SCRIPT_MBUS_PROFILE_CONTROL, local_only: false, scripts: [] }
+port_rules:
+  calendar_slots:
+    - { key: ND_OBIS_ACTIVITY_CALENDAR, slot: 0 }
+    - { key: ND_OBIS_ACTIVITY_CALENDAR_1, slot: 1 }
+    - { key: ND_OBIS_ACTIVITY_CALENDAR_2, slot: 2 }
+    - { key: ND_OBIS_ACTIVITY_CALENDAR_3, slot: 3 }
+    - { key: ND_OBIS_SPECIAL_DAYS, slot: 0 }
+    - { key: ND_OBIS_SPECIAL_DAYS_1, slot: 1 }
+    - { key: ND_OBIS_SPECIAL_DAYS_2, slot: 2 }
+    - { key: ND_OBIS_SPECIAL_DAYS_3, slot: 3 }
+  extended_to_register_keys: [ND_OBIS_POWER_FACTOR_MIN, ND_OBIS_POWER_FACTOR_AVG]
+  billing_profile_key: ND_OBIS_BILLING_PROFILE
+association_fallback:
+  client_sap: 16
+  sap_ln_key: ND_OBIS_ASSOCIATION
+  seeds:
+    - { class_id: 8, version: 0, key: ND_OBIS_CLOCK }
+    - { class_id: 3, version: 0, key: ND_OBIS_ACTIVE_ENERGY_IMPORT }
+    - { class_id: 15, version: 0, key: ND_OBIS_ASSOCIATION }
+    - { class_id: 64, version: 0, key: ND_OBIS_SECURITY_SETUP }
+    - { class_id: 17, version: 0, key: ND_OBIS_SAP_ASSIGNMENT }
