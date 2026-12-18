@@ -93,3 +93,12 @@
   - 既有 4 个 profile `.c` 文件 LOC 变化时，同步更新 [domain-target-boundary.md](../design/domain-target-boundary.md) 第 3 节、第 4 节、第 10 节及 D2/D5 文档记录（不改变 447 / 147 文件集与 91 文件冻结目录）。
   - 若实测 ROM/RAM 出现净降，按仓库惯例将 `tools/elf_budgets.toml`、`targets/metering/idis_single/product.toml`、`status.json` 与 [ROADMAP.md](../ROADMAP.md) **只降不升**地重钉。
   - 新增 `.inc` 生成物必须遵守仓库临时产物清理与 CI 确定性校验纪律。
+
+## 5. 修订增补（2026-12-18）：State Grid 非冻结对象元数据表零开销外置
+
+在 IDIS Phase 0（`1da9091c`）与 Phase 1（`b40d4d01`）验证紧凑 `.inc` 路线可行且累计净省超过 1.3–2.6 KiB ROM 后，项目方批准在**不放松任何 State Grid 物理或冻结红线**的前提下，补齐 `components/profiles/stategrid_single/object/` 中 5 组剩余手写 `static const` 产品元数据表的外置收敛（详见 [State Grid 执行规格](../design/stategrid-profile-data-driven.md)）：
+
+- 严格限定在 D2 91 文件冻结目录之外的 `components/profiles/stategrid_single/object/`（`targets/metering/stategrid_single/**` 零修改）。
+- 仅外置与原 `.rodata` 布局完全一致的 5 组只读表（`variable_scalers`、`prepaid_oi`、`event_oad_list`、`head_*`、`param_items`/`param_get4300_items`）为 `.inc`，不改变 `nd_obj_row_t`、不引入新解释器或函数指针、不新增 `.c/.h`。
+- 执行零增长硬止损门：`stategrid_gnu_linkcheck` ROM `<= 191,652 B`、RAM+stack `<= 26,212 B`、`unresolved_indirect_calls <= 123`，任一项增长 1 B 即立即回退。
+
