@@ -277,7 +277,9 @@ symbols = "stategrid_single-objects.tsv"
 # 190,660 B; ceiling 190,532 + 128 B tolerance = 190,660 B.
 # D-5 (2026-12-21): compact 698 object meta/group and parameter-default
 # tables measure ROM 189,548 B; ceiling 189,420 + 128 B tolerance.
-rom_limit = 189420
+# D-6 (2026-12-21): compact event/resource helpers measure ROM 189,444 B;
+# ceiling 189,316 + 128 B tolerance.
+rom_limit = 189316
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

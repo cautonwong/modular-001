@@ -777,14 +777,9 @@ static void mac_view_to_mbase(struct mbase_control_block_t *m,
         nd_mbase_mac_suspend_date(m)[2] = (uint8_t)(view->suspend_year - 1900);
     }
 }
+static void tm_to_datetime(const struct tm *t, nd_datetime_t *d);
 static void now_datetime(void *instance, nd_datetime_t *now) {
-    struct tm *time = &((stategrid_context_t *)instance)->time;
-    now->second = (uint8_t)time->tm_sec;
-    now->minute = (uint8_t)time->tm_min;
-    now->hour = (uint8_t)time->tm_hour;
-    now->day = (uint8_t)time->tm_mday;
-    now->month = (uint8_t)(time->tm_mon + 1);
-    now->year = (uint16_t)(time->tm_year + 1900);
+    tm_to_datetime(&((stategrid_context_t *)instance)->time, now);
 }
 void mac_err_cnt_add(void *instance) {
     struct mbase_control_block_t *m = mbase_of(instance);

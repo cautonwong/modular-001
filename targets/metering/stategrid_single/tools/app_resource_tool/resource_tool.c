@@ -227,50 +227,39 @@ int16_t update_verify(stategrid_context_t *instance, uint8_t device_name, uint32
     return 1;
 }
 
-//初始化为0
-void *__nd_malloc(uint32_t addr,uint32_t *used, uint32_t size, uint32_t block_size)
+static void *reserve(uint32_t addr, uint32_t *used, uint32_t size,
+                     uint32_t block_size, int zero)
 {
 #ifdef ND_FIRMWARE_SIM
-    if (nd_sim_malloc_should_fail())
-    {
+    if (nd_sim_malloc_should_fail()) {
         return NULL;
     }
 #endif
     uint32_t free = block_size - *used;
     uint32_t start = addr + *used;
+    uint32_t align = (uint32_t)sizeof(RES_ALIGN_TYPE);
 
-    size = (((size + (sizeof(RES_ALIGN_TYPE))) - ((RES_ALIGN_TYPE)1)) / (sizeof(RES_ALIGN_TYPE))) * (sizeof(RES_ALIGN_TYPE));
-    if (free >= size)
-    {
-        *used += size;
-        memset((uint8_t*)start, 0x00, size);
-        return (void *)start;
-    }
-
-    return NULL;
-}
-//不初始化
-void *__nd_calloc(uint32_t addr,uint32_t *used, uint32_t size, uint32_t block_size)
-{
-#ifdef ND_FIRMWARE_SIM
-    if (nd_sim_malloc_should_fail())
-    {
+    size = ((size + align - 1u) / align) * align;
+    if (free < size) {
         return NULL;
     }
-#endif
-    uint32_t free = block_size - *used;
-    uint32_t start = addr + *used;
-
-
-    size = (((size + (sizeof(RES_ALIGN_TYPE))) - ((RES_ALIGN_TYPE)1)) / (sizeof(RES_ALIGN_TYPE))) * (sizeof(RES_ALIGN_TYPE));
-    if (free >= size)
-    {
-        *used += size;
-        return (void *)start;
+    *used += size;
+    if (zero) {
+        memset((uint8_t *)(uintptr_t)start, 0x00, size);
     }
-
-    return NULL;
+    return (void *)(uintptr_t)start;
 }
+
+void *__nd_malloc(uint32_t addr, uint32_t *used, uint32_t size, uint32_t block_size)
+{
+    return reserve(addr, used, size, block_size, 1);
+}
+
+void *__nd_calloc(uint32_t addr, uint32_t *used, uint32_t size, uint32_t block_size)
+{
+    return reserve(addr, used, size, block_size, 0);
+}
+
 struct block_device_t* look_up_device(stategrid_context_t *instance, uint8_t device_name)
 {
     struct block_device_t* device = NULL;
@@ -302,71 +291,77 @@ struct resource_block_t* look_up_block(stategrid_context_t *instance, struct blo
     return NULL;
 }
 
-//初始化为0
+static void *nd_alloc_common(stategrid_context_t *instance, uint8_t block_name,
+                             uint32_t size, int zero)
+{
+    struct block_device_t *device = look_up_device(instance, instance->ram_device);
+    if (device == NULL) {
+        return NULL;
+    }
+    struct resource_block_t *block = look_up_block(instance, device, block_name);
+    if (block == NULL) {
+        return NULL;
+    }
+    void *p = zero ? __nd_malloc(block->first_addr, &block->used, size, block->size)
+                   : __nd_calloc(block->first_addr, &block->used, size, block->size);
+    n_assert(p != NULL);
+    return p;
+}
+
 void* nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-
-    device = look_up_device(instance, instance->ram_device);
-    res_conditions_true(device == NULL, NULL)
-
-    block = look_up_block(instance, device, block_name);
-    res_conditions_true(block == NULL, NULL)
-
-    void* p =  __nd_malloc(block->first_addr, &block->used, size, block->size);
-
-    n_assert(p != NULL);
-    return p;
+    return nd_alloc_common(instance, block_name, size, 1);
 }
-//不初始化
+
 void* nd_calloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-
-    device = look_up_device(instance, instance->ram_device);
-    res_conditions_true(device == NULL, NULL)
-
-    block = look_up_block(instance, device, block_name);
-    res_conditions_true(block == NULL, NULL)
-
-    void* p =  __nd_calloc(block->first_addr, &block->used, size, block->size);
-
-    n_assert(p != NULL);
-    return p;
+    return nd_alloc_common(instance, block_name, size, 0);
 }
 
-
 //注册API
-struct resource_block_t *add_block(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t block_size)
+static struct resource_block_t *register_block(stategrid_context_t *instance,
+    uint8_t device_name, uint8_t block_name, uint8_t relation_device,
+    uint8_t relation_name, uint32_t block_size,
+    int16_t (*fun)(stategrid_context_t *, uint16_t, uint32_t *, uint32_t *, uint32_t *))
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-    struct resource_block_t* re_block = NULL;
-
-    device = look_up_device(instance,device_name);//先获取自己的device
-    res_conditions_true(device == NULL, NULL);
-    //判断申请的字节有没有超限
-    res_conditions_true((device->used + block_size) > device->size, NULL);
-    block = look_up_block(instance, device, block_name);//在找block
-    res_conditions_true(block != NULL, block);
-
-    re_block = look_up_block(instance, look_up_device(instance, instance->ram_device), instance->resource_block);
-    res_conditions_true(re_block == NULL, NULL);
-
-    block = __nd_malloc(re_block->first_addr, &re_block->used, sizeof(struct resource_block_t), re_block->size);
-    res_conditions_true(block == NULL, NULL);
-
+    struct block_device_t *device = look_up_device(instance, device_name);
+    if (device == NULL) {
+        return NULL;
+    }
+    if ((device->used + block_size) > device->size) {
+        return NULL;
+    }
+    struct resource_block_t *block = look_up_block(instance, device, block_name);
+    if (block != NULL) {
+        return block;
+    }
+    struct resource_block_t *re_block = look_up_block(
+        instance, look_up_device(instance, instance->ram_device), instance->resource_block);
+    if (re_block == NULL) {
+        return NULL;
+    }
+    block = __nd_malloc(re_block->first_addr, &re_block->used,
+                        sizeof(struct resource_block_t), re_block->size);
+    if (block == NULL) {
+        return NULL;
+    }
     block->first_addr = device->first_addr + device->used;
     block->name = block_name;
     init_list_head(&block->sibling);
     block->size = block_size;
     block->used = 0x00;
+    block->relation_device = relation_device;
+    block->relation_name = relation_name;
+    block->hook = fun;
     device->used += block_size;
     list_add_tail(&block->sibling, &device->children);
-
     return block;
+}
+
+struct resource_block_t *add_block(stategrid_context_t *instance, uint8_t device_name,
+                                   uint8_t block_name, uint32_t block_size)
+{
+    return register_block(instance, device_name, block_name, 0x00, 0x00, block_size, NULL);
 }
 
 struct resource_block_t *add_inside_block(stategrid_context_t *instance, uint8_t device_name,uint8_t block_name, uint8_t inside_block_name, uint32_t block_size, uint32_t offset)
@@ -540,71 +535,36 @@ int16_t nd_get_info(stategrid_context_t *instance, uint32_t id, uint8_t* buf, ui
     return look_up_map(instance, id, buf, buf_size, ctx, mode);
 }
 
-int16_t nd_get_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf,uint32_t buf_size)
+static int16_t block_transfer(stategrid_context_t *instance, uint32_t res,
+                              uint8_t *buf, uint32_t buf_size, int write)
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-
-    //查找设备
-    device = look_up_device(instance, (uint8_t)(res >> 24));
-    res_conditions_true(device == NULL, -1);
-
-    block = look_up_block(instance, device, (uint8_t)(res >> 16));
-
-    res_conditions_true((block != NULL) && (buf_size <= block->size),
-        nd_storage_read(instance, device->device_name, block->first_addr, buf, block->size) == 0 ? 1 : -1);
-
+    struct block_device_t *device = look_up_device(instance, (uint8_t)(res >> 24));
+    if (device == NULL) {
+        return -1;
+    }
+    struct resource_block_t *block = look_up_block(instance, device, (uint8_t)(res >> 16));
+    if (block != NULL && buf_size <= block->size) {
+        int rc = write ? nd_storage_write(instance, device->device_name, block->first_addr, buf, block->size)
+                       : nd_storage_read(instance, device->device_name, block->first_addr, buf, block->size);
+        return rc == 0 ? 1 : -1;
+    }
     return 1;
+}
+
+int16_t nd_get_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf, uint32_t buf_size)
+{
+    return block_transfer(instance, res, buf, buf_size, 0);
 }
 
 int16_t nd_set_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf, uint32_t buf_size)
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-
-    //查找设备
-    device = look_up_device(instance, (uint8_t)(res >> 24));
-    res_conditions_true(device == NULL, -1);
-
-    block = look_up_block(instance, device, (uint8_t)(res >> 16));
-    res_conditions_true((block != NULL) && (buf_size <= block->size),
-        nd_storage_write(instance, device->device_name, block->first_addr, buf, block->size) == 0 ? 1 : -1);
-
-    return 1;
+    return block_transfer(instance, res, buf, buf_size, 1);
 }
 
 struct resource_block_t* __register(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
     int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t* depth))
 {
-    struct block_device_t* device = NULL;
-    struct resource_block_t* block = NULL;
-    struct resource_block_t* re_block = NULL;
-
-    device = look_up_device(instance, device_name);//先获取自己的device
-    res_conditions_true(device == NULL, NULL);
-
-    //判断申请的字节有没有超限
-    res_conditions_true((device->used + block_size) > device->size, NULL);
-    block = look_up_block(instance, device, block_name);//在找block
-    res_conditions_true(block != NULL, block);
-
-    re_block = look_up_block(instance, look_up_device(instance, instance->ram_device), instance->resource_block);
-    res_conditions_true(re_block == NULL, NULL);
-
-    block = __nd_malloc(re_block->first_addr, &re_block->used, sizeof(struct resource_block_t), re_block->size);
-    res_conditions_true(block == NULL, NULL);
-
-    block->first_addr = device->first_addr + device->used;
-    block->name = block_name;
-    init_list_head(&block->sibling);
-    block->size = block_size;
-    block->used = 0x00;
-    block->relation_device = relation_device;
-    block->relation_name = relation_name;
-    block->hook = fun;
-    device->used += block_size;
-    list_add_tail(&block->sibling, &device->children);
-    return block;
+    return register_block(instance, device_name, block_name, relation_device, relation_name, block_size, fun);
 }
 
 struct resource_block_t* register_log(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
