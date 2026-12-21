@@ -283,7 +283,9 @@ symbols = "stategrid_single-objects.tsv"
 # 189,388 B; ceiling 189,260 + 128 B tolerance.
 # D-8 (2026-12-21): compact display framing/ESAM handlers measure ROM
 # 189,204 B; ceiling 189,076 + 128 B tolerance.
-rom_limit = 189076
+# D-9 (2026-12-21): share persistent block mirror helper measure ROM
+# 189,192 B; ceiling 189,064 + 128 B tolerance.
+rom_limit = 189064
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

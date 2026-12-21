@@ -47,6 +47,16 @@ void nd_sim_stage(const char *name);
 //#define     P_BACKLIGHT_OFF     GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT &=~0x10; //推挽输出低
 
 
+static int persist_mbase_block(stategrid_context_t *instance)
+{
+    size_t size = nd_mbase_offset_persistent_section_end()
+                  - nd_mbase_offset_persistent_section_start() + 1;
+    uint32_t addr = 0;
+    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
+    uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
+    return nd_set_block(instance, res, (uint8_t *)addr, size) < 0 ? -1 : 1;
+}
+
 int PowerOff_Save_data(stategrid_context_t *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -106,12 +116,9 @@ int PowerOff_Save_data(stategrid_context_t *instance)
         nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志
     }
 
-    //获取对应的RAM地址
     if (mirror)
     {
-        get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
-        res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-        nd_set_block(instance, res, (uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;
+        (void)persist_mbase_block(instance);
     }
 
     //保存 冻结停电时间
@@ -175,9 +182,7 @@ int Demand_Save_data(stategrid_context_t *instance)
          * below would replace the durable legacy record with it. */
         return 0;
     }
-    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
-    res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-    if (nd_set_block(instance, res, (uint8_t *)addr, mbase_block_persistent_size) < 0)
+    if (persist_mbase_block(instance) < 0)
     {
         ctx->storage_fault = 1;
         return 0;
