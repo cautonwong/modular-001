@@ -18,6 +18,20 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 
+
+static uint8_t dl645_baud_code(uint8_t raw)
+{
+    switch (raw) {
+    case 0x02: return 1;
+    case 0x04: return 2;
+    case 0x08: return 3;
+    case 0x10: return 4;
+    case 0x20: return 6;
+    case 0x40: return 7;
+    default: return 0;
+    }
+}
+
 int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
                      uint32_t *info)
 {
@@ -307,60 +321,24 @@ static uint8_t dl645wt_ram(void *instance, uint32_t addr, uint8_t *databuf, uint
             break;
         case 0x04000701:    //紅外波特率設置無效
             break;
-        case 0x04000705:    //plc波特率
-            switch( *databuf )
-            {
-                case 0x02:  //600
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 1;
-                    break;
-                case 0x04:  //1200
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 2;
-                    break;
-                case 0x08:  //2400
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 3;
-                    break;
-                case 0x10:  //4800
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 4;
-                    break;
-                case 0x20:  //9600
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 6;
-                    break;
-                case 0x40:  //19200
-                    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = 7;
-                    break;
-            }
-            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        nd_mb_offset_baut_plc());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Baut_plc(nd_mb_mbase(instance)), 1);
-            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x02;  //更新串口波特率  
+        case 0x04000705: {  //plc波特率
+            uint8_t code = dl645_baud_code(*databuf);
+            if (code != 0) nd_mbase_Baut_plc(nd_mb_mbase(instance)) = code;
+            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
+                       nd_mb_offset_baut_plc());
+            nd_set_offset_port(port, s_index, (uint8_t *)&nd_mbase_Baut_plc(nd_mb_mbase(instance)), 1);
+            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x02;
             break;
-        case 0x04000703:    //485波特率
-            switch( *databuf )
-            {
-                case 0x02:  //600
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 1;
-                    break;
-                case 0x04:  //1200
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 2;
-                    break;
-                case 0x08:  //2400
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 3;
-                    break;
-                case 0x10:  //4800
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 4;
-                    break;
-                case 0x20:  //9600
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 6;
-                    break;
-                case 0x40:  //19200
-                    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 7;
-                    break;
-            }
-            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        nd_mb_offset_baut_rs485());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_Baut_rs485(nd_mb_mbase(instance)), 1);
-            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x01;  //更新串口波特率
+        }
+        case 0x04000703: {  //485波特率
+            uint8_t code = dl645_baud_code(*databuf);
+            if (code != 0) nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = code;
+            s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
+                       nd_mb_offset_baut_rs485());
+            nd_set_offset_port(port, s_index, (uint8_t *)&nd_mbase_Baut_rs485(nd_mb_mbase(instance)), 1);
+            nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0x01;
             break;
+        }
         case 0x04001104:  //主动上报模式字
             ndv_memcopy((nd_mbase_report_mode_645(nd_mb_mbase(instance))), databuf, 8);
             //保存 645上报模式字
