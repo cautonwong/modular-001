@@ -6,7 +6,7 @@
 
 - 主语言为 C11，辅以 Python、Assembly、CMake、C++ 与 Go（工具链脚本）。
 - 固件覆盖 6 个产品 target：`stategrid_single`、`idis_single`、`bms_pcs_dualcore`、`rn8615_dualcore`、`arc_diag_node` 与 `rnc406_ref`。
-- 产品通过 `targets/<line>/<product>/product.toml` 声明平台、组件闭包与资源预算。当前覆盖裸机、FreeRTOS、ThreadX 与 RT-Thread；多 RTOS 平台矩阵同时实构建 uC/OS-III 与 Zephyr，RTEMS 目前做入口契约编译，host 作为主机仿真 target。
+- 产品通过 `targets/<line>/<product>/product.toml` 声明平台、组件闭包与资源预算。当前覆盖裸机以及 FreeRTOS、ThreadX、uC/OS-III、RT-Thread、Zephyr 五大主流 RTOS 实构建，host 作为主机仿真 target。
 - 分层依赖、模块归属、持久化兼容、板级受控复制契约、可变全局、Cortex-M0/M33/RV32 交叉编译与 18 个固件 ELF 预算均由自动化门禁约束。
 
 ## 仓库布局
@@ -43,6 +43,7 @@
 | 了解验证分层、形式化证明与编译期约束 | [验证与约束](docs/guides/verification.md) |
 | 查看 Domain / Target 边界、国网冻结清单与 D1–D6 台账 | [Domain vs Target 边界台账](docs/design/domain-target-boundary.md) |
 | 了解 IDIS Pack3 数据驱动紧凑表架构与止损门 | [ADR-0010](docs/adr/0010-idis-profile-data-driven.md) |
+| 查看终态 v0.8 修订决策与全量执行规格（国网 < 100 KiB / 退役 hx / 退役 RTEMS 与 Renode） | [ADR-0011](docs/adr/0011-endstate-v08-100k-c11-tables.md)、[v0.8 主执行规格](docs/design/endstate-v08-master-execution-spec.md) |
 | 查看系统架构规则、终态判据与演进路线 | [ARCHITECTURE.md](ARCHITECTURE.md)、[ENDSTATE.md](ENDSTATE.md)、[ROADMAP.md](docs/ROADMAP.md) |
 
 ## 架构约束
