@@ -1,6 +1,6 @@
 # 在冻结边界内维护国网单相表
 
-适用：需要修改 `targets/metering/stategrid_single` 或相关国网 schema，且必须守住 D1/D2/D5 边界与预算。完整台账与 intentional-diff 清单见 [domain-target-boundary.md](../design/domain-target-boundary.md)。当前余量：ROM `191,652 B`，`191,524 + 128`，距 W0-02 `191,736 B` 余 `84 B`。RAM+stack `26,212 B`，距 `26,214 B` 余 `2 B`。
+适用：需要修改 `targets/metering/stategrid_single` 或相关国网 schema，且必须守住 D1/D2/D5 边界与预算。完整台账与 intentional-diff 清单见 [domain-target-boundary.md](../design/domain-target-boundary.md)。当前余量：ROM `189,192 B`，`189,064 + 128`，距 W0-02 `191,736 B` 余 `2,544 B`。RAM+stack `26,212 B`，距 `26,214 B` 余 `2 B`。
 
 ## 1. 先判定是否在冻结范围
 

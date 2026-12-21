@@ -1645,6 +1645,9 @@ End-to-end DLMS endpoint for the IDIS Pack3 profile. A-XDR and the APDU codec fr
 - `int nd_idis_dlms_get(nd_idis_dlms_t *dlms, uint32_t frame_counter, uint8_t client_sap, uint16_t class_id, const nd_obis_t *ln, uint8_t attribute_id, const nd_axdr_reader_t *selector, nd_axdr_writer_t *out)`：Gate a request with the association and the security replay window, then dispatch through nd_dlms_server to the COSEM classes.
 - `int nd_idis_dlms_set(nd_idis_dlms_t *dlms, uint32_t frame_counter, uint8_t client_sap, uint16_t class_id, const nd_obis_t *ln, uint8_t attribute_id, nd_axdr_reader_t *in)`
 - `int nd_idis_dlms_action(nd_idis_dlms_t *dlms, uint32_t frame_counter, uint8_t client_sap, uint16_t class_id, const nd_obis_t *ln, uint8_t method_id, nd_axdr_reader_t *in, nd_axdr_writer_t *out)`
+- `int nd_idis_dlms_bind_crypto(nd_idis_dlms_t *dlms, const nd_crypto_port_t *crypto)`：Bind the injected crypto/ESAM port and protect a request APDU with the AES-GCM envelope. unprotect authenticates before accepting the frame counter, so tampered or replayed frames return ND_ERR_ACCESS_DENIED.
+- `int nd_idis_dlms_protect(nd_idis_dlms_t *dlms, uint32_t frame_counter, const uint8_t *plain, size_t plain_len, uint8_t *out, size_t capacity, size_t *out_len)`
+- `int nd_idis_dlms_unprotect(nd_idis_dlms_t *dlms, const uint8_t *frame, size_t frame_len, uint8_t *plain, size_t capacity, size_t *plain_len)`
 - `int nd_idis_dlms_self_check(nd_idis_dlms_t *dlms, uint8_t client_sap)`：Boot proof: AARQ encode/decode, association, HLS, frame-counter replay rejection and one GET through the server to the clock logical-name attribute. Returns 0 only when every stage matched.
 
 ### `components/profiles/idis_pack3/cosem/nd_idis_energy_store.h`
@@ -1934,15 +1937,17 @@ init returns this when the region holds a valid pre-v4 image. The store is then 
 
 ### `components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h`
 
-IDIS Pack3 OBIS constants. Hand-curated from docs/idis/all_obis.csv.
+Single X-macro source for the 245 canonical IDIS Pack3 OBIS tuples.
 
 #### 函数式宏
 
-- `ND_OBIS_CONST(name, a_, b_, c_, d_, e_, f_)` = `static const nd_obis_t name = {a_, b_, c_, d_, e_, f_}`
+- `ND_IDIS_OBIS_LIST(X)` = `(多行宏，见头文件)`
+- `ND_IDIS_OBIS_CONST(name, a, b, c, d, e, f)` = `static const nd_obis_t name = { a, b, c, d, e, f };`
+- `ND_OBIS_INIT(name)` = `{ (name).a, (name).b, (name).c, (name).d, (name).e, (name).f }`
 
 #### 函数原型
 
-- `int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)`
+- `int nd_obis_eq(const nd_obis_t *left, const nd_obis_t *right)`：Unimplemented targets referenced by the script tables.
 
 ## `profiles.stategrid_single`
 

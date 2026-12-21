@@ -81,7 +81,7 @@ Chip register addresses.
 
 ### `infra/drivers/npu/virtual_npu/virtual.h`
 
-Software NPU model with an Ethos-U-shaped submit/completion-IRQ/power-gate surface. It runs on the host; it is not a silicon driver. The completion callback is the IRQ posting seam: the composition root binds it to the RTC event ring (EVT_NPU_DONE).
+Software NPU model with an Ethos-U-shaped submit/completion-IRQ/power-gate surface. It runs on the host and in Renode; it is not a silicon driver. The completion callback is the IRQ posting seam: the composition root binds it to the RTC event ring (EVT_NPU_DONE).
 
 #### 不透明句柄与结构体
 

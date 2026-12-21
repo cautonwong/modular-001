@@ -700,10 +700,21 @@ Cardinality >= 2 protocol seam: the IDIS security implementation and the host fa
 - `nd_crypto_port_t`：struct 结构体
 - `nd_dlms_security_ctx_t`：struct 结构体
 
+#### 宏常量
+
+- `ND_DLMS_SECURE_HEADER_BYTES` = `8u`
+- `ND_DLMS_SECURE_TAG_BYTES` = `16u`
+
+#### 函数式宏
+
+- `ND_DLMS_SECURE_OVERHEAD(ND_DLMS_SECURE_HEADER_BYTES + ND_DLMS_SECURE_TAG_BYTES)` = ``
+
 #### 函数原型
 
 - `int nd_dlms_security_accept_fc(nd_dlms_security_ctx_t *ctx, uint32_t frame_counter, int broadcast)`：Prototype replay window. Returns 0 on accept, -1 on replay.
 - `int nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx, uint32_t *frame_counter)`：Returns 0 and stores the next TX counter, or -1 once the counter is exhausted. 0xFFFFFFFF is never handed out: a nonce that wraps or repeats destroys the AES-GCM guarantee.
+- `int nd_dlms_security_seal(const nd_crypto_port_t *crypto, const nd_dlms_security_ctx_t *security, uint32_t frame_counter, const uint8_t *plain, size_t plain_len, uint8_t *out, size_t capacity, size_t *out_len)`
+- `int nd_dlms_security_open(const nd_crypto_port_t *crypto, const nd_dlms_security_ctx_t *security, const uint8_t *frame, size_t frame_len, uint8_t *plain, size_t capacity, size_t *plain_len, uint32_t *frame_counter)`
 
 ### `components/protocol/dlms/include/nd_dlms_server.h`
 

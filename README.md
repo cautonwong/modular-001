@@ -35,6 +35,7 @@
 | 搭建本地环境、跑全量 `./ci.sh` 或单条门禁 lane | [搭建本地环境并运行 CI](docs/guides/how-to-setup-and-run-ci.md) |
 | 排查 ROM/RAM/栈预算并重钉 `status.json` | [排查并重钉 ROM/RAM/栈预算](docs/guides/how-to-update-budgets-and-status.md) |
 | 在 D2 冻结目录与 D5 板级契约内维护国网单相表 | [在冻结边界内维护国网单相表](docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md) |
+| 定制 IDIS Pack3 订单对象与紧凑 C11 表 | [定制 IDIS 订单对象表](docs/guides/how-to-customize-idis-order.md) |
 | 新增单测、固件验收用例、CBMC、TLA+ 或 libFuzzer | [新增单测、验收与形式化验证](docs/guides/how-to-add-tests-acceptance-and-formal.md) |
 | 安全演进 Flash / EEPROM 持久化布局与掉电恢复 | [安全演进持久化布局与掉电恢复](docs/guides/how-to-change-persistence-safely.md) |
 | 新增 SoC、board、RTOS、Domain、Protocol 或产品 Target | [产品线平台扩展指南](docs/guides/product-platform-extension.md) |

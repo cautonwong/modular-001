@@ -104,10 +104,9 @@ python3 tests/acceptance/run.py \
 
 ```sh
 python3 tools/checks/check_idis_audit.py build/ci-host/idis_host_runner
-python3 tools/checks/check_idis_profile_tables.py --host-build build/ci-host
 ```
 
-`check_idis_audit.py` 接受 4 个无效 OBIS 的 20 个属性失败与 3 个等待真实密码端口的 method 失败，要求脚本失败为 0。`check_idis_profile_tables.py` 运行生成器自检、`--check` 与 synthetic overlay host 验证。
+`check_idis_audit.py` 接受 4 个无效 OBIS 的 20 个属性失败与 3 个等待真实密码端口的 method 失败，要求脚本失败为 0。OBIS/Profile 常量表由 `test_idis_order_overlay`、`test_schema_generated` 与 C 单元测试校验。
 
 ## 4. 资源预算与 100 KiB 硬上限
 
@@ -115,16 +114,16 @@ python3 tools/checks/check_idis_profile_tables.py --host-build build/ci-host
 
 | 镜像 | 实测 ROM (B) | Raw limit + tolerance (B) | 距 102,400 B 硬上限 (B) | 静态 RAM (B) | 最坏栈 (B) | RAM+stack (B) / % | 距 80% 上限 52,428 B (B) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 88,352 | 88,224 + 128 = 88,352 | 14,048 | 37,244 | 4,656 | 41,900 / 63.9% | 10,528 |
-| `idis_single_baremetal_irq` | 88,704 | 88,576 + 128 = 88,704 | 13,696 | 38,788 | 4,656 | 43,444 / 66.3% | 8,984 |
-| `idis_single_freertos_poll` | 93,112 | 92,984 + 128 = 93,112 | 9,288 | 43,672 | 4,296 | 47,968 / 73.2% | 4,460 |
-| `idis_single_freertos_irq` | 94,832 | 94,704 + 128 = 94,832 | 7,568 | 46,224 | 4,296 | 50,520 / 77.1% | 1,908 |
+| `idis_single_baremetal_poll` | 91,536 | 91,408 + 128 = 91,536 | 10,864 | 37,916 | 4,656 | 42,572 / 65.0% | 9,856 |
+| `idis_single_baremetal_irq` | 93,036 | 92,908 + 128 = 93,036 | 9,364 | 39,460 | 4,656 | 44,116 / 67.3% | 8,312 |
+| `idis_single_freertos_poll` | 96,356 | 96,228 + 128 = 96,356 | 6,044 | 44,344 | 4,296 | 48,640 / 74.2% | 3,788 |
+| `idis_single_freertos_irq` | 98,124 | 97,996 + 128 = 98,124 | 4,276 | 46,896 | 4,296 | 51,192 / 78.1% | 1,236 |
 
 约束：
 
-- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 7,568 B。
+- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 4,276 B。
 - **预算上界是零增长线。** 四条镜像的有效 ROM 上界都等于当前实测值；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 不允许静默升高。任何增长必须先减重并重新测量，流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
-- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 50,520 B（77.1%），距 ENDSTATE 80% 上限 52,428 B 只剩 1,908 B。
+- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 51,192 B（78.1%），距 ENDSTATE 80% 上限 52,428 B 只剩 1,236 B。
 - **静态分配。** FreeRTOS 任务栈/TCB、保存队列、二值信号量和 idle 存储都在 `entry_freertos.c` 静态声明；`unresolved_indirect_calls` 当前四条均为 68，保持不增。
 
 ## 5. 持久化布局
@@ -136,42 +135,33 @@ python3 tools/checks/check_idis_profile_tables.py --host-build build/ci-host
 - **Profile 布局：** `layout_version: 4`，`sector_bytes: 4096`，`slot_bytes: 128`，`flash_budget_bytes: 655360`，`release_marker_offset: 0x9F000`，`max_captures_per_profile: 12`。`capacity_envelope = ((region_bytes / sector_bytes) - 1) * 32`；最后 region 末尾为 `0x9B000`，到 marker 保留 16 KiB。
 - **Brownout delta：** 固定 128 B，字段偏移与 CRC 由 `domains/common/brownout_delta.h` 静态断言；板级 `BOARD_HOLDUP_MS`、`BOARD_EEPROM_PAGE_BYTES` 与页写时间必须满足 `ND_BROWNOUT_MAX_WRITE_MS(...) <= BOARD_HOLDUP_MS / 2`。这个断言只覆盖 delta 页写，不覆盖完整同步保存路径。
 
-## 6. Schema 定制入口
+## 6. 订单对象表定制入口
 
-IDIS 订单对象、Profile 与参数表定制收敛到 Schema 与确定性 `.inc` 生成表，不手改生成物。主入口：
+IDIS 订单对象、Profile 与参数表直接维护为原生 C11 紧凑表，不再依赖 `hx`、YAML schema、`schema.lock` 或外部生成器。
 
-- `modules/nd-profiles-idis/schemas/idis_obis.yaml`：规范对象字典，每个对象由唯一 symbol key 对应一个 6 字节 LN。
-- `modules/nd-profiles-idis/schemas/idis_profile.yaml`：22 个 profile 的固定 Flash 偏移、容量、capture 列表、周期与 legacy 基址。
-- `modules/nd-profiles-idis/schemas/schema.lock`：schema 输入 SHA-256 锁定。
-- `tools/generators/gen_idis_profile_tables.py`：解析 schema key 并生成 `components/profiles/idis_pack3/cosem/generated/` 下全部 7 个 `const` `.inc` 表（`nd_idis_profile_table.inc`、`nd_ic_register_params.inc`、`nd_ic_register_objects.inc`、`nd_ic_data_table.inc`、`nd_ic_script_table.inc`、`nd_cosem_port_rules.inc`、`nd_ic_association_seeds.inc`）。
+- `components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h`：`ND_IDIS_OBIS_LIST(X)` X-宏是规范对象字典的唯一来源，展开为 `ND_OBIS_*` 常量；`ND_OBIS_INIT(name)` 为 `static const` 初值提供稳定初始化。
+- `components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h`：由 X-宏列表派生的排序查找表。
+- `components/profiles/idis_pack3/cosem/generated/`：Profile、register params/objects、data、script、COSEM port rules 与 association seeds 等 7 个原生 C11 `static const` `.inc` 表。
+- `components/profiles/idis_pack3/cosem/classes/`：类源码只引用 `ND_OBIS_*` 符号，不再复制 LN 定义；`nd_ic_disconnect.c` 与 `nd_ic_single_action.c` 使用紧凑 `const` 实例表。
 
-常用命令：
-
-```sh
-python3 tools/generators/gen_idis_profile_tables.py --self-check
-python3 tools/generators/gen_idis_profile_tables.py --check
-python3 tools/checks/check_idis_profile_tables.py --host-build build/ci-host
-```
-
-合成订单 overlay 可在不修改仓库内 schema 的前提下验证“只改 schema 与生成表”的变更路径：
+修改流程与合成订单 overlay 测试见 [定制 IDIS 订单对象表](../../../docs/guides/how-to-customize-idis-order.md)。验证入口：
 
 ```sh
-python3 tools/generators/gen_idis_profile_tables.py \
-  --overlay <overlay.yaml> \
-  --out-dir <out-dir>
+cmake -S tests -B build/ci-host -G Ninja
+cmake --build build/ci-host --target idis_host_runner firmware_sim
+ctest --test-dir build/ci-host -R 'profile|order|schema|idis' --output-on-failure
 ```
 
 修改规则：
 
-1. 仅调整固定 `layout_version: 4` envelope 内的 `capacity`、`captures`、`capture_period` 时，保持全部 `flash_offset`、`legacy_base_offset` 与 release marker 不变，运行 `--check` 与 `check_idis_profile_tables.py`。
-2. 新增 profile、移动偏移、改变容量 envelope 或持久化记录布局时，必须提升 `layout_version` 并写非空 `migration`。启动遇到 legacy 镜像且 `reset_legacy == 0` 或 `release_pending` 非零时，必须保留旧镜像并 hold 全部 store，直到先写 ACTIVE marker、重置全部 profile 并成功擦除 marker。
-3. 同时更新 `schema.lock` 与 `hx schema hfp-bundle verify --strict-stale` 输出；`hx` 二进制固定与构建见 `tools/hx_release.txt` 与 `bash tools/checks/bootstrap_hx.sh --check`。schema verify 命令见 [安全演进持久化布局与掉电恢复](../../../docs/guides/how-to-change-persistence-safely.md)。
-4. 外部 NDRG 注册表 blob 由 `tools/generators/build_idis_registry.py` 生成，仍与编译期分发表分离，见 `docs/idis-object-registry.md`。
-5. 架构决策与 Phase 0/1/2 边界见 [ADR-0010](../../../docs/adr/0010-idis-profile-data-driven.md)、[Phase 0 规格](../../../docs/design/idis-profile-data-driven-phase0.md)、[Phase 1 规格](../../../docs/design/idis-profile-data-driven-phase1.md)、[Phase 2 规格](../../../docs/design/idis-profile-data-driven-phase2.md)。
+1. 仅调整订单顺序、对象名称或查找表时，保持既有 `layout_version: 4`、全部 Flash 偏移、`legacy_base_offset` 与 release marker 不变，运行 `test_idis_order_overlay` 与 IDIS 验收。
+2. 新增 profile、移动偏移、改变容量 envelope 或持久化记录布局时，必须提升 `layout_version` 并通过 [安全演进持久化布局与掉电恢复](../../../docs/guides/how-to-change-persistence-safely.md) 的机制写非空 migration；启动遇到 legacy 镜像且 `reset_legacy == 0` 或 `release_pending` 非零时，必须保留旧镜像并 hold 全部 store，直到先写 ACTIVE marker、重置全部 profile 并成功擦除 marker。
+3. 外部 NDRG 注册表 blob 由 `tools/generators/build_idis_registry.py` 生成，仍与编译期分发表分离，见 `docs/idis-object-registry.md`。
+4. 架构决策与 Phase 0/1/2 边界见 [ADR-0010](../../../docs/adr/0010-idis-profile-data-driven.md)、[Phase 0 规格](../../../docs/design/idis-profile-data-driven-phase0.md)、[Phase 1 规格](../../../docs/design/idis-profile-data-driven-phase1.md)、[Phase 2 规格](../../../docs/design/idis-profile-data-driven-phase2.md)。
 
 ## 7. 证据边界
 
 - `status.json` G2 记录 `idis_single acceptance 17/17`，G3 记录 4 条镜像低于 100 KiB；本文中的 ROM/RAM 数值来自 `tools/elf_budgets.toml` 与 `build/elf-budgets.json` 实测。
 - G5 为 `pending_hil`，硬件 HIL 未执行；休眠电流、EEPROM/Flash 真实写时间、保持窗和 ESAM 硅片时序都没有 HIL 结论。
-- G3 子项 `ESAM and DLMS end-to-end wiring` 为 `deferred`：`idis.dlms-end-to-end` 只运行内存内 `nd_idis_dlms_self_check`（硬编码密钥，没有 ESAM 端口、传输层或 APDU 加密/MAC），`board/board_esam.c` 的延迟由 `tools/checks/check_board_esam_deferral.py` 检查。
+- G3 的 ESAM/DLMS 安全链路已接线：`board/board_esam.c` 通过非阻塞 ESAM 驱动提供 `nd_crypto_port_t`，`nd_idis_dlms` 走 AES-GCM 保护 APDU 并经 host ESAM 孪生验收 `idis.dlms-end-to-end`（含篡改与重放拒绝）；`check_board_esam_deferral.py` 已退役，G3 无 `deferred` 子项。
 - 完整门禁结果与未通过/未执行边界见 [样板工程测试报告](../../../docs/sdk/sample-projects-test-report.md)。

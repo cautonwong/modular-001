@@ -125,13 +125,12 @@ State Grid 的持久化不变量是“存量电表写入的字节必须仍可被
 - 旧结构偏移探针：`tools/checks/check-persistence.sh` 编译 `tools/legacy_probe.c` 并核对 `struct mbase_control_block_t` 大小 1368、`persistent` 偏移 849、`active_p` 偏移 852、`active_n` 偏移 904；成功输出 `persistence offsets unchanged (size 1368, persistent 849, active_p 852)`。
 - 必跑回归：`test_legacy_energy_codec`、`test_legacy_energy_store`、`test_legacy_tariff_parser`、`test_file_persistence`、`test_energy_snapshot_adoption`、`test_metering_energy_*`、`test_brownout_delta` 与 `test_pulse_store_*`。
 
-### 3.3 Schema 与生成表
+### 3.3 原生 C11 常量表
 
-- `stategrid_698.yaml` 与 `stategrid_698_meta.yaml`：698 对象目录与 5 组对象元数据表 schema；DL/T 698 协议 schema 在 `modules/nd-proto-dl698/schemas/stategrid_698.yaml`。
-- `tools/generators/gen_sg698_object_tables.py --check` 与 `tools/checks/check_sg698_object_tables.py` 校验 `components/profiles/stategrid_single/object/generated/meta/` 下 5 个对象元数据 `.inc` 与 synthetic overlay；GNU link / host / ARM 严格构建均已挂载该 include 路径（为守 D2 零改动红线未改动 IAR `VG_DTZY.ewp`，如需 IAR 真机编译需追加该 include 路径）。
+- 698 对象目录与对象元数据已收口为原生 C11 `static const` 紧凑表：`components/profiles/stategrid_single/object/generated/nd_obj_dispatch.c`、`nd_obj_catalog_ids.h`、`nd_schema_compliance.h`、`meta/*.inc` 与 `object/param_generated/` 头文件；`test_sg698_order_overlay`、`test_schema_generated` 与 `check_param_tables.py` 校验表结构、覆盖和 ELF 符号尺寸。
 - `protocol645/generated/nd_sg645_record_table.inc` 已改为手写原生 C11 常量表，原 `stategrid_645.yaml` 与 `gen_sg645_record_table.py` 已退役；该文件位于 D2 冻结目录内，逻辑行不得增长。
-- `tools/generators/parameter_table.py --check` 校验 698 参数表 YAML；`hx schema verify` 校验两个 `param_generated` 头文件。
-- 完整 `hx schema hfp-bundle verify --strict-stale`、重新生成步骤与 `check_protocol_size.py` 见 [在冻结边界内维护国网单相表](../../../docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md)。
+- 698 参数默认表与 `param_generated` 头文件直接维护为 C11 常量表；`tools/checks/check_param_tables.py` 从源表的 oracle 文本与 ELF 实测符号双重校验，不再需要 `hx schema verify`。
+- 维护规则与 `check_protocol_size.py` 见 [在冻结边界内维护国网单相表](../../../docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md)。
 
 ## 4. D2 冻结边界
 
@@ -143,8 +142,8 @@ State Grid 的持久化不变量是“存量电表写入的字节必须仍可被
 
 规则与命令：
 
-- 基线文件 `tools/checks/domain_target_drift_baseline.txt`；当前 allowlist `tools/checks/domain_target_drift_allowlist.txt` 只有 1 条例外：`protocol645/upgrade_645_97.c` 将 `image_read_id_proc` 行指针改为 `const`，文件集合与逻辑行未变。
-- 冻结目录禁止新增、删除、symlink 或逻辑行增长；必要修复只允许对已存在文件做最小改动，并在 allowlist 追加 `path<TAB>reason<TAB>YYYY-MM-DD`。新功能放到 `components/`、`domains/` 或允许扩展的 target 组件。
+- 基线文件 `tools/checks/domain_target_drift_baseline.txt`；D2 门禁已改为单调 ratchet：legacy 文件集合与总逻辑行只降不升，`--ratchet-down` 只收紧基线，allowlist 机制已退役。
+- 冻结目录禁止新增、symlink 或逻辑行增长；必要修复只允许对已存在文件做最小改动。新功能放到 `components/`、`domains/` 或允许扩展的 target 组件。
 - 计量树可变全局上限：stategrid 2 条 / 1 文件（`stategrid_meter_entry.c` 的 `nd_memory` 与 `stategrid_board`），idis 9 条 / 2 文件，两个 Profile 树均 0/0；不得新增 `tools/mutable_globals_exceptions.txt` 条目。
 
 ```sh
@@ -188,13 +187,13 @@ State Grid 是双协议 legacy 兼容样板，资源余量非常薄，任何代�
 
 | 指标 | 当前值 | 上限 / 余量 |
 | --- | ---: | --- |
-| ROM load span | 191,652 B | raw limit `191,524 B` + `128 B` LTO tolerance = 191,652 B，当前有效上限余量 **0 B** |
-| ROM 距 W0-02 原上限 | 191,652 B | W0-02 原上限 191,736 B，余 **84 B** |
+| ROM load span | 189,192 B | raw limit `189,064 B` + `128 B` LTO tolerance = 189,192 B，当前有效上限余量 **0 B** |
+| ROM 距 W0-02 原上限 | 189,192 B | W0-02 原上限 191,736 B，余 **2,544 B** |
 | static RAM | 24,800 B | RAM 总量 32,768 B |
 | worst-case stack (`.ci`) | 1,412 B | 包含 32 B 中断帧 |
 | RAM + stack | 26,212 B | ENDSTATE 80% 上限 26,214 B，余 **2 B**（80.0%） |
 
-- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 191,652 B 超出自有预算约束；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
+- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 189,192 B 仍高于红线；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
 - **禁止静默升高。** `tools/elf_budgets.toml` 的 `stategrid_gnu_linkcheck` 条目与 `product.toml` 的 `[budgets.stategrid_gnu_linkcheck]` 必须一致；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 会拒绝漂移。预算重钉流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
 - **间接调用与栈。** 当前 `unresolved_indirect_calls` 为 123；`.su/.ci` 调用图与最坏栈必须随构建保留，不能靠关闭分析侧车降低数字。
 
