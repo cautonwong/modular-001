@@ -22,7 +22,7 @@ ENTRY(Reset_Handler)
  * 128 B tolerance), static RAM 24,800 B, worst-case stack 1,412 B and
  * RAM+stack 26,212 B = 80.0%; the original 191,736 B ROM ceiling and 26,214 B
  * ENDSTATE RAM bound still hold (84 B and 2 B margin). */
-__w0_02_rom_budget = 191432;
+__w0_02_rom_budget = 191236;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -68,6 +68,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 191432 B ceiling + 128 B LTO tolerance (191560 B)")
+       "ROM budget exceeded: 191236 B ceiling + 128 B LTO tolerance (191364 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24800 B")

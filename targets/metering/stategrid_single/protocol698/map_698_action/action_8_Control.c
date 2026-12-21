@@ -47,6 +47,16 @@ void app_handle_mac_suspend(void *instance, uint32_t oad)
 }
 
 
+static int relay_time_tag_ok(void *instance, const nd_dl698_object_req_t *req)
+{
+    if ((1 != req->time_tag_valid) || (req->time_tag[0] == 0)) {
+        if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_object_rsp_t *rsp)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -97,32 +107,21 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_objec
             switch(method)//方法
             {
                 case 0x7F://告警
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     nd_mbase_sta(nd_mb_mbase(instance)) |= F_RemoteAlarm;
                     nd_mbase_cmd_errstate(nd_mb_mbase(instance)) = 0;
                     nd_mbase_cmd_dostate(nd_mb_mbase(instance)) = 0x0020;  //bit10;
                     return 1;
                     break;
                 case 0x80://解除告警
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteAlarm;
                     nd_mbase_cmd_errstate(nd_mb_mbase(instance)) = 0;
                     nd_mbase_cmd_dostate(nd_mb_mbase(instance)) = 0x0010;  //bit11;
                     return 1;
                     break;
                 case 0x81://拉闸
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     nd_mbase_cmd_dostate(nd_mb_mbase(instance)) = 0; //先清零
                     p = p + 5;
                     mem_swap_cpy((uint8_t*)&OI, p, 4);
@@ -206,11 +205,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_objec
                     break;
                 case 0x82://合闸
                 case 0x83://明文合闸
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     
                     p = p + 5;
                     mem_swap_cpy((uint8_t*)&OI, p, 4);
@@ -276,11 +271,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_objec
             switch(method)
             {
                 case 0x7F://投入保电
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     //if((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOff) && (nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0))//拉闸延时过程中，保电后拉闸字符消失，灯灭
                     {
                         nd_mbase_alarmmin(nd_mb_mbase(instance)) = 0;
@@ -309,11 +300,7 @@ int ACTION_8_Parameter(void *instance, uint32_t id, uint8_t* buf, nd_dl698_objec
                     return 1;
                     break;
                 case 0x80://解除保电
-                    if((1 != req->time_tag_valid) || (req->time_tag[0] == 0)){
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)
-                            return -DAR_TIME_TAG_INVALID;
-
-                    }
+                    if (!relay_time_tag_ok(instance, req)) return -DAR_TIME_TAG_INVALID;
                     nd_mbase_sta(nd_mb_mbase(instance)) &= ~F_RemoteRelayOn;
                     nd_mbase_cmd_errstate(nd_mb_mbase(instance)) = 0;
                     nd_mbase_cmd_dostate(nd_mb_mbase(instance)) = 0x0040;  //bit9;

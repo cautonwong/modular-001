@@ -426,6 +426,35 @@ int connect_failture(void *instance, uint8_t* req_buf, nd_dl698_object_rsp_t* rs
 
 
 
+static int esam_write_request(void *instance, uint8_t **pp, uint16_t buf_size,
+                              uint8_t *buf, uint8_t *buffer, uint8_t *keybuf,
+                              uint32_t *addr, uint16_t *txlen)
+{
+    uint8_t *p = *pp;
+    uint8_t len1, len2;
+    uint16_t decoded = 0;
+
+    p += 3;
+    p += axdr_decode(TYPE_octet_string, p, (uint16_t)(buf_size - (uint16_t)(p - buf)), &decoded);
+    len1 = (uint8_t)decoded;
+    memcpy(buffer, p, len1);
+    p += len1;
+    p++;
+    mem_swap_cpy((uint8_t *)addr, p, 4);
+    p += 4;
+    len2 = *p++;
+    mem_swap_cpy((uint8_t *)txlen, p, 2);
+    p += 2;
+    memcpy(keybuf, p, len2 - 2);
+    p += len2 - 2;
+    p++;
+    memcpy(keybuf + len2 - 2, buffer, len1);
+    memcpy(keybuf + len2 - 2 + len1, p, 4);
+    p += 4;
+    *pp = p;
+    return write_esam(instance, *addr, keybuf, *txlen);
+}
+
 int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -437,7 +466,7 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
     uint8_t *apdu_rx = (uint8_t*)req->data;
     void *pipeline = NULL;
     uint8_t esam_inf[45] = {0};
-    uint8_t  method,buffer[162],keybuf[162],len1=0,len2=0, cilent_index = 0,len=0;
+    uint8_t  method,buffer[162],keybuf[162], cilent_index = 0,len=0;
     uint16_t oad,pageid=0,txlen=0;
     int rxlen=0, ret =0;
     int16_t complen;
@@ -551,32 +580,10 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
             else if(method == 0x04) //ESAM数据更新
             {
                 displayoad2 = 0;
-                p = p + 3;
-                p += axdr_decode(TYPE_octet_string, p,
-                                 (uint16_t)(buf_size - (uint16_t)(p - buf)),
-                                 &txlen);
-                len1 = (uint8_t)txlen;
-                //len1 = *p++;
-                memcpy(buffer, p, len1);//oad+data
-                mem_swap_cpy((uint8_t*)&displayoad2, buffer, 4);
-
-                p = p + len1;
-                p++;
-                mem_swap_cpy((uint8_t*)&addr, p, 4);//sid
-                p = p + 4;
-                len2 = *p++;
-                mem_swap_cpy((uint8_t*)&txlen, p, 2);//len
-                p = p + 2;
-                memcpy(keybuf, p, len2-2);
-                p = p + len2-2;
-                p++;
-                memcpy((uint8_t*)&keybuf[len2-2], buffer, len1);
-                memcpy((uint8_t*)&keybuf[len2-2+len1], p, 4);//MAC
-                p = p + 4;
-                ret = write_esam(instance, addr , keybuf , txlen);
-                if (ret < 0)
-                {
-                    return -DAR_OTHERS_ERROR; 
+                ret = esam_write_request(instance, &p, buf_size, buf, buffer, keybuf, &addr, &txlen);
+                mem_swap_cpy((uint8_t *)&displayoad2, buffer, 4);
+                if (ret < 0) {
+                    return -DAR_OTHERS_ERROR;
                 }
 
                 tmp_len = buffer[4];
@@ -658,33 +665,9 @@ int ACTION_F_Other(void *instance, uint32_t id, nd_dl698_object_rsp_t *rsp)
             }
             else if(method == 0x09) //ESAM参数设置  待验证，在方法4的基础上改的                  时效设置
             {
-                //p = p + 3;
-                //len1 = *p++; 
-
-                p = p + 3;
-                p += axdr_decode(TYPE_octet_string, p,
-                                 (uint16_t)(buf_size - (uint16_t)(p - buf)),
-                                 &txlen);
-                len1 = (uint8_t)txlen;
-
-                memcpy(buffer, p, len1);//oad+data
-                p = p + len1;
-                p++; //SID
-                mem_swap_cpy((uint8_t*)&addr, p, 4);//sid
-                p = p + 4;
-                len2 = *p++;
-                mem_swap_cpy((uint8_t*)&txlen, p, 2);//len
-                p = p + 2;
-                memcpy(keybuf, p, len2-2);
-                p = p + len2-2;
-                p++;
-                memcpy((uint8_t*)&keybuf[len2-2], buffer, len1);
-                memcpy((uint8_t*)&keybuf[len2-2+len1], p, 4);//MAC
-                p = p + 4;
-                ret = write_esam(instance, addr , keybuf , txlen);
-                if (ret < 0)
-                {
-                    return -DAR_OTHERS_ERROR; 
+                ret = esam_write_request(instance, &p, buf_size, buf, buffer, keybuf, &addr, &txlen);
+                if (ret < 0) {
+                    return -DAR_OTHERS_ERROR;
                 }
 
                 
