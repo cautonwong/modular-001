@@ -1,10 +1,7 @@
 #include <stdint.h>
-
 #include "linker_symbols.h"
 #include "target_isr.h"
-
 int main(void);
-
 void Reset_Handler(void)
 {
     uint32_t *source = &_sidata;
@@ -18,31 +15,28 @@ void Reset_Handler(void)
     for (;;) {
     }
 }
-
 static void Default_Handler(void)
 {
     for (;;) {
     }
 }
-
-__attribute__((section(".isr_vector"), used))
-void (*const vector_table[])(void) = {
-    (void (*)(void))&_estack,
+__attribute__((section(".isr_vector"), used)) void (*const vector_table[])(void) = {
+    (void (*)(void)) & _estack,
     Reset_Handler,
-    Default_Handler, /* NMI */
-    Default_Handler, /* HardFault */
-    Default_Handler, /* 4 */
-    Default_Handler, /* 5 */
-    Default_Handler, /* 6 */
-    Default_Handler, /* 7 */
-    Default_Handler, /* 8 */
-    Default_Handler, /* 9 */
-    Default_Handler, /* 10 */
-    SVC_Handler,     /* 11 */
-    Default_Handler, /* 12 */
-    Default_Handler, /* 13 */
-    PendSV_Handler,  /* 14 */
-    SysTick_Handler, /* 15 */
+    Default_Handler,     /* NMI */
+    Default_Handler,     /* HardFault */
+    Default_Handler,     /* 4 */
+    Default_Handler,     /* 5 */
+    Default_Handler,     /* 6 */
+    Default_Handler,     /* 7 */
+    Default_Handler,     /* 8 */
+    Default_Handler,     /* 9 */
+    Default_Handler,     /* 10 */
+    SVC_Handler,         /* 11 */
+    Default_Handler,     /* 12 */
+    Default_Handler,     /* 13 */
+    PendSV_Handler,      /* 14 */
+    SysTick_Handler,     /* 15 */
     PMU_IRQHandler,      /* IRQ0 */
     RTC_IRQHandler,      /* IRQ1 */
     U32K0_IRQHandler,    /* IRQ2 */

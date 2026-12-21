@@ -1,4 +1,4 @@
-# path name line (--allow-raise: RT-Thread bms core0 static task storage (no kernel heap))
+# path name line
 infra/boot/App/Source/common.c rev_buf 36
 infra/boot/App/Source/common.c send_buf 37
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -66,15 +66,15 @@ targets/energy_control/rn8615_dualcore/core0/entry_threadx.c s_app_task 13
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_stack 5
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/rn8615_dualcore/core1/main.c protection 10
-targets/metering/idis_single/app/entry_freertos.c app_stack 28
-targets/metering/idis_single/app/entry_freertos.c app_tcb 29
-targets/metering/idis_single/app/entry_freertos.c worker_stack 30
-targets/metering/idis_single/app/entry_freertos.c worker_tcb 31
-targets/metering/idis_single/app/entry_freertos.c idle_stack 32
-targets/metering/idis_single/app/entry_freertos.c idle_tcb 33
-targets/metering/idis_single/app/entry_freertos.c save_queue_buffer 34
-targets/metering/idis_single/app/entry_freertos.c save_done_buffer 35
-targets/metering/idis_single/app/wiring_state.c g_idis_storage_state 5
+targets/metering/idis_single/app/entry_freertos.c app_stack 21
+targets/metering/idis_single/app/entry_freertos.c app_tcb 22
+targets/metering/idis_single/app/entry_freertos.c worker_stack 23
+targets/metering/idis_single/app/entry_freertos.c worker_tcb 24
+targets/metering/idis_single/app/entry_freertos.c idle_stack 25
+targets/metering/idis_single/app/entry_freertos.c idle_tcb 26
+targets/metering/idis_single/app/entry_freertos.c save_queue_buffer 27
+targets/metering/idis_single/app/entry_freertos.c save_done_buffer 28
+targets/metering/idis_single/app/wiring_state.c g_idis_storage_state 4
 targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 559
 targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 561
 tests/host/host_main.c parameters 14

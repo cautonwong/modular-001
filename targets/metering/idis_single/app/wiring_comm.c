@@ -1,14 +1,9 @@
 #include "wiring_state.h"
 #include "wiring_idis.h"
-
 int maintenance_release(void *ctx, uint32_t confirmation)
 {
-    return nd_cosem_port_release_legacy(ctx, ND_IDIS_SAP_MANAGEMENT,
-                                        confirmation) == ND_OK
-               ? 0
-               : -1;
+    return nd_cosem_port_release_legacy(ctx, ND_IDIS_SAP_MANAGEMENT, confirmation) == ND_OK ? 0 : -1;
 }
-
 int clock_read(void *ctx, nd_dlms_datetime_t *now)
 {
     (void)ctx;
@@ -17,8 +12,7 @@ int clock_read(void *ctx, nd_dlms_datetime_t *now)
     }
     uint32_t seconds = idis_runtime_uptime_seconds();
     nd_datetime_t fallback;
-    nd_calendar_from_elapsed(nd_calendar_total_day(1, 1, 2026), seconds,
-                             &fallback);
+    nd_calendar_from_elapsed(nd_calendar_total_day(1, 1, 2026), seconds, &fallback);
     *now = (nd_dlms_datetime_t){
         .year = fallback.year,
         .month = fallback.month,
@@ -30,7 +24,6 @@ int clock_read(void *ctx, nd_dlms_datetime_t *now)
     };
     return 0;
 }
-
 int clock_write(void *ctx, const nd_dlms_datetime_t *now)
 {
     (void)ctx;
@@ -44,11 +37,9 @@ int clock_write(void *ctx, const nd_dlms_datetime_t *now)
     };
     uint8_t buffer[7];
     nd_calendar_to_rtc_bcd(&datetime, buffer);
-    buffer[6] = nd_calendar_weekday(datetime.day, datetime.month,
-                                    datetime.year);
+    buffer[6] = nd_calendar_weekday(datetime.day, datetime.month, datetime.year);
     return write_mcu_rtc(0, buffer, 7) ? 0 : -1;
 }
-
 void rtc_init(void)
 {
     nd_dlms_datetime_t current;
@@ -65,7 +56,6 @@ void rtc_init(void)
     };
     (void)clock_write(NULL, &default_time);
 }
-
 nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
 {
     return (nd_datetime_t){
@@ -77,7 +67,6 @@ nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now)
         .year = now->year,
     };
 }
-
 void profile_watchdog_feed(void *ctx)
 {
     (void)ctx;
