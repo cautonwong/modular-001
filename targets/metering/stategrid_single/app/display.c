@@ -566,13 +566,11 @@ void Send_DisplayData(void *instance, void *pipeline)
     //BIT0  BIT1    BIT3    BIT4    BIT5    BIT6
     
     //SEG3	SEG2    XX  XX
-    memset((unsigned char*)&bf[0], 0x00, 16);
     bf[3] = ((unsigned long)(((Lcdcon[3] & 0x0F) << 2)) | (((Lcdcon[12] & 0x40) >> 5)) | (((Lcdcon[12] & 0x80) >> 7))) << 24;// 4/量/向
     bf[2] = ((unsigned long)(((Lcdcon[8] & 0x01) << 5) | ((Lcdcon[8] & 0x02) << 2) | ((Lcdcon[8] & 0x04) >> 2) | (Lcdcon[8] & 0x10) | ((Lcdcon[8] & 0x20) >> 3) | ((Lcdcon[8] & 0x40) >> 5))) << 16;	//9
     LCD->FB[0] = bf[3] | bf[2];
     
     //SEG11   SEG10  SEG9    SEG8    
-    memset((unsigned char*)&bf[0], 0x00, 16); 
     bf[0] = (unsigned long)(((Lcdcon[12] & 0x3F)));//失败、请购电、P1/P5/价、总
     bf[1] = ((unsigned long)(((Lcdcon[13] & 0x80)>>2) | ((Lcdcon[4] & 0x70)>>2) | ((Lcdcon[13] & 0x60)>>5))) << 8;//拉闸、5、户、费率
     bf[2] = ((unsigned long)(((Lcdcon[4] & 0x0F)<<2) | ((Lcdcon[13] & 0x18)>>3))) << 16;//5、时，L2
@@ -580,38 +578,32 @@ void Send_DisplayData(void *instance, void *pipeline)
     LCD->FB[2] = bf[3] | bf[2] | bf[1] | bf[0];
     
     //SEG75   SEG74  XX    XX    
-    memset((unsigned char*)&bf[0], 0x00, 16); 
     bf[3] = ((unsigned long)(((Lcdcon[11] & 0x0F)<<2) | ((Lcdcon[13] & 0x06)>>1))) << 24;//12/h/元
     bf[2] = ((unsigned long)(((Lcdcon[11] & 0x70)>>1) | ((Lcdcon[13] & 0x01)<<2) | ((Lcdcon[14] & 0xC0)>>6))) << 16;//12/L18/L17/KW
     LCD->FB[18] = bf[3] | bf[2];
     
     //XXXX    XXXX   	XXXX	SEG68
-    memset((unsigned char*)&bf[0], 0x00, 16); 
     bf[0] = (unsigned long)((Lcdcon[14] & 0x3F));//L16/V/A/COS/号、常数
     LCD->FB[17] = bf[0];
     
     //SEG67 66 61 60 57 56 55 54 53 
     
     //SEG67     SEG66   XXXX    XXXX
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[3] = ((unsigned long)(((Lcdcon[10] & 0x06)<<3) | ((Lcdcon[15] & 0x80)>>4) | ((Lcdcon[7] & 0x06)) | ((Lcdcon[15] & 0x40)>>6) )) << 24;//11/L15/8/表
     bf[2] = ((unsigned long)(((Lcdcon[10] & 0x08)<<2) | ((Lcdcon[10] & 0x20)>>1) | ((Lcdcon[10] & 0x01)<<3) | ((Lcdcon[7] & 0x08)>>1) | ((Lcdcon[7] & 0x20)>>4) | ((Lcdcon[7] & 0x01)))) << 16;//11/8
     LCD->FB[16] = bf[3] | bf[2];
 
     //XXXX    XXXX    SEG61   	SEG60
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[1] = ((unsigned long)(((Lcdcon[10] & 0x40)>>1) | ((Lcdcon[10] & 0x10)) | ((Lcdcon[15] & 0x20)>>2) | ((Lcdcon[7] & 0x40)>>4) | ((Lcdcon[7] & 0x10)>>3) | ((Lcdcon[15] & 0x10)>>4))) << 8;//11/P4/8/金额
     bf[0] = (unsigned long)(((Lcdcon[15] & 0x0C)<<2) | ((Lcdcon[6] & 0x0F)) );//L12/L13/7
     LCD->FB[15] = bf[1] | bf[0];
     
     //XXXX	XXXX   SEG57    SEG56
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[1] = ((unsigned long)(((Lcdcon[15] & 0x03)<<4) | ((Lcdcon[16] & 0x80)>>4) | ((Lcdcon[6] & 0x70)>>4)))<<8;//L11/P3/P6/7
     bf[0] = ((unsigned long)(((Lcdcon[5] & 0x0F)<<2) | ((Lcdcon[16] & 0x60)>>5)));//6/段、剩余
     LCD->FB[14] = bf[1] | bf[0];
     
     //SEG55	SEG54    SEG53   XXXX
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[3] = ((unsigned long)(((Lcdcon[16] & 0x10)<<1) | ((Lcdcon[5] & 0x70)>>2) | ((Lcdcon[16] & 0x08)>>2) | ((Lcdcon[9] & 0x08)>>3))) << 24;//p2/6、间、10
     bf[2] = ((unsigned long)(((Lcdcon[16] & 0x04)<<3) | ((Lcdcon[3] & 0x70)>>2) | ((Lcdcon[16] & 0x03)) )) << 16;//成功、4、电、反
     bf[1] = ((unsigned long)(((Lcdcon[2] & 0x0F)<<2) | ((Lcdcon[17] & 0xC0)>>6) )) << 8;//3/用、正
@@ -620,18 +612,15 @@ void Send_DisplayData(void *instance, void *pipeline)
     //seg49 48 47 42 41 40 
     
     //XXXX    XXXX	SEG49	SEG48
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[1] = ((unsigned long)(((Lcdcon[17] & 0x20)) | ((Lcdcon[2] & 0x70)>>2) | ((Lcdcon[17] & 0x18)>>3))) << 8;//L10/3/透支、组合
     bf[0] = (unsigned long)(((Lcdcon[1] & 0x0F)<<2) | ((Lcdcon[17] & 0x06)>>1))  ;//2、阶梯、月
     LCD->FB[12] = bf[1] | bf[0];
     
     //SEG47	XXXX	XXXX	XXXX
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[3] = ((unsigned long)(((Lcdcon[17] & 0x01)<<5) | ((Lcdcon[1] & 0x70)>>2) | ((Lcdcon[8] & 0x08)>>2) | ((Lcdcon[18] & 0x80)>>7)))<< 24;//L9/2/9/L1
     LCD->FB[11] = bf[3];
     
     //XXXX	SEG42	SEG41	SEG40
-    memset((unsigned char*)&bf[0], 0x00, 16); 
 	bf[2] = ((unsigned long)(((Lcdcon[0] & 0x0F)<<2) | ((Lcdcon[18] & 0x60)>>5))) << 16;//1、L5、上
     bf[1] = ((unsigned long)(((Lcdcon[18] & 0x10)<<1) | ((Lcdcon[0] & 0x70)>>2) | ((Lcdcon[18] & 0x0C)>>2))) <<8;//L8/1/L4/当前
     bf[0] = (unsigned long)(((Lcdcon[18] & 0x03)<<4) | ((Lcdcon[19] & 0xE0)>>4));//last

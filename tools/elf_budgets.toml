@@ -281,7 +281,9 @@ symbols = "stategrid_single-objects.tsv"
 # ceiling 189,316 + 128 B tolerance.
 # D-7 (2026-12-21): compact metering measurement codepaths measure ROM
 # 189,388 B; ceiling 189,260 + 128 B tolerance.
-rom_limit = 189260
+# D-8 (2026-12-21): compact display framing/ESAM handlers measure ROM
+# 189,204 B; ceiling 189,076 + 128 B tolerance.
+rom_limit = 189076
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

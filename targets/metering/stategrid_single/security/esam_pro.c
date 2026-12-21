@@ -304,22 +304,6 @@ static  int f_esam_type_ver_rn_mac(struct esam_698_data_t *para, void *esam_hal)
     return -1;
 }
 
-static  int f_esam_type_ver_sid_mac(struct esam_698_data_t *para, void *esam_hal)
-{
-//    struct esam_698_output_t *esam_out = para->output;
-    struct esam_698_input_t *esam_in = para->input;    
-    uint8_t head[4] = {0};
-         
-    mem_swap_cpy(head, (uint8_t *)&esam_in->sid_id , 4);
-    esam_in->RN_Data_len = 0;
-    esam_in->Dispersion_factor_len = 0;
-      
-    if(0 == __comm_esam_handle(head, para, 1, esam_hal)){
-        return 0;
-    }
-    return -1;
-}
-
 static int f_esam_type_sid_mac(struct esam_698_data_t *para, void *esam_hal)
 {
     struct esam_698_input_t *esam_in = para->input;
@@ -499,7 +483,7 @@ static const struct Func_esam_698_t Func_esam[] =
     {f_esam_type_meet_consult},
     {f_esam_type_get_esam_p2_info2},
     {f_esam_type_ver_rn_mac},
-    {f_esam_type_ver_sid_mac},
+    {f_esam_type_write},
     {f_esam_type_sid_mac}, 
     {f_esam_type_write},
     {f_esam_type_software_check},
