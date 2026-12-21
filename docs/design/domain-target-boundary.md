@@ -2,14 +2,14 @@
 
 - D1 基线 HEAD：`972d0b13`；D6 收口基线 HEAD：`30e27fa3`（D6 文档收口提交在其上）；采样日期：2026-12-17。
 - 范围：`targets/metering/stategrid_single`、`targets/metering/idis_single`、`components/profiles/stategrid_single`、`components/profiles/idis_pack3` 四棵树内全部 `.c` / `.h`；D1 阶段不改变代码、预算、测试和构建脚本（后续 D2–D5 实际变更见第 6–9 节，D6 收口汇总见第 10 节）。
-- 本轮已确认原则：不加统一 infra 驱动层/`device_ops`/驱动注册表/bus 抽象；`components/profiles/{stategrid_single,idis_pack3}` 保留为产品 profile 组件，不启动迁移；stategrid 冻结 legacy 目录禁止新增协议/业务功能，不做大搬迁；不新增可变全局或 `mutable_globals_exceptions`（D4 后计量树仍 0 条 exception；现有 1 条 D2 allowlist 例外见第 6 节），且必须保持持久化字节兼容。
+- 本轮已确认原则：不加统一 infra 驱动层/`device_ops`/驱动注册表/bus 抽象；`components/profiles/{stategrid_single,idis_pack3}` 保留为产品 profile 组件，不启动迁移；stategrid 遗留目录禁止新增文件或增长，只允许删除与重写瘦身（单调上限门禁见第 6 节）；不新增可变全局或 `mutable_globals_exceptions`，且必须保持持久化字节兼容。
 - 词表：`keep`（源留原 owner，正常维护但受门禁约束）、`freeze`（stategrid legacy target-owned 冻结目录）、`extract`（D3 从 target 抽纯业务规则到 `domains/`）、`controlled-copy`（两 target 各自保有 board 文件，按 D5 契约检查漂移）。
 
 ## 1. 依赖规则（逐行引用）
 
 - `R-C`（components profile）：只可 include `domains/*`、`components/*` 和本 profile 头文件；禁止 `targets/*`、`infra/soc/*`、OS 头；端口由消费者定义；本轮 profiles 留在 `components/profiles/`，不迁 domains。
 - `R-T`（target runtime/board）：只可 include `domains/*`、`components/*`、`infra/*` 和本 target 内头文件；禁止引用其他 target；board 只通过本 target 的 pins/driver/board_state；禁止统一 `device_ops`/驱动注册表/bus 抽象；新增状态进组合根静态不透明实例，不新增可变全局或 exception。
-- `R-TF`（stategrid 冻结 legacy target 目录）：依赖方向同 `R-T`，但行为冻结；禁止新增协议/业务功能或顺手重构；必要修复只能走 D2 allowlist（理由 + 日期 + 文件清单/LOC 不增长）；第 1 步允许的运行时/存储/电源修复需逐项记录并复核，D1 基线时冻结目录无第 1 步代码修改（D4 仅在 allowlist 登记 `upgrade_645_97.c` 的 const 化，文件集合/逻辑行不变）。
+- `R-TF`（stategrid 遗留 target 目录）：依赖方向同 `R-T`；禁止新增遗留文件或增长总逻辑行，允许整文件删除与重写瘦身；必要修改必须保持持久化字节兼容并由单调上限门禁复核。
 - `R-TG`（generated）：遵循所属 plane 规则；由 schema/generator 生成，禁止手改；由 `check_protocol_size.py`、`hx schema verify`、`test_schema_generated.c`/`test_param_table_check.c` 把关。
 - `R-B`（board controlled-copy）：依赖方向同 `R-T`；两计量 target 的同名 board 文件是受控副本，不共享驱动框架；D5 用静态/契约漂移检查覆盖引脚、时钟、存储布局、启动行为、EEPROM 页参数和总线模式，并输出 intentional-diff 清单。
 - `R-TT`（target tests）：仅测试构建，不进入产品固件源；可调用被测 target/profile/domain 接口；由 `tools/module_test_owners.txt` 登记测试归属；替身不得进入产品源。
@@ -24,7 +24,7 @@
 冻结规则：
 
 1. 禁止新增协议/业务功能、顺手重构或扩大依赖；文件集合与逻辑行数不得增长。
-2. 任何必要修改必须走 D2 的 allowlist（路径、理由、日期；必要时附测试与预算证据），且不得破坏持久化字节兼容。
+2. 任何必要修改必须遵守 D2 单调上限规则（当前文件集必须是基线子集、总文件数与总逻辑行不得超过基线；不得破坏持久化字节兼容）。
 3. `ctl_11_read03.c` 仍在冻结目录内，但已被 `tools/module_excludes.txt` 标为 `not-in-shipping-image`，不在当前产品链接源中。
 4. 未列入冻结清单的 stategrid target 目录（`app/` 根、`app/display/`、`app/wiring/`、`board/`、`firmware/gnu/`、`tests/unit/`、`upgrade/`）按表中 `keep`/`controlled-copy`/`R-TT` 管理，不属于可自由扩 scope 的协议业务区。
 5. 第 1 步已允许的运行时/存储/电源修复范围仅指运行时状态机、掉电保存/恢复、存储所有权与看门狗相关、逐项记录的修复；本 D1 基线的冻结目录没有第 1 步修改（第 1 步 stategrid 落盘只有 `docs/design/timing-budget.md` 与 `board/meter_config.h` 注释，后者不在冻结目录）。后续若在冻结目录做此类修复，仍按逐项记录或 allowlist 处理。
@@ -205,8 +205,8 @@ PY
 
 ## 6. D2 冻结与漂移门禁（已接入）
 
-- 工具与基线：`tools/checks/check_domain_target_drift.py` 读取 D1 冻结基线 `tools/checks/domain_target_drift_baseline.txt` 和 allowlist `tools/checks/domain_target_drift_allowlist.txt`（当前 1 条例外：D4 将 `protocol645/upgrade_645_97.c` 的 `image_read_id_proc` 行指针改为 const，文件集合与逻辑行未变）；CI 共享检查 lane 为 `tools/ci_matrix.py` 的 `check:domain-target-drift`，已由 `tools/checks/check_ci_registry.py` 校验注册。
-- 逻辑行定义（D2 口径）：去掉 C 注释（`/*...*/`、`//...`）并拼接反斜杠续行后的非空行数；D1 表使用物理 LOC/`.c/.h` 计数，两者口径不同。冻结目录共 **91 个文件**（90 个 `.c/.h` + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）/ **24,671 逻辑行**：
+- 工具与基线：`tools/checks/check_domain_target_drift.py` 读取单调基线 `tools/checks/domain_target_drift_baseline.txt`（`legacy_files`、`legacy_lines`、`legacy <path>` 与 `profile <path>`）；原 allowlist 已退役。CI 共享检查 lane 为 `tools/ci_matrix.py` 的 `check:domain-target-drift`，已由 `tools/checks/check_ci_registry.py` 校验注册。
+- 逻辑行定义（D2 口径）：去掉 C 注释（`/*...*/`、`//...`）并拼接反斜杠续行后的非空行数；D1 表使用物理 LOC/`.c/.h` 计数，两者口径不同。当前遗留目录共 **91 个文件**（90 个 `.c/.h` + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）/ **24,671 逻辑行**：
 
 | 冻结目录（`targets/metering/stategrid_single/` 下） | 文件数 | 其中 `.c/.h` | 逻辑行数 |
 | --- | ---: | ---: | ---: |
@@ -223,10 +223,9 @@ PY
 | `tools/` | 3 | 3 | 1,337 |
 | **合计** | **91** | **90** | **24,671** |
 
-- 冻结规则执行：文件集合必须与基线完全一致（新增或删除失败）；每个文件逻辑行不得超过基线；内容 SHA-256 改变必须有合法 allowlist 条目（`path<TAB>reason<TAB>YYYY-MM-DD`，路径必须存在于冻结基线、理由非空、日期合法），且 allowlist 不改变文件集合/LOC 上限。
-- Profiles 规则执行：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 必须仍为真实目录；基线 147 个 `.c/.h`（59 + 88）必须留在原处且不得为 symlink；`domains/` 不得出现 `profiles`/`stategrid_single`/`idis_pack3`/`nd-profiles-*` 路径、profile symlink 别名或 include 重定向。
+- 单调上限执行：当前遗留文件集合必须是基线 `legacy` 路径的子集（新增文件失败）；总文件数不得超过 `legacy_files`，总逻辑行不得超过 `legacy_lines`；整文件删除与重写瘦身允许，原 allowlist 机制已退役。`--ratchet-down` 在当前集合/总行数不高于基线时重写基线、去掉已删路径并收紧计数，遇新增文件或增长则拒绝且绝不升高。Profiles 规则执行：`components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 必须仍为真实目录；基线 147 个 `.c/.h`（59 + 88）必须留在原处且不得为 symlink；`domains/` 不得出现 `profiles`/`stategrid_single`/`idis_pack3`/`nd-profiles-*` 路径、profile symlink 别名或 include 重定向。
 - 可变全局执行：复用 `tools/checks/check_mutable_globals.py` 的实际扫描（`names()`），四树上限 stategrid `2/1`、idis `9/2`、profiles `0/0` 与 `0/0`（entries/files）；`tools/mutable_globals_exceptions.txt` 不得出现任何计量树条目（当前 0）。
-- 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；负例覆盖冻结目录新增文件、冻结逻辑行增长、未登记 allowlist 修改、合法 allowlist 正例、profile 目录迁移、`domains` profile 别名、可变全局条目增长、可变全局文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (frozen 91 files / 24671 logical lines; stategrid 2/1, idis 9/2, profiles 0/0 and 0/0)`。
+- 自检（每次运行内嵌，CI 不传 `--self-check`）：干净 fixture 通过；覆盖新增遗留文件失败、总逻辑行增长失败、同规模重写通过、合法删文件降行通过、`--ratchet-down` 收紧与拒绝增长、profile 目录迁移、`domains` profile 别名、可变全局条目/文件数增长、profile 可变全局增长和计量树 exception 条目。当前实跑：`domain-target drift self-check ok`；仓库扫描输出 `domain-target drift ok (legacy 91 files / 24671 logical lines (baseline 91 / 24671); stategrid 2/1, idis 9/2, profiles 0/0 and 0/0)`。
 - 范围约束：D2 接入时未改 D3/D4/D5 代码、ELF 预算或测试语义；D3/D4/D5 现均已完成（见第 7/8/9 节）。
 
 ## 7. D3 纯规则下沉落地状态（已完成）
@@ -252,7 +251,7 @@ PY
 | 第 2 批（`2ea7aeaa`，stategrid） | 9 / 2 | 2 / 1 | 11 / 3 | 86 / 38 |
 
 - `domains/` 与 `components/` 保持 0；`tools/mutable_globals_exceptions.txt` 无新增计量树条目；`tools/mutable_globals_baseline.txt` 全程只有移除和行号漂移。
-- D2 漂移门禁 `MUTABLE_LIMITS` 与自检 fixture 已同步为 stategrid `2/1`、idis `9/2`、profiles `0/0` and `0/0`；`protocol645/upgrade_645_97.c` 的 const 化通过 `domain_target_drift_allowlist.txt` 登记（文件集合/逻辑行未变），D2 扫描输出 `stategrid 2/1, idis 9/2, profiles 0/0 and 0/0`。
+- D2 漂移门禁 `MUTABLE_LIMITS` 与自检 fixture 已同步为 stategrid `2/1`、idis `9/2`、profiles `0/0` and `0/0`；`protocol645/upgrade_645_97.c` 的 const 化当时通过 allowlist 登记（文件集合/逻辑行未变），该 allowlist 已在单调上限改造中退役。
 - 32 → 11 逐文件变化：
   - `idis_single/app/board_ports.c`：`board_buffers` 移入既有 `nd_idis_board_state_t`（flash_sector、uart_fifo、uart_fifo_buffer），`board_ir_read` 接收 board state；1 → 0。
   - `idis_single/app/entry_baremetal.c`：`systick_ticks` 移入 `idis_power_state_t::systick_ticks`；1 → 0。
@@ -490,7 +489,7 @@ python3 tools/checks/check_ci_registry.py
 | **合计** | **447** | **87,836** | **11 / 3** |
 
 - D1 台账覆盖 **447/447**（0 missing / 0 extra / 0 duplicates）；全仓 mutable globals **86 entries / 38 files / 28 in headers**，计量树 exception 0；`mutable_globals_baseline.txt` 与 `mutable_globals_exceptions.txt` 无新增计量树条目。
-- D2 冻结基线 **91 文件 / 24,671 逻辑行** + profiles **147 文件**（59 + 88）仍成立；`domain_target_drift_allowlist.txt` 仅有 1 条 D4 例外（`protocol645/upgrade_645_97.c` 的 const 化，文件集合/逻辑行未变）；D5 受控复制 **59 shared / 15 intentional / 38 pins / board files 39/39**。
+- D2 遗留基线现为单调上限 **91 文件 / 24,671 逻辑行**（profiles **147 文件**仍成立）；原 allowlist 已退役，`--ratchet-down` 只降不升；D5 受控复制 **59 shared / 15 intentional / 38 pins / board files 39/39**。
 - 测试与验收：全仓 `test_*.c` **186**；host ctest **188/188**（186 unit + 2 sim）；strict ASan/UBSan **186/186**；IDIS 验收 **17/17**；stategrid 验收矩阵 169 行（A=139、X=30、143 个 `@case`）。
 - IDIS 4 固件 ROM：**88,352 / 88,704 / 93,112 / 94,832 B**（对应 raw limit `88,224 / 88,576 / 92,984 / 94,704 B` + 128 B tolerance）；RAM+stack：**41,900 / 43,444 / 47,968 / 50,520 B**；距 102,400 B 硬上限最紧余量 **7,568 B**。
 - Phase 0/1/2 生成表改造后四树为 **447 文件 / 87,902 LOC**（stategrid 205/44,286，IDIS target 95/17,112，profiles 59/11,590 与 88/14,914），比 D6 收口时 87,572 增 330 行（Phase 0 +26，Phase 1 +149，Phase 2 +155）；`nd_idis_profile_table.c` 521→153、`nd_ic_register.c` 820→737、`nd_ic_data.c` 469→441、`nd_ic_script_table.c` 842→567、`nd_cosem_port.c` 410→424、`nd_idis_capture.c` 202→196、`nd_ic_association.c` 664→671，target 测试 11,388→12,062（+674），生成 OBIS 表 196→287，Phase 0–2 生成 `.inc` 表覆盖 profile/register/data/script/port-rules/association-seeds；D1/D2/D5 门禁保持不变。

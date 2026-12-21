@@ -120,7 +120,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `tools/checks/check_acceptance_matrix.py` | 核对国网 169 行验收矩阵与 `@case` 覆盖，`--strict` 要求全部 A/X |
 | `tools/checks/check_evidence_stale.py` | 校验证据修订摘要；修改验收或测试输入后按指南递增 revision |
 | `tools/checks/check_ci_registry.py` | 校验 CI lane 注册一致 |
-| `tools/checks/check_domain_target_drift.py` | D2 冻结目录 91 文件 / 24,671 逻辑行与 profiles 147 文件守卫 |
+| `tools/checks/check_domain_target_drift.py` | D2 单调上限守卫：legacy 文件集只减不增、总逻辑行只降不升，支持 `--ratchet-down`；profiles 147 文件与 mutable 上限守卫 |
 | `tools/checks/check_board_contract_drift.py` | D5 两计量 target board 受控复制 7 维契约（59 shared / 15 intentional / 38 pins / 39 board files） |
 | `tools/checks/check_mutable_globals.py`、`check_port_bindings.py`、`check_public_structs.py` | 可变全局、ELF 遗留 `*_bind` 与公开结构兼容门禁 |
 | `tools/check_formal.sh --strict`、`tools/check_formal_negatives.sh --strict` | CBMC 16 harness 与 18/18 变异负例；TLA+ 6 模型与 6 trace replay |

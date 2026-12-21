@@ -11,7 +11,7 @@
 基线在 `tools/checks/domain_target_drift_baseline.txt`，当前 **91 个文件 / 24,671 逻辑行**。逻辑行口径是去掉 C 注释、拼接反斜杠续行后的非空行数。冻结内容包括 `protocol645/generated/nd_sg645_record_table.inc`。
 
 - 新协议或业务功能放到 `components/`、`domains/` 或允许扩展的 target 组件，不要放进冻结目录。
-- 冻结目录禁止新增文件、删除文件、symlink 或逻辑行增长。也不要把 `components/profiles/stategrid_single` 或 `components/profiles/idis_pack3` 移到 `domains/`。profiles 共 147 个 `.c/.h` 保持原位。
+- 冻结目录禁止新增文件、symlink 或总逻辑行增长；允许整文件删除与重写瘦身，但文件集合必须是基线的子集且总文件数、总逻辑行都不得超过基线。也不要把 `components/profiles/stategrid_single` 或 `components/profiles/idis_pack3` 移到 `domains/`。profiles 共 147 个 `.c/.h` 保持原位。
 - 可变全局上限为 stategrid `2/1`、idis `9/2`、profiles `0/0` 与 `0/0`。计量树不得新增 `tools/mutable_globals_exceptions.txt` 条目。
 
 检查当前冻结状态：
@@ -21,34 +21,28 @@ python3 tools/checks/check_domain_target_drift.py --self-check
 python3 tools/checks/check_domain_target_drift.py
 ```
 
-预期扫描输出通过：冻结 `91 files / 24671 logical lines`，上限 `stategrid 2/1`、`idis 9/2`、两个 profiles `0/0`。
+预期扫描输出通过：legacy `91 files / 24671 logical lines (baseline 91 / 24671)`，上限 `stategrid 2/1`、`idis 9/2`、两个 profiles `0/0`。
 
-## 2. 冻结目录内必要修复的 allowlist 流程
+## 2. 冻结目录内删减与必要修复流程
 
-只对已存在的冻结文件走流程。先确认最小改动无法移到冻结目录外，并确保文件集合不变且逻辑行不超过基线。
+门禁是单调上限守卫，不再需要 allowlist。先确认最小改动无法移到冻结目录外，并确保不新增文件且总逻辑行不超过基线。
 
-1. 修改文件，保持逻辑行不增长，不新增文件。
-2. 在 `tools/checks/domain_target_drift_allowlist.txt` 追加一行，格式为 `path<TAB>reason<TAB>YYYY-MM-DD`。当前登记示例：
+1. 修改或删除已存在的冻结文件；允许整文件删除与大幅重写瘦身，但不得新增文件、symlink 或提高总文件数/总逻辑行。
+2. 运行 `python3 tools/checks/check_domain_target_drift.py`。新增文件报 `new legacy file not in baseline`，总逻辑行增长报 `legacy logical lines ... exceed baseline`，总文件数增长报 `legacy file count ... exceeds baseline`。
+3. 运行 `python3 tools/checks/check_mutable_globals.py`。冻结目录内修复不得引入新的可变全局。
+4. 减重波次完成后运行 `python3 tools/checks/check_domain_target_drift.py --ratchet-down`，把基线收紧到当前文件集合与总行数；该命令绝不允许升高基线，并在发现新文件或行数/文件数增长时拒绝写入。
+5. 提交前复核 `docs/design/domain-target-boundary.md` 的相关台账。不要手改 `domain_target_drift_baseline.txt` 来绕过门禁；只通过 `--ratchet-down` 仅降不升地收紧。
 
-   ```text
-   targets/metering/stategrid_single/protocol645/upgrade_645_97.c<TAB>D4: make image_read_id_proc row pointers const to remove mutable global<TAB>2026-12-17
-   ```
+## 3. 生成 schema 与原生 C11 表
 
-3. 运行 `python3 tools/checks/check_domain_target_drift.py`。任何缺失 allowlist 的内容变化报 `frozen file changed without allowlist entry`。逻辑行增长报 `logical lines ... exceed baseline`。新增或删除文件直接失败。
-4. 运行 `python3 tools/checks/check_mutable_globals.py`。冻结目录内修复不得引入新的可变全局。
-5. 提交前复核 `docs/design/domain-target-boundary.md` 的相关台账。不要改 `domain_target_drift_baseline.txt` 的文件集合或行数上限来绕过门禁。
-
-## 3. 生成 schema 与生成表
-
-State Grid schema 与生成器入口：
+State Grid 常量表入口：
 
 | 文件 | 用途 |
 | --- | --- |
 | `modules/nd-profiles-stategrid/schemas/stategrid_645.yaml` | 645 记录列集与 DI 定义源 |
-| `modules/nd-profiles-stategrid/schemas/stategrid_698.yaml` | profile 698 对象 schema |
-| `modules/nd-proto-dl698/schemas/stategrid_698.yaml` | DL698 协议 schema |
 | `tools/generators/gen_sg645_record_table.py` | 生成 645 记录表 `.inc` |
-| `tools/generators/parameter_table.py` | 从 `nd698_core.c` 提取 698 参数表 YAML |
+| `components/profiles/stategrid_single/object/generated/meta/*.inc` | 5 组对象元数据原生 C11 紧凑表 |
+| `tools/generators/parameter_table.py` | 698 参数表切分辅助（CLI 提取已退役） |
 
 645 记录表重新生成：
 
@@ -57,9 +51,9 @@ python3 tools/generators/gen_sg645_record_table.py
 python3 tools/generators/gen_sg645_record_table.py --check
 ```
 
-输出是 `targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc`。该文件在冻结目录内，内容变化要按第 2 节登记 allowlist，逻辑行不得增长。
+输出是 `targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc`。该文件在冻结目录内，重生成后总逻辑行不得增长，并按第 2 节流程处理；减重后用 `--ratchet-down` 收紧基线。
 
-698 参数表头文件 `components/profiles/stategrid_single/object/param_generated/` 为原生 C11 常量表，由 `ctest` 的参数表检查和 `test_schema_generated` 校验；修改 `nd698_core.c` 参数表时同步更新对应头文件与测试。
+698 参数表头文件 `components/profiles/stategrid_single/object/param_generated/` 与对象元数据 `.inc` 均为原生 C11 常量表，由 `ctest` 的 `test_schema_generated`、`test_sg698_order_overlay` 与参数表检查校验；修改 `nd698_core.c` 参数表时同步更新对应头文件与测试。`test_sg698_order_overlay` 用 `-I tests/fixtures/sg698_order_overlay` 覆盖纯 C 表头编译真实对象源文件，证明订单改元数据不改类 `.c`。
 
 运行以下检查，确认常量表与 CI lane 一致：
 

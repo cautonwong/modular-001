@@ -173,7 +173,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 | 通用业务规则（费率、计量、事件、冻结） | `domains/` 或 `components/services/` |
 | 协议编解码与会话规则 | `components/protocol/<protocol>/` |
 | 产品参数默认值 | `targets/<line>/<product>/config/` |
-| 国网存量冻结目录内必要修复 | 先查 [domain-target-boundary.md](../design/domain-target-boundary.md) 冻结清单并登记 `tools/checks/domain_target_drift_allowlist.txt` |
+| 国网存量冻结目录内必要修复 | 先查 [domain-target-boundary.md](../design/domain-target-boundary.md) 的单调上限基线；禁止新增遗留文件，总逻辑行只降不升，减重后用 `check_domain_target_drift.py --ratchet-down` 收紧 |
 
 不要为了单个产品修改 `infra/soc/` 的厂商文件，不要在 `domains/` 中加产品 `#ifdef`。
 

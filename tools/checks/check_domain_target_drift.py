@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Ratchet the D1 domain/target boundary and stategrid frozen legacy scope.
+"""Let the stategrid frozen legacy scope shrink monotonically.
 
 The baseline comes from docs/design/domain-target-boundary.md (D1) and is
-stored in domain_target_drift_baseline.txt: every frozen stategrid legacy
-target-owned file plus its logical line count and SHA-256, and the baseline
-profile file list. A frozen file may not be added, removed, grown in logical
-lines, or changed without an allowlist entry (path<TAB>reason<TAB>YYYY-MM-DD).
-Allowlisted edits still cannot change the file set or grow logical lines.
+stored in domain_target_drift_baseline.txt: the legacy stategrid file paths,
+the baseline file count and the baseline logical-line total. The current file
+set must be a subset of the baseline paths, and total files/logical lines must
+not exceed the recorded counts. Whole-file deletion and rewrite slimming are
+allowed; no new legacy file is allowed. After a slimming wave,
+--ratchet-down tightens the baseline to the current totals and never raises it.
 
 The profile components must stay under components/profiles/{stategrid_single,
 idis_pack3} with no domains copy, alias, symlink, or include redirect.
@@ -15,15 +16,13 @@ exceed the D1 ledger limits (stategrid 2/1, idis 9/2, profiles 0/0 and 0/0), and
 tools/mutable_globals_exceptions.txt must stay free of metering-tree entries.
 
 A self-check fixture runs on every invocation and proves the clean case passes
-while frozen file addition, logical-line growth, unregistered frozen edits,
-profile migration/aliasing, mutable-global growth and a metering exception all
-fail.
+while new legacy files, logical-line growth, legal deletion, whole-file rewrite,
+ratchet-down refusal of growth, profile migration/aliasing, mutable-global
+growth and a metering exception all behave.
 """
 from __future__ import annotations
 
 import argparse
-import datetime as dt
-import hashlib
 import re
 import shutil
 import sys
@@ -62,11 +61,8 @@ MUTABLE_LIMITS = {
 }
 METERING_TREES = (STG_TARGET, IDIS_TARGET, PROFILES[0], PROFILES[1])
 BASELINE_REL = "tools/checks/domain_target_drift_baseline.txt"
-ALLOWLIST_REL = "tools/checks/domain_target_drift_allowlist.txt"
 EXCEPTIONS_REL = "tools/mutable_globals_exceptions.txt"
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PROFILE_ALIAS_PARTS = {
     "profiles",
     "stategrid_single",
@@ -85,135 +81,143 @@ def logical_lines(text: str) -> int:
     return sum(1 for line in cleaned.splitlines() if line.strip())
 
 
-def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def render_baseline(current: dict[str, int],
+                    profiles: set[str] | None = None) -> str:
+    lines = [
+        "# D2 monotonic legacy slimming baseline for "
+        "tools/checks/check_domain_target_drift.py",
+        "# Format: `legacy_files <count>`, `legacy_lines <logical_lines>`, "
+        "one `legacy <path>` entry and one `profile <path>` entry.",
+        "# The current legacy set must be a subset of `legacy` and totals must",
+        "# not exceed the recorded counts; deletion and rewrite slimming pass.",
+        "# Tighten with tools/checks/check_domain_target_drift.py "
+        "--ratchet-down; it never raises.",
+        f"legacy_files {len(current)}",
+        f"legacy_lines {sum(current.values())}",
+    ]
+    lines.extend(f"legacy {path}" for path in sorted(current))
+    lines.extend(f"profile {path}" for path in sorted(profiles or ()))
+    return "\n".join(lines) + "\n"
 
 
-def load_baseline(root: Path) -> tuple[dict[str, tuple[int, str]], set[str], list[str]]:
+def load_baseline(root: Path) -> tuple[set[str], set[str], int | None,
+                                       int | None, list[str]]:
     path = root / BASELINE_REL
-    frozen: dict[str, tuple[int, str]] = {}
+    paths: set[str] = set()
     profiles: set[str] = set()
+    files = None
+    lines = None
     errors: list[str] = []
     if not path.is_file():
-        return frozen, profiles, [f"missing baseline file: {BASELINE_REL}"]
+        return paths, profiles, files, lines, [
+            f"missing baseline file: {BASELINE_REL}"]
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         fields = line.split()
         where = f"{BASELINE_REL}:{number}"
+        if fields[0] == "legacy_files":
+            if len(fields) != 2 or not fields[1].isdigit():
+                errors.append(f"{where}: expected `legacy_files <count>`")
+                continue
+            if files is not None:
+                errors.append(f"{where}: duplicate legacy_files header")
+                continue
+            files = int(fields[1])
+            continue
+        if fields[0] == "legacy_lines":
+            if len(fields) != 2 or not fields[1].isdigit():
+                errors.append(f"{where}: expected `legacy_lines <count>`")
+                continue
+            if lines is not None:
+                errors.append(f"{where}: duplicate legacy_lines header")
+                continue
+            lines = int(fields[1])
+            continue
+        if fields[0] == "legacy":
+            if len(fields) != 2:
+                errors.append(f"{where}: expected `legacy <path>`")
+                continue
+            rel = fields[1]
+            if not any(rel.startswith(prefix) for prefix in FROZEN_PREFIXES):
+                errors.append(
+                    f"{where}: path is outside the legacy directories: {rel}")
+                continue
+            if rel in paths:
+                errors.append(f"{where}: duplicate legacy baseline: {rel}")
+                continue
+            paths.add(rel)
+            continue
         if fields[0] == "profile":
             if len(fields) != 2 or not any(
                     fields[1].startswith(profile + "/") for profile in PROFILES):
                 errors.append(f"{where}: expected `profile <profile-path>`")
                 continue
+            if fields[1] in profiles:
+                errors.append(f"{where}: duplicate profile baseline: {fields[1]}")
+                continue
             profiles.add(fields[1])
             continue
-        if len(fields) != 4 or fields[0] != "frozen":
-            errors.append(f"{where}: expected `frozen <path> <logical_lines> <sha256>` or `profile <path>`")
-            continue
-        rel = fields[1]
-        if not any(rel.startswith(prefix) for prefix in FROZEN_PREFIXES):
-            errors.append(f"{where}: path is outside the frozen directories: {rel}")
-            continue
-        try:
-            count = int(fields[2])
-        except ValueError:
-            errors.append(f"{where}: not a logical line count: {fields[2]}")
-            continue
-        if count < 0 or not HEX64.fullmatch(fields[3]):
-            errors.append(f"{where}: invalid baseline line")
-            continue
-        if rel in frozen:
-            errors.append(f"{where}: duplicate frozen baseline: {rel}")
-            continue
-        frozen[rel] = (count, fields[3])
-    return frozen, profiles, errors
+        errors.append(f"{where}: unknown baseline row: {line}")
+    if files is None:
+        errors.append(f"{BASELINE_REL}: missing `legacy_files <count>` header")
+    if lines is None:
+        errors.append(f"{BASELINE_REL}: missing `legacy_lines <count>` header")
+    if files is not None and files != len(paths):
+        errors.append(
+            f"{BASELINE_REL}: legacy_files {files} != {len(paths)} legacy paths")
+    return paths, profiles, files, lines, errors
 
 
-def load_allowlist(root: Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
-    path = root / ALLOWLIST_REL
-    entries: dict[str, tuple[str, str]] = {}
+def scan_legacy(root: Path) -> tuple[dict[str, int], list[str]]:
+    current: dict[str, int] = {}
     errors: list[str] = []
-    if not path.is_file():
-        return entries, errors
-    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        line = raw.rstrip("\n")
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        where = f"{ALLOWLIST_REL}:{number}"
-        fields = line.split("\t")
-        if len(fields) != 3:
-            errors.append(f"{where}: expected `path<TAB>reason<TAB>YYYY-MM-DD`")
-            continue
-        rel, reason, date = (field.strip() for field in fields)
-        if not any(rel.startswith(prefix) for prefix in FROZEN_PREFIXES):
-            errors.append(f"{where}: allowlist path is outside frozen directories: {rel}")
-        if not reason:
-            errors.append(f"{where}: allowlist reason is empty")
-        if not DATE_RE.fullmatch(date):
-            errors.append(f"{where}: allowlist date is not YYYY-MM-DD: {date}")
-        else:
-            try:
-                dt.date.fromisoformat(date)
-            except ValueError:
-                errors.append(f"{where}: invalid allowlist date: {date}")
-        if rel in entries:
-            errors.append(f"{where}: duplicate allowlist path: {rel}")
-        entries[rel] = (reason, date)
-    return entries, errors
-
-
-def check_frozen(root: Path) -> tuple[list[str], dict[str, int]]:
-    errors: list[str] = []
-    baseline, _, baseline_errors = load_baseline(root)
-    errors.extend(baseline_errors)
-    allowlist, allow_errors = load_allowlist(root)
-    errors.extend(allow_errors)
-    for rel in sorted(allowlist):
-        if rel not in baseline:
-            errors.append(f"allowlist entry is not a frozen baseline file: {rel}")
-
-    current: dict[str, tuple[int, str]] = {}
     for directory_name in FROZEN_DIRS:
         directory = root / STG_TARGET / directory_name
         if directory.is_symlink() or not directory.is_dir():
-            errors.append(f"frozen directory missing or not a directory: {directory.relative_to(root)}")
+            errors.append(
+                "legacy directory missing or not a directory: "
+                f"{directory.relative_to(root)}")
             continue
         for path in sorted(directory.rglob("*")):
             if path.is_symlink():
-                errors.append(f"symlink in frozen directory: {path.relative_to(root)}")
+                errors.append(f"symlink in legacy directory: {path.relative_to(root)}")
                 continue
             if not path.is_file():
                 continue
             rel = path.relative_to(root).as_posix()
-            current[rel] = (
-                logical_lines(path.read_text(encoding="utf-8", errors="replace")),
-                digest(path),
-            )
+            current[rel] = logical_lines(
+                path.read_text(encoding="utf-8", errors="replace"))
+    return current, errors
 
-    for rel in sorted(set(current) - set(baseline)):
-        errors.append(f"new file in frozen directory: {rel}")
-    for rel in sorted(set(baseline) - set(current)):
-        errors.append(f"frozen baseline file missing: {rel}")
-    for rel, (base_lines, base_digest) in sorted(baseline.items()):
-        if rel not in current:
-            continue
-        lines, current_digest = current[rel]
-        if lines > base_lines:
-            errors.append(f"{rel}: logical lines {lines} exceed baseline {base_lines}")
-        if current_digest != base_digest and rel not in allowlist:
-            errors.append(f"{rel}: frozen file changed without allowlist entry")
+
+def check_frozen(root: Path) -> tuple[list[str], dict[str, int]]:
+    baseline_paths, _, base_files, base_lines, errors = load_baseline(root)
+    current, scan_errors = scan_legacy(root)
+    errors.extend(scan_errors)
+    for rel in sorted(set(current) - baseline_paths):
+        errors.append(f"new legacy file not in baseline: {rel}")
+    total_files = len(current)
+    total_lines = sum(current.values())
+    if base_files is not None and total_files > base_files:
+        errors.append(
+            f"legacy file count {total_files} exceeds baseline {base_files}")
+    if base_lines is not None and total_lines > base_lines:
+        errors.append(
+            f"legacy logical lines {total_lines} exceed baseline {base_lines}")
     info = {
-        "frozen_files": len(baseline),
-        "frozen_logical_lines": sum(lines for lines, _ in baseline.values()),
+        "legacy_files": total_files,
+        "legacy_lines": total_lines,
+        "baseline_files": base_files,
+        "baseline_lines": base_lines,
     }
     return errors, info
 
 
 def check_profiles(root: Path) -> list[str]:
     errors: list[str] = []
-    _, profile_baseline, baseline_errors = load_baseline(root)
+    _, profile_baseline, _, _, baseline_errors = load_baseline(root)
     errors.extend(baseline_errors)
     for profile in PROFILES:
         path = root / profile
@@ -286,14 +290,58 @@ def check_repository(root: Path) -> tuple[list[str], str]:
     mutable_errors, mutable_counts = check_mutable(root)
     errors = frozen_errors + profile_errors + mutable_errors
     summary = (
-        f"frozen {frozen_info['frozen_files']} files / "
-        f"{frozen_info['frozen_logical_lines']} logical lines; "
+        f"legacy {frozen_info['legacy_files']} files / "
+        f"{frozen_info['legacy_lines']} logical lines "
+        f"(baseline {frozen_info['baseline_files']} / "
+        f"{frozen_info['baseline_lines']}); "
         f"stategrid {mutable_counts[STG_TARGET][0]}/{mutable_counts[STG_TARGET][1]}, "
         f"idis {mutable_counts[IDIS_TARGET][0]}/{mutable_counts[IDIS_TARGET][1]}, "
         f"profiles {mutable_counts[PROFILES[0]][0]}/{mutable_counts[PROFILES[0]][1]} "
         f"and {mutable_counts[PROFILES[1]][0]}/{mutable_counts[PROFILES[1]][1]}"
     )
     return errors, summary
+
+
+def ratchet_down(root: Path) -> tuple[list[str], str | None]:
+    baseline_paths, profile_baseline, base_files, base_lines, errors = \
+        load_baseline(root)
+    current, scan_errors = scan_legacy(root)
+    errors.extend(scan_errors)
+    if errors:
+        return errors, None
+    new_files = sorted(set(current) - baseline_paths)
+    if new_files:
+        errors.append(
+            "cannot ratchet down: new legacy file(s) not in baseline: "
+            + ", ".join(new_files))
+    total_files = len(current)
+    total_lines = sum(current.values())
+    if base_files is not None and total_files > base_files:
+        errors.append(
+            f"cannot ratchet down: legacy file count {total_files} exceeds "
+            f"baseline {base_files}")
+    if base_lines is not None and total_lines > base_lines:
+        errors.append(
+            f"cannot ratchet down: legacy logical lines {total_lines} "
+            f"exceed baseline {base_lines}")
+    if errors:
+        return errors, None
+    text = render_baseline(current, profile_baseline)
+    path = root / BASELINE_REL
+    unchanged = (
+        path.is_file()
+        and path.read_text(encoding="utf-8") == text
+        and base_files == total_files
+        and base_lines == total_lines
+        and baseline_paths == set(current)
+    )
+    if not unchanged:
+        path.write_text(text, encoding="utf-8")
+    summary = (
+        f"{total_files} files / {total_lines} logical lines "
+        f"(was {base_files} / {base_lines})"
+    )
+    return [], summary
 
 
 def make_fixture(root: Path) -> dict[str, str]:
@@ -337,21 +385,17 @@ def make_fixture(root: Path) -> dict[str, str]:
             if path.is_file() and path.suffix in (".c", ".h"):
                 profile_lines.append(
                     "profile " + path.relative_to(root).as_posix())
-    frozen_lines = []
+    legacy: dict[str, int] = {}
     for directory_name in FROZEN_DIRS:
         directory = root / STG_TARGET / directory_name
         for path in sorted(directory.rglob("*")):
             if path.is_file():
                 rel = path.relative_to(root).as_posix()
-                lines = logical_lines(path.read_text(encoding="utf-8", errors="replace"))
-                frozen_lines.append(f"frozen {rel} {lines} {digest(path)}")
-    baseline = (
-        "# fixture baseline for check_domain_target_drift self-check\n"
-        + "\n".join(frozen_lines + profile_lines) + "\n"
-    )
+                legacy[rel] = logical_lines(
+                    path.read_text(encoding="utf-8", errors="replace"))
+    profile_paths = {line.split(" ", 1)[1] for line in profile_lines}
+    baseline = render_baseline(legacy, profile_paths)
     (root / BASELINE_REL).write_text(baseline, encoding="utf-8")
-    (root / ALLOWLIST_REL).write_text(
-        "# fixture allowlist: path<TAB>reason<TAB>YYYY-MM-DD\n", encoding="utf-8")
     (root / EXCEPTIONS_REL).write_text(
         "# Mutable-global growth exceptions.\n", encoding="utf-8")
     return {"frozen": frozen_rel, "aux": auxiliary_rel,
@@ -374,37 +418,52 @@ def self_check() -> list[str]:
             case.mkdir()
             return case, make_fixture(case)
 
-        case, _ = fresh("new-frozen")
+        case, _ = fresh("new-legacy")
         (case / STG_TARGET / "protocol645/new.c").write_text(
             "int new_file;\n", encoding="utf-8")
-        if not any("new file in frozen directory" in e
+        if not any("new legacy file" in e
                    for e in check_repository(case)[0]):
-            failures.append("new frozen file was not rejected")
+            failures.append("new legacy file was not rejected")
 
         case, _ = fresh("grown-lines")
         rel = paths["frozen"]
         path = case / rel
         path.write_text(path.read_text(encoding="utf-8") + "int grown;\n",
                         encoding="utf-8")
-        if not any("exceed baseline" in e for e in check_repository(case)[0]):
-            failures.append("frozen logical-line growth was not rejected")
-
-        case, _ = fresh("unlisted-change")
-        path = case / rel
-        path.write_text(path.read_text(encoding="utf-8").replace("return 1", "return 2"),
-                        encoding="utf-8")
-        if not any("without allowlist entry" in e
+        if not any("logical lines" in e and "exceed baseline" in e
                    for e in check_repository(case)[0]):
-            failures.append("unregistered frozen edit was not rejected")
+            failures.append("legacy logical-line growth was not rejected")
 
-        case, _ = fresh("allowlisted-change")
+        case, _ = fresh("rewrite-slimmer")
         path = case / rel
-        path.write_text(path.read_text(encoding="utf-8").replace("return 1", "return 2"),
-                        encoding="utf-8")
-        with (case / ALLOWLIST_REL).open("a", encoding="utf-8") as handle:
-            handle.write(f"{rel}\tbugfix reviewed\t2026-12-17\n")
+        path.write_text("int keep(void)\n{\n    return 2;\n}\n", encoding="utf-8")
         if check_repository(case)[0]:
-            failures.append("valid allowlist entry was rejected")
+            failures.append("same-size whole-file rewrite was rejected")
+
+        case, _ = fresh("delete-file")
+        (case / paths["aux"]).unlink()
+        if check_repository(case)[0]:
+            failures.append("legal legacy file deletion was rejected")
+        errors, summary = ratchet_down(case)
+        baseline = (case / BASELINE_REL).read_text(encoding="utf-8")
+        if errors or summary is None:
+            failures.append("ratchet-down after deletion was refused: "
+                            + "; ".join(errors))
+        elif ("legacy_files 1" not in baseline
+              or "legacy_lines 4" not in baseline
+              or paths["aux"] in baseline
+              or check_repository(case)[0]):
+            failures.append("ratchet-down did not lower the baseline")
+
+        case, _ = fresh("ratchet-refuses-growth")
+        path = case / rel
+        path.write_text(path.read_text(encoding="utf-8") + "int grown;\n",
+                        encoding="utf-8")
+        before = (case / BASELINE_REL).read_text(encoding="utf-8")
+        errors, summary = ratchet_down(case)
+        after = (case / BASELINE_REL).read_text(encoding="utf-8")
+        if not errors or summary is not None or before != after:
+            failures.append("ratchet-down did not refuse growth")
 
         case, _ = fresh("profile-moved")
         shutil.rmtree(case / PROFILES[0])
@@ -459,6 +518,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--self-check", action="store_true")
+    parser.add_argument("--ratchet-down", action="store_true")
     args = parser.parse_args()
     failures = self_check()
     if failures:
@@ -469,6 +529,15 @@ def main() -> int:
         print("domain-target drift self-check ok")
         return 0
     root = args.root.resolve()
+    if args.ratchet_down:
+        errors, summary = ratchet_down(root)
+        for error in errors:
+            print(f"error: {error}", file=sys.stderr)
+        if errors:
+            print("domain-target drift ratchet: FAILED", file=sys.stderr)
+            return 1
+        print(f"domain-target drift baseline ratcheted down ({summary})")
+        return 0
     errors, summary = check_repository(root)
     for error in errors:
         print(f"error: {error}")
