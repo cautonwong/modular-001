@@ -61,14 +61,16 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 91,604 B and RAM+stack 41,932 B (still under the 102,400 B hard cap).
 # E3 (2026-12-21): direct C11 disconnect/single-action instance tables remove
 # 124 B; measure ROM 91,480 B.
-rom_limit = 91352
+# E-FIX (2026-12-21): move ESAM crypto buffer to board .bss and wipe on return;
+# ROM 91,552 B, RAM+stack 42,572 B (64.9%).
+rom_limit = 91424
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
-# E2: ESAM/DLMS crypto port adds 32 B; RAM+stack 41,932 B = 64.0%.
-ram_limit = 41932
+# E-FIX: shared 640 B board buffer replaces stack arrays; 42,572 B = 64.9%.
+ram_limit = 42572
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -103,12 +105,13 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E2 (2026-12-21): ESAM-backed DLMS secure wiring measures ROM 93,108 B and
 # RAM+stack 43,476 B.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 92,984 B.
-rom_limit = 92856
+# E-FIX (2026-12-21): ROM 93,052 B, RAM+stack 44,116 B.
+rom_limit = 92924
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
-# E2: ESAM/DLMS crypto port adds 32 B; RAM+stack 43,476 B = 66.3%.
-ram_limit = 43476
+# E-FIX: shared 640 B board buffer; 44,116 B = 67.3%.
+ram_limit = 44116
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -152,11 +155,12 @@ analysis = ["ci-idis_single-freertos-poll"]
 # E2 (2026-12-21): ESAM-backed DLMS secure wiring measures ROM 96,424 B and
 # RAM+stack 48,000 B.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 96,300 B.
-rom_limit = 96172
+# E-FIX (2026-12-21): ROM 96,372 B, RAM+stack 48,640 B.
+rom_limit = 96244
 rom_tolerance = 128
 ram_bytes = 65536
-# E2: ESAM/DLMS crypto port adds 32 B; RAM+stack 48,000 B = 73.2%.
-ram_limit = 48000
+# E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
+ram_limit = 48640
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -206,11 +210,12 @@ analysis = ["ci-idis_single-freertos-irq"]
 # E2 (2026-12-21): ESAM-backed DLMS secure wiring measures ROM 98,180 B and
 # RAM+stack 50,552 B (77.1%); 4,220 B below the 102,400 B ENDSTATE ceiling.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 98,056 B.
-rom_limit = 97928
+# E-FIX (2026-12-21): ROM 98,140 B, RAM+stack 51,192 B = 78.1%.
+rom_limit = 98012
 rom_tolerance = 128
 ram_bytes = 65536
-# E2: ESAM/DLMS crypto port adds 32 B; RAM+stack 50,552 B = 77.1%.
-ram_limit = 50552
+# E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
+ram_limit = 51192
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 

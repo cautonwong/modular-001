@@ -32,6 +32,20 @@ static const nd_obis_t disconnect_lns[ND_DISCONNECT_TARGET_COUNT] = {
     ND_OBIS_MBUS_DISCONNECT_4,
 };
 
+static const uint16_t disconnect_offsets[ND_DISCONNECT_TARGET_COUNT] = {
+    (uint16_t)offsetof(nd_idis_objects_t, disconnect),
+    (uint16_t)offsetof(nd_idis_objects_t, load_control_1),
+    (uint16_t)offsetof(nd_idis_objects_t, load_control_2),
+    (uint16_t)(offsetof(nd_idis_objects_t, mbus_disconnect)
+               + 0u * sizeof(nd_disconnect_snapshot_storage_t)),
+    (uint16_t)(offsetof(nd_idis_objects_t, mbus_disconnect)
+               + 1u * sizeof(nd_disconnect_snapshot_storage_t)),
+    (uint16_t)(offsetof(nd_idis_objects_t, mbus_disconnect)
+               + 2u * sizeof(nd_disconnect_snapshot_storage_t)),
+    (uint16_t)(offsetof(nd_idis_objects_t, mbus_disconnect)
+               + 3u * sizeof(nd_disconnect_snapshot_storage_t)),
+};
+
 typedef struct {
     uint32_t magic;
     nd_disconnect_snapshot_view_t snapshot;
@@ -112,7 +126,10 @@ static nd_disconnect_snapshot_t *snapshot_for(nd_idis_objects_t *objects,
     }
     for (uint8_t index = 0; index < ND_DISCONNECT_TARGET_COUNT; index++) {
         if (nd_obis_eq(ln, &disconnect_lns[index])) {
-            return nd_disconnect_snapshot_of(&objects->disconnect + index);
+            nd_disconnect_snapshot_storage_t *storage =
+                (nd_disconnect_snapshot_storage_t *)(void *)(
+                    (uint8_t *)objects + disconnect_offsets[index]);
+            return nd_disconnect_snapshot_of(storage);
         }
     }
     return NULL;

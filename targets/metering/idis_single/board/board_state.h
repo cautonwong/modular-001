@@ -16,6 +16,7 @@
 #include "components/storage/memory/sector_store.h"
 
 #define ND_IDIS_BOARD_UART_FIFO_BYTES 128u
+#define ND_ESAM_CRYPTO_BUFFER 640u
 
 typedef struct {
     nd_board_uart_rx_t rx;
@@ -56,6 +57,7 @@ struct nd_idis_board_state {
     nd_rn8209_t *rn8209;
     nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
+    uint8_t esam_crypto_buf[ND_ESAM_CRYPTO_BUFFER];
     struct ndv_time_link time_link;
 };
 
