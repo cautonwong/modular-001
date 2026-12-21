@@ -26,10 +26,10 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91552},
-    "idis_single_baremetal_irq": {"rom_span": 93052},
-    "idis_single_freertos_poll": {"rom_span": 96372},
-    "idis_single_freertos_irq": {"rom_span": 98140},
+    "idis_single_baremetal_poll": {"rom_span": 91536},
+    "idis_single_baremetal_irq": {"rom_span": 93036},
+    "idis_single_freertos_poll": {"rom_span": 96356},
+    "idis_single_freertos_irq": {"rom_span": 98124},
     "arc_diag_node_core0": {"rom_span": 14700},
     "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},

@@ -63,7 +63,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 124 B; measure ROM 91,480 B.
 # E-FIX (2026-12-21): move ESAM crypto buffer to board .bss and wipe on return;
 # ROM 91,552 B, RAM+stack 42,572 B (64.9%).
-rom_limit = 91424
+# E-FIX2 (2026-12-21): split AES-GCM tag in/out removes 16 B of UB copy;
+# ROM 91,536 B, RAM+stack 42,572 B (65.0%).
+rom_limit = 91408
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -106,7 +108,8 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # RAM+stack 43,476 B.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 92,984 B.
 # E-FIX (2026-12-21): ROM 93,052 B, RAM+stack 44,116 B.
-rom_limit = 92924
+# E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
+rom_limit = 92908
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -156,7 +159,8 @@ analysis = ["ci-idis_single-freertos-poll"]
 # RAM+stack 48,000 B.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 96,300 B.
 # E-FIX (2026-12-21): ROM 96,372 B, RAM+stack 48,640 B.
-rom_limit = 96244
+# E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 96,356 B.
+rom_limit = 96228
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
@@ -211,7 +215,8 @@ analysis = ["ci-idis_single-freertos-irq"]
 # RAM+stack 50,552 B (77.1%); 4,220 B below the 102,400 B ENDSTATE ceiling.
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 98,056 B.
 # E-FIX (2026-12-21): ROM 98,140 B, RAM+stack 51,192 B = 78.1%.
-rom_limit = 98012
+# E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 98,124 B.
+rom_limit = 97996
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.

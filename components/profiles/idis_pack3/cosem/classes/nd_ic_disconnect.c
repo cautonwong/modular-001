@@ -21,6 +21,8 @@ _Static_assert(offsetof(nd_idis_objects_t, mbus_disconnect)
                    == offsetof(nd_idis_objects_t, load_control_2)
                           + sizeof(nd_disconnect_snapshot_storage_t),
                "disconnect targets must stay contiguous");
+_Static_assert(sizeof(nd_idis_objects_t) <= 0xFFFFu,
+               "disconnect offsets must fit uint16_t");
 
 static const nd_obis_t disconnect_lns[ND_DISCONNECT_TARGET_COUNT] = {
     ND_OBIS_DISCONNECT_CONTROL,

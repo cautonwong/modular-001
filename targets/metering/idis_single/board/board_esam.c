@@ -137,7 +137,7 @@ static int esam_crypto_aes(void *ctx, int decrypt, const uint8_t key[16],
                            const uint8_t *iv, size_t iv_len,
                            const uint8_t *aad, size_t aad_len,
                            const uint8_t *in, size_t len, uint8_t *out,
-                           uint8_t tag[16])
+                           const uint8_t *tag_in, uint8_t *tag_out)
 {
     nd_idis_board_state_t *state = ctx;
     uint8_t *buffer;
@@ -149,7 +149,7 @@ static int esam_crypto_aes(void *ctx, int decrypt, const uint8_t key[16],
 
     if (state == NULL || key == NULL || iv == NULL || iv_len != 12u
         || aad == NULL || aad_len != ND_ESAM_CRYPTO_AAD_BYTES || in == NULL
-        || out == NULL || tag == NULL
+        || out == NULL || (decrypt ? tag_in == NULL : tag_out == NULL)
         || len > ND_ESAM_CRYPTO_BUFFER - ND_ESAM_CRYPTO_AES_HEAD
                        - ND_ESAM_CRYPTO_TAG) {
         return -1;
@@ -160,7 +160,7 @@ static int esam_crypto_aes(void *ctx, int decrypt, const uint8_t key[16],
     memcpy(buffer + 28, aad, ND_ESAM_CRYPTO_AAD_BYTES);
     memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD, in, len);
     if (decrypt) {
-        memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD + len, tag,
+        memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD + len, tag_in,
                ND_ESAM_CRYPTO_TAG);
     }
     if (esam_crypto_transceive(
@@ -170,7 +170,7 @@ static int esam_crypto_aes(void *ctx, int decrypt, const uint8_t key[16],
         && rx_len == len + (decrypt ? 0u : ND_ESAM_CRYPTO_TAG)) {
         memcpy(out, buffer, len);
         if (!decrypt) {
-            memcpy(tag, buffer + len, ND_ESAM_CRYPTO_TAG);
+            memcpy(tag_out, buffer + len, ND_ESAM_CRYPTO_TAG);
         }
         result = 0;
     }
@@ -185,7 +185,7 @@ static int esam_crypto_aes_encrypt(void *ctx, const uint8_t key[16],
                                    uint8_t *out, uint8_t tag[16])
 {
     return esam_crypto_aes(ctx, 0, key, iv, iv_len, aad, aad_len, in, len,
-                           out, tag);
+                           out, NULL, tag);
 }
 
 static int esam_crypto_aes_decrypt(void *ctx, const uint8_t key[16],
@@ -194,10 +194,8 @@ static int esam_crypto_aes_decrypt(void *ctx, const uint8_t key[16],
                                    const uint8_t *in, size_t len,
                                    uint8_t *out, const uint8_t tag[16])
 {
-    uint8_t copy[ND_ESAM_CRYPTO_TAG];
-    memcpy(copy, tag != NULL ? tag : (const uint8_t *)"", ND_ESAM_CRYPTO_TAG);
     return esam_crypto_aes(ctx, 1, key, iv, iv_len, aad, aad_len, in, len,
-                           out, copy);
+                           out, tag, NULL);
 }
 
 static int esam_crypto_random(void *ctx, uint8_t *out, size_t len)
