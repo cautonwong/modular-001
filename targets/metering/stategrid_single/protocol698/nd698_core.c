@@ -1894,8 +1894,8 @@ int para_init(void *instance )
     //EE部分更新
     for(i=0; i<ND_SG_PARAMETER_PARAM_DEFAULT_COUNT; i++)
     {
-        const nd_param_compact_t *row = &k_sg_parameter_param_rows[k_sg_parameter_param_defaults[i].row];
-        const uint8_t *p_init = k_sg_parameter_param_defaults[i].data;
+        const nd_param_compact_t *row = &k_sg_parameter_param_rows[k_sg_parameter_param_default_rows[i]];
+        const uint8_t *p_init = k_sg_parameter_param_default_data[i];
         uint16_t j, sm;
 
         v85xxp_clear_watchdog();
