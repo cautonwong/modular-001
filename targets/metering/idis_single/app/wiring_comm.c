@@ -1,5 +1,10 @@
 #include "wiring_state.h"
 #include "wiring_idis.h"
+#include "targets/metering/idis_single/board/board_esam.h"
+nd_crypto_port_t *idis_board_crypto(void)
+{
+    return board_esam_crypto(&idis_storage()->board, &idis_comm()->esam_crypto);
+}
 int maintenance_release(void *ctx, uint32_t confirmation)
 {
     return nd_cosem_port_release_legacy(ctx, ND_IDIS_SAP_MANAGEMENT, confirmation) == ND_OK ? 0 : -1;

@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `ebc29b9eefaf73edcc4b3101b258105fdf235d6da30ca878c7fa967dfd767f1d`
+- `elf_budgets_sha256`: `691f566ce0488b07493c23d65772114b349bfddf61cbb8547538b0e0024235b1`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,10 +40,10 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 88,352 | 88,224 + 128 = 88,352 | 37,244 | 4,656 | 41,900 | 63.9% | 68 |
-| `idis_single_baremetal_irq` | 88,704 | 88,576 + 128 = 88,704 | 38,788 | 4,656 | 43,444 | 66.3% | 68 |
-| `idis_single_freertos_poll` | 93,112 | 92,984 + 128 = 93,112 | 43,672 | 4,296 | 47,968 | 73.2% | 68 |
-| `idis_single_freertos_irq` | 94,832 | 94,704 + 128 = 94,832 | 46,224 | 4,296 | 50,520 | 77.1% | 68 |
+| `idis_single_baremetal_poll` | 91,604 | 91,476 + 128 = 91,604 | 37,276 | 4,656 | 41,932 | 64.0% | 68 |
+| `idis_single_baremetal_irq` | 93,108 | 92,980 + 128 = 93,108 | 38,820 | 4,656 | 43,476 | 66.3% | 68 |
+| `idis_single_freertos_poll` | 96,424 | 96,296 + 128 = 96,424 | 43,704 | 4,296 | 48,000 | 73.2% | 68 |
+| `idis_single_freertos_irq` | 98,180 | 98,052 + 128 = 98,180 | 46,256 | 4,296 | 50,552 | 77.1% | 68 |
 | `stategrid_gnu_linkcheck` | 191,652 | 191,524 + 128 = 191,652 | 24,800 | 1,412 | 26,212 | 80.0% | 123 |
 | `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
@@ -63,13 +63,14 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (88,352 / 88,704 / 93,112 / 94,832 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,604 / 93,108 / 96,424 / 98,180 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget
 - tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,968 / 10,496 / 10,872 / 7,056 B load span within budget
 - tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,452 / 6,040 / 6,600 / 2,132 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
+- IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
 - tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink
 
 ## 4. 形式化、Fuzz 与持久化
@@ -92,10 +93,10 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
 | stategrid target | 205 | 44,286 |
-| IDIS target | 95 | 17,072 |
+| IDIS target | 95 | 17,251 |
 | stategrid profile | 59 | 11,508 |
-| IDIS profile | 88 | 14,748 |
-| **合计** | **447** | **87,614** |
+| IDIS profile | 88 | 14,800 |
+| **合计** | **447** | **87,845** |
 
 - D2 冻结：**0 文件 / 0 逻辑行**；profiles **147 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
@@ -112,7 +113,6 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G3 / `ESAM and DLMS end-to-end wiring`：`deferred`。stategrid 698 acceptance covers the host ESAM twin (tests/sim/sim_esam.c); IDIS idis.dlms-end-to-end runs only the in-memory nd_idis_dlms_self_check with a hardcoded key and no ESAM port, transport or APDU crypto/MAC; IDIS board_esam.c remains deferred by check_board_esam_deferral.py
 - G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 191,652 B exceeds the 100 KiB budget and protocol LOC 5,692 + profile object 4,316 = 10,008 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current

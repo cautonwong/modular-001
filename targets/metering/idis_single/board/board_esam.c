@@ -1,11 +1,24 @@
 #include "targets/metering/idis_single/board/board_esam.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "cpu_surport.h"
+#include "targets/metering/idis_single/board/board_state.h"
 #include "targets/metering/idis_single/board/esam_pins.h"
 #include "targets/metering/idis_single/board/spi_driver.h"
 #include "lib_ana.h"
+
+#define ND_ESAM_CRYPTO_BUFFER 640u
+#define ND_ESAM_CRYPTO_AES_HEAD 36u
+#define ND_ESAM_CRYPTO_TAG 16u
+#define ND_ESAM_CRYPTO_AAD_BYTES 8u
+#define ND_ESAM_STATUS_OK 0x9000u
+enum {
+    ND_ESAM_CMD_SHA256 = 0x32,
+    ND_ESAM_CMD_AES_GCM = 0x33,
+    ND_ESAM_CMD_RANDOM = 0x34
+};
 
 static int bus_transfer(void *ctx, uint8_t tx, uint8_t *rx)
 {
@@ -76,4 +89,147 @@ nd_esam_t *board_esam(struct nd_idis_board_state *state)
         state->esam = nd_esam_init(&state->esam_storage, &config);
     }
     return state->esam;
+}
+
+static int esam_crypto_transceive(nd_idis_board_state_t *state,
+                                  const uint8_t head[4], uint8_t *buffer,
+                                  uint16_t tx_len, uint16_t *rx_len)
+{
+    nd_esam_t *esam = board_esam(state);
+
+    if (esam == NULL) {
+        return -1;
+    }
+    *rx_len = 0u;
+    return nd_esam_transceive(esam, head, buffer, tx_len, buffer,
+                              ND_ESAM_CRYPTO_BUFFER, rx_len)
+                   == ND_ESAM_STATUS_OK
+               ? 0
+               : -1;
+}
+
+static int esam_crypto_sha256(void *ctx, const uint8_t *in, size_t len,
+                              uint8_t out[32])
+{
+    nd_idis_board_state_t *state = ctx;
+    uint8_t buffer[ND_ESAM_CRYPTO_BUFFER];
+    const uint8_t head[4] = {0x80u, ND_ESAM_CMD_SHA256, 0x00u, 0x01u};
+    uint16_t rx_len = 0u;
+
+    if (state == NULL || in == NULL || out == NULL
+        || len > ND_ESAM_CRYPTO_BUFFER) {
+        return -1;
+    }
+    memcpy(buffer, in, len);
+    if (esam_crypto_transceive(state, head, buffer, (uint16_t)len, &rx_len)
+            != 0
+        || rx_len != 32u) {
+        return -1;
+    }
+    memcpy(out, buffer, 32u);
+    return 0;
+}
+
+static int esam_crypto_aes_encrypt(void *ctx, const uint8_t key[16],
+                                   const uint8_t *iv, size_t iv_len,
+                                   const uint8_t *aad, size_t aad_len,
+                                   const uint8_t *in, size_t len,
+                                   uint8_t *out, uint8_t tag[16])
+{
+    nd_idis_board_state_t *state = ctx;
+    uint8_t buffer[ND_ESAM_CRYPTO_BUFFER];
+    const uint8_t head[4] = {0x80u, ND_ESAM_CMD_AES_GCM, 0x00u, 0x01u};
+    uint16_t rx_len = 0u;
+
+    if (state == NULL || key == NULL || iv == NULL || iv_len != 12u
+        || aad == NULL || aad_len != ND_ESAM_CRYPTO_AAD_BYTES || in == NULL
+        || out == NULL || tag == NULL
+        || len > ND_ESAM_CRYPTO_BUFFER - ND_ESAM_CRYPTO_AES_HEAD
+                       - ND_ESAM_CRYPTO_TAG) {
+        return -1;
+    }
+    memcpy(buffer, key, 16u);
+    memcpy(buffer + 16, iv, 12u);
+    memcpy(buffer + 28, aad, ND_ESAM_CRYPTO_AAD_BYTES);
+    memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD, in, len);
+    if (esam_crypto_transceive(state, head, buffer,
+                               (uint16_t)(ND_ESAM_CRYPTO_AES_HEAD + len),
+                               &rx_len) != 0
+        || rx_len != len + ND_ESAM_CRYPTO_TAG) {
+        return -1;
+    }
+    memcpy(out, buffer, len);
+    memcpy(tag, buffer + len, ND_ESAM_CRYPTO_TAG);
+    return 0;
+}
+
+static int esam_crypto_aes_decrypt(void *ctx, const uint8_t key[16],
+                                   const uint8_t *iv, size_t iv_len,
+                                   const uint8_t *aad, size_t aad_len,
+                                   const uint8_t *in, size_t len,
+                                   uint8_t *out, const uint8_t tag[16])
+{
+    nd_idis_board_state_t *state = ctx;
+    uint8_t buffer[ND_ESAM_CRYPTO_BUFFER];
+    const uint8_t head[4] = {0x80u, ND_ESAM_CMD_AES_GCM, 0x00u, 0x02u};
+    uint16_t rx_len = 0u;
+
+    if (state == NULL || key == NULL || iv == NULL || iv_len != 12u
+        || aad == NULL || aad_len != ND_ESAM_CRYPTO_AAD_BYTES || in == NULL
+        || out == NULL || tag == NULL
+        || len > ND_ESAM_CRYPTO_BUFFER - ND_ESAM_CRYPTO_AES_HEAD
+                       - ND_ESAM_CRYPTO_TAG) {
+        return -1;
+    }
+    memcpy(buffer, key, 16u);
+    memcpy(buffer + 16, iv, 12u);
+    memcpy(buffer + 28, aad, ND_ESAM_CRYPTO_AAD_BYTES);
+    memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD, in, len);
+    memcpy(buffer + ND_ESAM_CRYPTO_AES_HEAD + len, tag, ND_ESAM_CRYPTO_TAG);
+    if (esam_crypto_transceive(
+            state, head, buffer,
+            (uint16_t)(ND_ESAM_CRYPTO_AES_HEAD + len + ND_ESAM_CRYPTO_TAG),
+            &rx_len) != 0
+        || rx_len != len) {
+        return -1;
+    }
+    memcpy(out, buffer, len);
+    return 0;
+}
+
+static int esam_crypto_random(void *ctx, uint8_t *out, size_t len)
+{
+    nd_idis_board_state_t *state = ctx;
+    uint8_t buffer[ND_ESAM_CRYPTO_BUFFER];
+    const uint8_t head[4] = {0x80u, ND_ESAM_CMD_RANDOM, 0x00u, 0x01u};
+    uint16_t rx_len = 0u;
+
+    if (state == NULL || out == NULL || len == 0u
+        || len > ND_ESAM_CRYPTO_BUFFER) {
+        return -1;
+    }
+    buffer[0] = (uint8_t)(len >> 8);
+    buffer[1] = (uint8_t)len;
+    if (esam_crypto_transceive(state, head, buffer, 2u, &rx_len) != 0
+        || rx_len != len) {
+        return -1;
+    }
+    memcpy(out, buffer, len);
+    return 0;
+}
+
+nd_crypto_port_t *board_esam_crypto(nd_idis_board_state_t *state,
+                                    nd_crypto_port_t *port)
+{
+    if (state == NULL || port == NULL || board_esam(state) == NULL) {
+        return NULL;
+    }
+    *port = (nd_crypto_port_t){
+        .ctx = state,
+        .aes_gcm_encrypt = esam_crypto_aes_encrypt,
+        .aes_gcm_decrypt = esam_crypto_aes_decrypt,
+        .sha256 = esam_crypto_sha256,
+        .random = esam_crypto_random,
+    };
+    return port;
 }

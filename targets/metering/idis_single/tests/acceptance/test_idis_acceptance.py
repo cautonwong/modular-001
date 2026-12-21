@@ -425,7 +425,8 @@ def boot_rejects_bad_energy_base(ctx):
 @case(
     "idis.dlms-end-to-end",
     "APDU AARQ/AARE, association, the security replay window and a COSEM GET "
-    "run through the full DLMS endpoint",
+    "run through the full DLMS endpoint, with the host ESAM twin protecting "
+    "frames and rejecting tampered and replayed traffic",
     ("idis", "dlms"),
 )
 def dlms_end_to_end(ctx):
@@ -434,3 +435,7 @@ def dlms_end_to_end(ctx):
         f"DLMS endpoint check failed: {run.stdout[-300:]!r}")
     assert "DLMS CHECK 0" in run.stdout, (
         f"missing DLMS self-check marker: {run.stdout[-300:]!r}")
+    assert "DLMS SECURE 0" in run.stdout, (
+        f"missing ESAM-secured APDU marker: {run.stdout[-300:]!r}")
+    assert "DLMS TAMPER 0" in run.stdout, (
+        f"tampered frame was not rejected: {run.stdout[-300:]!r}")

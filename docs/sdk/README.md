@@ -148,7 +148,7 @@ python3 tools/generators/gen_test_report.py --check
 python3 tools/check_doc_evidence.py
 ```
 
-报告严格继承 `status.json` 的边界：G1–G4 为 `pass`，G5 为 `pending_hil`，硬件 HIL 未执行；仍保留的 `deferred`（ESAM/DLMS 端到端、ADR-0008 State Grid 双协议下限）不作升级，`pending_tool` 已清零。当前数值与完整边界见 [sample-projects-test-report.md](sample-projects-test-report.md)。
+报告严格继承 `status.json` 的边界：G1–G4 为 `pass`，G5 为 `pending_hil`，硬件 HIL 未执行；IDIS ESAM/DLMS 端到端已闭合，仍保留的 `deferred` 仅为 ADR-0008 State Grid 双协议下限，`pending_tool` 已清零。当前数值与完整边界见 [sample-projects-test-report.md](sample-projects-test-report.md)。
 
 ## 发布打包
 

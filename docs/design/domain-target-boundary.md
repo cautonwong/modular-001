@@ -396,7 +396,7 @@ python3 tools/checks/check_ci_registry.py
     - IDIS:
 
       ```json
-      {"board_bind":["board_rn8209_init","nd_board_spi_bind"],"entry_baremetal_main":["mcu_init","cm0_systick_init","ndv_timer_init","nd_idis_board_time_link","idis_storage","idis_app_init","idis_app_poll","app_core_can_sleep","idis_app_core","idis_app_second_step"],"entry_freertos_main":["mcu_init","ndv_timer_reset","nd_idis_board_time_link","idis_storage","mcu_clear_watchdog","idis_app_init","xQueueCreateStatic","idis_power","xSemaphoreCreateBinaryStatic","app_core_set_save_hooks","idis_app_core","xTaskCreateStatic","xTaskCreateStatic","vTaskStartScheduler"],"idis_app_init":["idis_power","app_core_init","idis_power","board_bind","idis_storage","mcu_clear_watchdog","nd_board_relay_led_set","board_gpio_init","idis_storage","nd_board_relay_feedback_input_enable","nd_board_cover_input_enable","nd_board_key_input_enable","board_store_init","idis_storage","board_flash_init","idis_storage","app_core_set_brownout_capture","idis_power","board_measurement_init","idis_storage","idis_metering","board_uart_init","idis_storage","rtc_init","init_objects","brownout_seed","mcu_clear_watchdog","app_core_set_save_hooks","idis_power"]}
+      {"board_bind":["board_rn8209_init","nd_board_spi_bind"],"entry_baremetal_main":["mcu_init","cm0_systick_init","ndv_timer_init","nd_idis_board_time_link","idis_storage","idis_app_init","idis_app_poll","app_core_can_sleep","idis_app_core","idis_app_second_step"],"entry_freertos_main":["mcu_init","ndv_timer_reset","nd_idis_board_time_link","idis_storage","mcu_clear_watchdog","idis_app_init","xQueueCreateStatic","idis_power","xSemaphoreCreateBinaryStatic","app_core_set_save_hooks","idis_app_core","xTaskCreateStatic","xTaskCreateStatic","vTaskStartScheduler"],"idis_app_init":["idis_power","app_core_init","idis_power","board_bind","idis_storage","mcu_clear_watchdog","nd_board_relay_led_set","board_gpio_init","idis_storage","nd_board_relay_feedback_input_enable","nd_board_cover_input_enable","nd_board_key_input_enable","board_store_init","idis_storage","board_flash_init","idis_storage","app_core_set_brownout_capture","idis_power","board_measurement_init","idis_storage","idis_metering","board_uart_init","idis_storage","rtc_init","init_objects","idis_board_crypto","nd_idis_association_bind_crypto","idis_metering","brownout_seed","mcu_clear_watchdog","app_core_set_save_hooks","idis_power"]}
       ```
     - stategrid:
 
@@ -519,7 +519,7 @@ python3 tools/checks/check_ci_registry.py
 ### 10.4 遗留与未声称完成项
 
 - **HIL 与 IAR 仍 pending**：没有真实硬件 HIL 测量；未做 IAR 真机/工程生成；stategrid GNU 镜像只是 link-check，运行时时序、保持电容、I2C 最坏耗时/重试与喂狗间隔仍按 `docs/design/timing-budget.md` 保持 HIL pending（不声称 verified）。
-- **ESAM/DLMS/698 端到端按基线 deferred**：未声称完成或验证端到端 ESAM/DLMS/698 产品流程。
+- **ESAM/DLMS 端到端**：IDIS `board_esam.c` 已通过 ESAM 驱动与 `nd_crypto_port_t` 实接线；`idis.dlms-end-to-end` 在 `idis_host_runner` 中使用 host ESAM 孪生走 APDU AARQ/AARE、association、AES-GCM 加密封装与篡改/重放拒绝；G3 不再保留该 `deferred`。
 - **stategrid `page_write_ms`**：仍走 `board_eeprom.c` 未设置时的 driver 默认 **3 ms**（已登记 D5 intentional diff `storage.eeprom_page_write_ms`；`meter_config.h` 的 5 ms 断言用于 hold-up 约束，两者不一致列入 `timing-budget.md` 待办，D5/D6 未改 board 行为）。
 - **stategrid 预算余量很紧**：ROM 191,652 B（raw limit 191,524 + 128 tolerance；W0-02 余 84 B）与 RAM+stack 26,212 B（ENDSTATE 余 2 B）已接近上限，后续不得增长；增加喂狗点/配置等需先做预算/ADR 决策或等量减重。
 - **D5 检查边界**：D5 是静态源码事实抽取与受控复制契约检查，不是通用 C 语义分析器；只覆盖已登记的 pins/clock/storage/startup/page-write/bus/structure 7 维契约。

@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # Linked images select their board transport at compile time. LTO may
 # privatize or inline a surviving function, so match the base name with an
 # optional LTO suffix. The IRQ lane must carry the UART IRQ transport and the
-# POLL lane must stay free of it. SPI DMA is deferred with board_esam
-# (check_board_esam_deferral), so it must stay out of both lanes for now.
+# POLL lane must stay free of it. SPI DMA uses the ESAM driver path only on
+# the IRQ lane; the POLL lane stays free of the DMA symbol.
 IRQ_MODE_DEFINES = ("-DND_BOARD_UART_MODE=1", "-DND_BOARD_SPI_MODE=2",
                     "-DND_BOARD_IIC_MODE=0")
 TRANSPORT_SYMBOLS = (
@@ -578,7 +578,6 @@ def main() -> int:
         ("check:isr-para", [sys.executable, str(root / "tools/checks/check_isr_para.py")]),
         ("check:acceptance-matrix", [sys.executable, str(root / "tools/checks/check_acceptance_matrix.py")]),
         ("check:risk-register", [sys.executable, str(root / "tools/checks/check_risk_register.py")]),
-        ("check:board-esam-deferral", [sys.executable, str(root / "tools/checks/check_board_esam_deferral.py")]),
         ("check:formal-docs", [sys.executable, str(root / "tools/checks/check_formal_docs.py")]),
         ("check:layers", [str(root / "tools/checks/check-layers.sh")]),
         ("check:build-visibility", [sys.executable,
@@ -666,9 +665,6 @@ def main() -> int:
                 "--product", "meter_electricity_single_phase_cn",
                 "--elf", str(bindings_elf),
                 "--objdump", os.environ.get("OBJDUMP", "arm-none-eabi-objdump")])
-            matrix.check(f"{target.name}:board-esam-deferral", [
-                sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
-                "--elf", f"{target.name}={bindings_elf}"])
             print(f"TARGET {target.name}: build=gnu unit=shared acceptance=firmware_sim+firmware_acceptance")
             continue
         if (kind == "cmake"
@@ -706,10 +702,6 @@ def main() -> int:
                     matrix.check(f"{label}:firmware", [
                         sys.executable, str(root / "tools/checks/check_idis_firmware.py"),
                         str(elf)])
-                if (target / "board/board_transport.h").is_file():
-                    matrix.check(f"{label}:board-esam-deferral", [
-                        sys.executable, str(root / "tools/checks/check_board_esam_deferral.py"),
-                        "--elf", f"{target.name}={elf}"])
                 if target.name in TRANSPORT_TARGETS:
                     check_transport_symbols(matrix, f"{label}:symbols", elf,
                                             irq=transport == "irq")

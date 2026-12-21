@@ -123,6 +123,45 @@ int nd_idis_dlms_action(nd_idis_dlms_t *dlms, uint32_t frame_counter,
                                        method_id, in, out);
 }
 
+int nd_idis_dlms_bind_crypto(nd_idis_dlms_t *dlms,
+                             const nd_crypto_port_t *crypto)
+{
+    if (dlms == NULL) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    dlms->crypto = crypto;
+    return ND_OK;
+}
+
+int nd_idis_dlms_protect(nd_idis_dlms_t *dlms, uint32_t frame_counter,
+                         const uint8_t *plain, size_t plain_len,
+                         uint8_t *out, size_t capacity, size_t *out_len)
+{
+    if (dlms == NULL
+        || nd_dlms_security_seal(dlms->crypto, &dlms->security, frame_counter,
+                                 plain, plain_len, out, capacity,
+                                 out_len) != 0) {
+        return ND_ERR_OPERATION_NOT_POSSIBLE;
+    }
+    return ND_OK;
+}
+
+int nd_idis_dlms_unprotect(nd_idis_dlms_t *dlms,
+                           const uint8_t *frame, size_t frame_len,
+                           uint8_t *plain, size_t capacity, size_t *plain_len)
+{
+    uint32_t frame_counter = 0u;
+
+    if (dlms == NULL
+        || nd_dlms_security_open(dlms->crypto, &dlms->security, frame,
+                                 frame_len, plain, capacity, plain_len,
+                                 &frame_counter) != 0
+        || nd_dlms_security_accept_fc(&dlms->security, frame_counter, 0) != 0) {
+        return ND_ERR_ACCESS_DENIED;
+    }
+    return ND_OK;
+}
+
 int nd_idis_dlms_self_check(nd_idis_dlms_t *dlms, uint8_t client_sap)
 {
     static const nd_dlms_aarq_t aarq = {

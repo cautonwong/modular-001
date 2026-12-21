@@ -269,6 +269,9 @@
           "idis_storage",
           "rtc_init",
           "init_objects",
+          "idis_board_crypto",
+          "nd_idis_association_bind_crypto",
+          "idis_metering",
           "brownout_seed",
           "mcu_clear_watchdog",
           "app_core_set_save_hooks",
@@ -277,7 +280,7 @@
       },
       "invariant": "Board resources are initialized before the runtime loop and before storage restore; extracted call orders are intentionally frozen per target.",
       "key": "startup.sequences",
-      "reason": "Different composition roots: IDIS entry_baremetal/freertos main -> idis_app_init (board_bind/gpio/store/flash/measurement/uart/rtc/objects/brownout_seed); stategrid GNU main -> board/context create -> dev_init (power, IO state, eeprom, key, flash, rn8209, esam) -> board_irq_bind -> stategrid_wiring_all.",
+      "reason": "Different composition roots: IDIS entry_baremetal/freertos main -> idis_app_init (board_bind/gpio/store/flash/measurement/uart/rtc/objects/ESAM crypto port/brownout_seed); stategrid GNU main -> board/context create -> dev_init (power, IO state, eeprom, key, flash, rn8209, esam) -> board_irq_bind -> stategrid_wiring_all.",
       "stategrid": {
         "dev_init": [
           "mcu_main_power_on_config",

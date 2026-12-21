@@ -197,7 +197,8 @@ target_link_libraries(blade_target_host PUBLIC blade_services blade_infra blade_
 add_executable(host_runner ${BLADE_ROOT}/tests/host/host_main.c)
 target_link_libraries(host_runner PRIVATE blade_target_host)
 
-add_executable(idis_host_runner ${BLADE_ROOT}/tests/host/idis_host_main.c)
+add_executable(idis_host_runner ${BLADE_ROOT}/tests/host/idis_host_main.c
+    ${BLADE_ROOT}/tests/host/host_idis_esam.c)
 target_link_libraries(idis_host_runner PRIVATE blade_idis_skeleton blade_components blade_infra)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS

@@ -19,6 +19,7 @@ typedef struct {
     nd_dlms_assoc_t assoc;
     nd_dlms_security_ctx_t security;
     nd_dlms_server_t server;
+    const nd_crypto_port_t *crypto;
     uint8_t associated;
 } nd_idis_dlms_t;
 
@@ -45,6 +46,18 @@ int nd_idis_dlms_action(nd_idis_dlms_t *dlms, uint32_t frame_counter,
                         uint8_t client_sap, uint16_t class_id,
                         const nd_obis_t *ln, uint8_t method_id,
                         nd_axdr_reader_t *in, nd_axdr_writer_t *out);
+
+/* Bind the injected crypto/ESAM port and protect a request APDU with the
+ * AES-GCM envelope. unprotect authenticates before accepting the frame
+ * counter, so tampered or replayed frames return ND_ERR_ACCESS_DENIED. */
+int nd_idis_dlms_bind_crypto(nd_idis_dlms_t *dlms,
+                             const nd_crypto_port_t *crypto);
+int nd_idis_dlms_protect(nd_idis_dlms_t *dlms, uint32_t frame_counter,
+                         const uint8_t *plain, size_t plain_len,
+                         uint8_t *out, size_t capacity, size_t *out_len);
+int nd_idis_dlms_unprotect(nd_idis_dlms_t *dlms,
+                           const uint8_t *frame, size_t frame_len,
+                           uint8_t *plain, size_t capacity, size_t *plain_len);
 
 /* Boot proof: AARQ encode/decode, association, HLS, frame-counter replay
  * rejection and one GET through the server to the clock logical-name

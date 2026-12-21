@@ -26,10 +26,10 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 88352},
-    "idis_single_baremetal_irq": {"rom_span": 88704},
-    "idis_single_freertos_poll": {"rom_span": 93112},
-    "idis_single_freertos_irq": {"rom_span": 94832},
+    "idis_single_baremetal_poll": {"rom_span": 91604},
+    "idis_single_baremetal_irq": {"rom_span": 93108},
+    "idis_single_freertos_poll": {"rom_span": 96424},
+    "idis_single_freertos_irq": {"rom_span": 98180},
     "arc_diag_node_core0": {"rom_span": 14700},
     "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
@@ -155,22 +155,14 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
                     "tools/ci_matrix.py check:elf-budgets --json binds this "
                     "manifest to all 18 measured images (10 ARM + 8 RV32)",
+                    "IDIS tests/host/idis_host_main.c --dlms-check drives "
+                    "AARQ/AARE, association, APDU AES-GCM sealing through "
+                    "the host ESAM twin and rejects tampered and replayed frames "
+                    "(idis.dlms-end-to-end)",
                     "tools/checks/check_profile_s.sh: Partition A/B "
                     "fixed-address link and A SHA-256 stable after B relink",
                 ],
-                "sub_items": [
-                    {
-                        "item": "ESAM and DLMS end-to-end wiring",
-                        "status": "deferred",
-                        "reason": "stategrid 698 acceptance covers the host ESAM "
-                                  "twin (tests/sim/sim_esam.c); IDIS "
-                                  "idis.dlms-end-to-end runs only the in-memory "
-                                  "nd_idis_dlms_self_check with a hardcoded key "
-                                  "and no ESAM port, transport or APDU crypto/MAC; "
-                                  "IDIS board_esam.c remains deferred by "
-                                  "check_board_esam_deferral.py",
-                    },
-                ],
+                "sub_items": [],
             },
             {
                 "id": "G4",

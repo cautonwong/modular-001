@@ -30,6 +30,7 @@
 #include "tests/gen/obis_audit_table.h"
 #include "tests/gen/obis_audit_methods.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "tests/host/host_idis_esam.h"
 
 #define EEPROM_SIZE (64u * 1024u)
 #define FLASH_SIZE (4u * 1024u * 1024u)
@@ -1015,12 +1016,107 @@ int main(int argc, char **argv)
     }
 
     if (dlms_check) {
+        static const uint8_t test_key[16] = {
+            0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87,
+            0x98, 0xA9, 0xBA, 0xCB, 0xDC, 0xED, 0xFE, 0x0F,
+        };
         nd_idis_dlms_t dlms;
+        nd_idis_dlms_t tamper_dlms;
+        const nd_crypto_port_t *crypto = host_idis_esam_crypto();
+        uint8_t response[256];
+        uint8_t frame[256];
+        uint8_t decoded[256];
+        size_t frame_len = 0;
+        size_t decoded_len = 0;
         int result;
+        int secure = 1;
+        int tamper = 1;
+
         nd_idis_dlms_init(&dlms, &objects);
+        memcpy(dlms.security.guek, test_key, sizeof(test_key));
+        memcpy(dlms.security.gak, test_key, sizeof(test_key));
+        for (size_t i = 0; i < sizeof(dlms.security.client_system_title); i++) {
+            dlms.security.client_system_title[i] = (uint8_t)(0x20u + i);
+        }
+        (void)nd_idis_dlms_bind_crypto(&dlms, crypto);
+        nd_idis_association_bind_crypto(&objects.association, crypto);
         result = nd_idis_dlms_self_check(&dlms, 16);
+        if (result == 0) {
+            nd_idis_dlms_t secure_dlms;
+            nd_dlms_aarq_t aarq = {
+                .client_sap = 16,
+                .auth = ND_DLMS_AUTH_HLS_GMAC,
+                .security_policy = 1,
+                .security_suite = 0,
+                .max_rx_pdu = 512,
+                .max_tx_pdu = 512,
+                .auth_value = {1, 2, 3, 4, 5, 6, 7, 8},
+                .auth_value_len = 8,
+            };
+            uint8_t aarq_pdu[128];
+            size_t aarq_len = 0;
+            nd_idis_dlms_init(&secure_dlms, &objects);
+            memcpy(secure_dlms.security.guek, test_key, sizeof(test_key));
+            memcpy(secure_dlms.security.gak, test_key, sizeof(test_key));
+            for (size_t i = 0; i < sizeof(secure_dlms.security.client_system_title); i++) {
+                secure_dlms.security.client_system_title[i] = (uint8_t)(0x20u + i);
+            }
+            secure_dlms.security.policy = 1;
+            (void)nd_idis_dlms_bind_crypto(&secure_dlms, crypto);
+            nd_axdr_writer_t writer;
+            nd_axdr_writer_init(&writer, response, sizeof(response));
+            if (nd_dlms_apdu_encode_aarq(&aarq, aarq_pdu, sizeof(aarq_pdu),
+                                         &aarq_len) != 0
+                || nd_idis_dlms_aarq(&secure_dlms, aarq_pdu, aarq_len, 16)
+                       != ND_OK
+                || nd_idis_dlms_hls_verify(&secure_dlms, 1) != ND_OK) {
+                secure = 2;
+            } else if (nd_idis_dlms_get(&secure_dlms, 1u, 16, 8, &ND_OBIS_CLOCK,
+                                        1, NULL, &writer) != ND_OK) {
+                secure = 3;
+            } else if (nd_idis_dlms_protect(&secure_dlms, 2u, response,
+                                            writer.len, frame, sizeof(frame),
+                                            &frame_len) != ND_OK) {
+                secure = 4;
+            } else if (nd_idis_dlms_unprotect(&secure_dlms, frame, frame_len,
+                                              decoded, sizeof(decoded),
+                                              &decoded_len) != ND_OK
+                       || decoded_len != writer.len
+                       || memcmp(decoded, response, writer.len) != 0) {
+                secure = 5;
+            } else if (nd_idis_dlms_unprotect(&secure_dlms, frame, frame_len,
+                                              decoded, sizeof(decoded),
+                                              &decoded_len)
+                           != ND_ERR_ACCESS_DENIED) {
+                secure = 6;
+            } else {
+                nd_idis_dlms_init(&tamper_dlms, &objects);
+                tamper_dlms.security = secure_dlms.security;
+                (void)nd_idis_dlms_bind_crypto(&tamper_dlms, crypto);
+                uint8_t tampered[256];
+                size_t tampered_len = 0;
+                if (nd_idis_dlms_protect(&tamper_dlms, 3u, response, writer.len,
+                                         tampered, sizeof(tampered),
+                                         &tampered_len) != ND_OK) {
+                    secure = 7;
+                } else {
+                    tampered[tampered_len - 1u] ^= 0x01u;
+                    if (nd_idis_dlms_unprotect(&tamper_dlms, tampered,
+                                               tampered_len, decoded,
+                                               sizeof(decoded), &decoded_len)
+                        == ND_ERR_ACCESS_DENIED) {
+                        secure = 0;
+                        tamper = 0;
+                    } else {
+                        secure = 8;
+                    }
+                }
+            }
+        }
         printf("DLMS CHECK %d\n", result);
-        return result == 0 ? 0 : 1;
+        printf("DLMS SECURE %d\n", secure);
+        printf("DLMS TAMPER %d\n", tamper);
+        return result == 0 && secure == 0 && tamper == 0 ? 0 : 1;
     }
 
     for (unsigned second = 0; second < seconds; second++) {

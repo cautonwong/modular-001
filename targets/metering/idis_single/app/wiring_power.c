@@ -339,6 +339,11 @@ int idis_app_init(void)
     if (init_objects(calibration) != 0) {
         return -1;
     }
+    nd_crypto_port_t *crypto = idis_board_crypto();
+    if (crypto == NULL) {
+        return -1;
+    }
+    nd_idis_association_bind_crypto(&idis_metering()->objects.association, crypto);
     if (brownout_seed() != 0) {
         return -1;
     }

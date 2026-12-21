@@ -97,6 +97,11 @@ int init_objects(nd_idis_calibration_status_t calibration)
     return 0;
 }
 
+nd_crypto_port_t *idis_board_crypto(void)
+{
+    return &idis_comm()->esam_crypto;
+}
+
 int maintenance_release(void *ctx, uint32_t confirmation)
 {
     (void)ctx;

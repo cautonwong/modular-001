@@ -93,6 +93,7 @@ enum {
 typedef struct {
     void *port;
     nd_clock_port_t clock_port;
+    nd_crypto_port_t esam_crypto;
     nd_maintenance_storage_t maintenance_storage;
     nd_maintenance_t *maintenance;
 } idis_comm_state_t;
@@ -186,6 +187,7 @@ static inline idis_power_state_t *idis_power(void)
 
 /* Cross-unit composition steps. The orchestration lives in wiring_power.c. */
 int maintenance_release(void *ctx, uint32_t confirmation);
+nd_crypto_port_t *idis_board_crypto(void);
 int clock_read(void *ctx, nd_dlms_datetime_t *now);
 int clock_write(void *ctx, const nd_dlms_datetime_t *now);
 void rtc_init(void);
