@@ -416,6 +416,24 @@ static void test_registry_and_calibration_layout_stay_isolated(void)
                      <= ND_IDIS_ENERGY_BASE_OFFSET);
 }
 
+static void test_generated_association_seeds_hold_invariants(void)
+{
+    TEST_ASSERT_TRUE(ND_ASSOC_SEED_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_ASSOC_SEED_COUNT <= ND_IDIS_REGISTRY_MAX);
+    TEST_ASSERT_TRUE(ND_ASSOC_SEED_COUNT <= 255u);
+    TEST_ASSERT_TRUE(ND_ASSOC_DEFAULT_CLIENT_SAP <= 255u);
+    for (uint32_t i = 0; i < ND_ASSOC_SEED_COUNT; i++) {
+        TEST_ASSERT_TRUE(assoc_obis_in_canonical_table(
+            &nd_assoc_seed_rows[i].ln));
+        for (uint32_t j = i + 1u; j < ND_ASSOC_SEED_COUNT; j++) {
+            TEST_ASSERT_FALSE(memcmp(&nd_assoc_seed_rows[i].ln,
+                                     &nd_assoc_seed_rows[j].ln,
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE(assoc_obis_in_canonical_table(&nd_assoc_default_sap_ln));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -429,6 +447,7 @@ int main(void)
     RUN_TEST(test_add_object_rejects_integer_class_id);
     RUN_TEST(test_add_and_remove_object_round_trip);
     RUN_TEST(test_generated_association_seeds_match_frozen_golden);
+    RUN_TEST(test_generated_association_seeds_hold_invariants);
     RUN_TEST(test_registry_and_calibration_layout_stay_isolated);
     return UNITY_END();
 }

@@ -1164,6 +1164,73 @@ static void test_generated_profile_table_matches_frozen_golden(void)
 
 
 
+static int profile_class_id_valid(uint16_t class_id)
+{
+    static const uint16_t valid[] = {
+        ND_IC_DATA, ND_IC_REGISTER, ND_IC_EXTENDED_REGISTER,
+        ND_IC_DEMAND_REGISTER, ND_IC_REGISTER_ACTIVATION,
+        ND_IC_PROFILE_GENERIC, ND_IC_CLOCK, ND_IC_SCRIPT_TABLE,
+        ND_IC_SPECIAL_DAYS, ND_IC_ASSOCIATION_LN, ND_IC_SAP_ASSIGNMENT,
+        ND_IC_IMAGE_TRANSFER, ND_IC_IEC_LOCAL_PORT, ND_IC_IEC_HDLC_SETUP,
+        ND_IC_MODEM_CONFIG, ND_IC_AUTO_ANSWER, ND_IC_AUTO_CONNECT,
+        ND_IC_ACTIVITY_CALENDAR, ND_IC_REGISTER_MONITOR,
+        ND_IC_SINGLE_ACTION, ND_IC_PUSH_SETUP, ND_IC_TCP_UDP_SETUP,
+        ND_IC_IPV4_SETUP, ND_IC_MAC_SETUP, ND_IC_PPP_SETUP,
+        ND_IC_GPRS_SETUP, ND_IC_GSM_DIAGNOSTIC, ND_IC_IPV6_SETUP,
+        ND_IC_SECURITY_SETUP, ND_IC_G3_MAC_COUNTERS, ND_IC_G3_MAC_SETUP,
+        ND_IC_G3_ADP_SETUP, ND_IC_NTP_SETUP, ND_IC_DISCONNECT_CONTROL,
+        ND_IC_LIMITER, ND_IC_MBUS_CLIENT, ND_IC_MBUS_PORT_SETUP,
+        ND_IC_FUNCTION_CONTROL,
+    };
+    for (size_t i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        if (valid[i] == class_id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void test_generated_profile_table_holds_invariants(void)
+{
+    nd_idis_profile_config_t configs[ND_IDIS_PROFILE_TABLE_COUNT];
+    nd_clock_port_t clock;
+    uint32_t captures_total = 0u;
+
+    build(configs, &clock);
+    for (uint8_t i = 0; i < ND_IDIS_PROFILE_TABLE_COUNT; i++) {
+        const nd_idis_profile_config_t *cfg = &configs[i];
+        TEST_ASSERT_TRUE(obis_in_canonical_table(&cfg->ln));
+        TEST_ASSERT_EQUAL_UINT32(0u, cfg->base_offset % PROFILE_SECTOR_BYTES);
+        TEST_ASSERT_EQUAL_UINT16(PROFILE_SLOT_BYTES, cfg->slot_size);
+        TEST_ASSERT_TRUE(cfg->capacity > 0u);
+        TEST_ASSERT_TRUE(cfg->base_offset + PROFILE_REGION_BYTES(cfg->capacity)
+                         <= ND_IDIS_RELEASE_MARKER_OFFSET);
+        TEST_ASSERT_TRUE(cfg->capture_count >= 1u
+                         && cfg->capture_count
+                                <= ND_IDIS_PROFILE_MAX_CAPTURES);
+        TEST_ASSERT_TRUE(cfg->compressed <= 1u);
+        TEST_ASSERT_TRUE(cfg->delta <= 1u);
+        TEST_ASSERT_EQUAL_UINT32(
+            0u, cfg->store_opts.legacy_base_offset % PROFILE_SECTOR_BYTES);
+        TEST_ASSERT_TRUE(cfg->store_opts.legacy_base_offset
+                             + PROFILE_REGION_BYTES(cfg->capacity)
+                         <= ND_IDIS_PROFILE_FLASH_BYTES);
+        for (uint8_t j = 0; j < cfg->capture_count; j++) {
+            const nd_capture_object_t *capture = &cfg->captures[j];
+            TEST_ASSERT_TRUE(profile_class_id_valid(capture->class_id));
+            TEST_ASSERT_TRUE(capture->attribute_id >= 1u);
+            TEST_ASSERT_TRUE(obis_in_canonical_table(&capture->ln));
+        }
+        captures_total += cfg->capture_count;
+        for (uint8_t k = i + 1u; k < ND_IDIS_PROFILE_TABLE_COUNT; k++) {
+            TEST_ASSERT_FALSE(memcmp(&configs[i].ln, &configs[k].ln,
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE(captures_total > 0u);
+    TEST_ASSERT_TRUE(captures_total <= 255u);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1195,5 +1262,6 @@ int main(void)
     RUN_TEST(test_boot_scan_feeds_watchdog_within_budget);
     RUN_TEST(test_build_rejects_invalid_arguments);
     RUN_TEST(test_generated_profile_table_matches_frozen_golden);
+    RUN_TEST(test_generated_profile_table_holds_invariants);
     return UNITY_END();
 }

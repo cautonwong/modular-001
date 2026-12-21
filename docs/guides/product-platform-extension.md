@@ -169,7 +169,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 | --- | --- |
 | 引脚、器件、电源时序 | `targets/<line>/<product>/board/` |
 | 计量/存储/安全芯片型号 | `infra/drivers/<class>/<chip>/` |
-| IDIS 订单对象/Profile/参数表定制 | `modules/nd-profiles-idis/schemas/`（`idis_obis.yaml`、`idis_profile.yaml` 或 order overlay，见 [ADR-0010](../adr/0010-idis-profile-data-driven.md)） |
+| IDIS 订单对象/Profile/参数表定制 | `components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h` 与 `components/profiles/idis_pack3/cosem/generated/*.inc` 原生 C11 常量表（order overlay 用纯 C 表头 `-I` 覆盖，示例见 `tests/fixtures/idis_order_overlay/`，设计背景见 [ADR-0010](../adr/0010-idis-profile-data-driven.md)） |
 | 通用业务规则（费率、计量、事件、冻结） | `domains/` 或 `components/services/` |
 | 协议编解码与会话规则 | `components/protocol/<protocol>/` |
 | 产品参数默认值 | `targets/<line>/<product>/config/` |
@@ -233,7 +233,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 2. **公开头**：只追加函数与尾部字段，不改旧签名，不重排已有结构体字段。
 3. **持久化布局**：偏移与字节格式冻结，由 `tools/checks/check-persistence.sh`、`tools/legacy_probe.c` 与 golden 测试锁定；任何布局变更必须升版本号并保留迁移路径。
 4. **端口**：优先在端口尾部追加可选函数指针并判 NULL，或拆新端口。
-5. **枚举与 OBIS**：只追加不重编号；IDIS OBIS 由 `modules/nd-profiles-idis/schemas/idis_obis.yaml` 统一管理。
+5. **枚举与 OBIS**：只追加不重编号；IDIS OBIS 由 `components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h` 单一 X-宏源统一管理。
 6. **旧 API 退场**：先迁完全部调用方，再删除旧接口，不留长期转发壳。
 7. **前向兼容**：新字段放尾部，读侧忽略未知尾部字节并接受零默认值。
 8. **联合回归**：同时通过 `check-persistence.sh`、`check_idis_audit.py`、`check:products` 与全部产品验收。
@@ -262,7 +262,7 @@ python3 tools/clean_clone_check.py
 
 - **模块与分层**：`check:modules`、`check:units`、`check:layers`、`check:build-visibility`、`check:platform`、`check:drivers`、`check:products`、`check:product-callers`、`check:product-link`、`check:module-contracts`。
 - **边界与漂移**：`check:domain`、`check:domain-definitions`、`check:domain-target-drift`（D2 冻结目录与 profile 守卫）、`check:board-contract-drift`（D5 板级受控复制 7 维契约）、`check:mutable-globals`、`check:public-structs`、`check:target-kernel`、`check:rtos`、`check:rtos-model`、`check:isr-para`。
-- **Schema 与生成物**：`check:schema-self`、`check:schema`、`check:idis-profile-tables`、`check:sg645-record`、`check:meter-record`、`check:param-tables`、`check:param-table-extract`、`check:param-headers`、`check:protocol-size`。
+- **原生常量表与生成物**：`test_idis_order_overlay`、`test_sg698_order_overlay`（纯 C 第二订单覆盖编译验证）、`check:sg645-record`、`check:meter-record`、`check:param-tables`、`check:protocol-size`。
 - **预算与证据**：`check:elf-budgets`（全部 18 个 ARM + RV32 镜像，含 IDIS 100 KiB ROM 硬上限、80% RAM+stack 上限与 `unresolved_indirect_calls`）、`check:status-report`、`check:status-report-budgets`、`check:rom-budget-docs`、`check:doc-evidence`、`check:evidence-stale`、`check:ci-registry`。
 - **产品与代码质量**：`check:ids`、`check:id-docs`、`check:audit`、`check:acceptance-matrix`、`check:legacy-compat`、`check:port-bindings-sim`、`check:conversion`、`check:dead-code`、`check:unused-result`、`check:shell-pipes`、`check:risk-register`。
 

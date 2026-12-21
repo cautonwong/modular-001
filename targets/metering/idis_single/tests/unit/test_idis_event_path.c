@@ -501,6 +501,64 @@ static void test_generated_data_table_matches_frozen_golden(void)
     TEST_ASSERT_EQUAL_UINT32(2u, capture_count);
 }
 
+static void test_generated_data_table_holds_invariants(void)
+{
+    static const uint8_t min_index[16] = {
+        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u,
+    };
+    static const uint8_t max_index[16] = {
+        0u, 1u, 2u, 2u, 0u, 6u, 0u, 11u,
+        5u, 1u, 1u, 1u, 0u, 5u, 3u, 0u,
+    };
+
+    TEST_ASSERT_TRUE(ND_IDIS_DATA_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_IDIS_DATA_COUNT <= 255u);
+    TEST_ASSERT_TRUE(ND_IDIS_DATA_PROFILE_TARGET_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_IDIS_DATA_PROFILE_TARGET_COUNT <= 255u);
+    for (uint32_t i = 0; i < ND_IDIS_DATA_PROFILE_TARGET_COUNT; i++) {
+        for (uint32_t j = i + 1u; j < ND_IDIS_DATA_PROFILE_TARGET_COUNT;
+             j++) {
+            TEST_ASSERT_FALSE(memcmp(&nd_data_profile_targets[i],
+                                     &nd_data_profile_targets[j],
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    for (uint32_t i = 0; i < ND_IDIS_DATA_COUNT; i++) {
+        const nd_data_row_t *row = &nd_data_rows[i];
+        TEST_ASSERT_TRUE(row->kind >= 1u && row->kind <= 15u);
+        if (i > 0u) {
+            TEST_ASSERT_TRUE(memcmp(&nd_data_rows[i - 1u].ln, &row->ln,
+                                    sizeof(nd_obis_t)) < 0);
+        }
+        if (row->kind == 4u) {
+            TEST_ASSERT_TRUE(row->index < ND_IDIS_DATA_PROFILE_TARGET_COUNT);
+        } else {
+            TEST_ASSERT_TRUE(row->index >= min_index[row->kind]);
+            TEST_ASSERT_TRUE(row->index <= max_index[row->kind]);
+        }
+        if (row->kind == 14u) {
+            TEST_ASSERT_TRUE(row->aux <= 1u);
+        } else {
+            TEST_ASSERT_EQUAL_UINT8(0u, row->aux);
+        }
+        if ((row->kind == 7u && row->index != 0u)
+            || (row->kind != 6u && row->kind != 7u
+                && row->kind != 8u && row->kind != 11u
+                && row->kind != 14u)) {
+            TEST_ASSERT_EQUAL_UINT8(0u, row->flags);
+        } else if (row->kind == 6u || row->kind == 7u) {
+            TEST_ASSERT_EQUAL_UINT8(0u,
+                                    (uint8_t)(row->flags
+                                              & ~ND_DATA_FLAG_CAPTURE_U32));
+        } else {
+            TEST_ASSERT_EQUAL_UINT8(0u,
+                                    (uint8_t)(row->flags
+                                              & ~ND_DATA_FLAG_WRITABLE));
+        }
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -512,5 +570,6 @@ int main(void)
     RUN_TEST(test_event_data_objects);
     RUN_TEST(test_communication_events_26_to_29);
     RUN_TEST(test_generated_data_table_matches_frozen_golden);
+    RUN_TEST(test_generated_data_table_holds_invariants);
     return UNITY_END();
 }

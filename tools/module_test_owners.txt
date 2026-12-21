@@ -295,3 +295,6 @@ nd-core|tests/unit/test_tariff_validate.c
 nd-core|tests/unit/test_time_format.c
 nd-core|tests/unit/test_time_link.c
 nd-core|tools/legacy_probe.c
+nd-profiles-idis|tests/fixtures/idis_order_overlay/nd_idis_order_overlay_obis.h
+nd-profiles-idis|tests/fixtures/idis_order_overlay/overlay_check.c
+nd-profiles-stategrid|tests/fixtures/sg698_order_overlay/overlay_check.c

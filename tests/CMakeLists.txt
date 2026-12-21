@@ -776,3 +776,46 @@ set_tests_properties(firmware_acceptance PROPERTIES
     TIMEOUT 600
 )
 endif()
+
+# Pure C second-order order overlay checks. Compiling the real class sources
+# with the synthetic include directory first proves an order can replace its
+# tables without editing class .c files or running a generator.
+add_executable(test_idis_order_overlay
+    ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/idis_order_overlay/overlay_check.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_profile_table.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_register.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_data.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_script_table.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_cosem_port.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/nd_idis_capture.c
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/classes/nd_ic_association.c
+)
+target_include_directories(test_idis_order_overlay PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/idis_order_overlay
+    ${BLADE_ROOT}
+    ${BLADE_ROOT}/components/profiles/idis_pack3/cosem/generated
+)
+target_link_libraries(test_idis_order_overlay PRIVATE
+    unity test_support blade_target_host blade_idis_skeleton test_fakes)
+target_compile_options(test_idis_order_overlay PRIVATE
+    -Wno-missing-prototypes -Wno-missing-braces
+    -Wno-missing-field-initializers)
+add_test(NAME test_idis_order_overlay COMMAND test_idis_order_overlay)
+
+add_executable(test_sg698_order_overlay
+    ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sg698_order_overlay/overlay_check.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_variable.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_meter_type.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_event.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_record.c
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_parameter.c
+)
+target_include_directories(test_sg698_order_overlay PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/sg698_order_overlay
+    ${BLADE_ROOT}
+    ${BLADE_ROOT}/components/profiles/stategrid_single/object/generated/meta
+)
+target_compile_options(test_sg698_order_overlay PRIVATE
+    -Wno-missing-prototypes -Wno-missing-braces
+    -Wno-missing-field-initializers)
+add_test(NAME test_sg698_order_overlay COMMAND test_sg698_order_overlay)

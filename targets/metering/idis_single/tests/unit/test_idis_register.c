@@ -661,6 +661,61 @@ static void test_generated_register_object_table_matches_frozen_golden(void)
     }
 }
 
+static void test_generated_register_tables_hold_invariants(void)
+{
+    uint16_t kinds = 0u;
+
+    TEST_ASSERT_TRUE(ND_IDIS_REG_PARAM_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_IDIS_REG_PARAM_COUNT <= 255u);
+    TEST_ASSERT_TRUE(ND_IDIS_REG_OBJ_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_IDIS_REG_OBJ_COUNT <= 255u);
+    for (uint32_t i = 0; i < ND_IDIS_REG_PARAM_COUNT; i++) {
+        const nd_reg_param_row_t *row = &nd_reg_param_rows[i];
+        TEST_ASSERT_TRUE(row->kind >= 1u && row->kind <= 10u);
+        TEST_ASSERT_EQUAL_UINT16(0u, kinds & (uint16_t)(1u << row->kind));
+        kinds = (uint16_t)(kinds | (uint16_t)(1u << row->kind));
+        TEST_ASSERT_TRUE(row->flags != 0u);
+        TEST_ASSERT_EQUAL_UINT8(0u,
+                                (uint8_t)(row->flags
+                                          & (uint8_t)~0x7Fu));
+        TEST_ASSERT_FALSE((row->flags & 0x20u) && (row->flags & 0x40u));
+        if (i > 0u) {
+            TEST_ASSERT_TRUE(memcmp(&nd_reg_param_rows[i - 1u].ln,
+                                    &row->ln, sizeof(nd_obis_t)) < 0);
+        }
+    }
+    for (uint32_t i = 0; i < ND_IDIS_REG_OBJ_COUNT; i++) {
+        const nd_reg_obj_row_t *row = &nd_reg_obj_rows[i];
+        if (i > 0u) {
+            TEST_ASSERT_TRUE(memcmp(&nd_reg_obj_rows[i - 1u].ln,
+                                    &row->ln, sizeof(nd_obis_t)) < 0);
+        }
+        TEST_ASSERT_TRUE(row->family >= ND_REG_FAMILY_PQ_STAT
+                         && row->family <= ND_REG_FAMILY_MEASUREMENT);
+        TEST_ASSERT_EQUAL_UINT8(0u,
+                                (uint8_t)(row->flags & ~ND_REG_OBJ_FLAG_HAS_UNIT));
+        if (row->family == ND_REG_FAMILY_PQ_STAT) {
+            TEST_ASSERT_TRUE(row->sub_id <= 5u);
+            TEST_ASSERT_TRUE(row->phase >= 1u && row->phase <= 3u);
+            TEST_ASSERT_EQUAL_UINT8(
+                (row->flags & ND_REG_OBJ_FLAG_HAS_UNIT) != 0u,
+                row->unit != 0xFFu);
+        } else if (row->family == ND_REG_FAMILY_AVERAGE) {
+            TEST_ASSERT_TRUE(row->sub_id <= 5u);
+            TEST_ASSERT_TRUE(row->phase >= 1u && row->phase <= 3u);
+            TEST_ASSERT_EQUAL_UINT8(0u, row->flags);
+            TEST_ASSERT_EQUAL_INT8(0, row->scaler);
+            TEST_ASSERT_EQUAL_UINT8(0u, row->unit);
+        } else {
+            TEST_ASSERT_TRUE(row->sub_id <= 16u);
+            TEST_ASSERT_TRUE(row->phase <= 3u);
+            TEST_ASSERT_EQUAL_UINT8(0u, row->flags);
+            TEST_ASSERT_EQUAL_INT8(0, row->scaler);
+            TEST_ASSERT_EQUAL_UINT8(0u, row->unit);
+        }
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -678,5 +733,6 @@ int main(void)
     RUN_TEST(test_energy_reset_commits_before_success);
     RUN_TEST(test_generated_register_param_table_matches_frozen_golden);
     RUN_TEST(test_generated_register_object_table_matches_frozen_golden);
+    RUN_TEST(test_generated_register_tables_hold_invariants);
     return UNITY_END();
 }

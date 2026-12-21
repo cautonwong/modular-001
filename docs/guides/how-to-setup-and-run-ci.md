@@ -70,7 +70,7 @@ export HFP_REQUIRE_ALL_RTOS=ON
 
 | 场景 | 命令 |
 | --- | --- |
-| 原生 C11 常量表不变量 | `ctest --test-dir build/ci-host -R test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi` |
+| 原生 C11 常量表不变量与纯 C order overlay | `ctest --test-dir build/ci-host -R 'test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi|test_idis_order_overlay|test_sg698_order_overlay'` |
 | 冻结边界与可变全局 | `python3 tools/checks/check_domain_target_drift.py` |
 | board 受控复制 | `python3 tools/checks/check_board_contract_drift.py` |
 | 可变全局独立检查 | `python3 tools/checks/check_mutable_globals.py` |

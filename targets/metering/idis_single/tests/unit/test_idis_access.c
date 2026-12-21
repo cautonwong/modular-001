@@ -9,6 +9,7 @@
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
 
 typedef struct {
     nd_obis_t ln;
@@ -200,6 +201,57 @@ static void test_capture_u32_flag_matches_exactly_two_objects(void)
     TEST_ASSERT_EQUAL_INT(0, nd_ic_data_is_capture_u32(&unknown));
 }
 
+static int port_obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    memcpy(raw, ln, sizeof(raw));
+    return nd_idis_obis_supported(raw);
+}
+
+static void test_generated_port_rules_hold_invariants(void)
+{
+    TEST_ASSERT_TRUE(ND_PORT_LOCAL_ONLY_SCRIPT_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_PORT_LOCAL_ONLY_SCRIPT_COUNT <= 255u);
+    for (uint32_t i = 0; i < ND_PORT_LOCAL_ONLY_SCRIPT_COUNT; i++) {
+        TEST_ASSERT_TRUE(port_obis_in_canonical_table(
+            &nd_port_local_only_script_lns[i]));
+        for (uint32_t j = i + 1u; j < ND_PORT_LOCAL_ONLY_SCRIPT_COUNT; j++) {
+            TEST_ASSERT_FALSE(memcmp(&nd_port_local_only_script_lns[i],
+                                     &nd_port_local_only_script_lns[j],
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE(ND_PORT_CALENDAR_SLOT_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_PORT_CALENDAR_SLOT_COUNT <= 255u);
+    for (uint32_t i = 0; i < ND_PORT_CALENDAR_SLOT_COUNT; i++) {
+        const nd_port_calendar_row_t *row = &nd_port_calendar_slots[i];
+        TEST_ASSERT_TRUE(port_obis_in_canonical_table(&row->ln));
+        TEST_ASSERT_TRUE(row->slot <= 3u);
+        TEST_ASSERT_EQUAL_UINT8(0u, row->pad);
+        for (uint32_t j = i + 1u; j < ND_PORT_CALENDAR_SLOT_COUNT; j++) {
+            TEST_ASSERT_FALSE(memcmp(&row->ln,
+                                     &nd_port_calendar_slots[j].ln,
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE(ND_PORT_EXTENDED_TO_REGISTER_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_PORT_EXTENDED_TO_REGISTER_COUNT <= 255u);
+    for (uint32_t i = 0; i < ND_PORT_EXTENDED_TO_REGISTER_COUNT; i++) {
+        TEST_ASSERT_TRUE(port_obis_in_canonical_table(
+            &nd_port_extended_to_register_lns[i]));
+        for (uint32_t j = i + 1u;
+             j < ND_PORT_EXTENDED_TO_REGISTER_COUNT; j++) {
+            TEST_ASSERT_FALSE(memcmp(&nd_port_extended_to_register_lns[i],
+                                     &nd_port_extended_to_register_lns[j],
+                                     sizeof(nd_obis_t)) == 0);
+        }
+    }
+    TEST_ASSERT_TRUE(port_obis_in_canonical_table(&nd_port_billing_profile_ln));
+    TEST_ASSERT_FALSE(memcmp(&nd_port_billing_profile_ln,
+                             &ND_OBIS_BILLING_PROFILE,
+                             sizeof(nd_obis_t)) != 0);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -211,6 +263,7 @@ int main(void)
     RUN_TEST(test_remote_client_cannot_execute_local_script);
     RUN_TEST(test_internal_script_execution_uses_management_sap);
     RUN_TEST(test_generated_port_rules_match_frozen_golden);
+    RUN_TEST(test_generated_port_rules_hold_invariants);
     RUN_TEST(test_capture_u32_flag_matches_exactly_two_objects);
     return UNITY_END();
 }

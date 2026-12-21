@@ -92,10 +92,10 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
 | stategrid target | 205 | 44,286 |
-| IDIS target | 95 | 17,117 |
+| IDIS target | 95 | 17,444 |
 | stategrid profile | 59 | 11,508 |
-| IDIS profile | 89 | 14,751 |
-| **合计** | **448** | **87,662** |
+| IDIS profile | 88 | 14,748 |
+| **合计** | **447** | **87,986** |
 
 - D2 冻结：**91 文件 / 24,671 逻辑行**；profiles **147 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。

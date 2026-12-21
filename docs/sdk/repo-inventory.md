@@ -12,20 +12,20 @@ hfp_module_source(<unit-name> <repo-relative-source>)
 hfp_module_uses(<unit-name> <dependency-unit>)
 ```
 
-解析库在 `tools/lib/modules.py`，门禁为 `python3 tools/checks/check_modules.py` 与 `python3 tools/checks/check_units.py`。当前 13 个模块共声明 53 个模块 unit 与 593 个源文件条目（下面逐模块给出）；另有 6 个产品 target 的 21 个 target-owned unit，全仓共 74 个 unit。
+解析库在 `tools/lib/modules.py`，门禁为 `python3 tools/checks/check_modules.py` 与 `python3 tools/checks/check_units.py`。当前 13 个模块共声明 53 个模块 unit 与 595 个源文件条目（下面逐模块给出）；另有 6 个产品 target 的 21 个 target-owned unit，全仓共 74 个 unit。
 
 | 模块 | unit 数 | source 条目 | schema 输入 | unit 清单 / 说明 |
 | --- | ---: | ---: | --- | --- |
-| `nd-core` | 41 | 268 | `ipc_amp.yaml`、`mod_abi.yaml`、`persistence.yaml` | 见 1.1 分组清单 |
+| `nd-core` | 41 | 268 | — | 见 1.1 分组清单 |
 | `nd-algo-ai-bin` | 0 | 0 | — | 当前 `module.cmake` 只有描述符头与生成说明，无 unit/source；AI 运行时 `ai.runner` 在 `nd-core` 声明 |
 | `nd-hal-v85xxp` | 1 | 56 | — | `soc.v85xxp_v8500` |
 | `nd-hal-nxp` | 1 | 11 | — | `soc.nxp_mcxn947` |
 | `nd-hal-st` | 1 | 10 | — | `soc.st_stm32u5` |
 | `nd-hal-renergy` | 2 | 32 | — | `soc.renergy_rn8615`、`soc.renergy_rnc406` |
-| `nd-profiles-stategrid` | 1 | 59 | `persistence.yaml`、`stategrid_645.yaml`、`stategrid_698.yaml`、`stategrid_698_meta.yaml` | `profiles.stategrid_single` |
-| `nd-profiles-idis` | 1 | 88 | `idis_obis.yaml`、`idis_profile.yaml` | `profiles.idis_pack3` |
+| `nd-profiles-stategrid` | 1 | 59 | `stategrid_645.yaml` | `profiles.stategrid_single` |
+| `nd-profiles-idis` | 1 | 90 | — | `profiles.idis_pack3` |
 | `nd-proto-dl645` | 1 | 12 | — | `protocol.dl645` |
-| `nd-proto-dl698` | 1 | 37 | `stategrid_698.yaml` | `protocol.dl698` |
+| `nd-proto-dl698` | 1 | 37 | — | `protocol.dl698` |
 | `nd-proto-dlms` | 1 | 11 | — | `protocol.dlms` |
 | `nd-proto-modbus` | 1 | 3 | — | `protocol.modbus` |
 | `nd-third-party` | 1 | 6 | — | `third_party.arm_cmsis`（6 个 CMSIS 头） |
@@ -107,7 +107,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | 平台矩阵 | 共享 domain/component 跨 SoC/RTOS 编译验证 | `python3 tools/generators/build_soc_matrix.py --build-dir build/soc-matrix` |
 | Host 构建 | 主机单测、验收、sanitizer 与 fuzz 前置 | `cmake -S tests -B build/ci-host -G Ninja && cmake --build build/ci-host` |
 | 统一 CI | 全量门禁入口 | `./ci.sh`（调用 `tools/ci_matrix.py`）；干净检出复现用 `python3 tools/clean_clone_check.py` |
-| 原生 C11 常量表 | 排序、唯一性与边界由 `_Static_assert` 和 C 单元测试锁定 | `ctest --test-dir build/ci-host -R test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi` |
+| 原生 C11 常量表 | 排序、唯一性、边界与 synthetic order overlay 由 `_Static_assert` 和 C 单元测试锁定 | `ctest --test-dir build/ci-host -R 'test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi|test_idis_order_overlay|test_sg698_order_overlay'` |
 
 ### 4.2 主要验证与生成工具
 
@@ -129,9 +129,8 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `tools/checks/check_rtos_targets.py`、`tools/checks/check_platform_boundary.py` | RTOS 入口、OS 隔离与平台边界 |
 | `tools/generators/gen_api_docs.py` | 从 module 描述符与公开头生成 5 个 Markdown API 页面，支持 `--check` |
 | `tools/generators/gen_test_report.py` | 生成样板工程测试报告，支持 `--check` 与 `--elf-budgets-json <path>` |
-| `tools/generators/gen_idis_profile_tables.py`、`tools/checks/check_idis_profile_tables.py` | IDIS schema 到 `.inc` 生成与 overlay 验证 |
-| `tools/generators/gen_sg698_object_tables.py`、`tools/checks/check_sg698_object_tables.py` | 国网 698 对象元数据 schema 到 `generated/meta/*.inc` 生成与 overlay 验证 |
-| `tools/generators/gen_sg645_record_table.py`、`tools/generators/parameter_table.py` | 国网 645 记录表与 698 参数表生成/检查 |
+| `tests/CMakeLists.txt` 的 `test_idis_order_overlay`、`test_sg698_order_overlay` | 纯 C 第二订单表头覆盖真实类源码的 synthetic order overlay 编译运行 |
+| `tools/generators/gen_sg645_record_table.py`、`tools/generators/parameter_table.py` | 国网 645 记录表生成与 698 参数表切分辅助 |
 | `tools/generators/gen_meter_record.py`、`tools/generators/build_idis_registry.py` | 计量记录与 IDIS 外部 NDRG 注册表生成 |
 | `tools/generators/new_module.py`、`new_port.py`、`new_acceptance_case.py` | 新模块、回调表端口与 IDIS 验收脚手架 |
 

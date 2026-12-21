@@ -5,7 +5,7 @@
 
 #include <stdint.h>
 
-#include "components/profiles/idis_pack3/mapper_idis/nd_idis_obis_def.h"
+#include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
 #define ND_IDIS_OBIS_COUNT 245u
 

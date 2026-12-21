@@ -98,10 +98,11 @@ def document(elf_budgets: dict | None = None,
                     "check:ci-registry, "
                     "check:status-report",
                     "native C11 static const tables: ctest locks sorted/unique "
-                    "keys, IDIS profile flash intervals and OBIS coverage, and "
-                    "the 172 B EEPROM golden (test_schema_generated, "
-                    "test_idis_profile_table, test_modbus, test_ipc_amp, "
-                    "test_mod_abi)",
+                    "keys, IDIS profile flash intervals and OBIS coverage, "
+                    "the 172 B EEPROM golden, and pure C second-order order "
+                    "overlays (test_schema_generated, test_idis_profile_table, "
+                    "test_modbus, test_ipc_amp, test_mod_abi, "
+                    "test_idis_order_overlay, test_sg698_order_overlay)",
                     "tools/checks/check_legacy_compat.py compares the native "
                     "legacy_energy golden with legacy_energy.bin byte for byte",
                 ],

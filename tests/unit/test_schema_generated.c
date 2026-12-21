@@ -107,6 +107,18 @@ static void test_idis_obis_table_is_sorted_and_unique(void)
     }
 }
 
+static void check_record_head(const uint32_t *head, size_t words)
+{
+    TEST_ASSERT_TRUE(words >= 2u && words <= 33u);
+    TEST_ASSERT_TRUE(head[0] >= 1u && head[0] <= 32u);
+    TEST_ASSERT_EQUAL_UINT32(head[0] + 1u, words);
+    for (size_t i = 1; i < words; i++) {
+        for (size_t j = i + 1u; j < words; j++) {
+            TEST_ASSERT_TRUE(head[i] != head[j]);
+        }
+    }
+}
+
 static void test_sg698_metadata_tables_are_valid_and_unique(void)
 {
     size_t i;
@@ -117,6 +129,19 @@ static void test_sg698_metadata_tables_are_valid_and_unique(void)
     TEST_ASSERT_EQUAL_UINT32(23u, ND_OBJ_EVENT_OAD_COUNT);
     TEST_ASSERT_EQUAL_UINT32(16u, ND_OBJ_PARAM_ITEM_COUNT);
     TEST_ASSERT_EQUAL_UINT32(10u, ND_OBJ_PARAM_4300_ITEM_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(ND_OBJ_VARIABLE_SCALER_COUNT,
+                             sizeof(variable_scalers)
+                                 / sizeof(variable_scalers[0]));
+    TEST_ASSERT_EQUAL_UINT32(ND_OBJ_PREPAID_OI_COUNT,
+                             sizeof(prepaid_oi) / sizeof(prepaid_oi[0]));
+    TEST_ASSERT_EQUAL_UINT32(ND_OBJ_EVENT_OAD_COUNT,
+                             sizeof(event_oad_list)
+                                 / sizeof(event_oad_list[0]));
+    TEST_ASSERT_EQUAL_UINT32(ND_OBJ_PARAM_ITEM_COUNT,
+                             sizeof(param_items) / sizeof(param_items[0]));
+    TEST_ASSERT_EQUAL_UINT32(ND_OBJ_PARAM_4300_ITEM_COUNT,
+                             sizeof(param_get4300_items)
+                                 / sizeof(param_get4300_items[0]));
     for (i = 0; i < ND_OBJ_VARIABLE_SCALER_COUNT; i++) {
         TEST_ASSERT_TRUE(variable_scalers[i].convert >= -128
                          && variable_scalers[i].convert <= 127);
@@ -153,18 +178,15 @@ static void test_sg698_metadata_tables_are_valid_and_unique(void)
                              sizeof(head_freez) / sizeof(head_freez[0]));
     TEST_ASSERT_EQUAL_UINT32(head_t0[0] + 1u,
                              sizeof(head_t0) / sizeof(head_t0[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t1[0] + 1u,
-                             sizeof(head_t1) / sizeof(head_t1[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t3[0] + 1u,
-                             sizeof(head_t3) / sizeof(head_t3[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t4[0] + 1u,
-                             sizeof(head_t4) / sizeof(head_t4[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t5[0] + 1u,
-                             sizeof(head_t5) / sizeof(head_t5[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t6[0] + 1u,
-                             sizeof(head_t6) / sizeof(head_t6[0]));
-    TEST_ASSERT_EQUAL_UINT32(head_t9[0] + 1u,
-                             sizeof(head_t9) / sizeof(head_t9[0]));
+    check_record_head(head_freez,
+                      sizeof(head_freez) / sizeof(head_freez[0]));
+    check_record_head(head_t0, sizeof(head_t0) / sizeof(head_t0[0]));
+    check_record_head(head_t1, sizeof(head_t1) / sizeof(head_t1[0]));
+    check_record_head(head_t3, sizeof(head_t3) / sizeof(head_t3[0]));
+    check_record_head(head_t4, sizeof(head_t4) / sizeof(head_t4[0]));
+    check_record_head(head_t5, sizeof(head_t5) / sizeof(head_t5[0]));
+    check_record_head(head_t6, sizeof(head_t6) / sizeof(head_t6[0]));
+    check_record_head(head_t9, sizeof(head_t9) / sizeof(head_t9[0]));
 }
 
 static void test_persistence_golden_and_versioned_migration(void)

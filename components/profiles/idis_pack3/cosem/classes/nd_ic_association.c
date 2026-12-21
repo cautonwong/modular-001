@@ -36,8 +36,7 @@ void nd_idis_association_init(nd_idis_association_t *state)
     }
     state->sap_count = 1;
     state->sap_list[0].sap = (uint8_t)ND_ASSOC_DEFAULT_CLIENT_SAP;
-    state->sap_list[0].ln = nd_assoc_default_sap_ln;
-    state->security.policy = 0;
+    state->sap_list[0].ln = nd_assoc_default_sap_ln;    state->security.policy = 0;
     state->security.suite = 0;
     state->consumer = state->security;
 }

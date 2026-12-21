@@ -8,6 +8,7 @@
 #include "components/profiles/idis_pack3/cosem/nd_cosem_port.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/profiles/idis_pack3/mapper_idis/generated/nd_idis_obis_table.h"
 
 #include "nd_ic_script_table.inc"
 
@@ -599,6 +600,76 @@ static void test_generated_script_table_matches_frozen_golden(void)
     TEST_ASSERT_EQUAL_UINT32(54u, action_cursor);
 }
 
+static int script_obis_in_canonical_table(const nd_obis_t *ln)
+{
+    uint8_t raw[6];
+    memcpy(raw, ln, sizeof(raw));
+    return nd_idis_obis_supported(raw);
+}
+
+static int script_class_id_valid(uint16_t class_id)
+{
+    static const uint16_t valid[] = {
+        ND_IC_DATA, ND_IC_REGISTER, ND_IC_EXTENDED_REGISTER,
+        ND_IC_DEMAND_REGISTER, ND_IC_REGISTER_ACTIVATION,
+        ND_IC_PROFILE_GENERIC, ND_IC_CLOCK, ND_IC_SCRIPT_TABLE,
+        ND_IC_SPECIAL_DAYS, ND_IC_ASSOCIATION_LN, ND_IC_SAP_ASSIGNMENT,
+        ND_IC_IMAGE_TRANSFER, ND_IC_IEC_LOCAL_PORT, ND_IC_IEC_HDLC_SETUP,
+        ND_IC_MODEM_CONFIG, ND_IC_AUTO_ANSWER, ND_IC_AUTO_CONNECT,
+        ND_IC_ACTIVITY_CALENDAR, ND_IC_REGISTER_MONITOR,
+        ND_IC_SINGLE_ACTION, ND_IC_PUSH_SETUP, ND_IC_TCP_UDP_SETUP,
+        ND_IC_IPV4_SETUP, ND_IC_MAC_SETUP, ND_IC_PPP_SETUP,
+        ND_IC_GPRS_SETUP, ND_IC_GSM_DIAGNOSTIC, ND_IC_IPV6_SETUP,
+        ND_IC_SECURITY_SETUP, ND_IC_G3_MAC_COUNTERS, ND_IC_G3_MAC_SETUP,
+        ND_IC_G3_ADP_SETUP, ND_IC_NTP_SETUP, ND_IC_DISCONNECT_CONTROL,
+        ND_IC_LIMITER, ND_IC_MBUS_CLIENT, ND_IC_MBUS_PORT_SETUP,
+        ND_IC_FUNCTION_CONTROL,
+    };
+    for (size_t i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+        if (valid[i] == class_id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void test_generated_script_table_holds_invariants(void)
+{
+    TEST_ASSERT_TRUE(ND_IDIS_SCRIPT_GEN_TABLE_COUNT > 0u);
+    TEST_ASSERT_TRUE(ND_IDIS_SCRIPT_GEN_TABLE_COUNT <= ND_SCRIPT_TABLE_MAX);
+    TEST_ASSERT_EQUAL_UINT32(ND_IDIS_SCRIPT_GEN_TABLE_COUNT,
+                             sizeof(predefined_tables)
+                                 / sizeof(predefined_tables[0]));
+    for (uint32_t t = 0; t < ND_IDIS_SCRIPT_GEN_TABLE_COUNT; t++) {
+        const nd_script_table_t *table = &predefined_tables[t];
+        TEST_ASSERT_TRUE(script_obis_in_canonical_table(&table->ln));
+        for (uint32_t u = t + 1u; u < ND_IDIS_SCRIPT_GEN_TABLE_COUNT; u++) {
+            TEST_ASSERT_FALSE(memcmp(&predefined_tables[t].ln,
+                                     &predefined_tables[u].ln,
+                                     sizeof(nd_obis_t)) == 0);
+        }
+        for (uint32_t s = 0; s < table->script_count; s++) {
+            const nd_script_t *script = &table->scripts[s];
+            TEST_ASSERT_TRUE(script->id >= 1u);
+            TEST_ASSERT_TRUE(script->action_count >= 1u
+                             && script->action_count
+                                    <= ND_SCRIPT_RAM_ACTIONS);
+            for (uint32_t p = s + 1u; p < table->script_count; p++) {
+                TEST_ASSERT_TRUE(table->scripts[p].id != script->id);
+            }
+            for (uint32_t a = 0; a < script->action_count; a++) {
+                const nd_script_action_t *action = &script->actions[a];
+                TEST_ASSERT_TRUE(action->service_id >= 1u
+                                 && action->service_id <= 2u);
+                TEST_ASSERT_TRUE(script_class_id_valid(action->class_id));
+                TEST_ASSERT_TRUE(script_obis_in_canonical_table(&action->ln));
+                TEST_ASSERT_TRUE(action->member >= 1u);
+                TEST_ASSERT_TRUE(action->param_len <= ND_SCRIPT_PARAM_MAX);
+            }
+        }
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -615,5 +686,6 @@ int main(void)
     RUN_TEST(test_script_table_load_rejects_corrupt_record);
     RUN_TEST(test_script_action_rejects_reentry);
     RUN_TEST(test_generated_script_table_matches_frozen_golden);
+    RUN_TEST(test_generated_script_table_holds_invariants);
     return UNITY_END();
 }
