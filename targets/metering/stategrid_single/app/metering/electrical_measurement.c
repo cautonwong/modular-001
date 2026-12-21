@@ -590,47 +590,28 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
     addr = *p_rx;
     *p_tx = addr;
     memset( p_tx+1,0x00,4);
-    if(addr >= 0xA0)    //自热影响量 0.5L
-    {
-        uint8_t slot = (uint8_t)(addr - 0xA0);
-        if(slot >= sizeof(tmp) / sizeof(tmp[0]))	return false;
-
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_05L);
-        nd_get_index_port(port, s_index, (uint8_t*)&tmp[0], 30);
-        memcpy( (p_tx+1), (uint8_t*)&tmp[slot], 2);
+    if (addr >= 0x90) {    //自热影响量
+        uint8_t slot;
+        uint16_t table;
+        if (addr >= 0xA0) {
+            slot = (uint8_t)(addr - 0xA0);
+            table = Heat_Value_05L;
+        } else {
+            if (addr >= 0x9F) return false;
+            slot = (uint8_t)(addr - 0x90);
+            table = Heat_Value_10L;
+        }
+        if (slot >= sizeof(tmp) / sizeof(tmp[0])) return false;
+        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + table);
+        nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], 30);
+        memcpy(p_tx + 1, (uint8_t *)&tmp[slot], 2);
         return 2;
-    }
-    else if(addr >= 0x90)//自热影响量 1.0L
-    {
-        if(addr >= 0x9F)	return false;
-
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-        nd_get_index_port(port, s_index, (uint8_t*)&tmp[0], 30);
-        memcpy( (p_tx+1), (uint8_t*)&tmp[addr-0x90], 2);
-        return 2;
-    }
-    else if(addr >= 0x80)//电压影响量
-    {
+    } else if (addr >= 0x80) {    //电压影响量
+        uint8_t slot = (uint8_t)(addr - 0x80);
+        if (slot > 3u) return false;
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
         nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], 8);
-        switch(addr)
-        {
-            case 0x80://80%
-                memcpy( p_tx+1, (uint8_t*)&tmp[0], 2);
-                break;
-            case 0x81://90%
-                memcpy( p_tx+1, (uint8_t*)&tmp[1], 2);
-                break;
-            case 0x82://110%
-                memcpy( p_tx+1, (uint8_t*)&tmp[2], 2);
-                break;
-            case 0x83://115%
-                memcpy( p_tx+1, (uint8_t*)&tmp[3], 2);
-                break;
-            default:
-                return false;
-                break;
-        }
+        memcpy(p_tx + 1, (uint8_t *)&tmp[slot], 2);
         return 2;
     }
     else if(addr <= 0x17)
@@ -750,48 +731,32 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         }
         nd_set_index_port(port, s_index, temp_buffer, 4);
     }
-    else if(addr >= 0xA0)//0.5L 自热影响量
+    else if (addr >= 0x90)//自热影响量
     {
-        uint8_t slot = (uint8_t)(addr - 0xA0);
-        if(slot >= sizeof(temp) / sizeof(temp[0])) return false;
-
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_05L);
-        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 30);
-        memcpy((uint8_t*)&temp[slot], (uint8_t*)(buf), 2);
-        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 30);
-    }
-    else if(addr>=0x90)//自热影响
-    {
-        if(addr >= 0x9F) return false;
-
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Heat_Value_10L);
-        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 30);
-        memcpy((uint8_t*)&temp[addr-0x90], (uint8_t*)(buf), 2);
-        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 30);
-    }
-    else if(addr>=0x80)//电压影响量
-    {
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);    
-        nd_get_index_port(port, s_index, (uint8_t*)&temp[0], 8);
-        switch(addr)
-        {
-            case 0x80:
-                memcpy((uint8_t*)&temp[0], (uint8_t*)&data, 2);
-                break;
-            case 0x81:
-                memcpy((uint8_t*)&temp[1], (uint8_t*)&data, 2);
-                break;
-            case 0x82:
-                memcpy((uint8_t*)&temp[2], (uint8_t*)&data, 2);
-                break;
-            case 0x83:
-                memcpy((uint8_t*)&temp[3], (uint8_t*)&data, 2);
-                break;
-            default:
-                return false;
-                break;
+        uint8_t slot;
+        uint16_t table;
+        if (addr >= 0xA0) {
+            slot = (uint8_t)(addr - 0xA0);
+            table = Heat_Value_05L;
+        } else {
+            if (addr >= 0x9F) return false;
+            slot = (uint8_t)(addr - 0x90);
+            table = Heat_Value_10L;
         }
-        nd_set_index_port(port, s_index, (uint8_t*)&temp[0], 8);
+        if (slot >= sizeof(temp) / sizeof(temp[0])) return false;
+        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + table);
+        nd_get_index_port(port, s_index, (uint8_t *)&temp[0], 30);
+        memcpy((uint8_t *)&temp[slot], buf, 2);
+        nd_set_index_port(port, s_index, (uint8_t *)&temp[0], 30);
+    }
+    else if (addr >= 0x80)//电压影响量
+    {
+        uint8_t slot = (uint8_t)(addr - 0x80);
+        if (slot > 3u) return false;
+        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
+        nd_get_index_port(port, s_index, (uint8_t *)&temp[0], 8);
+        memcpy((uint8_t *)&temp[slot], (uint8_t *)&data, 2);
+        nd_set_index_port(port, s_index, (uint8_t *)&temp[0], 8);
     }
     else if(addr == 0x51)   //自热补偿（硬件）
     {
