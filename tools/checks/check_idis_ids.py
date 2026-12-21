@@ -13,6 +13,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HEADER = os.path.join(
     ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h")
+DEF_HEADER = os.path.join(
+    ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_obis_def.h")
 TABLES = os.path.join(
     ROOT, "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c")
 INVENTORY = os.path.join(ROOT, "tests/gen/all_obis.csv")
@@ -32,13 +34,20 @@ def render(tuple_values):
 
 def main():
     text = open(HEADER, encoding="utf-8").read()
+    def_text = open(DEF_HEADER, encoding="utf-8").read()
     tables = open(TABLES, encoding="utf-8").read()
-    names = re.findall(r"static const nd_obis_t\s+(\w+)", text)
+    x_entries = re.findall(
+        r"X\(\s*(\w+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
+        r"\s*(\d+)\s*,\s*(\d+)\s*\)", def_text)
+    x_names = [entry[0] for entry in x_entries]
+    names = list(x_names)
+    names += re.findall(r"static const nd_obis_t\s+(\w+)", text)
     names += re.findall(r"extern const nd_obis_t\s+(\w+)", text)
     names += [n for n in re.findall(r"ND_OBIS_CONST\(\s*(\w+)", text)
               if n != "name"]
     duplicates = sorted({name for name in names if names.count(name) > 1})
-    tuples = re.findall(
+    tuples = [entry[1:] for entry in x_entries]
+    tuples += re.findall(
         r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}",
         text + tables)
     tuples += re.findall(

@@ -153,18 +153,6 @@ def parse_matrix() -> dict:
     return result
 
 
-def parse_hx_pin() -> dict:
-    path = ROOT / "tools/hx_release.txt"
-    result = {}
-    for line in read_text(path).splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        result[key.strip()] = value.strip()
-    return result
-
-
 def parse_host_baseline() -> tuple[str, str]:
     text = read_text(ROOT / "docs/ROADMAP.md")
     match = re.search(r"(\d+)\s*个 host ctest.*?strict\s+(\d+)", text, re.S)
@@ -250,7 +238,6 @@ def render(status_path: Path | None) -> str:
             source = resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else "--elf-budgets-json"
             source_line = f"- 实测预算源：`{source}`"
     matrix = parse_matrix()
-    hx = parse_hx_pin()
     host_count, strict_count = parse_host_baseline()
     frozen_files, frozen_lines, profile_files = parse_d2()
     shared_count, diff_count, pin_count, board_files = parse_d5()
@@ -267,8 +254,8 @@ def render(status_path: Path | None) -> str:
         "| 参考 host | Ubuntu 22.04，gcc 11.4，clang 14，CMake 4.2.1 |",
         "| ARM 交叉工具链 | Zephyr SDK 1.0.1 `arm-zephyr-eabi` GCC 14.3.0，按 `arm-none-eabi-*` 暴露 |",
         "| RV32 交叉工具链 | `riscv64-unknown-elf` GNU，`-march=rv32imac -mabi=ilp32 -mcmodel=medany -mno-relax` |",
-        f"| `hx` pin | version `{hx.get('version', '未知')}`，eureka `{hx.get('eureka_commit', '未知')}`，rustc `{hx.get('rustc', '未知')}`，sha256 `{hx.get('sha256', '未知')}` |",
         f"| Python 工具 | {PYTHON_TOOLS} |",
+        "| C11 常量表 | 协议/Profile 常量表为原生 C11 `static const` 数组与 X-宏，排序、唯一性与边界由 `_Static_assert` 和 C 单测校验 |",
         "| RTOS 内核 | FreeRTOS 11.3.3，ThreadX 6.4.3，uC/OS-III 3.08.02，RT-Thread 5.1.0，Zephyr 4.3.0；外部 checkout，仓库不内嵌 |",
         "", "## 2. host、sanitizer 与验收", "",
         f"- `host:test`：{host_count} 个 host ctest（186 单测 + 2 仿真）。",

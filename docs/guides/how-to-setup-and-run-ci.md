@@ -30,20 +30,7 @@
    ```
 
    参考环境是 gcc 11.4，CMake 4.2.1，Zephyr SDK 1.0.1 GCC 14.3.0。换工具链会改变 ROM/RAM 基线。
-4. 校验 `hx` pin。`tools/hx_release.txt` 记录 version、eureka commit、rustc 和 sha256，二进制在 `.local/linux-x86_64/bin/hx`。
-
-   ```sh
-   bash tools/checks/bootstrap_hx.sh --check
-   bash tools/checks/bootstrap_hx.sh --self-check
-   ```
-
-   缺失或不匹配时，从同一 eureka commit 重新构建并安装。
-
-   ```sh
-   bash tools/checks/bootstrap_hx.sh --build <eureka-dir>
-   ```
-
-   只有明确更新 pin 时才传 `--repin`。普通 CI 只调用 `--check`。
+4. 常量表与协议布局均为原生 C11 `static const` 数组或 X-宏，由 `ctest` 中的 C 单元测试和 `_Static_assert` 校验；不再需要外部 `hx` 二进制或 bootstrap 步骤。
 
 ## 2. 设置 RTOS 与 Zephyr 内核路径
 
@@ -73,7 +60,7 @@ export HFP_REQUIRE_ALL_RTOS=ON
 ./ci.sh
 ```
 
-`./ci.sh` 获取 `.ci.lock`，执行 `bootstrap_hx.sh --check`，再运行 host 四层测试、共享检查、各 target 构建与验收、ELF 预算、`status.json` 校验与 product link。成功末尾打印 `== all targets ok ==`。
+`./ci.sh` 获取 `.ci.lock`，运行 host 四层测试、共享检查、各 target 构建与验收、ELF 预算、`status.json` 校验与 product link。成功末尾打印 `== all targets ok ==`。
 
 `tools/ci_matrix.py` 只接受 `--root` 与 `--self-check`。它没有单 lane 命令行参数。`./ci.sh` 就是全量入口。`python3 tools/ci_matrix.py --self-check` 只验证 CI 锁互斥。
 
@@ -83,8 +70,7 @@ export HFP_REQUIRE_ALL_RTOS=ON
 
 | 场景 | 命令 |
 | --- | --- |
-| hx pin | `bash tools/checks/bootstrap_hx.sh --check` |
-| hx schema 自检 | `.local/linux-x86_64/bin/hx schema self-check` |
+| 原生 C11 常量表不变量 | `ctest --test-dir build/ci-host -R test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi` |
 | 冻结边界与可变全局 | `python3 tools/checks/check_domain_target_drift.py` |
 | board 受控复制 | `python3 tools/checks/check_board_contract_drift.py` |
 | 可变全局独立检查 | `python3 tools/checks/check_mutable_globals.py` |
@@ -105,7 +91,6 @@ export HFP_REQUIRE_ALL_RTOS=ON
 
 | 输出 | 原因与处理 |
 | --- | --- |
-| `bootstrap_hx: missing ...` 或 `binary sha256 ... != manifest ...` | 二进制缺失或被改动。运行 `bash tools/checks/bootstrap_hx.sh --check`，用 `--build <eureka-dir>` 重建，不要手改 `tools/hx_release.txt` |
 | `ci: another ci.sh is already running ...` | 同一工作树已有 CI 或 formal 进程。等待结束，或换工作树 |
 | `formal: another ci.sh or check_formal.sh is running ...` | `.ci.lock` 被占用。等待占用进程退出 |
 | `ThreadX 6.4.3 kernel not found ...` 或 RTOS kernel missing | 内核目录未设置或路径错误。设置第 2 节变量，检查 `THREADX_KERNEL_DIR/common/src` 与 `RTTHREAD_KERNEL_DIR/src/thread.c` |

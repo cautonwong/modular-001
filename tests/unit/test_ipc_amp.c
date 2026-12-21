@@ -454,9 +454,21 @@ static void test_attach_rejects_corrupt_ring_geometry(void)
     TEST_ASSERT_NULL(nd_amp_ipc_attach(&storage));
 }
 
+static void test_generated_ipc_pod_layout(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(1u, ND_AMP_IPC_SCHEMA_VERSION);
+    TEST_ASSERT_EQUAL_UINT32(ND_AMP_IPC_RING_CAPACITY - 1u,
+                             ND_AMP_IPC_RING_MASK);
+    TEST_ASSERT_TRUE((ND_AMP_IPC_RING_CAPACITY
+                      & (ND_AMP_IPC_RING_CAPACITY - 1u)) == 0u);
+    TEST_ASSERT_EQUAL_size_t(64u, sizeof(nd_ipc_msg_t));
+    TEST_ASSERT_EQUAL_size_t(64u, ND_AMP_IPC_CACHE_LINE);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_generated_ipc_pod_layout);
     RUN_TEST(test_ring_wrap_preserves_fifo);
     RUN_TEST(test_full_and_empty_rejection);
     RUN_TEST(test_boot_and_power_handshake);

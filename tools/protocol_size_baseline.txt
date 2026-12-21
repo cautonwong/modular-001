@@ -1,6 +1,5 @@
 # <path> <lines>: per-file ceilings for components/protocol/{dl698,dl645}/*.c
-# and the hand-written components/profiles/stategrid_single/object/*.c; files under components/profiles/stategrid_single/object/generated/ with the hx marker are excluded
-# and verified with hx. `protocol_total` is the historical
+# and the hand-written components/profiles/stategrid_single/object/*.c; native C11 files under components/profiles/stategrid_single/object/generated/ are excluded and verified by C unit tests. `protocol_total` is the historical
 # components/protocol subtotal, `object_total` the profile object scope
 # and `total` the sum of both.
 # Refresh with tools/checks/check_protocol_size.py --update; ceilings

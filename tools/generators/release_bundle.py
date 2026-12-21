@@ -5,9 +5,8 @@ Every entry is added in sorted order with a fixed mtime (`SOURCE_DATE_EPOCH` or
 `--epoch`), uid/gid 0 and empty owner names, so two checkouts at the same commit
 produce the same bytes on any machine. The gzip header mtime is pinned as well.
 
-The bundle carries `tools/hx_release.txt`: it names the eureka commit, the Rust
-toolchain version and the `hx` binary SHA-256, which is the audit trail for the
-schema compiler used to generate the checked-in headers.
+The bundle carries the checked-in C11 tables and provenance headers directly;
+no external schema compiler is required to reproduce them.
 """
 from __future__ import annotations
 

@@ -31,6 +31,8 @@ OBIS_SCHEMA = ROOT / "modules/nd-profiles-idis/schemas/idis_obis.yaml"
 PROFILE_SCHEMA = ROOT / "modules/nd-profiles-idis/schemas/idis_profile.yaml"
 IDS_HEADER = ROOT / "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 IDS_SOURCE = ROOT / "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c"
+IDS_DEF_HEADER = (ROOT / "components/profiles/idis_pack3/mapper_idis/"
+                  "nd_idis_obis_def.h")
 CLASSES_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_cosem_classes.h"
 PROFILE_HEADER = ROOT / "components/profiles/idis_pack3/cosem/nd_idis_profile.h"
 SCRIPT_HEADER = (ROOT / "components/profiles/idis_pack3/cosem/classes/"
@@ -345,6 +347,7 @@ def parse_ids_tuples(header: Path = IDS_HEADER,
                                                          dict[str, tuple[int, ...]]]:
     header_text = header.read_text(encoding="utf-8")
     source_text = source.read_text(encoding="utf-8")
+    def_text = IDS_DEF_HEADER.read_text(encoding="utf-8")
     text = header_text + "\n" + source_text
     tuples = {
         tuple(int(x) for x in match.groups())
@@ -353,6 +356,12 @@ def parse_ids_tuples(header: Path = IDS_HEADER,
             r"\s*(\d+)\s*,\s*(\d+)\s*\}", text)
     }
     named: dict[str, tuple[int, ...]] = {}
+    for match in re.finditer(
+            r"X\(\s*(\w+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
+            r"\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", def_text):
+        values = tuple(int(match.group(i)) for i in range(2, 8))
+        named[match.group(1)] = values
+        tuples.add(values)
     for match in re.finditer(
             r"ND_OBIS_CONST\(\s*(\w+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
             r"\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", header_text):

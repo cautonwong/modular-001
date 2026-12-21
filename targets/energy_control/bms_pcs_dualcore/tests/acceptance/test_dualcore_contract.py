@@ -107,15 +107,11 @@ def modbus_schema(ctx):
     manifest = read(root / "modules/nd-proto-modbus/module.cmake")
     assert "hfp_module_unit(protocol.modbus protocol)" in manifest
 
-    schema = read(root / "targets/energy_control/bms_pcs_dualcore/schemas/modbus_bms.yaml")
-    assert "kind: edge_point_mapping" in schema
-    assert "protocol: modbus" in schema
-
     generated = read(
         root / "components/protocol/modbus/generated/bms_mb_mapping_gen.h")
+    assert "BMS_MB_POINT_COUNT    (16u)" in generated
     assert "k_bms_mb_proto_keys" in generated
     assert "k_bms_mb_entries" in generated
-    assert "BMS_MB_POINT_COUNT" in generated
 
     fuzz = read(root / "tests/fuzz/fuzz_modbus.c")
     assert "nd_modbus_handle" in fuzz

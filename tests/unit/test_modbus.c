@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "components/protocol/modbus/include/nd_modbus.h"
+#include "components/protocol/modbus/generated/bms_mb_mapping_gen.h"
 
 typedef struct {
     uint32_t last_field;
@@ -379,6 +380,31 @@ static void test_small_response_capacity_is_silent(void)
                                                   sizeof(response)));
 }
 
+static void test_generated_bms_mapping_tables_are_sorted_and_unique(void)
+{
+    size_t i;
+
+    TEST_ASSERT_EQUAL_UINT32(16u, BMS_MB_POINT_COUNT);
+    for (i = 1; i < BMS_MB_POINT_COUNT; i++) {
+        TEST_ASSERT_TRUE(k_bms_mb_proto_keys[i - 1u]
+                         < k_bms_mb_proto_keys[i]);
+        TEST_ASSERT_TRUE(k_bms_mb_handles[i - 1u] < k_bms_mb_handles[i]);
+    }
+    for (i = 0; i < BMS_MB_POINT_COUNT; i++) {
+        TEST_ASSERT_EQUAL_UINT64(k_bms_mb_proto_keys[i],
+                                 k_bms_mb_entries[i].proto_key);
+        TEST_ASSERT_EQUAL_UINT32(k_bms_mb_handles[i],
+                                 k_bms_mb_entries[i].handle);
+        TEST_ASSERT_EQUAL_UINT16((uint16_t)i, k_bms_mb_handle_to_idx[i]);
+        TEST_ASSERT_TRUE(bms_mb_find_by_proto_key(k_bms_mb_proto_keys[i])
+                         == &k_bms_mb_entries[i]);
+        TEST_ASSERT_TRUE(bms_mb_find_by_handle(k_bms_mb_handles[i])
+                         == &k_bms_mb_entries[i]);
+    }
+    TEST_ASSERT_NULL(bms_mb_find_by_proto_key(UINT64_C(0xDEADBEEF)));
+    TEST_ASSERT_NULL(bms_mb_find_by_handle(0xDEADBEEFu));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -399,5 +425,6 @@ int main(void)
     RUN_TEST(test_write_read_only_field_is_exception);
     RUN_TEST(test_unsupported_function_is_exception);
     RUN_TEST(test_small_response_capacity_is_silent);
+    RUN_TEST(test_generated_bms_mapping_tables_are_sorted_and_unique);
     return UNITY_END();
 }

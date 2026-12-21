@@ -146,7 +146,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 
 ## 7. 新增 Protocol
 
-1. 在所属模块的 `modules/<module>/schemas/<proto>.yaml` 中声明协议表，使用 `.local/linux-x86_64/bin/hx schema gen`（计量捆绑包用 `hx schema hfp-bundle gen`）生成确定性头文件，并用 `hx schema verify --strict-stale` 守漂移。
+1. 在 `components/protocol/<proto>/` 内以原生 C11 `static const` 紧凑结构体数组或 X-宏维护协议表，用 `_Static_assert` 与 C 单元测试锁死升序、唯一性、格式与边界。
 2. 在 `components/protocol/<proto>/` 中实现协议状态机，在 `modules/nd-proto-<proto>/module.cmake` 中声明 `hfp_module_unit(protocol.<proto> protocol)`。复用 `nd_wire_r_t` / `nd_wire_w_t` 游标与 `const` 功能码表，产品数据经消费者端口访问。
 3. 添加 `tests/fuzz/fuzz_<proto>.c` 与 ASan/UBSan 单测；`tools/checks/check_fuzz.sh --strict` 跑满语料。
 4. 在目标产品 `product.toml` 的 `[selection] components` 中选中，并在 `app/wiring_comm.c` 绑定端口。
@@ -184,7 +184,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
 - `check:drivers` 通过；新目录在 `module.cmake` 中声明了正确 `layer` 且源文件列全。
 - `check:mutable-globals`、`check:domain-target-drift`、`check:board-contract-drift` 通过，无新增未登记可变全局。
 - `domains/` 与 `components/` 不含平台头或 `targets/` 头文件；`infra/third_party/` 只被 `infra/` 适配层与 `targets/` 包含。
-- 新驱动配假总线单测，新 Domain 配 `check:public-structs` 与单测，新 Protocol 配 `hx schema`、libFuzzer 与 ASan/UBSan 单测。
+- 新驱动配假总线单测，新 Domain 配 `check:public-structs` 与单测，新 Protocol 配 C11 常量表不变量单测、libFuzzer 与 ASan/UBSan 单测。
 
 ## 11. 裸机与 RTOS 选型
 

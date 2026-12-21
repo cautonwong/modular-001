@@ -167,7 +167,7 @@ python3 tools/generators/release_bundle.py \
 - `--include <prefix>` 可重复，覆盖默认前缀集合。
 - stderr 输出 `release bundle: N files, N bytes, sha256=...`，可用于发布审计。
 
-schema 编译器 `hx` 的版本、eureka commit、rustc 与二进制 SHA-256 由 `tools/hx_release.txt` 记录，并通过 `bash tools/checks/bootstrap_hx.sh --check` 校验。发布前先确保新增文件已进入 git 跟踪；bundle 不会收未跟踪文件。
+协议与 Profile 常量表为原生 C11 `static const` 数组或 X-宏，由 `_Static_assert` 与 C 单元测试校验，不依赖外部 `hx` 二进制；发布前先确保新增文件已进入 git 跟踪；bundle 不会收未跟踪文件。
 
 ## 编程契约速览
 

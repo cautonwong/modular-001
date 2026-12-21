@@ -97,12 +97,13 @@ def document(elf_budgets: dict | None = None,
                     "check:layers, check:build-visibility, "
                     "check:ci-registry, "
                     "check:status-report",
-                    ".local/linux-x86_64/bin/hx schema self-check (24 "
-                    "fixtures) and hfp-bundle verify (7 generated files + "
-                    "3 aux .inc tables)",
-                    ".local/linux-x86_64/bin/hx schema verify "
-                    "modules/nd-core/schemas/ipc_amp.yaml, "
-                    "mod_abi.yaml and modbus_bms.yaml",
+                    "native C11 static const tables: ctest locks sorted/unique "
+                    "keys, IDIS profile flash intervals and OBIS coverage, and "
+                    "the 172 B EEPROM golden (test_schema_generated, "
+                    "test_idis_profile_table, test_modbus, test_ipc_amp, "
+                    "test_mod_abi)",
+                    "tools/checks/check_legacy_compat.py compares the native "
+                    "legacy_energy golden with legacy_energy.bin byte for byte",
                 ],
                 "sub_items": [],
             },

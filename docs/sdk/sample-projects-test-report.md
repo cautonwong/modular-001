@@ -15,8 +15,8 @@
 | 参考 host | Ubuntu 22.04，gcc 11.4，clang 14，CMake 4.2.1 |
 | ARM 交叉工具链 | Zephyr SDK 1.0.1 `arm-zephyr-eabi` GCC 14.3.0，按 `arm-none-eabi-*` 暴露 |
 | RV32 交叉工具链 | `riscv64-unknown-elf` GNU，`-march=rv32imac -mabi=ilp32 -mcmodel=medany -mno-relax` |
-| `hx` pin | version `0.2.0`，eureka `f601584a8f7b8a45cd014631a4b39aa71a5f9fa5`，rustc `1.100.1`，sha256 `650338824003bc220adc89031874d5a84e34f340f5d1c7c6834e54bb50f288ae` |
 | Python 工具 | west 1.5.0, pyelftools 0.33, anytree 2.13.0, intelhex 2.3.0, ply 3.11, pykwalify 1.8.0, ruamel.yaml 0.19.1, jsonschema 4.26.0 |
+| C11 常量表 | 协议/Profile 常量表为原生 C11 `static const` 数组与 X-宏，排序、唯一性与边界由 `_Static_assert` 和 C 单测校验 |
 | RTOS 内核 | FreeRTOS 11.3.3，ThreadX 6.4.3，uC/OS-III 3.08.02，RT-Thread 5.1.0，Zephyr 4.3.0；外部 checkout，仓库不内嵌 |
 
 ## 2. host、sanitizer 与验收
@@ -92,10 +92,10 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
 | stategrid target | 205 | 44,286 |
-| IDIS target | 95 | 17,112 |
-| stategrid profile | 59 | 11,512 |
-| IDIS profile | 88 | 14,926 |
-| **合计** | **447** | **87,836** |
+| IDIS target | 95 | 17,117 |
+| stategrid profile | 59 | 11,508 |
+| IDIS profile | 89 | 14,751 |
+| **合计** | **448** | **87,662** |
 
 - D2 冻结：**91 文件 / 24,671 逻辑行**；profiles **147 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。

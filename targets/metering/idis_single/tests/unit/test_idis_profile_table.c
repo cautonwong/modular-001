@@ -169,6 +169,11 @@ static void test_table_covers_all_pack3_profiles(void)
         TEST_ASSERT_TRUE(configs[index].store != NULL);
         TEST_ASSERT_TRUE(configs[index].capacity > 0);
         TEST_ASSERT_TRUE(configs[index].slot_size > 0);
+        for (uint8_t capture = 0; capture < configs[index].capture_count;
+             capture++) {
+            TEST_ASSERT_TRUE(nd_idis_obis_supported(
+                (const uint8_t *)&configs[index].captures[capture].ln));
+        }
     }
     TEST_ASSERT_EQUAL_UINT32(900, configs[1].capture_period);
     TEST_ASSERT_EQUAL_UINT32(86400, configs[2].capture_period);
@@ -195,7 +200,7 @@ static void test_table_regions_do_not_overlap(void)
             TEST_ASSERT_FALSE(nd_obis_eq(&configs[left].ln,
                                          &configs[right].ln));
         }
-        TEST_ASSERT_TRUE(left_end <= ND_IDIS_PROFILE_FLASH_BYTES);
+        TEST_ASSERT_TRUE(left_end <= ND_IDIS_RELEASE_MARKER_OFFSET);
     }
 }
 

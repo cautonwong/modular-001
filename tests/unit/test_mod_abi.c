@@ -103,6 +103,8 @@ void tearDown(void)
 
 static void test_generated_table_layout(void)
 {
+    uint32_t slot;
+
     TEST_ASSERT_EQUAL_UINT32(0x31444F4Du, ND_MOD_ABI_MAGIC);
     TEST_ASSERT_EQUAL_UINT32(1u, ND_MOD_ABI_MAJOR);
     TEST_ASSERT_EQUAL_UINT32(5u, ND_MOD_ABI_ENTRY_COUNT);
@@ -111,6 +113,11 @@ static void test_generated_table_layout(void)
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(ND_CAP_METER_READ
                                         | ND_CAP_LEDGER_WRITE),
                              nd_mod_method_caps(0u) | nd_mod_method_caps(2u));
+    for (slot = 0u; slot < ND_MOD_ABI_ENTRY_COUNT; slot++) {
+        TEST_ASSERT_NOT_EQUAL_UINT32(0u, nd_mod_method_caps(slot));
+        TEST_ASSERT_NOT_EQUAL_UINT32(0xFFFFFFFFu,
+                                     nd_mod_method_caps(slot));
+    }
     TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, nd_mod_method_caps(5u));
 }
 

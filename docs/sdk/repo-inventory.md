@@ -107,7 +107,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | 平台矩阵 | 共享 domain/component 跨 SoC/RTOS 编译验证 | `python3 tools/generators/build_soc_matrix.py --build-dir build/soc-matrix` |
 | Host 构建 | 主机单测、验收、sanitizer 与 fuzz 前置 | `cmake -S tests -B build/ci-host -G Ninja && cmake --build build/ci-host` |
 | 统一 CI | 全量门禁入口 | `./ci.sh`（调用 `tools/ci_matrix.py`）；干净检出复现用 `python3 tools/clean_clone_check.py` |
-| hx 固定 | schema 编译器版本与 SHA-256 校验 | `bash tools/checks/bootstrap_hx.sh --check`；pin 在 `tools/hx_release.txt` |
+| 原生 C11 常量表 | 排序、唯一性与边界由 `_Static_assert` 和 C 单元测试锁定 | `ctest --test-dir build/ci-host -R test_schema_generated|test_idis_profile_table|test_modbus|test_ipc_amp|test_mod_abi` |
 
 ### 4.2 主要验证与生成工具
 

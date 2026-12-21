@@ -467,13 +467,6 @@ def main() -> int:
             if resolved:
                 os.environ[variable] = resolved
     matrix = Matrix(root)
-    pin = subprocess.run(
-        ["bash", str(root / "tools/checks/bootstrap_hx.sh"), "--check"],
-        capture_output=True, text=True)
-    print(f"[hx:pin] {pin.stdout.strip() or pin.stderr.strip()}")
-    if pin.returncode != 0:
-        print("ci: hx release pin failed", file=sys.stderr)
-        return 1
 
     print("== host tests ==")
     build_root = root / "build"
@@ -563,38 +556,6 @@ def main() -> int:
         matrix.check(label, command)
     with matrix.parallel():
       for label, command in [
-        ("check:schema-self", [str(root / ".local/linux-x86_64/bin/hx"),
-                               "schema", "self-check"]),
-        ("check:schema", [str(root / ".local/linux-x86_64/bin/hx"),
-                          "schema", "hfp-bundle", "verify",
-                          "--module", "nd-core=" + str(root / "modules/nd-core/schemas"),
-                          "--module", "nd-proto-dl698=" + str(root / "modules/nd-proto-dl698/schemas"),
-                          "--module", "nd-profiles-stategrid=" + str(root / "modules/nd-profiles-stategrid/schemas"),
-                          "--module", "nd-profiles-idis=" + str(root / "modules/nd-profiles-idis/schemas"),
-                          "--root", str(root),
-                          "--object-gen", "components/profiles/stategrid_single/object/generated",
-                          "--idis-gen", "components/profiles/idis_pack3/mapper_idis/generated",
-                          "--strict-stale"]),
-        # The meter bundle cannot carry the dual-core IPC schema; verify its
-        # generated header as a standalone hx artifact.
-        ("check:ipc-schema", [str(root / ".local/linux-x86_64/bin/hx"),
-                              "schema", "verify",
-                              str(root / "modules/nd-core/schemas/ipc_amp.yaml"),
-                              "-o", str(root / "components/ipc/amp/generated"),
-                              "--strict-stale"]),
-        # The versioned module ABI is a standalone hx artifact as well.
-        ("check:mod-abi-schema", [str(root / ".local/linux-x86_64/bin/hx"),
-                                  "schema", "verify",
-                                  str(root / "modules/nd-core/schemas/mod_abi.yaml"),
-                                  "-o", str(root / "components/mod_abi/generated"),
-                                  "--strict-stale"]),
-        # The Modbus register map is a standalone hx artifact.
-        ("check:modbus-schema", [str(root / ".local/linux-x86_64/bin/hx"),
-                                 "schema", "verify",
-                                 "--module", "product-energy-bms-pcs=" + str(
-                                     root / "targets/energy_control/bms_pcs_dualcore/schemas"),
-                                 "-o", str(root / "components/protocol/modbus/generated"),
-                                 "--strict-stale"]),
         ("check:module-contracts", [str(root / "tools/checks/check_module_contracts.sh")]),
         ("check:profile-s", [str(root / "tools/checks/check_profile_s.sh")]),
         ("check:idis-profile-tables", [sys.executable,
@@ -643,23 +604,6 @@ def main() -> int:
         ("check:param-tables", [sys.executable, str(root / "tools/checks/check_param_tables.py"),
                                 "--source", str(root / "targets/metering/stategrid_single/protocol698/nd698_core.c"),
                                 "--elf", str(host_build / "firmware_sim")]),
-        # The compact parameter schema is the switch candidate for W6-06. It is
-        # not compiled into the firmware yet, so this gate keeps the committed
-        # YAML equal to the hand-written C table instead of letting it drift.
-        ("check:param-table-extract", [sys.executable,
-                                       str(root / "tools/generators/parameter_table.py"),
-                                       "--check"]),
-        # The two compact headers are hx output: byte-for-byte verification of
-        # the checked-in files against the committed parameter-table schemas.
-        # One directory per table keeps each folder a single-file shape.
-        ("check:param-headers", [str(root / ".local/linux-x86_64/bin/hx"),
-                                 "schema", "verify",
-                                 str(root / "tools/generators/parameter_tables/stategrid_parameter_item.yaml"),
-                                 "-o", str(root / "components/profiles/stategrid_single/object/param_generated/item")]),
-        ("check:param-headers-1", [str(root / ".local/linux-x86_64/bin/hx"),
-                                   "schema", "verify",
-                                   str(root / "tools/generators/parameter_tables/stategrid_parameter_item_1.yaml"),
-                                   "-o", str(root / "components/profiles/stategrid_single/object/param_generated/item_1")]),
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
         ("check:dead-code", [sys.executable, str(root / "tools/checks/check_dead_code.py")]),
         ("check:legacy-symbols", [sys.executable, str(root / "tools/check_legacy_symbols.py")]),

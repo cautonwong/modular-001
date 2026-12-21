@@ -59,60 +59,19 @@ python3 tools/generators/gen_sg645_record_table.py --check
 
 输出是 `targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc`。该文件在冻结目录内，内容变化要按第 2 节登记 allowlist，逻辑行不得增长。
 
-698 参数表重新生成与校验：
+698 参数表头文件 `components/profiles/stategrid_single/object/param_generated/` 为原生 C11 常量表，由 `ctest` 的参数表检查和 `test_schema_generated` 校验；修改 `nd698_core.c` 参数表时同步更新对应头文件与测试。
+
+运行以下检查，确认常量表与 CI lane 一致：
 
 ```sh
-python3 tools/generators/parameter_table.py
-python3 tools/generators/parameter_table.py --check
-```
-
-`parameter_table.py` 默认读取 `targets/metering/stategrid_single/protocol698/nd698_core.c`，写入 `tools/generators/parameter_tables/stategrid_parameter_item.yaml` 与 `stategrid_parameter_item_1.yaml`。如果修改 `nd698_core.c`，该文件在冻结目录内，按第 2 节处理。随后校验生成头文件：
-
-```sh
-.local/linux-x86_64/bin/hx schema verify \
-  tools/generators/parameter_tables/stategrid_parameter_item.yaml \
-  -o components/profiles/stategrid_single/object/param_generated/item
-.local/linux-x86_64/bin/hx schema verify \
-  tools/generators/parameter_tables/stategrid_parameter_item_1.yaml \
-  -o components/profiles/stategrid_single/object/param_generated/item_1
-```
-
-全量 HFP bundle 重新生成：
-
-```sh
-.local/linux-x86_64/bin/hx schema hfp-bundle gen \
-  --module nd-core=modules/nd-core/schemas \
-  --module nd-proto-dl698=modules/nd-proto-dl698/schemas \
-  --module nd-profiles-stategrid=modules/nd-profiles-stategrid/schemas \
-  --module nd-profiles-idis=modules/nd-profiles-idis/schemas \
-  --root . \
-  --object-gen components/profiles/stategrid_single/object/generated \
-  --idis-gen components/profiles/idis_pack3/mapper_idis/generated \
-  --write-lock
-```
-
-校验同一 bundle：
-
-```sh
-.local/linux-x86_64/bin/hx schema hfp-bundle verify \
-  --module nd-core=modules/nd-core/schemas \
-  --module nd-proto-dl698=modules/nd-proto-dl698/schemas \
-  --module nd-profiles-stategrid=modules/nd-profiles-stategrid/schemas \
-  --module nd-profiles-idis=modules/nd-profiles-idis/schemas \
-  --root . \
-  --object-gen components/profiles/stategrid_single/object/generated \
-  --idis-gen components/profiles/idis_pack3/mapper_idis/generated \
-  --strict-stale
-```
-
-同步运行以下检查，确认生成器与 CI lane 一致：
-
-```sh
+python3 tools/checks/check_param_tables.py \
+  --source targets/metering/stategrid_single/protocol698/nd698_core.c \
+  --elf build/ci-host/firmware_sim
 python3 tools/checks/check_protocol_size.py
 python3 tools/checks/check_ci_registry.py
 ```
 
-`check_protocol_size.py` 也会调用 `hx schema hfp-bundle verify --strict-stale`。不要手改生成器输出。
+`check_protocol_size.py` 将 `components/profiles/stategrid_single/object/generated/` 下的原生 C11 表排除出手写行数棘轮，改由 C 单元测试校验其不变量。
 
 ## 4. 修改 `board/` 时过 7 维契约
 
