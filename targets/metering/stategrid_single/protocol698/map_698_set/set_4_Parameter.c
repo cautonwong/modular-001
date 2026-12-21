@@ -14,180 +14,144 @@
 #include "components/core/utils/utils.h"
 
 
-typedef struct 
+typedef struct
 {
-    uint32_t    s_index;    //地址
-    uint16_t    oad;        
-    uint8_t     atr;        //属性
-    uint8_t     offset;     //偏移
-    uint8_t     len;        //长度
-}general_set4;
+    uint32_t s_index;
+    uint16_t oad;
+    uint8_t atr;
+    uint8_t offset;
+    uint8_t len;
+    uint8_t flags;
+} general_set4;
 
-const general_set4  set4300_table[] = 
+#define SET4_REJECT 0x01u
+#define SET4_FACTORY 0x02u
+#define SET4_FACTORY_ASCII 0x04u
+#define SET4_ASSET 0x08u
+#define SET4_WEEKEND 0x10u
+#define SET4_WEEKDAY 0x20u
+#define SET4_CHANGE_TIME 0x40u
+#define SET4_PASSWORD 0x80u
+
+const general_set4 set4300_table[] =
 {
-     Device_descriptor,   0x0200,   0x02,   0x02,   32,//设备描述符
-    
-     Factory_No,          0x0301,   0x03,   0x02,    4, //厂家代码
-     Version_SoftWare,    0x0302,   0x03,   0x02,    4, //软件版本
-     Date_SoftWare,       0x0303,   0x03,   0x02,    6, //软件版本日期
-     Version_HardWare,    0x0304,   0x03,   0x02,    4, //硬件版本
-     Date_HardWare,       0x0305,   0x03,   0x02,    6, //硬件版本日期
-     Extend_Info,         0x0306,   0x03,   0x02,    8, //扩展信息
-    
-     Produced_Date,       0x0400,   0x04,   0x01,    7, //生产日期
-//   Subset_List,         0x0500,   0x04,   0x05,    2, //子设备列表(num+2*oi)
-//   Protocol_List,       0x0601,   0x06,   0x02,   20, //协议列表
-     FollowReport_en,     0x0700,   0x07,   0x01,    1, //允许跟随上报
-     ActiveReport_en,     0x0800,   0x08,   0x01,    1, //允许主动上报
-     Comm_Master_en,      0x0900,   0x09,   0x01,    1, //允许与主站通讯
-//   Report_channel,      0x0A00,   0x0a,   0x03,    4, //上报通道
+     Device_descriptor,   0x0200,   0x02,   0x02,   32,    0,
+     Factory_No,          0x0301,   0x03,   0x02,    4,    0,
+     Version_SoftWare,    0x0302,   0x03,   0x02,    4,    0,
+     Date_SoftWare,       0x0303,   0x03,   0x02,    6,    0,
+     Version_HardWare,    0x0304,   0x03,   0x02,    4,    0,
+     Date_HardWare,       0x0305,   0x03,   0x02,    6,    0,
+     Extend_Info,         0x0306,   0x03,   0x02,    8,    0,
+     Produced_Date,       0x0400,   0x04,   0x01,    7,    0,
+     FollowReport_en,     0x0700,   0x07,   0x01,    1,    0,
+     ActiveReport_en,     0x0800,   0x08,   0x01,    1,    0,
+     Comm_Master_en,      0x0900,   0x09,   0x01,    1,    0,
 };
 
-const general_set4  general_set4_talble[] =
+const general_set4 general_set4_talble[] =
 {
-//   Comm_Number,               0x4001,     0x02,   0x02,   6,//表地址
-//   Meter_Number,              0x4002,     0x02,   0x02,   6,//表号
-//     User_Number,               0x4003,     0x02,   0x02,   6,//客户编号
-//   Meter_Location,            0x4004,     0x02,   0x01,   27,//设备地理位置
-     SeasonTable_Changetime,    0x4008,     0x02,   0x01,   7,//两套时区切换时间
-     DayTable_Changetime,       0x4009,     0x02,   0x01,   7,//两套时段切换时间
-     //SecretKey_Num,             0x400F,     0x02,   0x01,   1,//秘钥总条数
-//     Meter_Num,                 0x4010,     0x02,   0x01,   1,//计量元件个数
-     Weekend,                   0x4012,     0x02,   0x02,   1,//周休日特征字
-     WeekendFee,                0x4013,     0x02,   0x01,   1,//周休日采用费率号
-     Meter_CT,                  0x401C,     0x02,   0x01,   4,//CT
-     Meter_PT,                  0x401D,     0x02,   0x01,   4,//PT
-     Pulse_Width,               0x4102,     0x02,   0x01,   1,//脉冲宽度
-     ASCII_AssetsMan,           0x4103,     0x02,   0x02,   32,//资产管理编码
-     ASCII_Un,                  0x4104,     0x02,   0x02,   6,//额定电压
-     ASCII_Ib,                  0x4105,     0x02,   0x02,   6,//额定电流
-     ASCII_Imax,                0x4106,     0x02,   0x02,   6,//最大电流
-     ASCII_Imin,                0x4106,     0x03,   0x02,   6,//最小电流
-     ASCII_Itr,                 0x4106,     0x04,   0x02,   6,//转折电流
-     ASCII_AccuracyClass1,      0x4107,     0x02,   0x02,   4,//有功准确度等级
-     Meter_Const1,              0x4109,     0x02,   0x01,   4,//有功脉冲常数
-     ASCII_MeterType,           0x410B,     0x02,   0x02,   32,//电能表型号
-//   MeterRunWord,              0x4110,     0x02,   0x01,   1,//电能表运行特征字
-     SoftWareNo,                0x4111,     0x02,   0x02,   16,//软件备案号
-//     Measure_Mode,              0x4112,     0x02,   0x02,   1,//有功组合特征字
-     Meter_Password,            0x4401,     0x02,   0x02,   8,//应用连接密码
+     SeasonTable_Changetime,    0x4008,     0x02,   0x01,   7,   SET4_CHANGE_TIME,
+     DayTable_Changetime,       0x4009,     0x02,   0x01,   7,   SET4_CHANGE_TIME,
+     Weekend,                   0x4012,     0x02,   0x02,   1,   SET4_WEEKEND,
+     WeekendFee,                0x4013,     0x02,   0x01,   1,   SET4_WEEKDAY,
+     Meter_CT,                  0x401C,     0x02,   0x01,   4,   SET4_REJECT,
+     Meter_PT,                  0x401D,     0x02,   0x01,   4,   SET4_REJECT,
+     Pulse_Width,               0x4102,     0x02,   0x01,   1,   SET4_FACTORY,
+     ASCII_AssetsMan,           0x4103,     0x02,   0x02,   32,  SET4_ASSET,
+     ASCII_Un,                  0x4104,     0x02,   0x02,   6,   SET4_FACTORY,
+     ASCII_Ib,                  0x4105,     0x02,   0x02,   6,   SET4_FACTORY,
+     ASCII_Imax,                0x4106,     0x02,   0x02,   6,   SET4_FACTORY,
+     ASCII_Imin,                0x4106,     0x03,   0x02,   6,   0,
+     ASCII_Itr,                 0x4106,     0x04,   0x02,   6,   0,
+     ASCII_AccuracyClass1,      0x4107,     0x02,   0x02,   4,   SET4_FACTORY,
+     Meter_Const1,              0x4109,     0x02,   0x01,   4,   SET4_FACTORY,
+     ASCII_MeterType,           0x410B,     0x02,   0x02,   32,  SET4_FACTORY_ASCII,
+     SoftWareNo,                0x4111,     0x02,   0x02,   16,  SET4_FACTORY_ASCII,
+     Meter_Password,            0x4401,     0x02,   0x02,   8,   SET4_PASSWORD,
 };
-#define		set4num			sizeof(general_set4_talble)/sizeof(general_set4)
+#define set4num (sizeof(general_set4_talble) / sizeof(general_set4))
 
-
-int general_set_4_para(void *instance, uint32_t id, uint8_t* buf, uint16_t buf_size)
+int general_set_4_para(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-//    struct mbase_control_block_t* mbase_cb;
-    uint16_t oad,i,year2;
-    uint8_t attribute,timer[6];
-    uint8_t* p = buf;
-    uint8_t* ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
-    uint32_t addr=0;
-    uint16_t tag_datalen = 0, datalen = 0;
-    
-    
-    oad = (unsigned short)((id & 0xFFFF0000) >> 16);
-    attribute = (unsigned char)((id & 0x00001F00) >> 8);
-    
-    for(i=0; i<set4num; i++)
-    {
-        if(oad == general_set4_talble[i].oad) 
-        {
-            if(attribute == 0x02)
-            {
-                switch(oad)
-                {
-                    case 0x4012://周休日
-                        if(*p != 4) return -DAR_TYPE_NOT_MATCH;
-                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-                        break;
-                    case 0x4013://周休日日时段表号
-                        if(*p != 17) return -DAR_TYPE_NOT_MATCH;
-                        if (( p[1] ==  0 ) || ( p[1] >  ND_TARIFF_MAX_DAY_TABLES )) return -DAR_OTHERS_ERROR;
-                        //保存编程前
-                        nd_sg698_read_oad(instance, id, timer, 2, NULL);
-                        addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
-                        nd_set_index_port(port, addr, timer, 2);
-                        record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);// 周休日编程事件
-                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-                        break;
-                    case 0x400F://秘钥总条数
-                    case 0x401C://电流变比
-                    case 0x401D://电压变比
-                        return -DAR_RW_REJECT;
-                        break;
+    uint16_t oad, year2;
+    uint8_t attribute, timer[6];
+    uint8_t *p = buf;
+    uint8_t *ptr_tmp = ((stategrid_context_t *)instance)->apdu_cache;
+    uint16_t tag_datalen, datalen;
 
-                    //case 0x4010:    //元器件个数
-                    case 0x4104:    //额定电压
-                    case 0x4105:    //额定电流
-                    case 0x4106:    //最大电流
-                    case 0x4107:    //有功准确度等级
-                    case 0x4109:    //有功脉冲常数
-                    case 0x4102:    //脉冲宽度
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  
-                            return -DAR_RW_REJECT; //工厂模式外，禁止写入
-                        break;
-                    case 0x410B:    //电表型号
-                    case 0x4111:    //软件备案号
-                        if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)  return -DAR_RW_REJECT; //工厂模式外，禁止写入
-                        if(*p != 0X0A) return -DAR_RW_REJECT;
-                        break;
-                    case 0x4103:    //资产管理编码  厂外可设置
-                        if(*p != 0x0A)    return -DAR_TYPE_NOT_MATCH;
-						break;
-                    case 0x4008://切换时间
-                    case 0x4009:
-                        if((*(p+7) == 0xFF) && (*(p+6) == 0x00) && (*(p+5) == 0x00) && (*(p+4) == 0x00) && (*(p+3) == 0x00) && (*(p+2) == 0x00) && (*(p+1) == 0x00))
-                        {
-                        }
-                        else
-                        {
-                            mem_swap_cpy((uint8_t*)&year2, p+1, 2);
-                            if((year2 < 2000)&& (year2 > 0)) return -DAR_RW_REJECT;
-                            year2 = year2 - 2000;
-                            timer[0] = *(p+4); //day
-                            timer[1] = *(p+3); //month
-                            timer[2] = (uint8_t)year2;
-                            timer[3] = *(p+5);  //hour
-                            timer[4] = *(p+6);  //min
-                            timer[5] = 0;  //sec
-                            if((Time_Format_Check(&timer[3])) || (Date_Format_Check(timer)))    return -DAR_OTHERS_ERROR;
-                        }
-                        *(p+7) = 0xFF;
-                        nd_mbase_Fee(nd_mb_mbase(instance)) |= F_ChangeTmOn;
-                        break;
-                    case 0x4401:    //密码
-                        nd_mbase_password_err_cnt(nd_mb_mbase(instance)) = 0;     //修改密码，密码锁清零
-                        break;
+    oad = (uint16_t)(id >> 16);
+    attribute = (uint8_t)((id & 0x00001F00u) >> 8);
+    for (uint16_t i = 0; i < set4num; i++) {
+        const general_set4 *entry = &general_set4_talble[i];
+        if (oad != entry->oad) {
+            continue;
+        }
+        if (attribute != 0x02) {
+            return -DAR_RW_REJECT;
+        }
+        if (entry->flags & SET4_REJECT) {
+            return -DAR_RW_REJECT;
+        }
+        if ((entry->flags & (SET4_FACTORY | SET4_FACTORY_ASCII)) && nd_mbase_factor_mode(nd_mb_mbase(instance)) == false) {
+            return -DAR_RW_REJECT;
+        }
+        if ((entry->flags & (SET4_FACTORY_ASCII | SET4_ASSET)) && *p != 0x0A) {
+            return (entry->flags & SET4_ASSET) ? -DAR_TYPE_NOT_MATCH : -DAR_RW_REJECT;
+        }
+        if (entry->flags & SET4_WEEKEND) {
+            if (*p != 4) {
+                return -DAR_TYPE_NOT_MATCH;
+            }
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+        } else if (entry->flags & SET4_WEEKDAY) {
+            if (*p != 17) {
+                return -DAR_TYPE_NOT_MATCH;
+            }
+            if (p[1] == 0 || p[1] > ND_TARIFF_MAX_DAY_TABLES) {
+                return -DAR_OTHERS_ERROR;
+            }
+            nd_sg698_read_oad(instance, id, timer, 2, NULL);
+            nd_set_index_port(port, ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab), timer, 2);
+            record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+        } else if (entry->flags & SET4_CHANGE_TIME) {
+            if (!(p[7] == 0xFF && p[6] == 0 && p[5] == 0 && p[4] == 0 && p[3] == 0 && p[2] == 0 && p[1] == 0)) {
+                mem_swap_cpy((uint8_t *)&year2, p + 1, 2);
+                if (year2 < 2000 && year2 > 0) {
+                    return -DAR_RW_REJECT;
                 }
-                tag_datalen = axdr_get_len(p, buf_size);
-                 
-                memset(ptr_tmp, 0, (general_set4_talble[i].offset + general_set4_talble[i].len)); //补空
-                if (general_set4_talble[i].offset > tag_datalen)
-                {
+                year2 -= 2000;
+                timer[0] = p[4];
+                timer[1] = p[3];
+                timer[2] = (uint8_t)year2;
+                timer[3] = p[5];
+                timer[4] = p[6];
+                timer[5] = 0;
+                if (Time_Format_Check(&timer[3]) || Date_Format_Check(timer)) {
                     return -DAR_OTHERS_ERROR;
                 }
-                datalen = (tag_datalen - general_set4_talble[i].offset);
-                if(datalen > general_set4_talble[i].len)
-                {
-                    return -DAR_BUFFER_OVERFLOW;
-                }
-                ndv_memcopy(ptr_tmp, (p + general_set4_talble[i].offset), datalen);
-              
-                addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + general_set4_talble[i].s_index);
-                nd_set_index_port(port, addr, ptr_tmp, general_set4_talble[i].len); 
-                return tag_datalen;//(general_set4_talble[i].offset + general_set4_talble[i].len);
             }
-            else
-            {
-                return -DAR_RW_REJECT;
-            }
+            p[7] = 0xFF;
+            nd_mbase_Fee(nd_mb_mbase(instance)) |= F_ChangeTmOn;
+        } else if (entry->flags & SET4_PASSWORD) {
+            nd_mbase_password_err_cnt(nd_mb_mbase(instance)) = 0;
         }
+        tag_datalen = axdr_get_len(p, buf_size);
+        memset(ptr_tmp, 0, entry->offset + entry->len);
+        if (entry->offset > tag_datalen) {
+            return -DAR_OTHERS_ERROR;
+        }
+        datalen = tag_datalen - entry->offset;
+        if (datalen > entry->len) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        ndv_memcopy(ptr_tmp, p + entry->offset, datalen);
+        nd_set_index_port(port, ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + entry->s_index), ptr_tmp, entry->len);
+        return tag_datalen;
     }
     return 0;
 }
-
 
 int set_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
 {

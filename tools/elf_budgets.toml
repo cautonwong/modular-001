@@ -267,7 +267,9 @@ symbols = "stategrid_single-objects.tsv"
 # the context/board state; ROM 191,652 B, static RAM 24,800 B, stack 1,412 B,
 # RAM+stack 26,212 B = 80.0%. The ceiling is 191,524 + 128 tolerance = 191,652
 # B, still inside the W0-02 191,736 B original ceiling (84 B margin).
-rom_limit = 191524
+# D-1 (2026-12-21): compact C11 SET tables and shared helpers measure ROM
+# 191,560 B; ceiling 191,432 + 128 B tolerance = 191,560 B.
+rom_limit = 191432
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214
