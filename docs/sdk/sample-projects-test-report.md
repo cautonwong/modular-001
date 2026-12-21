@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `691f566ce0488b07493c23d65772114b349bfddf61cbb8547538b0e0024235b1`
+- `elf_budgets_sha256`: `a177b2862cbb7198451f82f67d6659a887d13107023dace7fdbc422335a494dc`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,10 +40,10 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,604 | 91,476 + 128 = 91,604 | 37,276 | 4,656 | 41,932 | 64.0% | 68 |
-| `idis_single_baremetal_irq` | 93,108 | 92,980 + 128 = 93,108 | 38,820 | 4,656 | 43,476 | 66.3% | 68 |
-| `idis_single_freertos_poll` | 96,424 | 96,296 + 128 = 96,424 | 43,704 | 4,296 | 48,000 | 73.2% | 68 |
-| `idis_single_freertos_irq` | 98,180 | 98,052 + 128 = 98,180 | 46,256 | 4,296 | 50,552 | 77.1% | 68 |
+| `idis_single_baremetal_poll` | 91,480 | 91,352 + 128 = 91,480 | 37,276 | 4,656 | 41,932 | 64.0% | 68 |
+| `idis_single_baremetal_irq` | 92,984 | 92,856 + 128 = 92,984 | 38,820 | 4,656 | 43,476 | 66.3% | 68 |
+| `idis_single_freertos_poll` | 96,300 | 96,172 + 128 = 96,300 | 43,704 | 4,296 | 48,000 | 73.2% | 68 |
+| `idis_single_freertos_irq` | 98,056 | 97,928 + 128 = 98,056 | 46,256 | 4,296 | 50,552 | 77.1% | 68 |
 | `stategrid_gnu_linkcheck` | 191,652 | 191,524 + 128 = 191,652 | 24,800 | 1,412 | 26,212 | 80.0% | 123 |
 | `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
@@ -63,7 +63,7 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,604 / 93,108 / 96,424 / 98,180 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,480 / 92,984 / 96,300 / 98,056 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget
@@ -95,8 +95,8 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | stategrid target | 205 | 44,286 |
 | IDIS target | 95 | 17,251 |
 | stategrid profile | 59 | 11,508 |
-| IDIS profile | 88 | 14,800 |
-| **合计** | **447** | **87,845** |
+| IDIS profile | 88 | 14,813 |
+| **合计** | **447** | **87,858** |
 
 - D2 冻结：**0 文件 / 0 逻辑行**；profiles **147 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。

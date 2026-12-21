@@ -1,10 +1,36 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_disconnect.h"
 
+#include <stddef.h>
+
 #include "components/profiles/idis_pack3/cosem/nd_idis_objects.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 #include "components/profiles/idis_pack3/cosem/nd_idis_event.h"
 
 #define ND_IDIS_DISCONNECT_MAGIC 0x44495331u
+#define ND_DISCONNECT_TARGET_COUNT 7u
+
+_Static_assert(offsetof(nd_idis_objects_t, load_control_1)
+                   == offsetof(nd_idis_objects_t, disconnect)
+                          + sizeof(nd_disconnect_snapshot_storage_t),
+               "disconnect targets must stay contiguous");
+_Static_assert(offsetof(nd_idis_objects_t, load_control_2)
+                   == offsetof(nd_idis_objects_t, load_control_1)
+                          + sizeof(nd_disconnect_snapshot_storage_t),
+               "disconnect targets must stay contiguous");
+_Static_assert(offsetof(nd_idis_objects_t, mbus_disconnect)
+                   == offsetof(nd_idis_objects_t, load_control_2)
+                          + sizeof(nd_disconnect_snapshot_storage_t),
+               "disconnect targets must stay contiguous");
+
+static const nd_obis_t disconnect_lns[ND_DISCONNECT_TARGET_COUNT] = {
+    ND_OBIS_DISCONNECT_CONTROL,
+    ND_OBIS_LOAD_CONTROL_1,
+    ND_OBIS_LOAD_CONTROL_2,
+    ND_OBIS_MBUS_DISCONNECT_1,
+    ND_OBIS_MBUS_DISCONNECT_2,
+    ND_OBIS_MBUS_DISCONNECT_3,
+    ND_OBIS_MBUS_DISCONNECT_4,
+};
 
 typedef struct {
     uint32_t magic;
@@ -84,26 +110,10 @@ static nd_disconnect_snapshot_t *snapshot_for(nd_idis_objects_t *objects,
     if (objects == NULL || ln == NULL) {
         return NULL;
     }
-    if (nd_obis_eq(ln, &ND_OBIS_DISCONNECT_CONTROL)) {
-        return nd_disconnect_snapshot_of(&objects->disconnect);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_1)) {
-        return nd_disconnect_snapshot_of(&objects->load_control_1);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_LOAD_CONTROL_2)) {
-        return nd_disconnect_snapshot_of(&objects->load_control_2);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_1)) {
-        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[0]);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_2)) {
-        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[1]);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_3)) {
-        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[2]);
-    }
-    if (nd_obis_eq(ln, &ND_OBIS_MBUS_DISCONNECT_4)) {
-        return nd_disconnect_snapshot_of(&objects->mbus_disconnect[3]);
+    for (uint8_t index = 0; index < ND_DISCONNECT_TARGET_COUNT; index++) {
+        if (nd_obis_eq(ln, &disconnect_lns[index])) {
+            return nd_disconnect_snapshot_of(&objects->disconnect + index);
+        }
     }
     return NULL;
 }

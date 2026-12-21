@@ -25,6 +25,11 @@ static const nd_obis_t single_action_lns[ND_SINGLE_ACTION_MAX] = {
     ND_OBIS_SINGLE_ACTION_PUSH_3,
     ND_OBIS_SINGLE_ACTION_PUSH_4,
 };
+static const nd_obis_t single_action_default_script = ND_OBIS_SCRIPT_MDI;
+
+_Static_assert(sizeof(single_action_lns) / sizeof(single_action_lns[0])
+                   == ND_SINGLE_ACTION_MAX,
+               "single-action instance table must cover every object");
 
 void nd_idis_single_action_init(nd_single_action_t *state)
 {
@@ -47,8 +52,7 @@ void nd_idis_single_action_apply_defaults(nd_single_action_t *state)
     if (state == NULL) {
         return;
     }
-    nd_single_action_state_t *billing = state_for(state,
-                                                  &ND_OBIS_SINGLE_ACTION_BILLING);
+    nd_single_action_state_t *billing = state_for(state, &single_action_lns[0]);
     if (billing == NULL) {
         return;
     }
@@ -62,8 +66,7 @@ void nd_idis_single_action_apply_defaults(nd_single_action_t *state)
     if (configured) {
         return;
     }
-    static const uint8_t script[6] = {0, 0, 10, 0, 1, 255};
-    memcpy(billing->script_ln, script, sizeof(script));
+    memcpy(billing->script_ln, &single_action_default_script, sizeof(billing->script_ln));
     billing->selector = 1;
     billing->type = 1;
     billing->time_count = 1;
