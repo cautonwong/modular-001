@@ -270,7 +270,6 @@ def render(status_path: Path | None) -> str:
         f"| `hx` pin | version `{hx.get('version', '未知')}`，eureka `{hx.get('eureka_commit', '未知')}`，rustc `{hx.get('rustc', '未知')}`，sha256 `{hx.get('sha256', '未知')}` |",
         f"| Python 工具 | {PYTHON_TOOLS} |",
         "| RTOS 内核 | FreeRTOS 11.3.3，ThreadX 6.4.3，uC/OS-III 3.08.02，RT-Thread 5.1.0，Zephyr 4.3.0；外部 checkout，仓库不内嵌 |",
-        "| RTEMS | 仅 contract compile，内核与 BSP 由外部提供，CI 标注 `pending_tool` |",
         "", "## 2. host、sanitizer 与验收", "",
         f"- `host:test`：{host_count} 个 host ctest（186 单测 + 2 仿真）。",
         f"- `host:strict`：{strict_count} 个 strict ASan/UBSan 测试。",
@@ -308,7 +307,7 @@ def render(status_path: Path | None) -> str:
         "- 持久化：`tools/checks/check-persistence.sh` 校验 legacy probe（size 1368，persistent 849，active_p 852，active_n 904）。",
         "- 持久化 golden：IDIS `test_idis_profile_table`、`test_profile_store`，State Grid `test_legacy_energy_codec` 与 `test_schema_generated` 纳入回归。",
         "- 持久化专项：`test_brownout_delta`、`test_pulse_store_crash`、`test_pulse_store_wear`、`test_profile_power_loss`、`test_profile_wear`、`test_metering_energy_power_cut`。",
-        "", "## 5. D1 / D2 / D5 与 Renode", "",
+        "", "## 5. D1 / D2 / D5", "",
         "D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：", "",
         "| 树 | 文件数 | LOC |", "| --- | ---: | ---: |"]
     for label, files, loc in rows:
@@ -317,7 +316,6 @@ def render(status_path: Path | None) -> str:
     lines += ["",
         f"- D2 冻结：**{frozen_files} 文件 / {frozen_lines:,} 逻辑行**；profiles **{profile_files} 文件**。",
         f"- D5 受控复制：**{shared_count} shared / {diff_count} intentional / {pin_count} pins / board files {board_files}**。",
-        "- Renode：`status.json` G4 证据中的 Renode parity 已通过；Renode suites 在缺失 `renode`/`dotnet` 与 SoC 模型时保持 `pending_tool`，`tools/run_renode.py` 报告 SKIP。",
         "", "## 6. 状态门禁与诚实边界", "",
         "| 门禁 | 状态 | 标题 |", "| --- | --- | --- |"]
     for item in status["gates"]:

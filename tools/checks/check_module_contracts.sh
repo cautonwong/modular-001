@@ -4,7 +4,7 @@
 #
 # The real ThreadX/Zephyr/RT-Thread kernels are external checkouts that this
 # container does not have. This is syntax/type contract evidence, not a live
-# module run; hardware and Renode remain pending. A missing ARM toolchain or
+# module run; hardware remains pending. A missing ARM toolchain or
 # readelf is an explicit SKIP (exit 2), never a pass.
 set -euo pipefail
 

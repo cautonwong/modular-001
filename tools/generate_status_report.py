@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write and verify the honest HFP-3.0 ENDSTATE v0.7 status manifest.
+"""Write and verify the honest HFP-3.0 ENDSTATE v0.8 status manifest.
 
 `--write` regenerates status.json deterministically. `--verify` rejects a
 manifest that mislabels an unrun gate, drops a required gate, gives a pass no
@@ -16,8 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STATUS = ROOT / "status.json"
-SCHEMA = "hfp-status-v0.7"
-ENDSTATE = "v0.7"
+SCHEMA = "hfp-status-v0.8"
+ENDSTATE = "v0.8"
 ALLOWED = ("pass", "deferred", "pending_tool", "pending_hil")
 GATE_IDS = ("G1", "G2", "G3", "G4", "G5")
 DEFERRED_IDS = ("ADR-0008",)
@@ -90,7 +90,7 @@ def document(elf_budgets: dict | None = None,
         "gates": [
             {
                 "id": "G1",
-                "title": "G1 build graph, compiler and schema gates",
+                "title": "G1 构建图、编译器、分层与 C11 常量表门禁。",
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py fixed gates: check:modules, check:units, "
@@ -108,8 +108,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G2",
-                "title": "G2 host builds, sanitizers, acceptance and legacy "
-                         "compatibility",
+                "title": "G2 Host 构建、Sanitizer、整机验收与存量兼容。",
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py host:strict (ASan/UBSan) and "
@@ -124,7 +123,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G3",
-                "title": "G3 ARM + RISC-V ELF budgets and Profile S link proof",
+                "title": "G3 ARM 与 RISC-V 交叉构建、全镜像 ELF/栈预算与 Profile S 链接证明。",
                 "status": "pass",
                 "evidence": [
                     "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB "
@@ -132,6 +131,9 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('idis_single_baremetal_irq'))} / "
                     f"{fmt(rom('idis_single_freertos_poll'))} / "
                     f"{fmt(rom('idis_single_freertos_irq'))} B load span)",
+                    "tools/generators/build_soc_matrix.py: 7 platform images "
+                    "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
+                    "Zephyr) build live with identical shared sources",
                     "tools/check_elf_budgets.py: "
                     f"targets/edge_ai/arc_diag_node core0 {fmt(rom('arc_diag_node_core0'))} B / "
                     f"core1 {fmt(rom('arc_diag_node_core1'))} B with the Profile M slot table and ARMv8-M MPU linked",
@@ -156,15 +158,6 @@ def document(elf_budgets: dict | None = None,
                 ],
                 "sub_items": [
                     {
-                        "item": "external RTOS kernels",
-                        "status": "pending_tool",
-                        "reason": "RTEMS needs an external arm-rtems toolchain "
-                                  "and upstream stm32u5 BSP checkout absent "
-                                  "from CI; its entry compiles against native "
-                                  "stubs, while FreeRTOS, ThreadX, uC/OS-III, "
-                                  "RT-Thread and Zephyr build live",
-                    },
-                    {
                         "item": "ESAM and DLMS end-to-end wiring",
                         "status": "deferred",
                         "reason": "stategrid 698 acceptance covers the host ESAM "
@@ -179,7 +172,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G4",
-                "title": "G4 formal proofs, trace replay, fuzz and Renode",
+                "title": "G4 形式化证明、C Trace 回放与模糊测试。",
                 "status": "pass",
                 "evidence": [
                     "tools/check_formal.sh --strict: CBMC 16 harnesses",
@@ -188,19 +181,8 @@ def document(elf_budgets: dict | None = None,
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
                     "9 libFuzzer targets",
-                    "tools/checks/check_renode_parity.py: 4 Renode "
-                    "profiles match the built ARM ELFs (self-check + "
-                    "exit 0); tools/run_renode.py keeps SKIP/--strict "
-                    "honest",
                 ],
                 "sub_items": [
-                    {
-                        "item": "Renode suites: smoke, dualcore, npu, modules",
-                        "status": "pending_tool",
-                        "reason": "renode, dotnet and the v85xxp/MCXN947 "
-                                  "Renode models are absent; "
-                                  "tools/run_renode.py reports SKIP",
-                    },
                     {
                         "item": "ADR-0008 State Grid dual-protocol floor",
                         "status": "deferred",
@@ -223,7 +205,7 @@ def document(elf_budgets: dict | None = None,
             },
             {
                 "id": "G5",
-                "title": "G5 HIL physical bench",
+                "title": "G5 自动化 HIL 真机台架（每夜与发布门禁）。",
                 "status": "pending_hil",
                 "reason": "physical bench is not attached; no HIL "
                           "measurement is claimed",
@@ -376,7 +358,8 @@ def self_check(seed: dict) -> list[str]:
     bad["gates"] = [gate for gate in bad["gates"] if gate["id"] != "G5"]
     cases.append(("missing G5", bad))
     bad = copy.deepcopy(seed)
-    bad["gates"][3]["sub_items"][0]["reason"] = "absent"
+    bad["gates"][2].setdefault("sub_items", []).append(
+        {"item": "probe tool", "status": "pending_tool", "reason": "absent"})
     cases.append(("unnamed pending tool", bad))
     failures = []
     for name, case in cases:

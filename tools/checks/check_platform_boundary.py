@@ -48,7 +48,6 @@ PLATFORM_HEADERS = {
     "tx_semaphore.h",
     "zephyr/kernel.h",
     "zephyr.h",
-    "rtems.h",
     "rtthread.h",
     "os.h",
     "ucos_ii.h",

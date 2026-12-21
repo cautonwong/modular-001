@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Prove the W3-01 multi-SoC and six-RTOS invariants.
+"""Prove the W3-01 multi-SoC and five-RTOS invariants.
 
 Static rules (always): at least three SoC families under infra/soc, each new
 package carries the clock/power/MPU/LPTIM/WDT/LVD/DMA/startup primitives; the
-six RTOS entry files exist under tests/platform/rtos and stay <= 60 LOC with
+five RTOS entry files exist under tests/platform/rtos and stay <= 60 LOC with
 native static-creation calls;
 domains/ and components/ include no OS or SoC header and no `nd_os_port_t`.
 
@@ -31,7 +31,6 @@ RTOS_ENTRIES = {
     "freertos": ("xTaskCreateStatic", "vTaskStartScheduler"),
     "threadx": ("tx_thread_create", "tx_semaphore_get"),
     "zephyr": ("K_THREAD_DEFINE", "k_sem_take"),
-    "rtems": ("rtems_task_create", "rtems_semaphore_create"),
     "ucos3": ("OSTaskCreate", "OSSemPend"),
     "rtthread": ("rt_thread_init", "rt_sem_take"),
 }
@@ -40,7 +39,7 @@ OS_HEADERS = {
     "FreeRTOS.h", "task.h", "queue.h", "semphr.h", "timers.h",
     "event_groups.h", "stream_buffer.h", "portmacro.h", "FreeRTOSConfig.h",
     "tx_api.h", "tx_thread.h", "tx_semaphore.h", "zephyr/kernel.h",
-    "zephyr.h", "rtems.h", "rtthread.h", "os.h", "ucos_ii.h", "ucos_iii.h",
+    "zephyr.h", "rtthread.h", "os.h", "ucos_ii.h", "ucos_iii.h",
     "cmsis_os.h", "cmsis_os2.h",
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
@@ -175,8 +174,6 @@ def check_matrix(path: Path) -> list[str]:
     for name, entry in images.items():
         if not Path(entry.get("elf", "")).is_file():
             failures.append(f"{name}: ELF missing")
-    if data.get("renode") not in ("pass", "skip"):
-        failures.append(f"renode status {data.get('renode')!r}")
     return failures
 
 

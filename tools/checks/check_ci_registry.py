@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CI_MATRIX = ROOT / "tools" / "ci_matrix.py"
 SELF_CHECK_IN_CI = "self-check 必须在 checker 内每次跑，不得作为 CI 参数"
-MAX_TOP_LEVEL = 10
+MAX_TOP_LEVEL = 9
 
 
 def top_level_entry_points(root: Path) -> list[str]:

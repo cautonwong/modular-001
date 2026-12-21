@@ -154,21 +154,6 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
     和二进制只落在 `<scratch>`。缺 clang 时打印
     `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行
     发现并修复了 698 截断长度 form 的越界读（见 `tests/fuzz/README.md`）。
-- `tests/platform/renode/` 和 `tools/checks/check_renode_modules.py`
-  - Profile S 固定地址双分区跳转/验签与 Profile M 恶意模块越界写触发 MPU 故障
-    隔离的 Renode 脚本。本机缺 Renode/dotnet 和 MPU MCU 模型，脚本打印
-    `SKIP` 并以 2 退出（`--strict` 为 1），从不伪装通过；真实执行前这两条断言
-    按未验证处理。
-- `tests/renode/` 和 `tools/checks/check_renode.sh`
-  - 真实 `arm-none-eabi` ELF 在 V85XXP/V8500 Cortex-M0 平台上跑四类断言：
-    RTC 步 <= 2 ms（26.2144 MHz、1 CPI 下 52429 条指令）、LPTIM 跨 WFI 深睡
-    单调、WDT kick 间隔 < 2 s、SPI Flash/EEPROM 写中虚拟断电后重启。
-  - 本机 Renode 不可运行（缺 dotnet/mono），门禁打印
-    `SKIP (tool missing: .NET or mono runtime for Renode)`；`--strict` 失败，
-    套件被 Robot 跳过也算失败。首次真实执行在
-    `.github/workflows/renode.yml`；在该 job 跑通前这些断言按未验证处理，
-    平台寄存器和盲区见 `tests/renode/README.md`。
-
 ### 加一个有界穷举测试
 
 - 输入空间要能算清上界，写进测试名或注释。
@@ -395,7 +380,7 @@ host 用例覆盖接受和四种拒绝。变异负例的覆盖边界：每条负
 ## 5. 当前边界
 
 - 当前自动验证是 host GCC、Cortex-M0/Cortex-M33 与 RISC-V RV32 交叉编译、
-  链接和静态检查；没有 Renode 真跑、IAR 实编译、真机、HIL 或现场抓包。
+  链接和静态检查；没有真机、HIL 或现场抓包。
   硬件在环的六项测量以 `status.json` 的 G5 与 `hil` 列表为准；测量结果补进
   对应产品的记录，不能从仿真推导。
 - `host:analyzer` 只覆盖生产库；`host:strict` 覆盖单元测试，不含

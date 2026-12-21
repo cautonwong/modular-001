@@ -219,7 +219,7 @@ FreeRTOS 入口不为内核对象使用动态堆。以 `targets/metering/idis_si
 - 保存请求经深度为 1 的静态队列合并：重复周期请求合并为一个 item，关键保存置 `freertos_critical_pending` 并在 `xSemaphoreTake()` 上等待至多 2000 ms。超时时间必须严格落在 PMU 保持时间约束内，真实值待 HIL 测量。
 - 栈溢出走 `vApplicationStackOverflowHook()` 停机自陷；最坏栈由 `tools/check_elf_budgets.py` 的 `.ci` 调用图加任务上下文帧校核。
 
-其他 RTOS 入口遵守同一组约束：`entry_threadx.c`（RN8615/RNC406 的 ThreadX 6.4.3 镜像）直接调用 ThreadX 原生静态对象 API，trap/timer 胶水留在 target；`entry_rtthread.c` / `main_rtthread.c` 直接使用 RT-Thread 入口与配置；`tests/platform/rtos/{threadx,ucos3,rtthread,zephyr,rtems}/entry_*.c` 提供契约入口，其中 Zephyr/uC/OS-III/RT-Thread 的内核实构建由平台矩阵环境变量提供，RTEMS 只做契约编译。所有入口都把 OS 头与 OS 符号限制在 target 或测试平台目录，`app_core.c` 保持零 OS；`tools/checks/check_rtos_targets.py` 与 `tools/checks/check_rtos_model.py` 检查入口完备性、静态分配与无共享 OS 抽象。ISR 只投递事件、同一时刻只有单一时基生产者、慢速持久化离开 ISR 与高优先级业务路径，是跨 RTOS 不变的规则。
+其他 RTOS 入口遵守同一组约束：`entry_threadx.c`（RN8615/RNC406 的 ThreadX 6.4.3 镜像）直接调用 ThreadX 原生静态对象 API，trap/timer 胶水留在 target；`entry_rtthread.c` / `main_rtthread.c` 直接使用 RT-Thread 入口与配置；`tests/platform/rtos/{threadx,ucos3,rtthread,zephyr}/entry_*.c` 提供契约入口，其中 Zephyr/uC/OS-III/RT-Thread 的内核实构建由平台矩阵环境变量提供。所有入口都把 OS 头与 OS 符号限制在 target 或测试平台目录，`app_core.c` 保持零 OS；`tools/checks/check_rtos_targets.py` 与 `tools/checks/check_rtos_model.py` 检查入口完备性、静态分配与无共享 OS 抽象。ISR 只投递事件、同一时刻只有单一时基生产者、慢速持久化离开 ISR 与高优先级业务路径，是跨 RTOS 不变的规则。
 
 ### 4.4 掉电安全与两层持久化
 

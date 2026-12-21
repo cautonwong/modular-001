@@ -61,8 +61,8 @@ hfp_image(mcxn947_baremetal ${NXP}/mcxn947.ld
     ${ADAPTERS}/mcxn947_port.c ${APP}/main_baremetal.c)
 target_include_directories(mcxn947_baremetal PRIVATE ${NXP})
 
-# Contract compile: the four kernels without a local checkout. The stub
-# headers carry exactly the native calls each entry uses.
+# Contract compile: the kernel entry contract stubs.
+# The stub headers carry exactly the native calls each entry uses.
 function(hfp_contract name entry)
     add_library(${name} OBJECT ${entry})
     target_include_directories(${name} PRIVATE ${STUBS} ${APP} ${ROOT})
@@ -70,7 +70,6 @@ function(hfp_contract name entry)
 endfunction()
 
 hfp_contract(contract_zephyr ${ROOT}/tests/platform/rtos/zephyr/entry_zephyr.c)
-hfp_contract(contract_rtems ${ROOT}/tests/platform/rtos/rtems/entry_rtems.c)
 hfp_contract(contract_ucos3 ${ROOT}/tests/platform/rtos/ucos3/entry_ucos3.c)
 hfp_contract(contract_rtthread ${ROOT}/tests/platform/rtos/rtthread/entry_rtthread.c)
 

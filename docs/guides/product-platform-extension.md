@@ -73,7 +73,7 @@ hfp_module_source(soc.<vendor>_<soc> infra/soc/<vendor>/<soc>/<header>.h)
    - 在 `build/toolchain` marker 文件中填写 `riscv64-unknown-elf.cmake`（只写 `cmake/toolchains/` 下的文件名），并通过 `RISCV_TOOLCHAIN_DIR` 指向工具链目录。
    - SoC 包通过 `startup.S` 提供 `_start` 与 direct-mode trap entry；芯片相关的 ThreadX 底层胶水（`mtvec`、`mtime`、trap 包装与 RV32 `tx_thread_context_restore.S` 覆盖）放在产品 target 的 `core0/`，不整体复制上游 `ports/risc-v64/gnu`。
    - 外部 RTOS 内核通过环境变量指定：`FREERTOS_KERNEL_DIR`（11.3.3）、`THREADX_KERNEL_DIR`（6.4.3）、`RTTHREAD_KERNEL_DIR`（5.1.0）、`UCOS3_KERNEL_DIR` 与 `ZEPHYR_KERNEL_DIR`（4.3.0 workspace，含 `.west/config`，并配 `ZEPHYR_TOOLCHAIN_VARIANT=cross-compile` 与 `CROSS_COMPILE`）。
-   - `product.toml` 的 `runtimes` 允许取值：`baremetal`、`freertos`、`threadx`、`zephyr`、`rtems`、`ucos3`、`rtthread`。
+   - `product.toml` 的 `runtimes` 允许取值：`baremetal`、`freertos`、`threadx`、`zephyr`、`ucos3`、`rtthread`。
 
 禁止把 SoC 头文件暴露给 `domains/` 或 `components/`，禁止在 `infra/soc/` 中写产品业务。
 
@@ -263,7 +263,7 @@ python3 tools/clean_clone_check.py
 - **模块与分层**：`check:modules`、`check:units`、`check:layers`、`check:build-visibility`、`check:platform`、`check:drivers`、`check:products`、`check:product-callers`、`check:product-link`、`check:module-contracts`。
 - **边界与漂移**：`check:domain`、`check:domain-definitions`、`check:domain-target-drift`（D2 冻结目录与 profile 守卫）、`check:board-contract-drift`（D5 板级受控复制 7 维契约）、`check:mutable-globals`、`check:public-structs`、`check:target-kernel`、`check:rtos`、`check:rtos-model`、`check:isr-para`。
 - **Schema 与生成物**：`check:schema-self`、`check:schema`、`check:idis-profile-tables`、`check:sg645-record`、`check:meter-record`、`check:param-tables`、`check:param-table-extract`、`check:param-headers`、`check:protocol-size`。
-- **预算与证据**：`check:elf-budgets`（全部 18 个 ARM + RV32 镜像，含 IDIS 100 KiB ROM 硬上限、80% RAM+stack 上限与 `unresolved_indirect_calls`）、`check:status-report`、`check:status-report-budgets`、`check:rom-budget-docs`、`check:doc-evidence`、`check:evidence-stale`、`check:ci-registry`、`check:renode-parity`。
+- **预算与证据**：`check:elf-budgets`（全部 18 个 ARM + RV32 镜像，含 IDIS 100 KiB ROM 硬上限、80% RAM+stack 上限与 `unresolved_indirect_calls`）、`check:status-report`、`check:status-report-budgets`、`check:rom-budget-docs`、`check:doc-evidence`、`check:evidence-stale`、`check:ci-registry`。
 - **产品与代码质量**：`check:ids`、`check:id-docs`、`check:audit`、`check:acceptance-matrix`、`check:legacy-compat`、`check:port-bindings-sim`、`check:conversion`、`check:dead-code`、`check:unused-result`、`check:shell-pipes`、`check:risk-register`。
 
 当前 6 个固件 target 由 `ci_matrix.py` 自动覆盖：`targets/metering/stategrid_single`、`targets/metering/idis_single`（单 CMake 目录出裸机/FreeRTOS × poll/irq 4 镜像，受 `check_idis_firmware.py` 与 100 KiB 断言约束）、`targets/energy_control/bms_pcs_dualcore`、`targets/energy_control/rn8615_dualcore`、`targets/edge_ai/arc_diag_node` 与 `targets/edge_ai/rnc406_ref`。无构建描述符的目录会被显式报告跳过，不会静默通过。

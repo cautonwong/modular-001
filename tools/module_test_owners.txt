@@ -119,8 +119,6 @@ nd-core|tests/platform/config/freertos/FreeRTOSConfig.h
 nd-core|tests/platform/config/rtthread/rtconfig.h
 nd-core|tests/platform/rtos/freertos/entry_freertos.c
 nd-core|tests/platform/rtos/freertos/freertos_entry.h
-nd-core|tests/platform/rtos/rtems/entry_rtems.c
-nd-core|tests/platform/rtos/rtems/rtems_entry.h
 nd-core|tests/platform/rtos/rtthread/entry_rtthread.c
 nd-core|tests/platform/rtos/rtthread/rtthread_entry.h
 nd-core|tests/platform/rtos/rtthread/rtthread_port.c
@@ -135,7 +133,6 @@ nd-core|tests/platform/rtos/ucos3/ucos3_entry.h
 nd-core|tests/platform/rtos/zephyr/entry_zephyr.c
 nd-core|tests/platform/rtos/zephyr/zephyr_entry.h
 nd-core|tests/platform/stubs/include/os.h
-nd-core|tests/platform/stubs/include/rtems.h
 nd-core|tests/platform/stubs/include/rtthread.h
 nd-core|tests/platform/stubs/include/zephyr/kernel.h
 nd-profiles-stategrid|tests/profile_s/partition_a.c

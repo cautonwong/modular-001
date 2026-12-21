@@ -87,7 +87,6 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | uC/OS-III 3.08.02 | 外部 checkout，`UCOS3_KERNEL_DIR` 提供 | 同上；只在平台矩阵与许可约定范围内链接 |
 | RT-Thread 5.1.0 | 外部 checkout，`RTTHREAD_KERNEL_DIR` 提供 | 同上；产品 `bms_pcs_dualcore` 与平台矩阵使用 |
 | Zephyr 4.3.0 | 外部 workspace，`ZEPHYR_KERNEL_DIR` 指向含 `.west/config` 的目录 | 通过 `west build` 构建 `tests/platform/zephyr`；内核与模块树不提交 |
-| RTEMS | 仅 `tests/platform/rtos/rtems/entry_rtems.c`、`rtems_entry.h` 与 `tests/platform/stubs/include/rtems.h` 桩 | 契约编译；外部 `arm-rtems` 工具链与 STM32U5 BSP 缺失，`status.json` G3 标注 `pending_tool` |
 
 边界规则：
 

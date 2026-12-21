@@ -73,7 +73,7 @@ export HFP_REQUIRE_ALL_RTOS=ON
 ./ci.sh
 ```
 
-`./ci.sh` 获取 `.ci.lock`，执行 `bootstrap_hx.sh --check`，再运行 host 四层测试、共享检查、各 target 构建与验收、ELF 预算、`status.json` 校验、product link 与 Renode parity。成功末尾打印 `== all targets ok ==`。
+`./ci.sh` 获取 `.ci.lock`，执行 `bootstrap_hx.sh --check`，再运行 host 四层测试、共享检查、各 target 构建与验收、ELF 预算、`status.json` 校验与 product link。成功末尾打印 `== all targets ok ==`。
 
 `tools/ci_matrix.py` 只接受 `--root` 与 `--self-check`。它没有单 lane 命令行参数。`./ci.sh` 就是全量入口。`python3 tools/ci_matrix.py --self-check` 只验证 CI 锁互斥。
 

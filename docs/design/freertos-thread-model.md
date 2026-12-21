@@ -292,7 +292,7 @@ SysTimer compare 设为当前值加 327 tick，并把 ECLIC ID7 写成非向量
 `infra/rtos/threadx` 组件，因为该组件还带 `module_loader.c`，而 6.4.3 没有
 RV32 GNU 的 ThreadX Modules 端口（`txm_module_port.h` 缺位）。
 `tx_user.h` 关闭可选表与动态分配路径。预算门禁把 `app_task` 的最坏栈
-256 B 加 128 B trap 帧记到 1,200 B 的 `s_app_task` 上。无 HIL/Renode 运行
+256 B 加 128 B trap 帧记到 1,200 B 的 `s_app_task` 上。无 HIL 运行
 证据，任务执行与 tick 时序仍为 pending；327 tick 在 32,768 Hz 下约
 9.98 ms，漂移按 HIL 项记录。
 ## 11. RNC406 双核 target 的 FreeRTOS 模型（记录，不冻结上表）
@@ -321,4 +321,4 @@ task 每 10 ms 调一次 `app_tick()`/`app_poll_once()`；跨核交互只走
 `components/ipc/amp` 的 SPSC 环和 GIC doorbell，Core1 不链接任何 RTOS。
 RISC-V 端口在中断入口把 32 个寄存器（128 B）压到任务栈后切到 ISR 栈，
 `tools/elf_budgets.toml` 用 `task_context_frame = 128` 记账。mtime 频率是
-板级设计值 32768 Hz，尚无硅片或 Renode 测量，按 HIL pending 记录。
+板级设计值 32768 Hz，尚无硅片测量，按 HIL pending 记录。

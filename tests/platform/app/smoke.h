@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* Renode reads this word at the fixed .smoke address. Bit 0: LPTIM advanced,
+/* The platform smoke word at the fixed .smoke address. Bit 0: LPTIM advanced,
  * bit 1: IWDG/WWDT was kicked. */
 extern volatile uint32_t hfp_smoke_status;
 

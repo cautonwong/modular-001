@@ -4,7 +4,7 @@
 
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
-- `status.json`: `hfp-status-v0.7` / `v0.7`
+- `status.json`: `hfp-status-v0.8` / `v0.8`
 - `elf_budgets_sha256`: `ebc29b9eefaf73edcc4b3101b258105fdf235d6da30ca878c7fa967dfd767f1d`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
@@ -18,7 +18,6 @@
 | `hx` pin | version `0.2.0`，eureka `f601584a8f7b8a45cd014631a4b39aa71a5f9fa5`，rustc `1.100.1`，sha256 `650338824003bc220adc89031874d5a84e34f340f5d1c7c6834e54bb50f288ae` |
 | Python 工具 | west 1.5.0, pyelftools 0.33, anytree 2.13.0, intelhex 2.3.0, ply 3.11, pykwalify 1.8.0, ruamel.yaml 0.19.1, jsonschema 4.26.0 |
 | RTOS 内核 | FreeRTOS 11.3.3，ThreadX 6.4.3，uC/OS-III 3.08.02，RT-Thread 5.1.0，Zephyr 4.3.0；外部 checkout，仓库不内嵌 |
-| RTEMS | 仅 contract compile，内核与 BSP 由外部提供，CI 标注 `pending_tool` |
 
 ## 2. host、sanitizer 与验收
 
@@ -65,6 +64,7 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 `status.json` G3 证据：
 
 - tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (88,352 / 88,704 / 93,112 / 94,832 B load span)
+- tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget
 - tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,968 / 10,496 / 10,872 / 7,056 B load span within budget
@@ -80,13 +80,12 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 - tools/check_formal_negatives.sh --strict: 18/18 mutation negatives fail as expected
 - formal/tla: 6 models and 6 trace replays
 - tools/checks/check_fuzz.sh --strict --runs 10000: 9 libFuzzer targets
-- tools/checks/check_renode_parity.py: 4 Renode profiles match the built ARM ELFs (self-check + exit 0); tools/run_renode.py keeps SKIP/--strict honest
 
 - 持久化：`tools/checks/check-persistence.sh` 校验 legacy probe（size 1368，persistent 849，active_p 852，active_n 904）。
 - 持久化 golden：IDIS `test_idis_profile_table`、`test_profile_store`，State Grid `test_legacy_energy_codec` 与 `test_schema_generated` 纳入回归。
 - 持久化专项：`test_brownout_delta`、`test_pulse_store_crash`、`test_pulse_store_wear`、`test_profile_power_loss`、`test_profile_wear`、`test_metering_energy_power_cut`。
 
-## 5. D1 / D2 / D5 与 Renode
+## 5. D1 / D2 / D5
 
 D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
@@ -100,23 +99,20 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 - D2 冻结：**91 文件 / 24,671 逻辑行**；profiles **147 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
-- Renode：`status.json` G4 证据中的 Renode parity 已通过；Renode suites 在缺失 `renode`/`dotnet` 与 SoC 模型时保持 `pending_tool`，`tools/run_renode.py` 报告 SKIP。
 
 ## 6. 状态门禁与诚实边界
 
 | 门禁 | 状态 | 标题 |
 | --- | --- | --- |
-| G1 | `pass` | G1 build graph, compiler and schema gates |
-| G2 | `pass` | G2 host builds, sanitizers, acceptance and legacy compatibility |
-| G3 | `pass` | G3 ARM + RISC-V ELF budgets and Profile S link proof |
-| G4 | `pass` | G4 formal proofs, trace replay, fuzz and Renode |
-| G5 | `pending_hil` | G5 HIL physical bench |
+| G1 | `pass` | G1 构建图、编译器、分层与 C11 常量表门禁。 |
+| G2 | `pass` | G2 Host 构建、Sanitizer、整机验收与存量兼容。 |
+| G3 | `pass` | G3 ARM 与 RISC-V 交叉构建、全镜像 ELF/栈预算与 Profile S 链接证明。 |
+| G4 | `pass` | G4 形式化证明、C Trace 回放与模糊测试。 |
+| G5 | `pending_hil` | G5 自动化 HIL 真机台架（每夜与发布门禁）。 |
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G3 / `external RTOS kernels`：`pending_tool`。RTEMS needs an external arm-rtems toolchain and upstream stm32u5 BSP checkout absent from CI; its entry compiles against native stubs, while FreeRTOS, ThreadX, uC/OS-III, RT-Thread and Zephyr build live
 - G3 / `ESAM and DLMS end-to-end wiring`：`deferred`。stategrid 698 acceptance covers the host ESAM twin (tests/sim/sim_esam.c); IDIS idis.dlms-end-to-end runs only the in-memory nd_idis_dlms_self_check with a hardcoded key and no ESAM port, transport or APDU crypto/MAC; IDIS board_esam.c remains deferred by check_board_esam_deferral.py
-- G4 / `Renode suites: smoke, dualcore, npu, modules`：`pending_tool`。renode, dotnet and the v85xxp/MCXN947 Renode models are absent; tools/run_renode.py reports SKIP
 - G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 191,652 B exceeds the 100 KiB budget and protocol LOC 5,692 + profile object 4,316 = 10,008 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current

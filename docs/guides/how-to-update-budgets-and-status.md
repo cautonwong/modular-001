@@ -73,7 +73,7 @@ stategrid 新增存储注册或元数据块时，`targets/metering/stategrid_sin
      python3 tools/generate_status_report.py --verify --elf-budgets-json build/elf-budgets.json
      ```
 
-   - 预期输出 `wrote status.json` 与 `status.json: hfp-status-v0.7 ok`。
+   - 预期输出 `wrote status.json` 与 `status.json: hfp-status-v0.8 ok`。
 5. `docs/ROADMAP.md`
    - 更新当前基线中的 ROM 账与 IRQ 有效上限。同步 headroom 与 raw limit。
 6. `docs/design/domain-target-boundary.md`

@@ -75,7 +75,7 @@ targets/   每块 PCB 唯一的组合根：静态状态、端口接线与薄运�
 | FreeRTOS | `entry_freertos.c` | 静态创建任务/队列/信号量，SysTick hook 驱动 `app_core_tick_from_isr()` |
 | ThreadX | `entry_threadx.c` | 直接调用 ThreadX 原生静态对象 API，平台胶水放 target |
 | RT-Thread | `entry_rtthread.c`、`main_rtthread.c` | 直接调用 RT-Thread 原生入口，配置放 target |
-| 契约编译 | `tests/platform/rtos/<rtos>/entry_*.c` | Zephyr / RTEMS / uC/OS-III / RT-Thread 入口契约与桩编译 |
+| 契约编译 | `tests/platform/rtos/<rtos>/entry_*.c` | Zephyr / uC/OS-III / RT-Thread 入口契约与桩编译 |
 
 一条 build 配方可切换多个镜像。`targets/metering/idis_single` 用 `APP_RUNTIME`（`baremetal`/`freertos`）和 `ND_BOARD_TRANSPORT`（`poll`/`irq`）从同一目录生成四条镜像，不复制源码树。`tools/checks/check_rtos_targets.py` 与 `tools/checks/check_rtos_model.py` 禁止共享层出现 OS 头或 OS 符号，并要求内核对象静态分配。
 
@@ -101,20 +101,20 @@ targets/   每块 PCB 唯一的组合根：静态状态、端口接线与薄运�
 
 ## SoC、架构与 7 运行时矩阵
 
-运行时取值为 `baremetal`、`freertos`、`threadx`、`ucos3`、`rtthread`、`zephyr`、`rtems`。`●` 表示仓库内已有实构建镜像或平台矩阵实构建。`—` 表示当前未接入该组合。
+运行时取值为 `baremetal`、`freertos`、`threadx`、`ucos3`、`rtthread`、`zephyr`。`●` 表示仓库内已有实构建镜像或平台矩阵实构建。`—` 表示当前未接入该组合。
 
-| SoC | 架构 | 产品 / 平台镜像 | baremetal | FreeRTOS 11.3.3 | ThreadX 6.4.3 | uC/OS-III 3.08.02 | RT-Thread 5.1.0 | Zephyr 4.3.0 | RTEMS |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `v85xxp/v8500` | ARM Cortex-M0 (ARMv6-M) | `stategrid_single`、`idis_single` | ● | ● (`idis_single`) | — | — | — | — | — |
-| `nxp/mcxn947` | ARM Cortex-M33 (ARMv8-M) | `bms_pcs_dualcore`、`arc_diag_node`、平台矩阵 | ● | ● | — | — | ● (`bms_pcs_dualcore`) | — | 契约编译 |
-| `st/stm32u5` | ARM Cortex-M33 (ARMv8-M) | 平台矩阵 `tests/platform` | ● | — | ● | ● | ● | ● | 契约编译 |
-| `renergy/rn8615` | RISC-V RV32IMAC（双核） | `rn8615_dualcore` | ● | ● | ● | — | — | — | — |
-| `renergy/rnc406` | RISC-V RV32IMAC（双核） | `rnc406_ref` | ● | ● | ● | — | — | — | — |
+| SoC | 架构 | 产品 / 平台镜像 | baremetal | FreeRTOS 11.3.3 | ThreadX 6.4.3 | uC/OS-III 3.08.02 | RT-Thread 5.1.0 | Zephyr 4.3.0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `v85xxp/v8500` | ARM Cortex-M0 (ARMv6-M) | `stategrid_single`、`idis_single` | ● | ● (`idis_single`) | — | — | — | — |
+| `nxp/mcxn947` | ARM Cortex-M33 (ARMv8-M) | `bms_pcs_dualcore`、`arc_diag_node`、平台矩阵 | ● | ● | — | — | ● (`bms_pcs_dualcore`) | — |
+| `st/stm32u5` | ARM Cortex-M33 (ARMv8-M) | 平台矩阵 `tests/platform` | ● | — | ● | ● | ● | ● |
+| `renergy/rn8615` | RISC-V RV32IMAC（双核） | `rn8615_dualcore` | ● | ● | ● | — | — | — |
+| `renergy/rnc406` | RISC-V RV32IMAC（双核） | `rnc406_ref` | ● | ● | ● | — | — | — |
 
 说明：
 
 - 平台矩阵脚本 `tools/generators/build_soc_matrix.py` 与 `tests/platform/CMakeLists.txt` 负责多 SoC / 多 RTOS 共享源码一致性验证。FreeRTOS/ThreadX/uC/OS-III/RT-Thread/Zephyr 的内核实构建需要外部 checkout，由 `FREERTOS_KERNEL_DIR`、`THREADX_KERNEL_DIR`、`UCOS3_KERNEL_DIR`、`RTTHREAD_KERNEL_DIR`、`ZEPHYR_KERNEL_DIR` 指向。
-- RTEMS 当前只做 `tests/platform/rtos/rtems/entry_rtems.c` 的契约编译；`status.json` G3 将 `external RTOS kernels` 标为 `pending_tool`，因为缺少外部 `arm-rtems` 工具链与 STM32U5 BSP。
+- RTEMS 与 Renode 已按 ADR-0011 从终态与 CI 矩阵退役；`status.json` 不再保留相关 `pending_tool` 条目。
 - 内核源码不进入仓库；`infra/third_party/freertos/FreeRTOS-KernelV11.3.3` 在已跟踪树中不存在，只在构建时由外部 checkout 提供。
 
 ## 样板工程索引
@@ -148,7 +148,7 @@ python3 tools/generators/gen_test_report.py --check
 python3 tools/check_doc_evidence.py
 ```
 
-报告严格继承 `status.json` 的边界：G1–G4 为 `pass`，G5 为 `pending_hil`，硬件 HIL 未执行；`deferred`（ESAM/DLMS 端到端、ADR-0008 State Grid 双协议下限）与 `pending_tool`（RTEMS、Renode suites）不作升级。当前数值与完整边界见 [sample-projects-test-report.md](sample-projects-test-report.md)。
+报告严格继承 `status.json` 的边界：G1–G4 为 `pass`，G5 为 `pending_hil`，硬件 HIL 未执行；仍保留的 `deferred`（ESAM/DLMS 端到端、ADR-0008 State Grid 双协议下限）不作升级，`pending_tool` 已清零。当前数值与完整边界见 [sample-projects-test-report.md](sample-projects-test-report.md)。
 
 ## 发布打包
 

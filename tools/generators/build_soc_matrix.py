@@ -4,8 +4,7 @@
 Three SoC families: v85xxp V8500 (the existing IDIS images), STM32U5 and
 NXP MCXN947. Live RTOS images build when their external kernel checkout is
 present: FreeRTOS on MCXN947; ThreadX, uC/OS-III, RT-Thread and Zephyr on
-STM32U5 (UCOS3_KERNEL_DIR / RTTHREAD_KERNEL_DIR / ZEPHYR_KERNEL_DIR workspace);
-RTEMS stays a contract compile until its kernel is integrated.
+STM32U5 (UCOS3_KERNEL_DIR / RTTHREAD_KERNEL_DIR / ZEPHYR_KERNEL_DIR workspace).
 
 The same `domains/common` and `components/core/fifo` sources are compiled
 into every image. The script reads compile_commands.json and fails when the
@@ -33,7 +32,7 @@ IMAGES = (
     ("stm32u5_rtthread", "stm32u5", "rtthread", "live"),
     ("stm32u5_zephyr", "stm32u5", "zephyr", "live"),
 )
-CONTRACTS = ("zephyr", "rtems", "rtthread")
+CONTRACTS = ("zephyr", "rtthread")
 
 
 def run(command: list[str], cwd: Path | None = None,
@@ -111,7 +110,7 @@ def main() -> int:
     parser.add_argument("--build-dir", type=Path,
                         default=ROOT / "build/soc-matrix")
     parser.add_argument("--strict", action="store_true",
-                        help="fail when a live kernel or Renode is absent")
+                        help="fail when a live kernel is absent")
     parser.add_argument("--require-kernels", action="store_true",
                         help="fail when any live RTOS kernel is absent (or set HFP_REQUIRE_ALL_RTOS=ON)")
     args = parser.parse_args()
@@ -202,17 +201,6 @@ def main() -> int:
             print(f"FAIL {name}: shared source set/digest differs")
             failures += 1
 
-    renode_command = [sys.executable, str(ROOT / "tools/checks/check_renode_smoke.py"),
-                      "--elf", str(build / "stm32u5_baremetal.elf")]
-    if args.strict:
-        renode_command.append("--strict")
-    renode_rc = run(renode_command)
-    renode_status = {0: "pass", 2: "skip"}.get(renode_rc, "fail")
-    if renode_status == "fail":
-        failures += 1
-    if args.strict and renode_status != "pass":
-        failures += 1
-
     live_rtos = sorted({rtos for _n, _s, rtos, _e in expected
                         if rtos != "baremetal"})
     matrix = {
@@ -222,7 +210,6 @@ def main() -> int:
         "contract_rtos": sorted(rtos for rtos in CONTRACTS
                                 if rtos not in live_rtos),
         "shared_sources": {name: files for name, files in image_targets.items() if files},
-        "renode": renode_status,
     }
     (build / "matrix.json").write_text(
         json.dumps(matrix, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -241,8 +228,7 @@ def main() -> int:
     if failures:
         print(f"FAIL matrix: {failures} failure(s)")
         return 1
-    print(f"ok matrix: {len(expected)} images, shared sources identical, "
-          f"renode={renode_status}")
+    print(f"ok matrix: {len(expected)} images, shared sources identical")
     return 0
 
 
