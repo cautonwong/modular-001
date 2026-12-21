@@ -22,7 +22,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `nd-hal-nxp` | 1 | 11 | — | `soc.nxp_mcxn947` |
 | `nd-hal-st` | 1 | 10 | — | `soc.st_stm32u5` |
 | `nd-hal-renergy` | 2 | 32 | — | `soc.renergy_rn8615`、`soc.renergy_rnc406` |
-| `nd-profiles-stategrid` | 1 | 59 | `stategrid_645.yaml` | `profiles.stategrid_single` |
+| `nd-profiles-stategrid` | 1 | 59 | — | `profiles.stategrid_single` |
 | `nd-profiles-idis` | 1 | 90 | — | `profiles.idis_pack3` |
 | `nd-proto-dl645` | 1 | 12 | — | `protocol.dl645` |
 | `nd-proto-dl698` | 1 | 37 | — | `protocol.dl698` |
@@ -130,7 +130,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `tools/generators/gen_api_docs.py` | 从 module 描述符与公开头生成 5 个 Markdown API 页面，支持 `--check` |
 | `tools/generators/gen_test_report.py` | 生成样板工程测试报告，支持 `--check` 与 `--elf-budgets-json <path>` |
 | `tests/CMakeLists.txt` 的 `test_idis_order_overlay`、`test_sg698_order_overlay` | 纯 C 第二订单表头覆盖真实类源码的 synthetic order overlay 编译运行 |
-| `tools/generators/gen_sg645_record_table.py`、`tools/generators/parameter_table.py` | 国网 645 记录表生成与 698 参数表切分辅助 |
+| `tools/generators/parameter_table.py` | 698 参数表切分辅助 |
 | `tools/generators/gen_meter_record.py`、`tools/generators/build_idis_registry.py` | 计量记录与 IDIS 外部 NDRG 注册表生成 |
 | `tools/generators/new_module.py`、`new_port.py`、`new_acceptance_case.py` | 新模块、回调表端口与 IDIS 验收脚手架 |
 

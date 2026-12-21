@@ -39,19 +39,10 @@ State Grid 常量表入口：
 
 | 文件 | 用途 |
 | --- | --- |
-| `modules/nd-profiles-stategrid/schemas/stategrid_645.yaml` | 645 记录列集与 DI 定义源 |
-| `tools/generators/gen_sg645_record_table.py` | 生成 645 记录表 `.inc` |
 | `components/profiles/stategrid_single/object/generated/meta/*.inc` | 5 组对象元数据原生 C11 紧凑表 |
 | `tools/generators/parameter_table.py` | 698 参数表切分辅助（CLI 提取已退役） |
 
-645 记录表重新生成：
-
-```sh
-python3 tools/generators/gen_sg645_record_table.py
-python3 tools/generators/gen_sg645_record_table.py --check
-```
-
-输出是 `targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc`。该文件在冻结目录内，重生成后总逻辑行不得增长，并按第 2 节流程处理；减重后用 `--ratchet-down` 收紧基线。
+645 记录表 `targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc` 已改为原生 C11 常量表，原 YAML schema 与生成器已退役；修改时直接在冻结目录内维护，逻辑行不得增长，并按第 2 节流程处理；减重后用 `--ratchet-down` 收紧基线。
 
 698 参数表头文件 `components/profiles/stategrid_single/object/param_generated/` 与对象元数据 `.inc` 均为原生 C11 常量表，由 `ctest` 的 `test_schema_generated`、`test_sg698_order_overlay` 与参数表检查校验；修改 `nd698_core.c` 参数表时同步更新对应头文件与测试。`test_sg698_order_overlay` 用 `-I tests/fixtures/sg698_order_overlay` 覆盖纯 C 表头编译真实对象源文件，证明订单改元数据不改类 `.c`。
 

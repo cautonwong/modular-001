@@ -273,7 +273,9 @@ symbols = "stategrid_single-objects.tsv"
 # ceiling 191,236 + 128 B tolerance = 191,364 B.
 # D-3 (2026-12-21): compact 645 write-path validation/codecs measure ROM
 # 191,140 B; ceiling 191,012 + 128 B tolerance = 191,140 B.
-rom_limit = 191012
+# D-4 (2026-12-21): compact 645 read/freeze tables and encoders measure ROM
+# 190,660 B; ceiling 190,532 + 128 B tolerance = 190,660 B.
+rom_limit = 190532
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

@@ -316,6 +316,17 @@ static uint8_t read_hex_bcd(void *instance, uint32_t addr, uint8_t *databuf,
     return 0;
 }
 
+static uint16_t reverse16(uint16_t state)
+{
+    uint16_t result = 0;
+    for (uint8_t i = 0; i < 16; i++) {
+        result = (uint16_t)(result >> 1);
+        if ((state & 0x8000) != 0) result |= 0x8000;
+        state = (uint16_t)(state << 1);
+    }
+    return result;
+}
+
 static const uint8_t baud_645[8] = {
     0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
 };
@@ -365,29 +376,14 @@ static uint8_t read_ram(void *instance, uint32_t id, uint8_t *databuf)
         index = (uint8_t)(id & 0x000000FF);
         if (index != 0xFF) {
             mem_swap_cpy((uint8_t *)&state,
-                         (uint8_t *)&(nd_mbase_run_state(nd_mb_mbase(instance)))[index],
-                         2);
-            for (i = 0; i < 16; i++) {
-                result = (uint16_t)(result >> 1);
-                if ((state & 0x8000) != 0) {
-                    result |= 0x8000;
-                }
-                state = (uint16_t)(state << 1);
-            }
+                         (uint8_t *)&(nd_mbase_run_state(nd_mb_mbase(instance)))[index], 2);
+            result = reverse16(state);
             memcpy(databuf, (uint8_t *)&result, 2);
         } else {
             for (j = 1; j < 8; j++) {
                 mem_swap_cpy((uint8_t *)&state,
-                             (uint8_t *)&(nd_mbase_run_state(nd_mb_mbase(instance)))[j],
-                             2);
-                result = 0;
-                for (i = 0; i < 16; i++) {
-                    result = (uint16_t)(result >> 1);
-                    if ((state & 0x8000) != 0) {
-                        result |= 0x8000;
-                    }
-                    state = (uint16_t)(state << 1);
-                }
+                             (uint8_t *)&(nd_mbase_run_state(nd_mb_mbase(instance)))[j], 2);
+                result = reverse16(state);
                 memcpy(databuf + 2 * (j - 1), (uint8_t *)&result, 2);
             }
         }
@@ -476,24 +472,16 @@ static uint8_t read_location(void *instance, uint8_t *databuf)
     uint32_t addr1;
     uint8_t buf[10] = { 0 };
 
-    addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-             + Meter_Location1);
-    nd_get_index_port(port, addr1, buf, 10);
-    *databuf++ = buf[9];
-    *databuf++ = buf[7];
-    *databuf++ = buf[5];
-    *databuf++ = buf[3];
-
-    addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-             + Meter_Location2);
-    nd_get_index_port(port, addr1, buf, 10);
-    *databuf++ = buf[9];
-    *databuf++ = buf[7];
-    *databuf++ = buf[5];
-    *databuf++ = buf[3];
-
-    addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-             + Meter_Location3);
+    for (uint8_t k = 0; k < 2; k++) {
+        addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
+                 + Meter_Location1 + (uint32_t)k);
+        nd_get_index_port(port, addr1, buf, 10);
+        *databuf++ = buf[9];
+        *databuf++ = buf[7];
+        *databuf++ = buf[5];
+        *databuf++ = buf[3];
+    }
+    addr1 = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Meter_Location3);
     nd_get_index_port(port, addr1, buf, 5);
     *databuf++ = buf[4];
     *databuf++ = buf[3];

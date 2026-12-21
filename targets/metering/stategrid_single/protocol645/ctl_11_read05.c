@@ -385,13 +385,9 @@ int response_x_byte_err_645(uint8_t *p_tx, uint16_t err, uint8_t errLen, uint8_t
     }
 
     p_tx[0] = (uint8_t)err;
-    if (errLen == 2)
-    {
-        p_tx[0] = (uint8_t)err;
-        p_tx[1] = (uint8_t)(err>>8);
+    if (errLen == 2) {
+        p_tx[1] = (uint8_t)(err >> 8);
     }
-
-
     *tx_len = errLen;
     return (int)err;
 }
@@ -1095,71 +1091,21 @@ int record_change_format_645(void *instance, uint8_t *des,  uint8_t* src, uint32
             addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3); //读取费率数
             nd_get_index_port(port, addr, &block_num, 1); 
             
-            block_num += 1;   // 总加 费率个数
-            if (mode == RFC_GET_ORIGINAL_LEN) 
-            {
-                if(attr == 2)//普通
-                {
-                    if(index)
-                    {
-                        len = (4); 
-                    }
-                    else
-                    {
-                        len = (4)*block_num; 
-                    }
+            block_num += 1;
+            if (mode == RFC_GET_ORIGINAL_LEN) {
+                if (attr == 2 || attr == 4) {
+                    len = (uint8_t)((attr == 2 ? 4 : 5) * (index ? 1 : block_num));
+                    return len;
                 }
-                else if(attr == 4) // 高精度
-                {
-                    if(index)
-                    {
-                        len = (5);
-                    }
-                    else
-                    {
-                        len = (5)*block_num;
-                    }
-                }
-                else  //不支持
-                {
-                    len = 0;
-                }
-                return len;
+                return 0;
             }
-            else if (mode == RFC_GET_STORE_LEN)
-            {
-                if(attr == 2)//普通
-                {
-                    if(index)
-                    {
-                        len = (5);
-                    }
-                    else
-                    {
-                        len = (5)*13;
-                    }
+            if (mode == RFC_GET_STORE_LEN) {
+                if (attr == 2 || attr == 4) {
+                    return index ? 5 : 5 * 13;
                 }
-                else if(attr == 4) // 高精度
-                {
-                    if(index)
-                    {
-                        len = (5);
-                    }
-                    else
-                    {
-                        len = (5)*13;
-                    }
-                }
-                else  //不支持
-                {
-                    len = 0;
-                }
-                return len;
+                return 0;
             }
-            else
-            {
-                return fc_fun_Energy_645(instance, oad_req, oad_src, des, src, mode);
-            }
+            return fc_fun_Energy_645(instance, oad_req, oad_src, des, src, mode);
         }
             break;
 
@@ -1168,39 +1114,18 @@ int record_change_format_645(void *instance, uint8_t *des,  uint8_t* src, uint32
         {
             for (i = 0; i < (sizeof(format_conversion_tab_645) / sizeof(format_conversion_tab_645[0])); i++)
             {
+                uint32_t tab_oad = format_conversion_tab_645[i].oad;
                 cmp_oad = oad_req;
-                if (0xFF == (uint8_t)(format_conversion_tab_645[i].oad)) //支持块/索引
-                {
-                    cmp_oad |= (uint32_t)0x000000FF;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab_645[i].oad >> 8))
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<8;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab_645[i].oad >> 16)) 
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<16;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab_645[i].oad >> 24)) 
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<24;
-                }
-
-                if ((format_conversion_tab_645[i].oad & (0x0000F000)) != 0 ) //指定方案  全字比对
-                {
-                    if ((cmp_oad ) == format_conversion_tab_645[i].oad)
-                    {
-                        break;
+                for (uint8_t byte = 0; byte < 4; byte++) {
+                    if ((uint8_t)(tab_oad >> (byte * 8)) == 0xFF) {
+                        cmp_oad |= 0xFFu << (byte * 8);
                     }
                 }
-                else
-                {
-                    if ((cmp_oad & (0xFFFF1FFF)) == format_conversion_tab_645[i].oad)
-                    {
-                        break;
-                    }
+                if ((tab_oad & 0x0000F000u) != 0) {
+                    if (cmp_oad == tab_oad) break;
+                } else if ((cmp_oad & 0xFFFF1FFFu) == tab_oad) {
+                    break;
                 }
-
             }
             
             if (i >= (sizeof(format_conversion_tab_645) / sizeof(format_conversion_tab_645[0])))
@@ -1252,14 +1177,8 @@ int record_change_format_645(void *instance, uint8_t *des,  uint8_t* src, uint32
 //其他 -1
 int event_acc_number_times_DI_check(void *instance, unsigned long ID)
 {
-     //合法性外部已判断
-    union dl645_DI_t DI;
-    DI.di = ID;
-
-    
-    if(0x03300000 == (ID & 0xFFFF00FF ))
-    {
-        return 1; //总次数
+    if(0x03300000 == (ID & 0xFFFF00FF)) {
+        return 1;
     }
 
 
@@ -1300,90 +1219,36 @@ int event_acc_number_times_DI_check(void *instance, unsigned long ID)
 
 
 //获取冻结模式字
-uint8_t get_freeze_mode(void *instance,  uint8_t dlt645_id_d2)
+uint8_t get_freeze_mode(void *instance, uint8_t dlt645_id_d2)
 {
+    static const uint16_t mode_offsets[] = {
+        TimeFroze_Mode, InsFroze_Mode, AppointFroze_Mode, HourFroze_Mode, DayFroze_Mode
+    };
+    static const uint8_t mode_map[] = { 0, 1, 2, 2, 3, 2, 4, 2, 4, 2, 2 };
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t mode;
-    uint32_t s_addr = 0;
-    int ret = 0;
-    
-    switch(dlt645_id_d2)
-    {
-        case 0x00:  //定时冻结模式字         
-            s_addr = TimeFroze_Mode;
-            break;
-        case 0x01:  // 瞬时冻结数据模式字      
-            s_addr = InsFroze_Mode;
-            break;
-        case 0x02:        
-        case 0x03:    
-        case 0x05:  
-        case 0x07:        
-        case 0x09:    
-        case 0x0A:     //约定冻结模式字         
-            s_addr = AppointFroze_Mode;
-            break;
-        case 0x04:     //整点冻结模式字
-            s_addr = HourFroze_Mode;
-            break;
-        case 0x06:  
-        case 0x08:    //日冻结模式字         
-            s_addr = DayFroze_Mode;
-            break;     
-        default:
-            return 0xFF;
-            break;
-    }
 
-    ret = nd_get_index_e2p_port(port, &mode,  mbase_block_parameter, s_addr, 1);
-    if (ret < 0)
-    {
+    if (dlt645_id_d2 >= sizeof(mode_map)) return 0xFF;
+    if (nd_get_index_e2p_port(port, &mode, mbase_block_parameter,
+                              mode_offsets[mode_map[dlt645_id_d2]], 1) < 0) {
         mode = 0xFF;
     }
-
     return mode;
 }
 
 //单相     index 为 id1 的偏移
-uint8_t get_freeze_shift_value(uint8_t index )
+uint8_t get_freeze_shift_value(uint8_t index)
 {
-    uint8_t shift_value = 0x01;
-
-    switch(index)
-    {
-        case 0x00:        
-        case 0x0C:
-            shift_value = 0xFF;//冻结时间和剩余金额
-            break;        
-        case 0x01:
-        case 0x02:    
-        //case 0x03:
-        //case 0x04:
-            shift_value = shift_value << (index-1);
-            break;
-        //case 0x05:
-        //case 0x06:    
-        //case 0x07:
-        //case 0x08:   
-            //shift_value = shift_value << 4;
-            //break;
-        //case 0x09:
-        //case 0x0A: 
-        case 0x0B: 
-            shift_value = shift_value << (index-4);
-            break;
-        default:
-            shift_value = 0;
-            break;
-    }
-
-    return shift_value;
+    static const uint8_t shifts[13] = {
+        0xFF, 0x01, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0xFF
+    };
+    return index < sizeof(shifts) ? shifts[index] : 0;
 }
 
 //读取单个冻结数据项时判断冻结模式字
 int freeze_mode_check_single_item(void *instance,uint32_t ID)
 {
-    uint8_t i, mode = 0xFF, shift = 0xFF;
+    uint8_t mode = 0xFF, shift = 0xFF;
     union dl645_DI_t DI;
     uint8_t index = 0;
     

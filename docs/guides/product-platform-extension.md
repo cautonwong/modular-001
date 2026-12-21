@@ -262,7 +262,7 @@ python3 tools/clean_clone_check.py
 
 - **模块与分层**：`check:modules`、`check:units`、`check:layers`、`check:build-visibility`、`check:platform`、`check:drivers`、`check:products`、`check:product-callers`、`check:product-link`、`check:module-contracts`。
 - **边界与漂移**：`check:domain`、`check:domain-definitions`、`check:domain-target-drift`（D2 冻结目录与 profile 守卫）、`check:board-contract-drift`（D5 板级受控复制 7 维契约）、`check:mutable-globals`、`check:public-structs`、`check:target-kernel`、`check:rtos`、`check:rtos-model`、`check:isr-para`。
-- **原生常量表与生成物**：`test_idis_order_overlay`、`test_sg698_order_overlay`（纯 C 第二订单覆盖编译验证）、`check:sg645-record`、`check:meter-record`、`check:param-tables`、`check:protocol-size`。
+- **原生常量表与生成物**：`test_idis_order_overlay`、`test_sg698_order_overlay`（纯 C 第二订单覆盖编译验证）、`check:meter-record`、`check:param-tables`、`check:protocol-size`。
 - **预算与证据**：`check:elf-budgets`（全部 18 个 ARM + RV32 镜像，含 IDIS 100 KiB ROM 硬上限、80% RAM+stack 上限与 `unresolved_indirect_calls`）、`check:status-report`、`check:status-report-budgets`、`check:rom-budget-docs`、`check:doc-evidence`、`check:evidence-stale`、`check:ci-registry`。
 - **产品与代码质量**：`check:ids`、`check:id-docs`、`check:audit`、`check:acceptance-matrix`、`check:legacy-compat`、`check:port-bindings-sim`、`check:conversion`、`check:dead-code`、`check:unused-result`、`check:shell-pipes`、`check:risk-register`。
 

@@ -5,6 +5,26 @@
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
+static void encode_signed_hex(uint8_t *p, int32_t value, uint8_t sign_at)
+{
+    if (value < 0) {
+        HEX_BCD(p, (uint32_t)(~value + 1));
+        p[sign_at] |= 0x80;
+    } else {
+        HEX_BCD(p, (uint32_t)value);
+    }
+}
+
+static void encode_signed_word(uint8_t *p, int32_t value, uint8_t sign_at)
+{
+    if (value < 0) {
+        WORD_BCD2(p, (uint32_t)(~value + 1));
+        p[sign_at] |= 0x80;
+    } else {
+        WORD_BCD2(p, (uint32_t)value);
+    }
+}
+
 int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -25,16 +45,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 
         case 0x02020100:    //����
         case 0x0202FF00:    //�������ݿ�
-            if(nd_mbase_current_l(nd_mb_mbase(instance)) < 0)
-            {
-                temp = ~nd_mbase_current_l(nd_mb_mbase(instance)) + 1;
-                HEX_BCD(p_tx, temp);
-                *(p_tx+2) |= 0x80;
-            }
-            else
-            {
-                HEX_BCD(p_tx, nd_mbase_current_l(nd_mb_mbase(instance)));
-            }
+            encode_signed_hex(p_tx, nd_mbase_current_l(nd_mb_mbase(instance)), 2);
             if(ID == 0x0202FF00)
             {
                 memset(p_tx+3, 0xFF, 6);
@@ -44,19 +55,10 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
                 return 3;
             break;
             
-        case 0x02030000:    //���й����� 
-        case 0x02030100:   
+        case 0x02030000:    //���й�����
+        case 0x02030100:
         case 0x0203FF00:    //�й��������ݿ�
-            if(nd_mbase_active_power(nd_mb_mbase(instance)) < 0)
-            {
-                temp = ~nd_mbase_active_power(nd_mb_mbase(instance)) + 1;
-                HEX_BCD(p_tx, temp);
-                *(p_tx+2) |= 0x80;
-            }
-            else
-            {
-                HEX_BCD(p_tx, nd_mbase_active_power(nd_mb_mbase(instance)));
-            }
+            encode_signed_hex(p_tx, nd_mbase_active_power(nd_mb_mbase(instance)), 2);
             if(ID == 0x0203FF00)
             {
                 memcpy(p_tx+3, p_tx, 3);
@@ -82,18 +84,9 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             break; 
             
         case 0x02060000:    //��������
-        case 0x02060100:   
+        case 0x02060100:
         case 0x0206FF00:    //�����������ݿ�
-            if(nd_mbase_power_factor(nd_mb_mbase(instance)) < 0)
-            {
-                temp = ~nd_mbase_power_factor(nd_mb_mbase(instance)) + 1;
-                WORD_BCD2(p_tx, temp);
-                *(p_tx+1) |= 0x80;
-            }
-            else
-            {
-                WORD_BCD2(p_tx, nd_mbase_power_factor(nd_mb_mbase(instance)));
-            }
+            encode_signed_word(p_tx, nd_mbase_power_factor(nd_mb_mbase(instance)), 1);
             if(ID == 0x0206FF00)
             {
                 memcpy(p_tx+2, p_tx, 2);
@@ -104,32 +97,14 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
                 return 2;
             break;
         case 0x02800001:    //���ߵ���
-            if(nd_mbase_current_n(nd_mb_mbase(instance)) < 0)
-            {
-                temp = ~nd_mbase_current_n(nd_mb_mbase(instance)) + 1;
-                HEX_BCD(p_tx, temp);
-                *(p_tx+2) |= 0x80;
-            }
-            else
-            {
-                HEX_BCD(p_tx, nd_mbase_current_n(nd_mb_mbase(instance)));
-            }
+            encode_signed_hex(p_tx, nd_mbase_current_n(nd_mb_mbase(instance)), 2);
             return 3;
         case 0x02800002:  //Ƶ��
             HEX_BCD(p_tx, nd_mbase_frequency(nd_mb_mbase(instance)));
             return 2;
             
         case 0x02800007:  //�����¶�
-            if(nd_mbase_temperature(nd_mb_mbase(instance)) < 0)
-            {
-                temp = ~nd_mbase_temperature(nd_mb_mbase(instance))+1;
-                HEX_BCD(p_tx, temp);
-                *(p_tx+1) |= 0x80;
-            }
-            else
-            {
-                HEX_BCD(p_tx, nd_mbase_temperature(nd_mb_mbase(instance)));
-            }
+            encode_signed_hex(p_tx, nd_mbase_temperature(nd_mb_mbase(instance)), 1);
             return 2;
             
         case 0x02800008:  //��ص�ѹ
@@ -144,17 +119,10 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             //memcpy(p_tx, (unsigned char*)&tmp_u32, 4);
             return 4;    
             
-        case 0x0280000B:  //��ǰ���ݵ��
-            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
-            return 4;   
-            
-        case 0x02800020:  //��ǰ���
-            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
-            return 4; 
-            
-        case 0x02800021:  //��ǰ���ʵ��
-            //HEX_BCD(p_tx, nd_mbase_voltage_battery(nd_mb_mbase(instance)));
-            return 4; 
+        case 0x0280000B:
+        case 0x02800020:
+        case 0x02800021:
+            return 4;
         case 0x02800022:  //
             temp = ((nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) +59)/60);
             if (temp > 9999)

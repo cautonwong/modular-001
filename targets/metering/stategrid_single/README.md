@@ -127,9 +127,9 @@ State Grid 的持久化不变量是“存量电表写入的字节必须仍可被
 
 ### 3.3 Schema 与生成表
 
-- `modules/nd-profiles-stategrid/schemas/stategrid_645.yaml`、`stategrid_698.yaml` 与 `stategrid_698_meta.yaml`：Profile 645 记录列/DI、698 对象目录与 5 组对象元数据表 schema；DL/T 698 协议 schema 在 `modules/nd-proto-dl698/schemas/stategrid_698.yaml`。
+- `stategrid_698.yaml` 与 `stategrid_698_meta.yaml`：698 对象目录与 5 组对象元数据表 schema；DL/T 698 协议 schema 在 `modules/nd-proto-dl698/schemas/stategrid_698.yaml`。
 - `tools/generators/gen_sg698_object_tables.py --check` 与 `tools/checks/check_sg698_object_tables.py` 校验 `components/profiles/stategrid_single/object/generated/meta/` 下 5 个对象元数据 `.inc` 与 synthetic overlay；GNU link / host / ARM 严格构建均已挂载该 include 路径（为守 D2 零改动红线未改动 IAR `VG_DTZY.ewp`，如需 IAR 真机编译需追加该 include 路径）。
-- `tools/generators/gen_sg645_record_table.py --check` 校验 `protocol645/generated/nd_sg645_record_table.inc`；该生成物位于 D2 冻结目录内，任何内容变化都需要 allowlist 且逻辑行不得增长。
+- `protocol645/generated/nd_sg645_record_table.inc` 已改为手写原生 C11 常量表，原 `stategrid_645.yaml` 与 `gen_sg645_record_table.py` 已退役；该文件位于 D2 冻结目录内，逻辑行不得增长。
 - `tools/generators/parameter_table.py --check` 校验 698 参数表 YAML；`hx schema verify` 校验两个 `param_generated` 头文件。
 - 完整 `hx schema hfp-bundle verify --strict-stale`、重新生成步骤与 `check_protocol_size.py` 见 [在冻结边界内维护国网单相表](../../../docs/guides/how-to-maintain-stategrid-within-frozen-boundary.md)。
 
