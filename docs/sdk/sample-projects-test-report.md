@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `f45b725e743bb7cbfef73578caaed69a6324376ca52887a64321214dfdde6e27`
+- `elf_budgets_sha256`: `aa2de7da6c2a24229db730c19298a59b961a50f8234a61e29cafee4d6cca03a9`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,20 +40,20 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,504 | 91,376 + 128 = 91,504 | 37,916 | 4,656 | 42,572 | 65.0% | 68 |
+| `idis_single_baremetal_poll` | 91,472 | 91,344 + 128 = 91,472 | 37,916 | 4,656 | 42,572 | 65.0% | 68 |
 | `idis_single_baremetal_irq` | 93,000 | 92,872 + 128 = 93,000 | 39,460 | 4,656 | 44,116 | 67.3% | 68 |
-| `idis_single_freertos_poll` | 96,356 | 96,228 + 128 = 96,356 | 44,344 | 4,296 | 48,640 | 74.2% | 68 |
-| `idis_single_freertos_irq` | 98,124 | 97,996 + 128 = 98,124 | 46,896 | 4,296 | 51,192 | 78.1% | 68 |
-| `stategrid_gnu_linkcheck` | 188,864 | 188,736 + 128 = 188,864 | 24,800 | 1,412 | 26,212 | 80.0% | 123 |
+| `idis_single_freertos_poll` | 96,320 | 96,192 + 128 = 96,320 | 44,344 | 4,296 | 48,640 | 74.2% | 68 |
+| `idis_single_freertos_irq` | 98,120 | 97,992 + 128 = 98,120 | 46,896 | 4,296 | 51,192 | 78.1% | 68 |
+| `stategrid_gnu_linkcheck` | 188,836 | 188,708 + 128 = 188,836 | 24,800 | 1,412 | 26,212 | 80.0% | 123 |
 | `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 1,832 | 2,088 + 0 = 2,088 | 0 | 440 | 440 | 0.3% | 0 |
 | `arc_diag_node_core0` | 14,700 | 14,700 + 0 = 14,700 | 3,052 | 1,176 | 4,228 | 3.2% | 6 |
 | `arc_diag_node_core1` | 2,304 | 2,304 + 0 = 2,304 | 0 | 368 | 368 | 0.3% | 0 |
-| `rn8615_dualcore_core0_baremetal` | 6,960 | 6,960 + 0 = 6,960 | 104 | 352 | 456 | 0.6% | 0 |
+| `rn8615_dualcore_core0_baremetal` | 6,956 | 6,956 + 0 = 6,956 | 104 | 352 | 456 | 0.6% | 0 |
 | `rn8615_dualcore_core0_freertos` | 10,480 | 10,480 + 0 = 10,480 | 2,052 | 352 | 2,404 | 2.9% | 0 |
-| `rn8615_dualcore_core0_threadx` | 10,864 | 10,864 + 0 = 10,864 | 1,612 | 352 | 1,964 | 2.4% | 0 |
-| `rn8615_dualcore_core1` | 7,048 | 7,048 + 0 = 7,048 | 64 | 352 | 416 | 0.5% | 0 |
+| `rn8615_dualcore_core0_threadx` | 10,856 | 10,856 + 0 = 10,856 | 1,612 | 352 | 1,964 | 2.4% | 0 |
+| `rn8615_dualcore_core1` | 7,044 | 7,044 + 0 = 7,044 | 64 | 352 | 416 | 0.5% | 0 |
 | `rnc406_ref_core0_baremetal` | 2,432 | 2,432 + 0 = 2,432 | 16 | 224 | 240 | 0.0% | 0 |
 | `rnc406_ref_core0_freertos` | 6,024 | 6,024 + 0 = 6,024 | 3,992 | 224 | 4,216 | 0.8% | 0 |
 | `rnc406_ref_core0_threadx` | 6,592 | 6,592 + 0 = 6,592 | 2,544 | 224 | 2,768 | 0.5% | 0 |
@@ -63,11 +63,11 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,504 / 93,000 / 96,356 / 98,124 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,472 / 93,000 / 96,320 / 98,120 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget
-- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,960 / 10,480 / 10,864 / 7,048 B load span within budget
+- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,956 / 10,480 / 10,856 / 7,044 B load span within budget
 - tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,432 / 6,024 / 6,592 / 2,128 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
 - IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
@@ -113,7 +113,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 188,864 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,238 = 9,929 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 188,836 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,238 = 9,929 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

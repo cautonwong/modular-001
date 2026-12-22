@@ -7,7 +7,7 @@ static const uint16_t overflow_ms_table[8] = {
     15u, 31u, 125u, 500u, 1000u, 2000u, 4000u, 8000u
 };
 
-#define ND_RN8615_WDT_WAIT_LOOPS 255u
+#define ND_RN8615_WDT_WAIT_LOOPS 16384u
 
 static void wdt_wait_idle(void)
 {

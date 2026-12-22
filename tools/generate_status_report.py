@@ -26,27 +26,27 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91504},
+    "idis_single_baremetal_poll": {"rom_span": 91472},
     "idis_single_baremetal_irq": {"rom_span": 93000},
-    "idis_single_freertos_poll": {"rom_span": 96356},
-    "idis_single_freertos_irq": {"rom_span": 98124},
+    "idis_single_freertos_poll": {"rom_span": 96320},
+    "idis_single_freertos_irq": {"rom_span": 98120},
     "arc_diag_node_core0": {"rom_span": 14700},
     "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 188864,
+        "rom_span": 188836,
         "static_ram": 24800,
         "worst_stack": 1412,
         "total_ram": 26212,
         "ram_percent": 80.0,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6960},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6956},
     "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10864},
-    "rn8615_dualcore_core1": {"rom_span": 7048},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10856},
+    "rn8615_dualcore_core1": {"rom_span": 7044},
     # RNC406 RV32 images.
     "rnc406_ref_core0_baremetal": {"rom_span": 2432},
     "rnc406_ref_core0_freertos": {"rom_span": 6024},

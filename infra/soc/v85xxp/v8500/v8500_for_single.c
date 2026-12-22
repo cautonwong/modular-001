@@ -41,7 +41,7 @@ static uint8_t soc_mem_compare(const void *first, const void *second,
 
 #define WDTPASS_KEY 0xAA5555AA
 #define WDTCLR_KEY  0x55AAAA55
-#define V85XXP_RTC_BUSY_LOOPS 255u
+#define V85XXP_RTC_BUSY_LOOPS 16384u
 #define V85XXP_RTC_READ_LOOPS 255u
 
 /* Products without a temperature ADC caller compile the channel out. */
@@ -193,7 +193,7 @@ void sys_clock_normal(void)
  * timer poll below is bounded by `timeout` and always returns. */
 uint8_t mcu_delay_us(uint16_t count)
 {
-    uint32_t timeout = 1000000;
+    uint32_t timeout = 1u << 20;
 
     if (count == 0)
     {
@@ -378,22 +378,21 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
 
         if (0u == mem_compare(time_data, time_check, 7))
         {
-            break;
+            //memcpy(buf, time_data,7);
+
+            time->tm_sec = BCD_BYTE(time_data[0]);
+            time->tm_min = BCD_BYTE(time_data[1]);
+            time->tm_hour = BCD_BYTE(time_data[2]);
+            time->tm_mday = BCD_BYTE(time_data[3]);
+            time->tm_mon = BCD_BYTE(time_data[4]) - 1;
+            time->tm_year = BCD_BYTE(time_data[5]) + 2000 - 1900;
+#ifdef __DEBUG_LOG__
+            log_set_time(time);
+#endif
+            return true;
         }
     }
-    
-    //memcpy(buf, time_data,7);
-    
-    time->tm_sec = BCD_BYTE(time_data[0]);
-    time->tm_min = BCD_BYTE(time_data[1]);
-    time->tm_hour = BCD_BYTE(time_data[2]);
-    time->tm_mday = BCD_BYTE(time_data[3]);
-    time->tm_mon = BCD_BYTE(time_data[4]) - 1;
-    time->tm_year = BCD_BYTE(time_data[5]) + 2000 - 1900;
-#ifdef __DEBUG_LOG__
-    log_set_time(time);
-#endif
-    return true;
+    return false;
 }
 
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
@@ -657,19 +656,11 @@ int mcu_uart_recive_byte(uint8_t* byte , size_t uart_index)
     {
         UARTx = UART_list[uart_index];
         *byte = UARTx->DATA;
-        if (UARTx->STATE & 0x00000002)
+        uint32_t state = UARTx->STATE;
+        uint32_t flags = state & 0x0000001Au;
+        if (flags != 0u)
         {
-            UARTx->STATE |= 0x00000002;
-            return false;
-        }
-        if (UARTx->STATE & 0x00000008)
-        {
-            UARTx->STATE |= 0x00000008;
-            return false;
-        }
-        if (UARTx->STATE & 0x00000010)
-        {
-            UARTx->STATE |= 0x00000010;
+            UARTx->STATE = state | (flags & (0u - flags));
             return false;
         }
         return true;

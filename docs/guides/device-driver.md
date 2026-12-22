@@ -21,7 +21,7 @@
 
 门禁 `tools/checks/check_drivers.py`（CI 标签 `check:drivers`）在每次构建时强制检查这些边界。
 
-## 3. 审定红线（驱动接口与并发行为）
+## 2. 审定红线（驱动接口与并发行为）
 
 以下四条是驱动评审的硬红线，新增或改造驱动必须全部满足。
 
@@ -32,7 +32,7 @@
 
 门禁 `tools/checks/check_drivers.py` 检查 `*_start`/`*_step` 内不得出现 `delay_us`/`delay_ms` 等待调用，并拒绝无界循环；`tools/checks/check_soc_bounded_waits.py` 对 `infra/soc/` 的非第三方 C 源做同样的有界等待扫描。
 
-## 4. 目录与模块声明
+## 3. 目录与模块声明
 
 按器件芯片建独立目录，并配套主机单元测试。
 
@@ -53,7 +53,7 @@ hfp_module_source(driver.storage_eeprom infra/drivers/storage/eeprom/eeprom.h)
 
 驱动不依赖任何 SoC 组件。总线访问通过函数指针表由 board 注入。
 
-## 5. 公开头文件
+## 4. 公开头文件
 
 公开头文件只包含标准基础头（`stdint.h`、`stddef.h`、`stdbool.h`）。句柄采用不透明前向声明，结构体布局隐藏在 `.c` 文件中。调用方持有静态对齐存储块，驱动内部不得定义文件级可变实例，也不得调用堆分配。
 
@@ -104,7 +104,7 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
 
 对于耗时较长的写操作，驱动应同时提供非阻塞步进接口（例如 `nd_eeprom_write_start` 与 `nd_eeprom_write_step`），由调用方传入毫秒时基推进状态机。
 
-## 6. 驱动实现
+## 5. 驱动实现
 
 在 `.c` 中定义私有结构体，并用 `_Static_assert` 锁定存储块尺寸。
 
@@ -136,7 +136,7 @@ nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
 
 页写切分、ACK 轮询、写后校验与重试逻辑属于驱动。校准参数、费率计算与业务判断属于调用方。
 
-## 7. Board 侧实例化
+## 6. Board 侧实例化
 
 每个产品的 `targets/<line>/<product>/board/` 负责引脚配置、总线回调与驱动实例化。
 
@@ -174,7 +174,7 @@ nd_eeprom_t *board_eeprom(struct nd_idis_board_state *state)
 
 引脚编号、上电时序与看门狗喂狗策略归 board 管。驱动不认识引脚。
 
-## 8. Target 侧端口适配
+## 7. Target 侧端口适配
 
 target 组合根把驱动句柄封装成消费者定义的端口（见 [port-binding.md](port-binding.md)）。适配函数只转换参数与错误码。
 
@@ -186,7 +186,7 @@ static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
 }
 ```
 
-## 9. 主机单元测试
+## 8. 主机单元测试
 
 在 `tests/unit/test_<chip>.c` 中使用 Unity 与假总线测试驱动。
 
@@ -196,7 +196,7 @@ static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
 
 将新驱动源文件加入 `tests/CMakeLists.txt` 的 `blade_infra` 目标，并在相关产品的 `product.toml` 的 `[selection] components` 中显式选中。
 
-## 10. 历史目录归位对照
+## 9. 历史目录归位对照
 
 仓库早期 `infra/boards/` 已拆除并按归属迁移完毕。下表供查阅历史代码去向。
 

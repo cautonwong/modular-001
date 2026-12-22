@@ -99,6 +99,13 @@ def self_check() -> list[str]:
             "    return 0;\n"
             "}\n"
         ),
+        "unbounded do-while": (
+            "static int spin(int flag)\n"
+            "{\n"
+            "    do { } while (flag);\n"
+            "    return 0;\n"
+            "}\n"
+        ),
     }
     with tempfile.TemporaryDirectory(prefix="soc-bounded-waits-") as temporary:
         root = Path(temporary)
