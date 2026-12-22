@@ -298,5 +298,6 @@ nd-core|tools/legacy_probe.c
 nd-profiles-idis|tests/fixtures/idis_order_overlay/nd_idis_order_overlay_obis.h
 nd-profiles-idis|tests/fixtures/idis_order_overlay/overlay_check.c
 nd-profiles-stategrid|tests/fixtures/sg698_order_overlay/overlay_check.c
+nd-profiles-stategrid|tests/unit/test_stategrid_698_regression.c
 nd-profiles-idis|tests/host/host_idis_esam.c
 nd-profiles-idis|tests/host/host_idis_esam.h

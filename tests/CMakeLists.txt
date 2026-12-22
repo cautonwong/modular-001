@@ -284,6 +284,23 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_modbus")
         target_link_libraries(${name} PRIVATE blade_modbus)
     endif()
+    if(name STREQUAL "test_stategrid_698_regression")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/profiles/stategrid_single/protocol698/nd_sg698_set_action.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_freeze.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_freeze_key.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_record.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_meter_type.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_other.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_parameter.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_event.c
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/nd_obj_variable_set.c
+            ${BLADE_ROOT}/components/core/utils/utils.c)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/components/profiles/stategrid_single/object/generated/meta)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_link_options(${name} PRIVATE -Wl,--gc-sections)
+    endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/meter_base_adapter.c)
@@ -310,7 +327,8 @@ foreach(src ${TEST_SOURCES})
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering_energy_adapter.c)
     endif()
-    if(NOT name STREQUAL "test_meter_base_port")
+    if(NOT name STREQUAL "test_meter_base_port"
+       AND NOT name STREQUAL "test_stategrid_698_regression")
         target_link_libraries(${name} PRIVATE test_fakes)
     endif()
     add_test(NAME ${name} COMMAND ${name})

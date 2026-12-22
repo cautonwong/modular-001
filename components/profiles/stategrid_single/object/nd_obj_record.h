@@ -17,12 +17,16 @@ enum {
 };
 
 typedef struct nd_obj_record {
+    const uint32_t *record_head;
     uint16_t oi;
     uint8_t kind;
     uint8_t save_device;
     uint8_t save_block;
     uint8_t scheme;    /* 1: add the OAD scheme to save_id and seq_id */
     uint8_t acc_time;  /* generated ND_OBJ_ACC_* accessor id, 0 = none */
+    uint8_t capture_len;
+    uint8_t period_len;
+    uint8_t depth_len;
     uint16_t save_id;
     uint16_t capture_id;
     uint16_t seq_id;
@@ -30,10 +34,6 @@ typedef struct nd_obj_record {
     uint16_t depth_id;
     uint16_t report_flag_id;
     uint16_t report_mode_id;
-    uint16_t capture_len;
-    uint16_t period_len;
-    uint16_t depth_len;
-    const uint32_t *record_head;
 } nd_obj_record_t;
 
 typedef struct nd_obj_record_addr {

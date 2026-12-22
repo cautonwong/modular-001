@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "components/profiles/stategrid_single/object/generated/nd_obj_catalog_ids.h"
-#include "components/profiles/stategrid_single/protocol698/nd698_legacy.h"
 
 static const uint32_t k_sg698_get_keys[] = {
     0x00000100u,
@@ -637,73 +636,26 @@ static int sg698_call(void *ctx, const nd_obj_meta_t *meta,
     return k_sg698_get_handlers[meta->kind](ctx, &row, req, rsp);
 }
 
-typedef int (*nd_sg698_custom_fn)(void *ctx,
+typedef int (*nd_sg698_custom_fn)(void *ctx, const nd_obj_row_t *row,
         const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp);
-static int sg698_action_2_variable(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_2_Variable(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_action_3_event(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_3_Event(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_action_4_parameter(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_4_Parameter(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_action_5_frozen(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_5_Frozen(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_action_8_control(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_8_Parameter(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_action_f_other(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return ACTION_F_Other(ctx, req->oad, rsp);
-}
-static int sg698_set_2_variable(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_2_Variable(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_set_3_event(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_3_Event(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_set_4_parameter(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_4_Parameter(ctx, req->oad, (uint8_t *)req->data, req->data_len, rsp);
-}
-static int sg698_set_5_frozen(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_5_Frozen(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_set_8_control(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_8_Control(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
-static int sg698_set_f_other(void *ctx,
-        const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
-{
-    return SET_f_Other(ctx, req->oad, (uint8_t *)req->data, rsp);
-}
 
 static const nd_sg698_custom_fn k_sg698_custom[3][16] = {
-    { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
-    { NULL, NULL, sg698_set_2_variable, sg698_set_3_event, sg698_set_4_parameter, sg698_set_5_frozen, NULL, NULL, sg698_set_8_control, NULL, NULL, NULL, NULL, NULL, NULL, sg698_set_f_other },
-    { NULL, NULL, sg698_action_2_variable, sg698_action_3_event, sg698_action_4_parameter, sg698_action_5_frozen, NULL, NULL, sg698_action_8_control, NULL, NULL, NULL, NULL, NULL, NULL, sg698_action_f_other },
+    [1] = {
+        [2] = nd_obj_set_variable,
+        [3] = nd_obj_set_event,
+        [4] = nd_obj_set_parameter,
+        [5] = nd_obj_set_frozen,
+        [8] = nd_obj_set_control,
+        [15] = nd_obj_set_other,
+    },
+    [2] = {
+        [2] = nd_obj_action_variable,
+        [3] = nd_obj_action_event,
+        [4] = nd_obj_action_parameter,
+        [5] = nd_obj_action_frozen,
+        [8] = nd_obj_action_control,
+        [15] = nd_obj_action_other,
+    },
 };
 
 typedef struct {
@@ -757,7 +709,19 @@ int nd_sg698_dispatch(void *ctx, const nd_dl698_object_req_t *req,
         if (handler == NULL) {
             return -(int)table->dar[cls];
         }
-        return handler(ctx, req, rsp);
+        nd_obj_row_t row;
+        row.src_a = 0;
+        row.src_b = 0;
+        row.src_c = 0;
+        row.attr = access == ND_DL698_ACCESS_ACTION
+                       ? (uint8_t)((req->oad >> 8) & 0xFFu)
+                       : (uint8_t)((req->oad >> 8) & 0x1Fu);
+        row.index = (uint8_t)(req->oad & 0xFFu);
+        row.kind = 0;
+        row.format = 0;
+        row.access = access;
+        row.dar = table->dar[cls];
+        return handler(ctx, &row, req, rsp);
     }
     attr = (uint8_t)((req->oad >> 8) & table->mask[cls]);
     key = ((uint32_t)req->oid << 16) | ((uint32_t)attr << 8)

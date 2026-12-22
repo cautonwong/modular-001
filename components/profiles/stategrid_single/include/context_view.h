@@ -30,11 +30,20 @@ typedef struct {
 } stg698_connect_t;
 
 const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx);
+struct tm *nd_sg_profile_time_mut(stategrid_context_t *ctx);
+uint8_t *nd_sg_profile_scratch(void *ctx);
 void *nd_sg_profile_demand(const stategrid_context_t *ctx);
 void *nd_sg_profile_report_ctx(const stategrid_context_t *ctx);
 stg698_connect_t nd_sg_profile_connect(const stategrid_context_t *ctx);
 /* Implemented by the target protocol adapter. */
 stg698_connect_t stategrid_698_default_connect(uint8_t channel);
+uint8_t read_mcu_rtc(uint8_t addr, struct tm *time);
+uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len);
+void opreate_second_pluse(uint8_t mode);
+void save_relay_state(stategrid_context_t *instance);
+int stategrid_dl698_disconnect(void *instance, uint8_t client,
+                               uint8_t channel);
+int stategrid_dl698_disconnect_all_channel(void *instance, uint8_t client);
 
 /* 698 helpers the target used to borrow from the protocol: the OAD header
  * bytes and the meter-base session lookups. */

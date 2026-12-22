@@ -376,47 +376,11 @@ static const nd_obj_record_t nd_obj_records[] = {
 
 static const nd_obj_record_t *nd_obj_record_lookup(uint16_t oi)
 {
-    switch (oi) {
-    case 0x2015: return &nd_obj_records[0];
-    case 0x3005: return &nd_obj_records[1];
-    case 0x3011: return &nd_obj_records[2];
-    case 0x3012: return &nd_obj_records[3];
-    case 0x3013: return &nd_obj_records[4];
-    case 0x3015: return &nd_obj_records[5];
-    case 0x3016: return &nd_obj_records[6];
-    case 0x3017: return &nd_obj_records[7];
-    case 0x3018: return &nd_obj_records[8];
-    case 0x3019: return &nd_obj_records[9];
-    case 0x301A: return &nd_obj_records[10];
-    case 0x301B: return &nd_obj_records[11];
-    case 0x301F: return &nd_obj_records[12];
-    case 0x3020: return &nd_obj_records[13];
-    case 0x3021: return &nd_obj_records[14];
-    case 0x3022: return &nd_obj_records[15];
-    case 0x3024: return &nd_obj_records[16];
-    case 0x3025: return &nd_obj_records[17];
-    case 0x3026: return &nd_obj_records[18];
-    case 0x3027: return &nd_obj_records[19];
-    case 0x3028: return &nd_obj_records[20];
-    case 0x3029: return &nd_obj_records[21];
-    case 0x302B: return &nd_obj_records[22];
-    case 0x302C: return &nd_obj_records[23];
-    case 0x302E: return &nd_obj_records[24];
-    case 0x302F: return &nd_obj_records[25];
-    case 0x303C: return &nd_obj_records[26];
-    case 0x3040: return &nd_obj_records[27];
-    case 0x5000: return &nd_obj_records[28];
-    case 0x5002: return &nd_obj_records[29];
-    case 0x5003: return &nd_obj_records[30];
-    case 0x5004: return &nd_obj_records[31];
-    case 0x5005: return &nd_obj_records[32];
-    case 0x5006: return &nd_obj_records[33];
-    case 0x5008: return &nd_obj_records[34];
-    case 0x5009: return &nd_obj_records[35];
-    case 0x500A: return &nd_obj_records[36];
-    case 0x500B: return &nd_obj_records[37];
-    case 0x5011: return &nd_obj_records[38];
-    case 0xFF31: return &nd_obj_records[39];
-    default: return NULL;
+    for (unsigned int i = 0;
+         i < sizeof(nd_obj_records) / sizeof(nd_obj_records[0]); i++) {
+        if (nd_obj_records[i].oi == oi) {
+            return &nd_obj_records[i];
+        }
     }
+    return NULL;
 }

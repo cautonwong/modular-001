@@ -162,7 +162,8 @@ def special_ranges(values: dict[str, object], override: str | None) -> list[tupl
 
 def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
                ranges: list[tuple[int, int]],
-               direct_all: bool = False) -> tuple[list[str], Counter, Counter]:
+               direct_all: bool = False,
+               bounded_lengths: set[int] | None = None) -> tuple[list[str], Counter, Counter]:
     violations: list[str] = []
     stats: Counter = Counter()
     skipped: Counter = Counter()
@@ -185,7 +186,14 @@ def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
         symbol = symbols.get(data)
         if direct_all or any(low <= index_value <= high for low, high in ranges):
             stats["direct"] += 1
-            if symbol is not None and length > symbol["size"]:
+            if (symbol is not None and length > symbol["size"]
+                    and length in (bounded_lengths or set())):
+                first = read_first_byte(symbol)
+                if first is not None and 1 + 4 * first > symbol["size"]:
+                    violations.append(
+                        f"direct row {index}: bounded payload="
+                        f"{1 + 4 * first} exceeds {data} size={symbol['size']}")
+            elif symbol is not None and length > symbol["size"]:
                 violations.append(
                     f"direct row {index}: len={length} exceeds {data} size={symbol['size']}")
         else:
@@ -268,9 +276,13 @@ def main() -> int:
     rows1, refs1 = parse_table(source, values, macros, "parameter_item_1")
     paths = [Path(args.elf)] if args.elf else sorted(Path(args.objects).rglob("*.o"))
     symbols = build_symbols(paths)
-    violations, stats, skipped = check_rows(rows, refs, symbols, ranges)
+    bound = resolve("ND_EVENT_OAD_LIST_BYTES", macros)
+    bounded = {bound} if bound is not None else set()
+    violations, stats, skipped = check_rows(rows, refs, symbols, ranges,
+                                            bounded_lengths=bounded)
     extra, extra_stats, extra_skipped = check_rows(rows1, refs1, symbols, ranges,
-                                                   direct_all=True)
+                                                   direct_all=True,
+                                                   bounded_lengths=bounded)
     violations += extra
     stats.update(extra_stats)
     skipped.update(extra_skipped)

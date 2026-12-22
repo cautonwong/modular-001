@@ -10,6 +10,7 @@ unsigned char SeasonTab_Format_Check(void *instance,
 unsigned char TouTab_Format_Check(void *instance,
                                   unsigned char *Addr, unsigned char *Len);
 unsigned long GetTotalMin(unsigned char *Addr);
+unsigned long GetTotalSec(unsigned char *Addr);
 
 
 #define F_TOUChange 0x01

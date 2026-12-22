@@ -14,6 +14,16 @@ const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx)
     return &ctx->time;
 }
 
+struct tm *nd_sg_profile_time_mut(stategrid_context_t *ctx)
+{
+    return &ctx->time;
+}
+
+uint8_t *nd_sg_profile_scratch(void *instance)
+{
+    return ((stategrid_context_t *)instance)->apdu_cache;
+}
+
 void *nd_sg_profile_demand(const stategrid_context_t *ctx)
 {
     return ctx->demand;

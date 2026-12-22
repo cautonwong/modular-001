@@ -77,6 +77,8 @@ struct format_conversion_t
 int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_info_t* info);
 int record_change_format(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
 int clr_record(void *instance, uint32_t oad);
+int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
+                              uint32_t oad);
 int para_init(void *instance);
 int sync_data_event(void *instance, uint16_t record_id);
 int period_check1(uint16_t oi, uint16_t* capture_period);
@@ -148,6 +150,7 @@ extern int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg);
 extern int16_t Save_EC2(void *instance, uint8_t type);
 extern int after_Time_set_hook(void *instance);
 extern int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode);
+extern int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t *buf, uint8_t mode);
 extern int save_RtcBat_work_time(void *instance);
 #pragma pack(pop)
 #endif //__GS_RECORD_H__

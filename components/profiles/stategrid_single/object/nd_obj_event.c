@@ -242,7 +242,7 @@ static int event_max_number(const nd_dl698_object_rsp_t *rsp, uint32_t oad,
 
 /* The legacy get_event_para_pack, moved from mapper_698.c. The entries point
  * at the meter-base parameters; the caller swaps them to wire order. */
-static int event_para_pack(void *ctx, uint32_t oad,
+int nd_obj_event_para_pack(void *ctx, uint32_t oad,
                            struct event_para_pack_t *pack)
 {
     switch (get_OAD_OI(oad)) {
@@ -302,7 +302,7 @@ static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     uint8_t count, i;
 
     memset(&pack, 0, sizeof(pack));
-    if (event_para_pack(ctx, oad, &pack) < 0) {
+    if (nd_obj_event_para_pack(ctx, oad, &pack) < 0) {
         return -DAR_OBJECT_UNDEF;
     }
     count = pack.para_num;

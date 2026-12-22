@@ -2417,24 +2417,6 @@
                 <name>$PROJ_DIR$\..\protocol698\factory_cfg.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_2_Variable.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_3_Event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_4_Parameter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_5_Frozen.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_8_Control.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_action\action_f_Other.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol698\map_698_get\get_3_Event.c</name>
             </file>
             <file>
@@ -2442,24 +2424,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol698\map_698_get\get_f_Other.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_2_Variable.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_3_Event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_4_Parameter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_5_Frozen.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_8_Control.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_set\set_f_Other.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol698\nd698_core.c</name>
@@ -2517,6 +2481,9 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\object\nd_obj_variable_set.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\protocol698\nd_sg698_set_action.c</name>
             </file>
         </group>
         <group>

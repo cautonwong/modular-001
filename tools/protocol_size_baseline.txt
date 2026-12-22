@@ -9,7 +9,7 @@ components/profiles/stategrid_single/object/nd_obj_control.c 141
 components/profiles/stategrid_single/object/nd_obj_demand.c 91
 components/profiles/stategrid_single/object/nd_obj_energy.c 139
 components/profiles/stategrid_single/object/nd_obj_event.c 831
-components/profiles/stategrid_single/object/nd_obj_freeze.c 628
+components/profiles/stategrid_single/object/nd_obj_freeze.c 444
 components/profiles/stategrid_single/object/nd_obj_freeze_key.c 2
 components/profiles/stategrid_single/object/nd_obj_meter_type.c 26
 components/profiles/stategrid_single/object/nd_obj_monitor.c 64
@@ -17,7 +17,7 @@ components/profiles/stategrid_single/object/nd_obj_other.c 740
 components/profiles/stategrid_single/object/nd_obj_parameter.c 982
 components/profiles/stategrid_single/object/nd_obj_record.c 73
 components/profiles/stategrid_single/object/nd_obj_variable.c 403
-components/profiles/stategrid_single/object/nd_obj_variable_set.c 116
+components/profiles/stategrid_single/object/nd_obj_variable_set.c 114
 components/protocol/dl645/nd645_command.c 131
 components/protocol/dl645/nd645_engine.c 291
 components/protocol/dl645/nd645_frame.c 121
@@ -38,5 +38,5 @@ components/protocol/dl698/nd698_session.c 478
 components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
 protocol_total 5691
-object_total 4238
-total 9929
+object_total 4052
+total 9743

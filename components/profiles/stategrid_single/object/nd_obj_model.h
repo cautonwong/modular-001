@@ -114,9 +114,13 @@ int nd_obj_get_parameter_general(void *ctx, const nd_obj_row_t *row,
                                  const nd_dl698_object_req_t *req,
                                  nd_dl698_object_rsp_t *rsp);
 
+int nd_obj_event_para_pack(void *ctx, uint32_t oad,
+                           struct event_para_pack_t *pack);
+
 int nd_sg698_dispatch(void *ctx, const nd_dl698_object_req_t *req,
                       nd_dl698_object_rsp_t *rsp);
 int nd_sg698_read_oad(void *ctx, uint32_t oad, uint8_t *buf,
                       uint16_t capacity);
+int nd_sg698_oad_supported(void *ctx, uint32_t oad);
 
 #endif /* ND_OBJ_MODEL_H */

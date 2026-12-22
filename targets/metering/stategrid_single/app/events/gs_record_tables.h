@@ -14,13 +14,13 @@
 #define ND_SECURITY_MODE_EXDATA_BYTES 101
 
 /* Event and freeze tables defined in gs_record.c. */
-extern const uint8_t  init_MinuteFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_HourFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_DayFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_BillFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_MonthFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_StepCutFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_StepBillFreeze_oad[ND_EVENT_OAD_LIST_BYTES];
+extern const uint8_t  init_MinuteFreeze_oad[];
+extern const uint8_t  init_HourFreeze_oad[];
+extern const uint8_t  init_DayFreeze_oad[];
+extern const uint8_t  init_BillFreeze_oad[];
+extern const uint8_t  init_MonthFreeze_oad[];
+extern const uint8_t  init_StepCutFreeze_oad[];
+extern const uint8_t  init_StepBillFreeze_oad[];
 extern const uint8_t  init_Event_ReportFlag_3[];
 extern const uint8_t  init_Event_ReportMode_1[];
 extern const uint8_t  init_Event_ReportMode_0[];
@@ -39,17 +39,17 @@ extern const uint8_t  init_StepCutFreeze_depth[];
 extern const uint8_t  init_InstantFreeze_depth[];
 extern const uint8_t  init_BeforSet_SeasonT[ND_BEFOR_SET_SEASON_T_BYTES];
 extern const uint8_t  init_SecurityMode_EXData[ND_SECURITY_MODE_EXDATA_BYTES];
-extern const uint8_t  init_OverCurrentAS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_PowerOffS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_MeterWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_SeasonTabWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_WeekTabWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_BillDayWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_CoverOpenS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_ActCombWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_SecretKeyWrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_SwitchErrS_oad[ND_EVENT_OAD_LIST_BYTES];
-extern const uint8_t  init_ZeroLineErrS_oad[ND_EVENT_OAD_LIST_BYTES];
+extern const uint8_t  init_OverCurrentAS_oad[];
+extern const uint8_t  init_PowerOffS_oad[];
+extern const uint8_t  init_MeterWrS_oad[];
+extern const uint8_t  init_SeasonTabWrS_oad[];
+extern const uint8_t  init_WeekTabWrS_oad[];
+extern const uint8_t  init_BillDayWrS_oad[];
+extern const uint8_t  init_CoverOpenS_oad[];
+extern const uint8_t  init_ActCombWrS_oad[];
+extern const uint8_t  init_SecretKeyWrS_oad[];
+extern const uint8_t  init_SwitchErrS_oad[];
+extern const uint8_t  init_ZeroLineErrS_oad[];
 extern const uint8_t  init_AuthTime_DL645[];
 
 #endif

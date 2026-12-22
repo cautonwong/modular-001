@@ -289,7 +289,12 @@ symbols = "stategrid_single-objects.tsv"
 # 189,192 B; ceiling 189,064 + 128 B tolerance.
 # D-10/F0 (2026-12-22): dead 645 row removal, unified frozen add and SoC
 # bounded waits measure ROM 188,864 B; ceiling 188,736 + 128 B tolerance.
-rom_limit = 188708
+# D1a (2026-12-22): full-feature 698 SET/ACTION migration into the profile
+# dispatch with data-driven general_set4/set4300 tables, unified frozen/event
+# capture helpers, 28 B record rows, trimmed init OAD tables and dispatch
+# thunk removal measure ROM 185,576 B (-3,260 B); ceiling 185,448 + 128 B
+# tolerance. RAM+stack stays 26,212 B = 80.0% (2 B ENDSTATE margin).
+rom_limit = 185448
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

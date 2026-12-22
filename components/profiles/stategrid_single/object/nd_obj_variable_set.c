@@ -86,9 +86,8 @@ int nd_obj_set_variable(void *ctx, const nd_obj_row_t *row,
                         nd_dl698_object_rsp_t *rsp)
 {
     (void)rsp;
-    if (!nd_mb_valid(ctx)) {
-        return -DAR_OTHERS_ERROR;
-    }
+    if (!nd_mb_valid(ctx)) return -DAR_OTHERS_ERROR;
+    if (req->oid != 0x2015u) return -DAR_RW_REJECT;
     switch (row->attr) {
     case 0x04:
         return variable_set_mode(ctx, req);
@@ -104,9 +103,8 @@ int nd_obj_action_variable(void *ctx, const nd_obj_row_t *row,
                            nd_dl698_object_rsp_t *rsp)
 {
     (void)rsp;
-    if (!nd_mb_valid(ctx)) {
-        return -DAR_OTHERS_ERROR;
-    }
+    if (!nd_mb_valid(ctx)) return -DAR_OTHERS_ERROR;
+    if (req->oid != 0x2015u) return -DAR_RW_REJECT;
     switch (row->attr) {
     case 0x7F:
         return variable_action_confirm(ctx, req);
