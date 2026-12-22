@@ -238,8 +238,15 @@ static int frozen_delete_one(void *ctx, uint32_t oad, const uint8_t *data,
         return -DAR_OTHERS_ERROR;
     }
     t.period[scheme * 3]--;
-    memmove(t.capture + 1 + index * 4, t.capture + 5 + index * 4,
-            (size_t)(t.record->capture_len - (1 + index * 4)));
+    {
+        size_t move_len =
+            (size_t)t.record->capture_len - (size_t)(1 + index * 4);
+        if (move_len > 4u) {
+            memmove(t.capture + 1 + index * 4, t.capture + 5 + index * 4,
+                    move_len - 4u);
+        }
+        memset(t.capture + t.record->capture_len - 4, 0, 4);
+    }
     t.capture[0]--;
     {
         void *port =
@@ -360,7 +367,7 @@ static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
                 || !frozen_oad_class_ok(capture_oad)) {
                 return -DAR_RW_REJECT;
             }
-            if (t.capture[0] > maxnum) {
+            if (t.capture[0] >= maxnum) {
                 return -DAR_OTHERS_ERROR;
             }
         } else if (!nd_sg698_oad_supported(ctx, capture_oad)) {

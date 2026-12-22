@@ -441,8 +441,15 @@ static int event_edit_capture(void *ctx, uint32_t id, uint8_t *buf, int add)
         if (i >= num) {
             return -DAR_OTHERS_ERROR;
         }
-        memmove(tempbuf + 1 + i * 4, tempbuf + 5 + i * 4,
-                (size_t)(record->capture_len - (1 + i * 4)));
+        {
+            size_t move_len = (size_t)record->capture_len
+                              - (size_t)(1 + i * 4);
+            if (move_len > 4u) {
+                memmove(tempbuf + 1 + i * 4, tempbuf + 5 + i * 4,
+                        move_len - 4u);
+            }
+            memset(tempbuf + record->capture_len - 4, 0, 4);
+        }
         tempbuf[0] = (uint8_t)(num - 1);
     }
     if (nd_set_index_port(port, addr.capture, tempbuf,
@@ -2461,9 +2468,15 @@ static int f101_m128(void *instance, uint8_t *buf)
     if (i == count) {
         return -DAR_OTHERS_ERROR;
     }
-    nd_sg_profile_scratch(instance)[0]--;
-    memmove(ptr, ptr + 4,
-            (size_t)(nd_sg_profile_scratch(instance) + SecurityMode_EXData_LEN - ptr));
+    {
+        uint8_t *base = nd_sg_profile_scratch(instance);
+        size_t move_len = (size_t)(base + SecurityMode_EXData_LEN - ptr);
+        base[0]--;
+        if (move_len > 4u) {
+            memmove(ptr, ptr + 4, move_len - 4u);
+        }
+        memset(base + SecurityMode_EXData_LEN - 4, 0, 4);
+    }
     s_index = param_addr(SecurityMode_EXData);
     (void)nd_set_index_port(port, s_index, nd_sg_profile_scratch(instance),
                             SecurityMode_EXData_LEN);

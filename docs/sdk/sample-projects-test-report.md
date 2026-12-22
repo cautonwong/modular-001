@@ -21,8 +21,8 @@
 
 ## 2. host、sanitizer 与验收
 
-- `host:test`：188 个 host ctest（186 单测 + 2 仿真）。
-- `host:strict`：186 个 strict ASan/UBSan 测试。
+- `host:test`：191 个 host ctest（186 单测 + 2 仿真）。
+- `host:strict`：189 个 strict ASan/UBSan 测试。
 - `host:analyzer`：GCC `-fanalyzer` 生产库路径分析；`host:sim-san`：ASan/UBSan 重跑 `firmware_sim` 与 `idis_host_runner`。
 - IDIS 验收：来自 `status.json` G2 证据的 `idis_single acceptance 17/17`。
 - IDIS audit：`check:audit` 运行 `tools/checks/check_idis_audit.py`，接受 4 个无效 OBIS 的 20 个属性失败与 3 个等待真实密码端口的 method 失败，要求 script 失败为 0。
@@ -94,11 +94,11 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | --- | ---: | ---: |
 | stategrid target | 193 | 38,542 |
 | IDIS target | 95 | 17,257 |
-| stategrid profile | 59 | 13,789 |
+| stategrid profile | 59 | 13,809 |
 | IDIS profile | 88 | 14,832 |
-| **合计** | **435** | **84,420** |
+| **合计** | **435** | **84,440** |
 
-- D2 冻结：**0 文件 / 0 逻辑行**；profiles **147 文件**。
+- D2 冻结：**0 文件 / 0 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
 
 ## 6. 状态门禁与诚实边界

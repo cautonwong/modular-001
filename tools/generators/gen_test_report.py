@@ -34,7 +34,7 @@ FALLBACK_MEASURED = {
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496, "static_ram": 2552, "worst_stack": 416, "total_ram": 2968, "ram_percent": 2.3},
     "bms_pcs_dualcore_core1": {"rom_span": 1832, "static_ram": 0, "worst_stack": 440, "total_ram": 440, "ram_percent": 0.3},
     "idis_single_baremetal_irq": {"rom_span": 93000, "static_ram": 39460, "worst_stack": 4656, "total_ram": 44116, "ram_percent": 67.3},
-    "idis_single_baremetal_poll": {"rom_span": 91472, "static_ram": 37916, "worst_stack": 4656, "total_ram": 42572, "ram_percent": 64.9},
+    "idis_single_baremetal_poll": {"rom_span": 91472, "static_ram": 37916, "worst_stack": 4656, "total_ram": 42572, "ram_percent": 65.0},
     "idis_single_freertos_irq": {"rom_span": 98120, "static_ram": 46896, "worst_stack": 4296, "total_ram": 51192, "ram_percent": 78.1},
     "idis_single_freertos_poll": {"rom_span": 96320, "static_ram": 44344, "worst_stack": 4296, "total_ram": 48640, "ram_percent": 74.2},
     "rn8615_dualcore_core0_baremetal": {"rom_span": 6956, "static_ram": 104, "worst_stack": 352, "total_ram": 456, "ram_percent": 0.6},
@@ -158,7 +158,7 @@ def parse_host_baseline() -> tuple[str, str]:
     match = re.search(r"(\d+)\s*个 host ctest.*?strict\s+(\d+)", text, re.S)
     if match:
         return match.group(1), match.group(2)
-    return "188", "186"
+    return "191", "189"
 
 
 def parse_d2() -> tuple[int, int, int]:

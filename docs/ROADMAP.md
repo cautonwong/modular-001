@@ -17,7 +17,7 @@
 ## 2. 当前基线（2026-12-21）
 
 - 13 个 module（`modules/*/module.cmake`）、74 个 unit；6 个固件产品（`targets/*/*/product.toml`）；186 个 `test_*.c` 单测文件。
-- `./ci.sh`：188 个 host ctest（186 单测 + 2 仿真）、strict 186；IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
+- `./ci.sh`：191 个 host ctest（189 单测 + 2 仿真）、strict 189；IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
 - 形式化：16 到 17 个 CBMC 证明入口、18 个变异负例、6 个 TLA+ 模型、6 个 trace replay、9 个 libFuzzer 目标（各 10,000 runs），`formal: ok`。
 - 棘轮：可变全局 `domains/` 与 `components/` 均为 `0`，全仓基线 86 条（`infra/` 43、`targets/` 35、`tests/` 8）；转换告警 0；unused-result 丢弃 0；product-link 源例外 0；reachability 例外 0。
 - IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 硬上限）：裸机 POLL `91,472`、裸机 IRQ `93,000`、FreeRTOS POLL `96,320`、FreeRTOS IRQ `98,120 B`，最紧余量 `4,280 B`；`app/` 装配代码 `1,497 LOC`。
