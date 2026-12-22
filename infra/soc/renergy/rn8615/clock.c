@@ -5,11 +5,10 @@
 /* SYSFREQ_STA encodes the core clock in three bits (manual 4.6.2.15). */
 static uint32_t decode_freq(uint32_t code)
 {
-    static const uint32_t table[7] = {
-        32768u, 1843200u, 3686400u, 7372800u, 14745600u, 29491200u, 58982400u
-    };
-
-    return code < 7u ? table[code] : 0u;
+    if (code == 0u) {
+        return 32768u;
+    }
+    return code < 7u ? 1843200u << (code - 1u) : 0u;
 }
 
 uint32_t nd_rn8615_sys_clock_hz(void)

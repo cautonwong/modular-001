@@ -56,7 +56,9 @@ _Static_assert(sizeof(struct nd_esam_async) <= sizeof(nd_esam_async_storage_t),
 
 static void bus_delay(nd_esam_t *dev, uint32_t us)
 {
-    dev->config.bus.delay_us(dev->config.bus.ctx, us);
+    if (dev->config.bus.delay_us != NULL) {
+        dev->config.bus.delay_us(dev->config.bus.ctx, us);
+    }
 }
 
 static void chip_select(nd_esam_t *dev, int high)
@@ -97,8 +99,7 @@ nd_esam_t *nd_esam_init(nd_esam_storage_t *storage,
     struct nd_esam *dev = (struct nd_esam *)storage;
 
     if (dev == NULL || config == NULL || config->bus.transfer == NULL
-        || config->bus.cs == NULL || config->bus.power == NULL
-        || config->bus.delay_us == NULL) {
+        || config->bus.cs == NULL || config->bus.power == NULL) {
         return NULL;
     }
     dev->config = *config;
@@ -143,10 +144,6 @@ nd_esam_async_t *nd_esam_transceive_start(
     op->busy = 0u;
     op->err = 1u;
     op->power_down = 0u;
-    op->header[0] = 0u;
-    op->header[1] = 0u;
-    op->header[2] = 0u;
-    op->header[3] = 0u;
     op->header_index = 0u;
     op->body_index = 0u;
     op->count = 0u;

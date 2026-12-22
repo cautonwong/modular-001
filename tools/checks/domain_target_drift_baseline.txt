@@ -4,7 +4,7 @@
 # not exceed the recorded counts; deletion and rewrite slimming pass.
 # Tighten with tools/checks/check_domain_target_drift.py --ratchet-down; it never raises.
 legacy_files 91
-legacy_lines 24671
+legacy_lines 23863
 legacy targets/metering/stategrid_single/app/adapters/fr_645_report.c
 legacy targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
 legacy targets/metering/stategrid_single/app/events/event_engine.c

@@ -589,6 +589,7 @@ def main() -> int:
         ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
         ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),
         ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
+        ("check:soc-bounded-waits", [sys.executable, str(root / "tools/checks/check_soc_bounded_waits.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),
         ("check:tariff-limits", [sys.executable, str(root / "tools/checks/check_tariff_limits.py")]),
         ("check:param-tables", [sys.executable, str(root / "tools/checks/check_param_tables.py"),

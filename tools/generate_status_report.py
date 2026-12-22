@@ -26,8 +26,8 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91536},
-    "idis_single_baremetal_irq": {"rom_span": 93036},
+    "idis_single_baremetal_poll": {"rom_span": 91504},
+    "idis_single_baremetal_irq": {"rom_span": 93000},
     "idis_single_freertos_poll": {"rom_span": 96356},
     "idis_single_freertos_irq": {"rom_span": 98124},
     "arc_diag_node_core0": {"rom_span": 14700},
@@ -36,22 +36,22 @@ DEFAULT_ELF_BUDGETS = {
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 189192,
+        "rom_span": 188864,
         "static_ram": 24800,
         "worst_stack": 1412,
         "total_ram": 26212,
         "ram_percent": 80.0,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6968},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10496},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10872},
-    "rn8615_dualcore_core1": {"rom_span": 7056},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6960},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10864},
+    "rn8615_dualcore_core1": {"rom_span": 7048},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2452},
-    "rnc406_ref_core0_freertos": {"rom_span": 6040},
-    "rnc406_ref_core0_threadx": {"rom_span": 6600},
-    "rnc406_ref_core1_baremetal": {"rom_span": 2132},
+    "rnc406_ref_core0_baremetal": {"rom_span": 2432},
+    "rnc406_ref_core0_freertos": {"rom_span": 6024},
+    "rnc406_ref_core0_threadx": {"rom_span": 6592},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2128},
 }
 
 
@@ -117,7 +117,7 @@ def document(elf_budgets: dict | None = None,
                     "host:analyzer (-fanalyzer)",
                     "tools/ci_matrix.py host:sim-san (firmware_sim and "
                     "idis_host_runner)",
-                    "stategrid_single acceptance 129/129",
+                    "stategrid_single acceptance 143/143",
                     "idis_single acceptance 17/17",
                     "tools/checks/check_legacy_compat.py",
                 ],
@@ -169,7 +169,8 @@ def document(elf_budgets: dict | None = None,
                 "title": "G4 形式化证明、C Trace 回放与模糊测试。",
                 "status": "pass",
                 "evidence": [
-                    "tools/check_formal.sh --strict: CBMC 16 harnesses",
+                    "tools/check_formal.sh --strict: CBMC 17 verification "
+                    "items (16 harnesses)",
                     "tools/check_formal_negatives.sh --strict: 18/18 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
@@ -182,8 +183,8 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,692 + profile object 4,316 = "
-                                  "10,008 total (3 generated files verified) "
+                                  "LOC 5,691 + profile object 4,238 = "
+                                  "9,929 total (3 generated files verified) "
                                   "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "

@@ -138,7 +138,7 @@ State Grid 的持久化不变量是“存量电表写入的字节必须仍可被
 
 `protocol645/`、`protocol698/`、`app/apps/`、`app/events/`、`app/freeze/`、`app/metering/`、`app/protocol/`、`app/tariff/`、`app/adapters/`、`security/`、`tools/`。
 
-当前 D2 基线：**91 个文件 / 24,671 逻辑行**（90 个 `.c/.h` 文件 + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）。目录 `components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 合计 **147 个 `.c/.h` 文件**留在原位，禁止迁移到 `domains/` 或变成 symlink。
+当前 D2 基线：**91 个文件 / 23,863 逻辑行**（90 个 `.c/.h` 文件 + 生成的 `protocol645/generated/nd_sg645_record_table.inc`）。目录 `components/profiles/stategrid_single` 与 `components/profiles/idis_pack3` 合计 **147 个 `.c/.h` 文件**留在原位，禁止迁移到 `domains/` 或变成 symlink。
 
 规则与命令：
 
@@ -187,13 +187,13 @@ State Grid 是双协议 legacy 兼容样板，资源余量非常薄，任何代�
 
 | 指标 | 当前值 | 上限 / 余量 |
 | --- | ---: | --- |
-| ROM load span | 189,192 B | raw limit `189,064 B` + `128 B` LTO tolerance = 189,192 B，当前有效上限余量 **0 B** |
-| ROM 距 W0-02 原上限 | 189,192 B | W0-02 原上限 191,736 B，余 **2,544 B** |
+| ROM load span | 188,864 B | raw limit `188,736 B` + `128 B` LTO tolerance = 188,864 B，当前有效上限余量 **0 B** |
+| ROM 距 W0-02 原上限 | 188,864 B | W0-02 原上限 191,736 B，余 **2,872 B** |
 | static RAM | 24,800 B | RAM 总量 32,768 B |
 | worst-case stack (`.ci`) | 1,412 B | 包含 32 B 中断帧 |
 | RAM + stack | 26,212 B | ENDSTATE 80% 上限 26,214 B，余 **2 B**（80.0%） |
 
-- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 189,192 B 仍高于红线；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
+- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 188,864 B 仍高于红线；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
 - **禁止静默升高。** `tools/elf_budgets.toml` 的 `stategrid_gnu_linkcheck` 条目与 `product.toml` 的 `[budgets.stategrid_gnu_linkcheck]` 必须一致；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 会拒绝漂移。预算重钉流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
 - **间接调用与栈。** 当前 `unresolved_indirect_calls` 为 123；`.su/.ci` 调用图与最坏栈必须随构建保留，不能靠关闭分析侧车降低数字。
 
@@ -211,6 +211,6 @@ python3 tools/checks/check_acceptance_matrix.py --strict --quiet
 python3 tools/check_elf_budgets.py --build-root build --only stategrid_gnu_linkcheck
 ```
 
-- `status.json` G2 记录 `stategrid_single acceptance 129/129` 与 `check_legacy_compat.py` 证据；本文矩阵数值以当前 `docs/firmware-acceptance-matrix.md` 的 169 行（139 A / 30 X）为准。
+- `status.json` G2 记录 `stategrid_single acceptance 143/143` 与 `check_legacy_compat.py` 证据；本文矩阵数值以当前 `docs/firmware-acceptance-matrix.md` 的 169 行（139 A / 30 X）为准。
 - G3/G4 的证据与边界见 [样板工程测试报告](../../../docs/sdk/sample-projects-test-report.md)：State Grid 698 验收使用 host ESAM 孪生 `tests/sim/sim_esam.c`，真机 ESAM 与 HIL 时序未验证；G5 全部项保持 `pending_hil`，硬件 HIL 未执行。
 - 禁止修改 `tools/checks/domain_target_drift_baseline.txt` 的文件集合或逻辑行上限来绕过 D2；禁止破坏 D5 baseline 的共享事实来迁就单边修改。

@@ -304,9 +304,57 @@ static void test_init_rejects_missing_callbacks(void)
     broken = config;
     broken.bus.power = NULL;
     TEST_ASSERT_NULL(nd_esam_init(&storage, &broken));
-    broken = config;
-    broken.bus.delay_us = NULL;
-    TEST_ASSERT_NULL(nd_esam_init(&storage, &broken));
+}
+
+static void test_async_transceive_without_delay_us(void)
+{
+    static const uint8_t head[4] = {0x80, 0x36, 0x00, 0xFF};
+    static const uint8_t data[2] = {0x01, 0x02};
+    nd_esam_config_t async_config = config;
+    nd_esam_storage_t async_storage;
+    nd_esam_async_storage_t op_storage;
+    nd_esam_t *async_dev;
+    nd_esam_async_t *op;
+    uint8_t out[4] = {0};
+    uint16_t len = 0;
+    uint32_t now = 0;
+    uint32_t guard = 0;
+    int result;
+
+    async_config.bus.delay_us = NULL;
+    async_dev = nd_esam_init(&async_storage, &async_config);
+    TEST_ASSERT_NOT_NULL(async_dev);
+
+    reply[0] = 0x55;
+    reply[1] = 0x90;
+    reply[2] = 0x00;
+    reply[3] = 0x00;
+    reply[4] = 0x03;
+    reply[5] = 0xAA;
+    reply[6] = 0xBB;
+    reply[7] = 0xCC;
+    reply[8] = 0xB1;
+    reply_len = 9;
+
+    op = nd_esam_transceive_start(async_dev, &op_storage, head, data, 2, out,
+                                  sizeof(out), &len, now);
+    TEST_ASSERT_NOT_NULL(op);
+    for (;;) {
+        uint32_t wait;
+        result = nd_esam_transceive_step(async_dev, op, now);
+        if (result != 0) {
+            break;
+        }
+        wait = nd_esam_async_wait_us(op);
+        now += wait != 0u ? wait : 1u;
+        TEST_ASSERT_TRUE(++guard < 100000u);
+    }
+    TEST_ASSERT_EQUAL_INT(1, result);
+    TEST_ASSERT_EQUAL_INT(0x9000, nd_esam_async_result(op));
+    TEST_ASSERT_EQUAL_UINT16(3, len);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, out[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xBB, out[1]);
+    TEST_ASSERT_EQUAL_HEX8(0xCC, out[2]);
 }
 
 static void test_transceive_rejects_bad_arguments(void)
@@ -370,6 +418,7 @@ int main(void)
     RUN_TEST(test_power_down_during_payload_keeps_link_state);
     RUN_TEST(test_reply_length_over_max_fails_closed);
     RUN_TEST(test_init_rejects_missing_callbacks);
+    RUN_TEST(test_async_transceive_without_delay_us);
     RUN_TEST(test_transceive_rejects_bad_arguments);
     RUN_TEST(test_small_rx_capacity_fails_closed);
     return UNITY_END();

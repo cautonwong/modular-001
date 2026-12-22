@@ -2,6 +2,8 @@
 
 #include "rn8615_regs.h"
 
+#define ND_RN8615_LPTIM_READ_LOOPS 255u
+
 /* SysTimer runs from the core-local 32.768 kHz source after reset. The
  * compare value is programmed once here; the vector handler advances it by a
  * compile-time period, so no mutable state is needed in infra/. */
@@ -14,14 +16,18 @@ int nd_rn8615_lptim_start(uint32_t ticks)
     uint64_t next;
     uint32_t high;
     uint32_t low;
+    uint32_t spins;
 
     if (ticks == 0u) {
         ticks = ND_RN8615_SYSTIMER_TICK;
     }
-    do {
+    for (spins = 0u; spins < ND_RN8615_LPTIM_READ_LOOPS; spins++) {
         high = timer[1];
         low = timer[0];
-    } while (high != timer[1]);
+        if (high == timer[1]) {
+            break;
+        }
+    }
     next = ((uint64_t)high << 32) | low;
     next += ticks;
     cmp[1] = 0xFFFFFFFFu;
@@ -42,10 +48,14 @@ uint64_t nd_rn8615_lptim_raw64(void)
                                                ND_RN8615_MTIMER_LO);
     uint32_t high;
     uint32_t low;
+    uint32_t spins;
 
-    do {
+    for (spins = 0u; spins < ND_RN8615_LPTIM_READ_LOOPS; spins++) {
         high = timer[1];
         low = timer[0];
-    } while (high != timer[1]);
+        if (high == timer[1]) {
+            break;
+        }
+    }
     return ((uint64_t)high << 32) | low;
 }

@@ -8,6 +8,7 @@
 #define MSTATUS_MIE 0x00000008u
 #define MIE_MTIE    0x00000080u
 #define MIE_MEIE    0x00000800u
+#define ND_RNC406_MTIME_READ_LOOPS 255u
 
 __attribute__((weak)) void nd_rnc406_mtimer_irq(void)
 {
@@ -84,7 +85,8 @@ void nd_rnc406_trap_dispatch(uint32_t mcause, uint32_t mepc)
             return;
         }
         if (cause == ND_RNC406_MCAUSE_MEI) {
-            for (;;) {
+            for (uint32_t budget = 0u; budget < ND_RNC406_IRQ_COUNT;
+                 budget++) {
                 uint32_t claim = nd_rnc406_irq_claim();
                 if (claim == 0u) {
                     break;
@@ -117,10 +119,15 @@ uint64_t nd_rnc406_mtimer_now(void)
         (volatile uint32_t *)(uintptr_t)MTIMER(ND_RNC406_MTIME);
     uint32_t high;
     uint32_t low;
-    do {
+    uint32_t spins;
+
+    for (spins = 0u; spins < ND_RNC406_MTIME_READ_LOOPS; spins++) {
         high = time[1];
         low = time[0];
-    } while (high != time[1]);
+        if (high == time[1]) {
+            break;
+        }
+    }
     return ((uint64_t)high << 32) | low;
 }
 

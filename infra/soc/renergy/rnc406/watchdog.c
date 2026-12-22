@@ -5,7 +5,7 @@
 
 #define WDT_WAIT_LOOPS 100000u
 
-static const uint32_t k_timeout_ms[8] = {
+static const uint16_t k_timeout_ms[8] = {
     16u, 32u, 125u, 500u, 1000u, 2000u, 4000u, 8000u
 };
 

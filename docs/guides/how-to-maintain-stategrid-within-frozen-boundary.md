@@ -1,6 +1,6 @@
 # 在冻结边界内维护国网单相表
 
-适用：需要修改 `targets/metering/stategrid_single` 或相关国网 schema，且必须守住 D1/D2/D5 边界与预算。完整台账与 intentional-diff 清单见 [domain-target-boundary.md](../design/domain-target-boundary.md)。当前余量：ROM `189,192 B`，`189,064 + 128`，距 W0-02 `191,736 B` 余 `2,544 B`。RAM+stack `26,212 B`，距 `26,214 B` 余 `2 B`。
+适用：需要修改 `targets/metering/stategrid_single` 或相关国网 schema，且必须守住 D1/D2/D5 边界与预算。完整台账与 intentional-diff 清单见 [domain-target-boundary.md](../design/domain-target-boundary.md)。当前余量：ROM `188,864 B`，`188,736 + 128`，距 W0-02 `191,736 B` 余 `2,872 B`。RAM+stack `26,212 B`，距 `26,214 B` 余 `2 B`。
 
 ## 1. 先判定是否在冻结范围
 
@@ -8,7 +8,7 @@
 
 `protocol645/`、`protocol698/`、`app/apps/`、`app/events/`、`app/freeze/`、`app/metering/`、`app/protocol/`、`app/tariff/`、`app/adapters/`、`security/`、`tools/`。
 
-基线在 `tools/checks/domain_target_drift_baseline.txt`，当前 **91 个文件 / 24,671 逻辑行**。逻辑行口径是去掉 C 注释、拼接反斜杠续行后的非空行数。冻结内容包括 `protocol645/generated/nd_sg645_record_table.inc`。
+基线在 `tools/checks/domain_target_drift_baseline.txt`，当前 **91 个文件 / 23,863 逻辑行**。逻辑行口径是去掉 C 注释、拼接反斜杠续行后的非空行数。冻结内容包括 `protocol645/generated/nd_sg645_record_table.inc`。
 
 - 新协议或业务功能放到 `components/`、`domains/` 或允许扩展的 target 组件，不要放进冻结目录。
 - 冻结目录禁止新增文件、symlink 或总逻辑行增长；允许整文件删除与重写瘦身，但文件集合必须是基线的子集且总文件数、总逻辑行都不得超过基线。也不要把 `components/profiles/stategrid_single` 或 `components/profiles/idis_pack3` 移到 `domains/`。profiles 共 147 个 `.c/.h` 保持原位。
@@ -21,7 +21,7 @@ python3 tools/checks/check_domain_target_drift.py --self-check
 python3 tools/checks/check_domain_target_drift.py
 ```
 
-预期扫描输出通过：legacy `91 files / 24671 logical lines (baseline 91 / 24671)`，上限 `stategrid 2/1`、`idis 9/2`、两个 profiles `0/0`。
+预期扫描输出通过：legacy `91 files / 23863 logical lines (baseline 91 / 23863)`，上限 `stategrid 2/1`、`idis 9/2`、两个 profiles `0/0`。
 
 ## 2. 冻结目录内删减与必要修复流程
 

@@ -65,7 +65,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # ROM 91,552 B, RAM+stack 42,572 B (64.9%).
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out removes 16 B of UB copy;
 # ROM 91,536 B, RAM+stack 42,572 B (65.0%).
-rom_limit = 91408
+# D-10/F0 (2026-12-22): bounded SoC waits and ESAM delay check measure ROM
+# 91,504 B; ceiling 91,376 + 128 B tolerance.
+rom_limit = 91376
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -109,7 +111,7 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E3 (2026-12-21): direct C11 instance tables remove 124 B; measure ROM 92,984 B.
 # E-FIX (2026-12-21): ROM 93,052 B, RAM+stack 44,116 B.
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
-rom_limit = 92908
+rom_limit = 92872
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -285,7 +287,9 @@ symbols = "stategrid_single-objects.tsv"
 # 189,204 B; ceiling 189,076 + 128 B tolerance.
 # D-9 (2026-12-21): share persistent block mirror helper measure ROM
 # 189,192 B; ceiling 189,064 + 128 B tolerance.
-rom_limit = 189064
+# D-10/F0 (2026-12-22): dead 645 row removal, unified frozen add and SoC
+# bounded waits measure ROM 188,864 B; ceiling 188,736 + 128 B tolerance.
+rom_limit = 188736
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214
@@ -449,7 +453,7 @@ elf = "ci-rn8615_dualcore/core0_baremetal.elf"
 bin = "ci-rn8615_dualcore/core0_baremetal.bin"
 map = "ci-rn8615_dualcore/core0_baremetal.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 6968
+rom_limit = 6960
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 712
@@ -462,7 +466,7 @@ elf = "ci-rn8615_dualcore/core0_freertos.elf"
 bin = "ci-rn8615_dualcore/core0_freertos.bin"
 map = "ci-rn8615_dualcore/core0_freertos.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10496
+rom_limit = 10480
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 2660
@@ -481,7 +485,7 @@ elf = "ci-rn8615_dualcore/core0_threadx.elf"
 bin = "ci-rn8615_dualcore/core0_threadx.bin"
 map = "ci-rn8615_dualcore/core0_threadx.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10872
+rom_limit = 10864
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 1964
@@ -494,7 +498,7 @@ elf = "ci-rn8615_dualcore/core1.elf"
 bin = "ci-rn8615_dualcore/core1.bin"
 map = "ci-rn8615_dualcore/core1.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 7056
+rom_limit = 7048
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 672
@@ -509,7 +513,7 @@ bin = "ci-rnc406_ref/core0_baremetal.bin"
 map = "ci-rnc406_ref/core0_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 2452
+rom_limit = 2432
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 240
@@ -529,7 +533,7 @@ bin = "ci-rnc406_ref/core0_freertos.bin"
 map = "ci-rnc406_ref/core0_freertos.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6040
+rom_limit = 6024
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 4216
@@ -548,7 +552,7 @@ bin = "ci-rnc406_ref/core0_threadx.bin"
 map = "ci-rnc406_ref/core0_threadx.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6600
+rom_limit = 6592
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 2768
@@ -561,7 +565,7 @@ bin = "ci-rnc406_ref/core1_baremetal.bin"
 map = "ci-rnc406_ref/core1_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 2132
+rom_limit = 2128
 rom_tolerance = 0
 ram_bytes = 507904
 ram_limit = 232

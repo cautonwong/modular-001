@@ -5,7 +5,8 @@
 
 static void settle(void)
 {
-    for (volatile uint32_t i = 0u; i < 64u; i++) {
+    for (uint32_t i = 0u; i < 64u; i++) {
+        __asm volatile("nop");
     }
 }
 

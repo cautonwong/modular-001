@@ -53,7 +53,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | 产品（target 目录） | `product.toml` 名称 | SoC / 架构 | `runtimes` | `transports` | 镜像预算名（实测 ROM） | 职责 |
 | --- | --- | --- | --- | --- | --- | --- |
 | IDIS（`targets/metering/idis_single`） | `meter_electricity_single_phase_idis` | `v85xxp/v8500` / Cortex-M0 | `baremetal`、`freertos` | `poll`、`irq` | `idis_single_baremetal_poll` 88,352 B；`idis_single_baremetal_irq` 88,704 B；`idis_single_freertos_poll` 93,112 B；`idis_single_freertos_irq` 94,832 B | IDIS Pack3、DLMS/COSEM、22 profile |
-| 国网单相表（`targets/metering/stategrid_single`） | `meter_electricity_single_phase_cn` | `v85xxp/v8500` / Cortex-M0 | `baremetal` | `poll` | `stategrid_gnu_linkcheck` 189,192 B | DL/T 645 与 DL/T 698、旧 EEPROM 兼容、IAR legacy 工程与 GNU link-check |
+| 国网单相表（`targets/metering/stategrid_single`） | `meter_electricity_single_phase_cn` | `v85xxp/v8500` / Cortex-M0 | `baremetal` | `poll` | `stategrid_gnu_linkcheck` 188,864 B | DL/T 645 与 DL/T 698、旧 EEPROM 兼容、IAR legacy 工程与 GNU link-check |
 | BMS PCS 双核（`targets/energy_control/bms_pcs_dualcore`） | `energy_control_bms_pcs_dualcore` | `nxp/mcxn947` / Cortex-M33 | `freertos`、`baremetal`、`rtthread` | — | `bms_pcs_dualcore_core0` 6,848 B；`bms_pcs_dualcore_core0_rtthread` 10,496 B；`bms_pcs_dualcore_core1` 1,832 B | AMP 双核、IPC、Modbus、静态双核装配 |
 | RN8615 双核（`targets/energy_control/rn8615_dualcore`） | `energy_control_rn8615_dualcore` | `renergy/rn8615` / RV32IMAC | `baremetal`、`freertos`、`threadx` | — | `rn8615_dualcore_core0_baremetal` 6,968 B；`core0_freertos` 10,496 B；`core0_threadx` 10,872 B；`core1` 7,056 B | RISC-V 双核 AMP、ThreadX 6.4.3、共享 SRAM |
 | 边缘 AI 诊断节点（`targets/edge_ai/arc_diag_node`） | `edge_ai_arc_diag_node` | `nxp/mcxn947` / Cortex-M33 | `freertos`、`baremetal` | — | `arc_diag_node_core0` 14,700 B；`arc_diag_node_core1` 2,304 B | 异步 NPU 推理壳、Ed25519 OTA、Profile M 4 个静态槽与 MPU |
@@ -123,7 +123,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `tools/checks/check_domain_target_drift.py` | D2 单调上限守卫：legacy 文件集只减不增、总逻辑行只降不升，支持 `--ratchet-down`；profiles 147 文件与 mutable 上限守卫 |
 | `tools/checks/check_board_contract_drift.py` | D5 两计量 target board 受控复制 7 维契约（59 shared / 15 intentional / 38 pins / 39 board files） |
 | `tools/checks/check_mutable_globals.py`、`check_port_bindings.py`、`check_public_structs.py` | 可变全局、ELF 遗留 `*_bind` 与公开结构兼容门禁 |
-| `tools/check_formal.sh --strict`、`tools/check_formal_negatives.sh --strict` | CBMC 16 harness 与 18/18 变异负例；TLA+ 6 模型与 6 trace replay |
+| `tools/check_formal.sh --strict`、`tools/check_formal_negatives.sh --strict` | CBMC 16 harness（17 个验证项）与 18/18 变异负例；TLA+ 6 模型与 6 trace replay |
 | `tools/checks/check_fuzz.sh --strict --runs 10000` | 9 个 libFuzzer 目标 |
 | `tools/checks/check-persistence.sh`、`tools/checks/check_legacy_compat.py` | legacy probe 偏移与 `persistence.yaml` / 生成头 / golden 语料逐字节对齐 |
 | `tools/checks/check_rtos_targets.py`、`tools/checks/check_platform_boundary.py` | RTOS 入口、OS 隔离与平台边界 |

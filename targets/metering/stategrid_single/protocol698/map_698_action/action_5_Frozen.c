@@ -15,7 +15,7 @@
 static int freeze_add_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_t *dar, int multi)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t add_num = 0, num, maxnum, scheme, offset;
+    uint8_t add_num, maxnum, scheme, offset;
     uint8_t tempbuf[200], period_buf[3 * 8], depth_buf[1 + 2 * 15];
     uint8_t *p = buf;
     uint16_t period, depth, OI, CaptureLen, PeriodLen, DepthLen;
@@ -35,11 +35,14 @@ static int freeze_add_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_
     CaptureLen = record_id_info.capture_len;
     PeriodLen = record_id_info.period_len;
     DepthLen = record_id_info.depth_len;
-    maxnum = (CaptureLen - 1) / 4;
+    maxnum = (uint8_t)((CaptureLen - 1) / 4);
     OI = (uint16_t)(oad >> 16);
     memset(period_buf, 0, sizeof(period_buf));
     memset(depth_buf, 0, sizeof(depth_buf));
     memset(tempbuf, 0, sizeof(tempbuf));
+    nd_get_index_port(port, PeriodId, period_buf, PeriodLen);
+    nd_get_index_port(port, CaptureId, tempbuf, CaptureLen);
+    nd_get_index_port(port, DepthId, depth_buf, DepthLen);
 
     if (multi) {
         if (*p++ != TYPE_array) {
@@ -47,17 +50,17 @@ static int freeze_add_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_
             return -DAR_OTHERS_ERROR;
         }
         add_num = *p++;
-        nd_get_index_port(port, CaptureId, tempbuf, CaptureLen);
-        num = (uint8_t)(tempbuf[0] + add_num);
-        if (num > maxnum) {
+        if (add_num > maxnum || tempbuf[0] > maxnum - add_num) {
             *dar = DAR_OTHERS_ERROR;
             return -DAR_BUFFER_OVERFLOW;
         }
-        nd_get_index_port(port, PeriodId, period_buf, PeriodLen);
-        nd_get_index_port(port, DepthId, depth_buf, DepthLen);
     } else {
-        uint8_t *oadlist;
-        if (p[0] != TYPE_structure || p[1] != 3 || p[2] != TYPE_long_unsigned || p[5] != TYPE_OAD || p[10] != TYPE_long_unsigned) {
+        add_num = 1u;
+    }
+
+    while (add_num-- > 0u) {
+        if (p[0] != TYPE_structure || p[1] != 3 || p[2] != TYPE_long_unsigned
+            || p[5] != TYPE_OAD || p[10] != TYPE_long_unsigned) {
             *dar = DAR_OTHERS_ERROR;
             return -DAR_OTHERS_ERROR;
         }
@@ -65,67 +68,35 @@ static int freeze_add_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_
         period = buf_to_uint16_msb(p);
         p += 3;
         capture_oad = buf_to_uint32_msb(p);
-        if (nd_obj_oi_meter_type_valid(instance, get_OAD_OI(capture_oad)) < 0 || nd_size(instance, apdu_cache, ignore_OAD_Schem(capture_oad)) < 0 || check_oad(capture_oad) < 0) {
-            return -DAR_RW_REJECT;
-        }
         p += 5;
         depth = buf_to_uint16_msb(p);
         p += 2;
+        if (multi) {
+            if (nd_size(instance, apdu_cache, ignore_OAD_Schem(capture_oad)) < 0) {
+                return -DAR_RW_REJECT;
+            }
+        } else if (nd_obj_oi_meter_type_valid(instance, get_OAD_OI(capture_oad)) < 0
+                   || nd_size(instance, apdu_cache, ignore_OAD_Schem(capture_oad)) < 0
+                   || check_oad(capture_oad) < 0) {
+            return -DAR_RW_REJECT;
+        }
+        if (!multi && tempbuf[0] > maxnum) {
+            *dar = DAR_OTHERS_ERROR;
+            return -DAR_OTHERS_ERROR;
+        }
         scheme = (uint8_t)((capture_oad >> 13) & 0x07);
-        nd_get_index_port(port, CaptureId, tempbuf, CaptureLen);
-        oadlist = tempbuf;
-        num = *oadlist++;
-        nd_get_index_port(port, PeriodId, period_buf, PeriodLen);
-        nd_get_index_port(port, DepthId, depth_buf, DepthLen);
-        if (num > maxnum || true != period_check1(OI, &period) || true != period_check2(scheme, period, period_buf)) {
+        if (true != period_check1(OI, &period)
+            || true != period_check2(scheme, period, period_buf)) {
             *dar = DAR_OTHERS_ERROR;
             return -DAR_OTHERS_ERROR;
         }
         if (false == capture_check(capture_oad, tempbuf)) {
+            if (multi) {
+                *dar = DAR_OTHERS_ERROR;
+                return -DAR_OTHERS_ERROR;
+            }
             *dar = DAR_RW_REJECT;
             return -DAR_RW_REJECT;
-        }
-        offset = scheme * 3;
-        uint16_to_buf_msb(period, period_buf + offset + 1);
-        period_buf[offset]++;
-        offset = num * 4;
-        uint32_to_buf_msb(capture_oad, tempbuf + offset + 1);
-        tempbuf[0]++;
-        if (0x5002 == OI) {
-            offset = scheme * 2;
-            if (period_buf[scheme * 3] > 1 && depth != buf_to_uint16_msb(depth_buf + offset)) {
-                *dar = DAR_OTHERS_ERROR;
-                return -DAR_OTHERS_ERROR;
-            }
-        } else {
-            if (0 != scheme || (period_buf[0] > 1 && depth != buf_to_uint16_msb(depth_buf))) {
-                *dar = DAR_OTHERS_ERROR;
-                return -DAR_OTHERS_ERROR;
-            }
-            offset = 0;
-        }
-        uint16_to_buf_msb(depth, depth_buf + offset);
-    }
-
-    while (multi && add_num--) {
-        if (p[0] != TYPE_structure || p[1] != 3 || p[2] != TYPE_long_unsigned || p[5] != TYPE_OAD || p[10] != TYPE_long_unsigned) {
-            *dar = DAR_OTHERS_ERROR;
-            return -DAR_OTHERS_ERROR;
-        }
-        p += 3;
-        period = buf_to_uint16_msb(p);
-        p += 3;
-        capture_oad = buf_to_uint32_msb(p);
-        p += 5;
-        depth = buf_to_uint16_msb(p);
-        p += 2;
-        if (nd_size(instance, apdu_cache, ignore_OAD_Schem(capture_oad)) < 0) {
-            return -DAR_RW_REJECT;
-        }
-        scheme = (uint8_t)((capture_oad >> 13) & 0x07);
-        if (true != period_check1(OI, &period) || true != period_check2(scheme, period, period_buf) || false == capture_check(capture_oad, tempbuf)) {
-            *dar = DAR_OTHERS_ERROR;
-            return -DAR_OTHERS_ERROR;
         }
         offset = scheme * 3;
         uint16_to_buf_msb(period, period_buf + offset + 1);
@@ -135,12 +106,14 @@ static int freeze_add_capture(void *instance, uint32_t oad, uint8_t *buf, uint8_
         tempbuf[0]++;
         if (0x5002 == OI) {
             offset = scheme * 2;
-            if (period_buf[scheme * 3] > 1 && depth != buf_to_uint16_msb(depth_buf + offset)) {
+            if (period_buf[scheme * 3] > 1
+                && depth != buf_to_uint16_msb(depth_buf + offset)) {
                 *dar = DAR_OTHERS_ERROR;
                 return -DAR_OTHERS_ERROR;
             }
         } else {
-            if (0 != scheme || (period_buf[0] > 1 && depth != buf_to_uint16_msb(depth_buf))) {
+            if (0 != scheme
+                || (period_buf[0] > 1 && depth != buf_to_uint16_msb(depth_buf))) {
                 *dar = DAR_OTHERS_ERROR;
                 return -DAR_OTHERS_ERROR;
             }

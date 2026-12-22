@@ -3,16 +3,21 @@
 #include "rn8615_regs.h"
 
 /* WDT overflow codes: 000 = 15.625 ms doubling to 111 = 8 s. */
-static const uint32_t overflow_ms_table[8] = {
+static const uint16_t overflow_ms_table[8] = {
     15u, 31u, 125u, 500u, 1000u, 2000u, 4000u, 8000u
 };
+
+#define ND_RN8615_WDT_WAIT_LOOPS 255u
 
 static void wdt_wait_idle(void)
 {
     volatile uint32_t *en = nd_rn8615_reg32(ND_RN8615_WDT_BASE,
                                             ND_RN8615_WDT_EN);
 
-    while ((*en & 0x100u) != 0u) {
+    for (uint32_t spins = 0u; spins < ND_RN8615_WDT_WAIT_LOOPS; spins++) {
+        if ((*en & 0x100u) == 0u) {
+            return;
+        }
     }
 }
 

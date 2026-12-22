@@ -41,6 +41,8 @@ static uint8_t soc_mem_compare(const void *first, const void *second,
 
 #define WDTPASS_KEY 0xAA5555AA
 #define WDTCLR_KEY  0x55AAAA55
+#define V85XXP_RTC_BUSY_LOOPS 255u
+#define V85XXP_RTC_READ_LOOPS 255u
 
 /* Products without a temperature ADC caller compile the channel out. */
 #ifndef ND_ADC_TEMPERATURE_SUPPORT
@@ -48,7 +50,6 @@ static uint8_t soc_mem_compare(const void *first, const void *second,
 #endif
 
 
-const uint32_t CODE freq[8] = { 26214400,13107200,6553600,3276800,1638400,819200,409600,204800, };
 static uint32_t get_system_clk(void)
 {
     uint32_t temp;
@@ -58,7 +59,7 @@ static uint32_t get_system_clk(void)
 
     if (temp < 8)
     {
-        temp = freq[temp];
+        temp = 26214400u >> temp;
     }
     else
     {
@@ -188,7 +189,9 @@ void sys_clock_normal(void)
 /* 鍞ら啋杩愯7371750*/
 /* 浼戠湢杩愯327687*/
 /* 瀹炴祴璇?0us鍒?0ms璇樊鍦?%浠ュ唴銆侤 147435*/
-uint8_t mcu_delay_us(volatile uint16_t count)
+/* Cold-path hardware delay used only by RTC and display initialization; the
+ * timer poll below is bounded by `timeout` and always returns. */
+uint8_t mcu_delay_us(uint16_t count)
 {
     uint32_t timeout = 1000000;
 
@@ -222,7 +225,7 @@ uint8_t mcu_delay_us(volatile uint16_t count)
 }
 
 //延时 掉电退出
-int mcu_delay_ms_power_down_quit(volatile uint16_t count)
+int mcu_delay_ms_power_down_quit(uint16_t count)
 {
     uint16_t i;
     
@@ -240,19 +243,24 @@ int mcu_delay_ms_power_down_quit(volatile uint16_t count)
     return 1;
 }
 
+static __attribute__((noinline)) void rtc_wait_ready(void)
+{
+    for (uint32_t spins = 0u; spins < V85XXP_RTC_BUSY_LOOPS; spins++) {
+        if ((RTC->CE & RTC_CE_BSY) == 0u) {
+            return;
+        }
+    }
+}
+
 static void RTCWriteEnable(void)
 {
-    while(RTC->CE & RTC_CE_BSY)            /* 当wr_busy=1时，RTC寄存器写操作忙 */
-    {
-    }
+    rtc_wait_ready();
     
     RTC->PWD = RTCPWD_KEY;
     RTC->CE = RTCCE_SETKEY;       
 	     
     mcu_delay_us(500);                  /* delay needed! */
-    while(RTC->CE & RTC_CE_BSY)            /* 当wr_busy=1时，RTC寄存器写操作忙 */
-    {
-    }
+    rtc_wait_ready();
 }
 
 static void RTCWriteDisable(void)
@@ -263,9 +271,7 @@ static void RTCWriteDisable(void)
 
   	/* RTC Write disable */
     mcu_delay_us(500);
-    while(RTC->CE & RTC_CE_BSY)            /* 当wr_busy=1时，RTC寄存器写操作忙 */
-    {
-    }
+    rtc_wait_ready();
 }
 
 
@@ -350,7 +356,7 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     RTC_WaitForSynchro();
     
     
-    do
+    for (uint32_t attempt = 0u; attempt < V85XXP_RTC_READ_LOOPS; attempt++)
     {
         time_data[0] = RTC->SEC;
         time_data[1] = RTC->MIN;
@@ -369,8 +375,12 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
         time_check[4] = RTC->MON;
         time_check[5] = RTC->YEAR;
         time_check[6] = RTC->WEEK;
-        
-    }while(mem_compare(time_data, time_check, 7));
+
+        if (0u == mem_compare(time_data, time_check, 7))
+        {
+            break;
+        }
+    }
     
     //memcpy(buf, time_data,7);
     

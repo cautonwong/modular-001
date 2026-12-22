@@ -118,7 +118,6 @@ static const nd_sg645_di_t k_sg645_table[] = {
     { 0xA800020Au, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 20), (uint16_t)(ADJ_K), FORMAT_00 },
     { 0xA800020Bu, (uint32_t)(CommData_W + CommData_FACTORY + 8), (uint16_t)(0xFFFF), FORMAT_00 },
     { 0xA800020Cu, (uint32_t)(CommData_WR + CommData_FACTORY + 5), (uint16_t)(0xFFFF), FORMAT_0E },
-    { 0xA8001001u, 0u, (uint32_t)(CommData_R + CommData_RAM + 20), FORMAT_00 },
     { 0xA8F00002u, (uint32_t)(CommData_WR + CommData_E2PROM + 4), (uint16_t)(0xFFFF), FORMAT_08 },
     { 0xA8F00003u, (uint32_t)(CommData_WR + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
     { 0xA8F00051u, (uint32_t)(CommData_WR + 2), (uint16_t)(0xFFFF), FORMAT_08 },
