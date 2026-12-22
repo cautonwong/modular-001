@@ -100,9 +100,9 @@ def self_check() -> list[str]:
             "}\n"
         ),
         "unbounded do-while": (
-            "static int spin(int flag)\n"
+            "static int spin(int *reg)\n"
             "{\n"
-            "    do { } while (flag);\n"
+            "    do { } while (*reg);\n"
             "    return 0;\n"
             "}\n"
         ),
