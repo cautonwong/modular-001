@@ -34,17 +34,6 @@ static int object_begin(void *ctx, const nd_dl698_object_req_t *req,
     return 0;
 }
 
-static int object_finish(nd_dl698_object_rsp_t *rsp, int r)
-{
-    if (r < 0) {
-        rsp->length = 0;
-        rsp->dar = (int16_t)-r;
-        return -1;
-    }
-    rsp->length = (uint16_t)r;
-    return r;
-}
-
 /* SET/ACTION success registers the programming record here, inside the target
  * method, so the protocol never calls record_storage (legacy judge rules). */
 static void programming_record_side_effect(void *ctx,
@@ -90,18 +79,6 @@ static void programming_record_side_effect(void *ctx,
     }
 }
 
-static int object_finish_set(void *ctx, const nd_dl698_object_req_t *req,
-                             nd_dl698_object_rsp_t *rsp, int r)
-{
-    if (r < 0) {
-        rsp->length = 0;
-        rsp->dar = (int16_t)-r;
-        return -1;
-    }
-    programming_record_side_effect(ctx, req);
-    return 0;
-}
-
 /* One entry point for all eight class groups. GET is the generated SoA table
  * plus the typed family handler; SET/ACTION are class-level multi-step state
  * machines behind the generated custom-handler table. */
@@ -114,10 +91,17 @@ static int schema_method(void *ctx, const nd_dl698_object_req_t *req,
         return -1;
     }
     r = nd_sg698_dispatch(ctx, req, rsp);
-    if (req->access == ND_DL698_ACCESS_GET) {
-        return object_finish(rsp, r);
+    if (r < 0) {
+        rsp->length = 0;
+        rsp->dar = (int16_t)-r;
+        return -1;
     }
-    return object_finish_set(ctx, req, rsp, r);
+    rsp->length = (uint16_t)r;
+    if (req->access == ND_DL698_ACCESS_GET) {
+        return r;
+    }
+    programming_record_side_effect(ctx, req);
+    return 0;
 }
 
 static const nd_dl698_object_port_t dl698_object_table = {
@@ -161,9 +145,10 @@ int nd_sg698_resource(void *instance, uint32_t id, uint8_t *buf,
     req.no_context = 1;
     req.data = buf;
     req.data_len = buf_size;
-    memset(&rsp, 0, sizeof(rsp));
     rsp.req = &req;
     rsp.data = buf;
+    rsp.length = 0;
+    rsp.no_reply = 0;
     /* nd_size() asks for the encoded length with buf_size 0; the retired
      * the retired resource map ignored the size argument, so a probe keeps working. */
     rsp.capacity = (uint16_t)(buf_size != 0 ? buf_size : 0xFFFFu);

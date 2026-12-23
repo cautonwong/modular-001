@@ -53,7 +53,7 @@ static unsigned _leap_years_before(unsigned year)
     return (year / 4) - (year / 100) + (year / 400);
 }
 
-static unsigned _leap_years_since_epoch(unsigned year)
+static __attribute__((noinline)) unsigned _leap_years_since_epoch(unsigned year)
 {
     if (year < NIDAVELLIR_EPOCH) {
         return 0;
@@ -82,7 +82,7 @@ static int _month_length(int month, int year)
 }
 
 #if RTC_NORMALIZE_COMPAT
-static int _wday(int day, int month, int year)
+static __attribute__((noinline)) int _wday(int day, int month, int year)
 {
     /* Tomohiko Sakamoto's Algorithm
      * https://en.wikipedia.org/wiki/Determination_of_the_day_of_the_week#Sakamoto's_methods
@@ -93,7 +93,7 @@ static int _wday(int day, int month, int year)
 }
 #endif /* RTC_NORMALIZE_COMPAT */
 
-static int _yday(int day, int month, int year)
+static __attribute__((noinline)) int _yday(int day, int month, int year)
 {
     /* Cumulative number of days since start of the year. In order to squeeze this into
        8 bits, we wrap around at 255 and handle this later. */

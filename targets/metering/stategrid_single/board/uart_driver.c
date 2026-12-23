@@ -157,6 +157,24 @@ uint8_t uart_time_process(void *tickpara)
     return true;
 }
 
+static inline void uart_register_isr(void (*handler)(void *),
+                                     void *para, uint8_t irq)
+{
+    struct isr_reg_ctx_t reg;
+
+    reg.IsrFunctionRegister = handler;
+    reg.para = para;
+    Isr_handle_regsit(&reg, irq);
+}
+
+static __attribute__((noinline)) void uart_rs485_pin_init(void)
+{
+    nd_uart_rs485_receiver_enable();
+    nd_uart_rs485_rx_input();
+    nd_uart_rs485_tx_output();
+    nd_uart_rs485_tx_set(1);
+}
+
 int uart_chl_initialize(struct stategrid_board_state *state,
                         struct uart_chl_init_t *uart_chl)
 {
@@ -187,10 +205,7 @@ int uart_chl_initialize(struct stategrid_board_state *state,
         switch(uart_chl->chl_type)
         {
             case UART_RS4851_CHL:
-                 nd_uart_rs485_receiver_enable();
-                 nd_uart_rs485_rx_input();
-                 nd_uart_rs485_tx_output();
-                 nd_uart_rs485_tx_set(1);
+                 uart_rs485_pin_init();
                  tm.tm_id = RS4851_TM;
                  break;
             case UART_IR_CHL:
@@ -209,13 +224,10 @@ int uart_chl_initialize(struct stategrid_board_state *state,
         tm.stoped = false;
         ndv_timer_create(&ndv_time_link_instance, &tm);
         
-        IsrReg.IsrFunctionRegister = UartTransmissionHandle;
-        IsrReg.para = (void*)chl;
-        Isr_handle_regsit((struct isr_reg_ctx_t*)&IsrReg , IRQ_UART0_TX+(index<<1));
-
-        IsrReg.IsrFunctionRegister = UartReceiveHandle;
-        IsrReg.para = (void*)chl;
-        Isr_handle_regsit((struct isr_reg_ctx_t*)&IsrReg , IRQ_UART0_RX+(index<<1));
+        uart_register_isr(UartTransmissionHandle, (void*)chl,
+                          (uint8_t)(IRQ_UART0_TX + (index << 1)));
+        uart_register_isr(UartReceiveHandle, (void*)chl,
+                          (uint8_t)(IRQ_UART0_RX + (index << 1)));
         
         mcu_uart_init((void*)uart_chl->uart_cfg, index, infrared_enable);
         mcu_uart_recive_enable(1 , index);
@@ -226,38 +238,30 @@ int uart_chl_initialize(struct stategrid_board_state *state,
 
 int uart_chl_open(struct stategrid_board_state *state, uint8_t chl_type)
 {
-    uint8_t index;
     uint8_t infrared_enable = 0;
-    struct tm_list_init_t tm;
+    struct uart_chl_init_t *dev;
 
     if(state == NULL)
     {
         return 0;
     }
-    for(index = 0; index<MCU_UART_NUM ; index++)
+    for (uint8_t index = 0; index < MCU_UART_NUM; index++)
     {
-        if(state->uart_dev[index].chl_type == chl_type)
+        dev = &state->uart_dev[index];
+        if(dev->chl_type == chl_type)
         {
               switch(chl_type)
               {
                   case UART_RS4851_CHL:
-                       nd_uart_rs485_receiver_enable();
-                       nd_uart_rs485_rx_input();
-                       nd_uart_rs485_tx_output();
-                       nd_uart_rs485_tx_set(1);
-                       tm.tm_id = RS4851_TM;
+                       uart_rs485_pin_init();
                        break;
                   case UART_IR_CHL:
                        infrared_enable = 1;
-                       tm.tm_id = IR_TM;
-                      break;
-                  case UART_MODULE_CHL:
-                      tm.tm_id = MODULE_TM;
                       break;
                   default:
                       break;
               }
-              mcu_uart_init((void*)state->uart_dev[index].uart_cfg, index, infrared_enable);
+              mcu_uart_init((void*)dev->uart_cfg, index, infrared_enable);
               mcu_uart_recive_enable(1 , index);
               return true;
         }

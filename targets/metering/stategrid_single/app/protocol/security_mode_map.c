@@ -83,7 +83,7 @@ static const uint32_t security_plain_read_oads[] = {
     0x41110200u,
 };
 
-static uint16_t find_entry(const security_mode_entry_t *table, size_t count,
+static __attribute__((noinline)) uint16_t find_entry(const security_mode_entry_t *table, size_t count,
                            uint16_t oi)
 {
     size_t i;
@@ -124,7 +124,7 @@ uint16_t nd_security_mode_lookup(uint16_t oi)
     return SECURITY_DEFAULT_MODE;
 }
 
-static int plain_read_listed(uint32_t oad)
+static __attribute__((noinline)) int plain_read_listed(uint32_t oad)
 {
     size_t i;
 

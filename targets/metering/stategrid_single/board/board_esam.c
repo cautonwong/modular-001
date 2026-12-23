@@ -47,14 +47,11 @@ static void bus_power(void *ctx, int on)
     if (state == NULL) {
         return;
     }
+    nd_esam_power_set(on ? 1 : 0);
+    nd_board_spi_select(state, ND_BOARD_SPI_ESAM, on ? 1 : 0);
     if (on) {
-        nd_esam_power_set(1);
-        nd_board_spi_select(state, ND_BOARD_SPI_ESAM, 1);
         (void)mcu_delay_ms_power_down_quit(100);
-        return;
     }
-    nd_esam_power_set(0);
-    nd_board_spi_select(state, ND_BOARD_SPI_ESAM, 0);
 }
 
 static void bus_delay(void *ctx, uint32_t us)

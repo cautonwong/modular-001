@@ -7,16 +7,11 @@
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/core/utils/utils.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 
 uint32_t do_checksum(uint8_t *buf, uint16_t len)
 {
-    uint16_t i, checksum = 0xA5A5;
-
-    for (i = 0; i < len; i++)
-    {
-        checksum += *(buf+i);
-    }
-    return checksum;
+    return legacy_energy_checksum(buf, len);
 }
 
 

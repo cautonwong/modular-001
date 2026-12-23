@@ -24,8 +24,8 @@ static void note_result(stategrid_board_state_t *state, int ok)
     }
 }
 
-static int bus_write(void *ctx, uint8_t device, uint16_t addr,
-                     const uint8_t *buf, uint16_t len)
+static __attribute__((noinline)) int bus_io(void *ctx, uint8_t device, uint16_t addr,
+                                           const uint8_t *buf, uint16_t len, int write)
 {
     stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
     uint8_t prefix[2] = { (uint8_t)(addr >> 8), (uint8_t)addr };
@@ -34,24 +34,26 @@ static int bus_write(void *ctx, uint8_t device, uint16_t addr,
     if (state == NULL) {
         return -1;
     }
-    result = nd_board_iic_write(device, prefix, sizeof(prefix), buf, len);
+    if (write) {
+        result = nd_board_iic_write(device, prefix, sizeof(prefix), buf, len);
+    } else {
+        result = nd_board_iic_read(device, prefix, sizeof(prefix),
+                                   (uint8_t *)buf, len);
+    }
     note_result(state, result == 0);
     return result;
+}
+
+static int bus_write(void *ctx, uint8_t device, uint16_t addr,
+                     const uint8_t *buf, uint16_t len)
+{
+    return bus_io(ctx, device, addr, buf, len, 1);
 }
 
 static int bus_read(void *ctx, uint8_t device, uint16_t addr, uint8_t *buf,
                     uint16_t len)
 {
-    stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
-    uint8_t prefix[2] = { (uint8_t)(addr >> 8), (uint8_t)addr };
-    int result;
-
-    if (state == NULL) {
-        return -1;
-    }
-    result = nd_board_iic_read(device, prefix, sizeof(prefix), buf, len);
-    note_result(state, result == 0);
-    return result;
+    return bus_io(ctx, device, addr, buf, len, 0);
 }
 
 static void bus_delay(void *ctx, uint32_t us)

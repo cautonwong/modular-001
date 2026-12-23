@@ -1,6 +1,7 @@
 #include "targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.h"
 
 #include <string.h>
+#include "components/core/utils/utils.h"
 
 #include "components/protocol/dl698/fr_698_esam.h"
 #include "domains/common/secure_wipe.h"
@@ -65,8 +66,7 @@ static nd_dl698_connect_status_t connect_esam_session_info(
     if (length < 0) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
     }
-    value = ((uint32_t)req->info[0] << 24) | ((uint32_t)req->info[1] << 16)
-            | ((uint32_t)req->info[2] << 8) | (uint32_t)req->info[3];
+    value = buf_to_uint32_msb(req->info);
     *timeout_seconds = 60u * value;
     return ND_DL698_CONNECT_OK;
 }

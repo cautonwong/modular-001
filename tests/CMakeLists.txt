@@ -340,6 +340,7 @@ target_include_directories(test_file_persistence PRIVATE
 
 target_sources(test_demand_adapter PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering/demand_adapter.c
+    ${BLADE_ROOT}/components/core/utils/utils.c
 )
 
 # rn8209c_get lives in the legacy metering translation unit. The test drives

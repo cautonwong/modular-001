@@ -1,5 +1,4 @@
 #include <string.h>
-
 #include "components/core/ports/resource_access.h"
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/port.h"
@@ -8,7 +7,6 @@
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-
 /* Variable family: legacy GET_2_Variable. The generated switch already
  * matched OI and attribute and, where the catalog has several rows for one
  * attribute, the index; this file owns the encoding and the remaining legacy
@@ -18,7 +16,7 @@
  * the seven run-state words. Run-state words copy in host order exactly as
  * the legacy did; every other value is byte-swapped. The six record OIs
  * answer only a no-context request. */
-
+void nd_obj_put_tm(uint8_t *p, const struct tm *t);
 #include "nd_obj_variable_scalers.inc"
 
 /* A-XDR scalar as the legacy wrote it: tag, then the storage bytes reversed. */
@@ -94,8 +92,8 @@ static __attribute__((noinline)) int variable_bit32(nd_dl698_object_rsp_t *rsp,
     }
     *p++ = TYPE_bit_string;
     *p++ = 32;
-    p += uint32_to_buf_msb(value, p);
-    return (int)(p - rsp->data);
+    uint32_to_buf_msb(value, p);
+    return (int)(p + 4 - rsp->data);
 }
 
 static int variable_report_state(void *ctx, const nd_dl698_object_req_t *req,
@@ -142,51 +140,39 @@ static int variable_now(void *ctx, nd_dl698_object_rsp_t *rsp)
 {
     stategrid_context_t *context = (stategrid_context_t *)ctx;
     const struct tm *t;
-    uint32_t year;
-    uint8_t *p = rsp->data;
 
     if (rsp->capacity < 8) {
         return -DAR_BUFFER_OVERFLOW;
     }
     t = nd_sg_profile_time(context);
-    year = (uint32_t)(t->tm_year + 1900);
-    *p++ = TYPE_date_time_s;
-    *p++ = (uint8_t)(year >> 8);
-    *p++ = (uint8_t)year;
-    *p++ = (uint8_t)(t->tm_mon + 1);
-    *p++ = (uint8_t)t->tm_mday;
-    *p++ = (uint8_t)t->tm_hour;
-    *p++ = (uint8_t)t->tm_min;
-    *p++ = (uint8_t)t->tm_sec;
-    return (int)(p - rsp->data);
+    nd_obj_put_tm(rsp->data, t);
+    return 8;
 }
 
 typedef struct {
-    uint8_t fmt;
     uint8_t count;
     uint8_t tag;
     uint8_t len;
 } variable_fmt_t;
 
-static const variable_fmt_t variable_formats[] = {
-    { ND_OBJ_FMT_U16, 0, TYPE_long_unsigned, 2 },
-    { ND_OBJ_FMT_I16, 0, TYPE_long, 2 },
-    { ND_OBJ_FMT_I32, 0, TYPE_double_long, 4 },
-    { ND_OBJ_FMT_U32, 0, TYPE_double_long_unsigned, 4 },
-    { ND_OBJ_FMT_ARR1_U16, 1, TYPE_long_unsigned, 2 },
-    { ND_OBJ_FMT_ARR1_I32, 1, TYPE_double_long, 4 },
-    { ND_OBJ_FMT_ARR2_I32, 2, TYPE_double_long, 4 },
-    { ND_OBJ_FMT_ARR2_I16, 2, TYPE_long, 2 },
+static const variable_fmt_t variable_formats[8] = {
+    { 0, TYPE_long_unsigned, 2 },
+    { 0, TYPE_long, 2 },
+    { 0, TYPE_double_long, 4 },
+    { 0, TYPE_double_long_unsigned, 4 },
+    { 1, TYPE_long_unsigned, 2 },
+    { 1, TYPE_double_long, 4 },
+    { 2, TYPE_double_long, 4 },
+    { 2, TYPE_long, 2 },
 };
 
 static const variable_fmt_t *variable_format_find(uint8_t fmt)
 {
-    uint8_t i;
-
-    for (i = 0; i < (uint8_t)(sizeof(variable_formats) / sizeof(variable_formats[0])); i++) {
-        if (variable_formats[i].fmt == fmt) {
-            return &variable_formats[i];
-        }
+    if (fmt >= ND_OBJ_FMT_U16 && fmt <= ND_OBJ_FMT_U32) {
+        return &variable_formats[fmt - ND_OBJ_FMT_U16];
+    }
+    if (fmt >= ND_OBJ_FMT_ARR1_U16 && fmt <= ND_OBJ_FMT_ARR2_I16) {
+        return &variable_formats[4 + fmt - ND_OBJ_FMT_ARR1_U16];
     }
     return NULL;
 }
@@ -245,11 +231,11 @@ static int variable_value(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_bit_string;
         *p++ = 16;
         if (row->src_a == ND_OBJ_SRC_RUN_STATE) {
-            memcpy(p, (uint8_t *)nd_mbase_run_state(nd_mb_mbase(ctx))
-                      + row->src_b * 2, 2);
+            memcpy(p, (const uint8_t *)nd_mbase_run_state(nd_mb_mbase(ctx))
+                       + row->src_b * 2, 2);
         } else {
             variable_measurement(ctx, row->src_a, raw);
-            mem_swap_cpy(p, raw, 2);
+            uint16_to_buf_msb((uint16_t)((uint16_t)raw[0] | ((uint16_t)raw[1] << 8)), p);
         }
         p += 2;
         return (int)(p - rsp->data);

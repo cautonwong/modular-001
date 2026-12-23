@@ -53,43 +53,37 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
     fields->from_terminal = from_terminal;
     fields->report_response = report_response;
 
-    switch (raw_verification) {
-    case 0u: /* SID_MAC: SID, AttachData, MAC */
-        fields->choice = ND_DL698_ESAM_SID_MAC;
-        if (take_sid(apdu, &offset, &fields->sid) != 0
-            || take_octet(apdu, &offset, &fields->attach,
-                          &fields->attach_encoded_len) != 0
-            || take_octet(apdu, &offset, &fields->mac,
-                          &fields->mac_encoded_len) != 0) {
-            return -1;
-        }
-        return 0;
-    case 1u: /* RN: RN only; a report response reads its MAC from RN+1 */
-        fields->choice = ND_DL698_ESAM_RN;
-        if (take_octet(apdu, &offset, &fields->rn,
-                       &fields->rn_encoded_len) != 0) {
-            return -1;
-        }
-        return 0;
-    case 2u: /* RN_MAC: RN, MAC */
-        fields->choice = ND_DL698_ESAM_RN_MAC;
-        if (take_octet(apdu, &offset, &fields->rn,
-                       &fields->rn_encoded_len) != 0
-            || take_octet(apdu, &offset, &fields->mac,
-                          &fields->mac_encoded_len) != 0) {
-            return -1;
-        }
-        return 0;
-    case 3u: /* SID: SID, AttachData */
-        fields->choice = ND_DL698_ESAM_SID;
-        if (take_sid(apdu, &offset, &fields->sid) != 0
-            || take_octet(apdu, &offset, &fields->attach,
-                          &fields->attach_encoded_len) != 0) {
-            return -1;
-        }
-        return 0;
-    default:
+    if (raw_verification > ND_DL698_ESAM_SID) {
         return -1;
+    }
+    {
+        static const uint8_t flags[4] = { 0x0Bu, 0x04u, 0x0Cu, 0x03u };
+        uint8_t ops = flags[raw_verification];
+        fields->choice = raw_verification;
+        if ((ops & 0x01u) != 0u) {
+            if (take_sid(apdu, &offset, &fields->sid) != 0) {
+                return -1;
+            }
+        }
+        if ((ops & 0x02u) != 0u) {
+            if (take_octet(apdu, &offset, &fields->attach,
+                           &fields->attach_encoded_len) != 0) {
+                return -1;
+            }
+        }
+        if ((ops & 0x04u) != 0u) {
+            if (take_octet(apdu, &offset, &fields->rn,
+                           &fields->rn_encoded_len) != 0) {
+                return -1;
+            }
+        }
+        if ((ops & 0x08u) != 0u) {
+            if (take_octet(apdu, &offset, &fields->mac,
+                           &fields->mac_encoded_len) != 0) {
+                return -1;
+            }
+        }
+        return 0;
     }
 }
 

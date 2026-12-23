@@ -10,7 +10,7 @@
 signed char ft_adj_set_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                              uint8_t *len)
 {
-    uint8_t addr = *p_rx, buf[30] = { 0 };
+    uint8_t addr = *p_rx, buf[5] = { 0 };
     (void)len;
     if (!nd_mb_valid(instance)) {
         *p_tx = RS_ERR_OTHERS;
@@ -35,7 +35,7 @@ signed char ft_adj_set_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx,
 signed char ft_adj_get_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                              uint8_t *len)
 {
-    uint8_t buf[5] = { 0 };
+    uint8_t buf[5];
     if (!nd_mb_valid(instance)) {
         *p_tx = RS_ERR_OTHERS;
         return 1;

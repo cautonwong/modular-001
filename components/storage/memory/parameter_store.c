@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-static nd_param_record_t *find_record(nd_param_table_t *table, uint16_t id)
+static __attribute__((noinline)) nd_param_record_t *find_record(nd_param_table_t *table, uint16_t id)
 {
     for (size_t index = 0; index < table->count; index++) {
         if (table->records[index].id == id) {

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "components/services/metering/demand_registry.h"
+#include "components/core/utils/utils.h"
 
 #define ND_DEMAND_COUNT 2u
 #define ND_DEMAND_PERSIST_VERSION 1u
@@ -44,16 +45,7 @@ _Static_assert(_Alignof(struct nd_demand_adapter)
 /* CRC-16/X-25, the same convention as the 698 frame check. */
 static uint16_t demand_crc16(const uint8_t *data, size_t size)
 {
-    uint16_t crc = 0xFFFFu;
-
-    while (size-- != 0u) {
-        crc ^= *data++;
-        for (uint8_t bit = 0u; bit < 8u; bit++) {
-            crc = (crc & 1u) != 0u ? (uint16_t)((crc >> 1) ^ 0x8408u)
-                                   : (uint16_t)(crc >> 1);
-        }
-    }
-    return (uint16_t)(crc ^ 0xFFFFu);
+    return crc16(0xFFFFu, (uint8_t *)(uintptr_t)data, size);
 }
 
 static int view_index(uint32_t oad)
@@ -154,18 +146,15 @@ void nd_demand_adapter_on_second(nd_demand_adapter_t *adapter, uint32_t now)
     if (adapter->time_valid && now == adapter->last_second) {
         return;
     }
-    if (adapter->time_valid && now != adapter->last_second + 1u) {
+    minute = now / 60u;
+    if (!adapter->time_valid || now != adapter->last_second + 1u) {
         reset_window(adapter, now);
-        adapter->last_minute = now / 60u;
-    } else if (!adapter->time_valid) {
-        reset_window(adapter, now);
-        adapter->last_minute = now / 60u;
+        adapter->last_minute = minute;
         adapter->time_valid = 1;
     }
     adapter->last_second = now;
     adapter->now = now;
 
-    minute = now / 60u;
     if (minute != adapter->last_minute) {
         adapter->last_minute = minute;
         nd_demand_registry_on_minute(adapter->registry, on_update, adapter);
@@ -218,6 +207,7 @@ int nd_demand_adapter_save(const nd_demand_adapter_t *adapter,
     }
     memset(&persisted, 0, sizeof(persisted));
     persisted.version = ND_DEMAND_PERSIST_VERSION;
+    persisted.reserved = 0;
     for (uint8_t index = 0u; index < ND_DEMAND_COUNT; index++) {
         persisted.max_value[index] = adapter->views[index].max_value;
         persisted.max_fee_value[index] = adapter->views[index].max_fee_value;

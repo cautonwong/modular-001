@@ -22,34 +22,28 @@ enum {
     SECURITY_CH_RS485_2 = 3
 };
 
-static uint8_t current_connect_status(void *instance, uint8_t client_index)
+static __attribute__((noinline)) uint8_t current_connect_status(struct mbase_control_block_t *m,
+                                      uint8_t client_index)
 {
-    uint8_t i;
-    uint8_t comm_chn[4] = { SECURITY_CH_IR, SECURITY_CH_RS485_1,
-                             SECURITY_CH_PLC, SECURITY_CH_RS485_2 };
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-
+    static const uint8_t comm_chn[4] = {
+        SECURITY_CH_IR, SECURITY_CH_RS485_1, SECURITY_CH_PLC, SECURITY_CH_RS485_2
+    };
     if (m == NULL) {
         return 0;
     }
-
-    for (i = 0; i < 4; i++) {
+    for (uint8_t i = 0; i < 4u; i++) {
         if (nd_mbase_current_connect_channel(m)[client_index] == comm_chn[i]) {
-            break;
+            return nd_mbase_connect_status(m)[i][client_index];
         }
     }
-    if (i >= 4) {
-        return 0;
-    }
-    return nd_mbase_connect_status(m)[i][client_index];
+    return 0;
 }
 
-static int plain_read_check(nd_dl698_security_ctx_t *ctx, uint8_t client_index,
-                            uint32_t oad)
+static int plain_read_check(struct mbase_control_block_t *m,
+                            uint8_t client_index, uint32_t oad)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
     if (m == NULL || (0 == nd_mbase_AuthOn(m))
-        || (true == current_connect_status(ctx->instance, client_index))) {
+        || (true == current_connect_status(m, client_index))) {
         return 1;
     }
 
@@ -121,10 +115,10 @@ static uint16_t security_mode_word_get(nd_dl698_security_ctx_t *ctx,
 }
 
 static int infrared_auth_check(nd_dl698_security_ctx_t *ctx,
-                               const nd_dl698_security_access_t *access)
+                               const nd_dl698_security_access_t *access,
+                               struct mbase_control_block_t *m)
 {
     void *instance = ctx->instance;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
     if ((!access->channel_is_ir)
         || (nd_mbase_infrared_auth_timeout(m) != 0)
@@ -164,13 +158,14 @@ static int infrared_auth_check(nd_dl698_security_ctx_t *ctx,
 }
 
 static int mode_check_base(nd_dl698_security_ctx_t *ctx,
-                           const nd_dl698_security_access_t *access)
+                           const nd_dl698_security_access_t *access,
+                           struct mbase_control_block_t *m)
 {
-    void *instance = ctx->instance;
+    uint32_t oad = access->oad;
     uint16_t security_mode;
     int ret;
 
-    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) {
+    if (nd_mbase_factor_mode(m) == true) {
         return ND_DL698_SEC_ALLOW;
     }
 
@@ -178,31 +173,23 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
         if (access->client_index == 1) {
             return ND_DL698_SEC_DENY_RW;
         }
-        struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
-    if (nd_mbase_infrared_auth_timeout(m) == 0) {
+        if (nd_mbase_infrared_auth_timeout(m) == 0) {
             return ND_DL698_SEC_ALLOW;
         }
-        if ((access->oad == 0xf1000B00) || (access->oad == 0xf1000C00)) {
+        if ((oad == 0xf1000B00) || (oad == 0xf1000C00)) {
             return ND_DL698_SEC_ALLOW;
         }
     }
 
-    // 明文合闸特殊处理
-    if (access->oad == 0x80008300) {
+    if ((oad == 0x80008300) || (oad == 0x20157f00)) {
         return ND_DL698_SEC_ALLOW;
     }
 
-    // 明文确认跟随上报状态字
-    if (access->oad == 0x20157f00) {
+    if ((access->cmd == 0) && ((uint16_t)(oad >> 16) == 0xf100)) {
         return ND_DL698_SEC_ALLOW;
     }
 
-    // ESAM相关参数不判断权限
-    if ((access->cmd == 0) && ((uint16_t)(access->oad >> 16) == 0xf100)) {
-        return ND_DL698_SEC_ALLOW;
-    }
-
-    security_mode = security_mode_word_get(ctx, access->oad, access->scratch);
+    security_mode = security_mode_word_get(ctx, oad, access->scratch);
 
     if (security_mode == 0xffff) {
         return ND_DL698_SEC_ALLOW;
@@ -210,7 +197,7 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
 
     if ((access->security_choice == 0xFF)
         && (access->cmd != ND_SECURITY_CMD_GET)
-        && ((access->oad == 0xF1000B00) || (access->oad == 0xF1000C00))) {
+        && ((oad == 0xF1000B00) || (oad == 0xF1000C00))) {
         return ND_DL698_SEC_ALLOW;
     }
 
@@ -218,7 +205,7 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
                                  access->security_choice,
                                  access->verification_choice);
     if (ret == ND_SECURITY_NEED_PLAIN_CHECK) {
-        ret = plain_read_check(ctx, access->client_index, access->oad);
+        ret = plain_read_check(m, access->client_index, oad);
         return (ret >= 0) ? ND_DL698_SEC_ALLOW : ND_DL698_SEC_DENY_AUTH;
     }
     if (ret == ND_SECURITY_DENY_AUTH) {
@@ -230,19 +217,23 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
 static int mode_check(void *ctx, const nd_dl698_security_access_t *access)
 {
     nd_dl698_security_ctx_t *security = ctx;
-    int result = mode_check_base(security, access);
+    struct mbase_control_block_t *m = nd_mb_mbase(security->instance);
+    int result = mode_check_base(security, access, m);
 
     if (result < 0) {
         return result;
     }
-    return infrared_auth_check(security, access);
+    return infrared_auth_check(security, access, m);
 }
 
 static int request_check(void *ctx, const nd_dl698_security_req_t *req)
 {
     nd_dl698_security_ctx_t *security = ctx;
     void *instance = security->instance;
-    nd_security_request_t request = {0};
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    nd_security_request_t request;
+    request.plain_read_allowed = 0;
+    request.any_connected = 0;
     int result;
 
     request.security_choice = req->security_choice;
@@ -250,11 +241,11 @@ static int request_check(void *ctx, const nd_dl698_security_req_t *req)
     request.client_index = req->client_index;
     request.sa_type = req->sa_type;
     request.channel_is_ir = req->channel_is_ir;
-    request.connected = current_connect_status(instance, req->client_index);
-    request.auth_on = (uint8_t)nd_mbase_AuthOn(nd_mb_mbase(instance));
-    request.term_auth_timeout = (uint8_t)nd_mbase_term_auth_timeout(nd_mb_mbase(instance));
+    request.connected = current_connect_status(m, req->client_index);
+    request.auth_on = (uint8_t)nd_mbase_AuthOn(m);
+    request.term_auth_timeout = (uint8_t)nd_mbase_term_auth_timeout(m);
     request.infrared_auth_timeout =
-        (uint8_t)nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance));
+        (uint8_t)nd_mbase_infrared_auth_timeout(m);
     request.report_response = req->report_response;
     request.get_request = req->get_request;
 
@@ -262,10 +253,10 @@ static int request_check(void *ctx, const nd_dl698_security_req_t *req)
         && (request.verification_choice == ND_SECURITY_AUTH_RN)
         && request.get_request) {
         request.plain_read_allowed =
-            (uint8_t)(plain_read_check(security, req->client_index, req->oad) > 0);
+            (uint8_t)(plain_read_check(m, req->client_index, req->oad) > 0);
         request.any_connected =
-            (uint8_t)(current_connect_status(instance, 0)
-                      || current_connect_status(instance, 1));
+            (uint8_t)(current_connect_status(m, 0)
+                      || current_connect_status(m, 1));
     }
 
     result = nd_security_request_check(&request);

@@ -20,6 +20,7 @@
 
 #define OTHER_ESAM_BUF 45
 
+
 static const uint8_t other_name_rs485[5] = { 'R', 'S', '4', '8', '5' };
 static const uint8_t other_name_ir[5] = { 'I', 'N', 'F', 'R', 'A' };
 static const uint8_t other_name_relay[5] = { 'R', 'E', 'L', 'A', 'Y' };
@@ -44,7 +45,7 @@ static int other_name(const nd_dl698_object_rsp_t *rsp, uint16_t oi)
 }
 
 /* Legacy device-object-count answer: signed 1, index 0 only. */
-static int other_one(nd_dl698_object_rsp_t *rsp, uint8_t index)
+static inline __attribute__((always_inline)) int other_one(nd_dl698_object_rsp_t *rsp, uint8_t index)
 {
     if (index != 0) {
         return -DAR_OBJECT_NOT_EXIST;
@@ -69,13 +70,13 @@ static uint8_t other_plc_baud(void *ctx)
     return (baud <= 10) ? baud : DEF_BAUT_PLC;
 }
 
-static int other_module(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
-                        uint8_t attr, uint8_t index, uint16_t oi)
+static int other_comm(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
+                      uint8_t attr, uint8_t index, uint16_t oi)
 {
     uint8_t *p = rsp->data;
     uint32_t need;
-    uint8_t is_rs485 = (src == ND_OBJ_SRC_RS485_MODULE);
-    uint8_t is_plc = (src == ND_OBJ_SRC_PLC_MODULE);
+    uint8_t is_rs485;
+    uint8_t is_plc;
 
     if (attr == 0x01) {
         return other_name(rsp, oi);
@@ -86,6 +87,46 @@ static int other_module(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     if (attr != 0x02) {
         return -DAR_OTHERS_ERROR;
     }
+    if (src == ND_OBJ_SRC_MUL_PORT) {
+        if (!other_fits(rsp, 4)) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        uint16_to_buf_msb((uint16_t)(((uint16_t)TYPE_array << 8) | 1u), rsp->data);
+        uint16_to_buf_msb((uint16_t)(((uint16_t)TYPE_enum << 8)
+                                     | nd_mbase_MulPortMode(nd_mb_mbase(ctx))), rsp->data + 2);
+        return 4;
+    }
+    if (src == ND_OBJ_SRC_RELAY_OUT) {
+        if (index > 1) {
+            return -DAR_OBJECT_UNDEF;
+        }
+        need = ((index == 0) ? 2u : 0u) + 15u;
+        if (!other_fits(rsp, need)) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        if (index == 0) {
+            *p++ = TYPE_array;
+            *p++ = 1;
+        }
+        *p++ = TYPE_structure;
+        *p++ = 4;
+        *p++ = TYPE_visible_string;
+        *p++ = 5;
+        memcpy(p, other_name_relay, 5);
+        p += 5;
+        {
+            struct mbase_control_block_t *m = nd_mb_mbase(ctx);
+            *p++ = TYPE_enum;
+            *p++ = nd_mbase_relay_true_sta(m);
+            *p++ = TYPE_enum;
+            *p++ = nd_mbase_relay_ctl_mode(m);
+        }
+        *p++ = TYPE_enum;
+        *p++ = 0;
+        return (int)(p - rsp->data);
+    }
+    is_rs485 = (uint8_t)(src == ND_OBJ_SRC_RS485_MODULE);
+    is_plc = (uint8_t)(src == ND_OBJ_SRC_PLC_MODULE);
     if (index > 1) {
         return -DAR_OTHERS_ERROR;
     }
@@ -98,16 +139,16 @@ static int other_module(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         *p++ = TYPE_array;
         *p++ = 1;
     }
-    *p++ = TYPE_structure;
     if (is_rs485 || src == ND_OBJ_SRC_IR_MODULE) {
-        *p++ = is_rs485 ? 3u : 2u;
-        *p++ = TYPE_visible_string;
-        *p++ = 5;
-        memcpy(p, is_rs485 ? other_name_rs485 : other_name_ir, 5);
-        p += 5;
+        const uint8_t *nm = is_rs485 ? other_name_rs485 : other_name_ir;
+        uint32_to_buf_lsb(is_rs485 ? 0x050a0302u : 0x050a0202u, p);
+        memcpy(p + 4, nm, 4);
+        p[8] = nm[4];
+        p += 9;
     } else {
-        *p++ = 3;
-        *p++ = 0;
+        uint16_to_buf_lsb(0x0302u, p);
+        p[2] = 0;
+        p += 3;
     }
     *p++ = TYPE_COMDCB;
     if (is_rs485) {
@@ -130,110 +171,43 @@ static int other_module(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     return (int)(p - rsp->data);
 }
 
-static int other_relay(void *ctx, nd_dl698_object_rsp_t *rsp, uint8_t attr,
-                       uint8_t index, uint16_t oi)
-{
-    uint8_t *p = rsp->data;
-    uint32_t need;
-
-    if (attr == 0x01) {
-        return other_name(rsp, oi);
-    }
-    if (attr == 0x03) {
-        return other_one(rsp, index);
-    }
-    if (attr != 0x02) {
-        return -DAR_OTHERS_ERROR;
-    }
-    if (index > 1) {
-        return -DAR_OBJECT_UNDEF;
-    }
-    need = ((index == 0) ? 2u : 0u) + 2u + 7u + 2u + 2u + 2u;
-    if (!other_fits(rsp, need)) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    if (index == 0) {
-        *p++ = TYPE_array;
-        *p++ = 1;
-    }
-    *p++ = TYPE_structure;
-    *p++ = 4;
-    *p++ = TYPE_visible_string;
-    *p++ = 5;
-    memcpy(p, other_name_relay, 5);
-    p += 5;
-    {
-        struct mbase_control_block_t *m = nd_mb_mbase(ctx);
-        *p++ = TYPE_enum;
-        *p++ = nd_mbase_relay_true_sta(m);
-        *p++ = TYPE_enum;
-        *p++ = nd_mbase_relay_ctl_mode(m);
-    }
-    *p++ = TYPE_enum;
-    *p++ = 0;
-    return (int)(p - rsp->data);
-}
-
-static int other_multiport(void *ctx, nd_dl698_object_rsp_t *rsp, uint8_t attr,
-                           uint8_t index, uint16_t oi)
-{
-    if (attr == 0x01) {
-        return other_name(rsp, oi);
-    }
-    if (attr == 0x03) {
-        return other_one(rsp, index);
-    }
-    if (attr != 0x02) {
-        return -DAR_OTHERS_ERROR;
-    }
-    if (!other_fits(rsp, 4)) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    rsp->data[0] = TYPE_array;
-    rsp->data[1] = 1;
-    rsp->data[2] = TYPE_enum;
-    rsp->data[3] = nd_mbase_MulPortMode(nd_mb_mbase(ctx));
-    return 4;
-}
+static inline void other_swap4(uint8_t *dst, const uint8_t *src) { mem_swap_cpy(dst, (void *)(uintptr_t)src, 4); }
 
 /* One CSD entry: legacy length 5, 9 and the 0xFF fallback for a display id
  * that does not resolve. */
-static __attribute__((noinline)) int other_csd_entry(uint8_t *p, uint16_t capacity, uint8_t *esam,
+static int other_csd_entry(uint8_t *p, uint16_t capacity, uint8_t *esam,
                            uint8_t len)
 {
-    if (len == 9) {
-        if (capacity < 15) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_structure;
-        *p++ = 2;
-        *p++ = TYPE_CSD;
-        *p++ = 1;
-        mem_swap_cpy(p, esam, 4);
-        p += 4;
-        *p++ = 1;
-        mem_swap_cpy(p, &esam[4], 4);
-        p += 4;
-        *p++ = TYPE_unsigned;
-        *p++ = esam[8];
-        return 15;
-    }
-    if (capacity < 10) {
+    uint8_t big = (len == 9);
+    uint16_t need = big ? 15u : 10u;
+
+    if (capacity < need) {
         return -DAR_BUFFER_OVERFLOW;
     }
     *p++ = TYPE_structure;
     *p++ = 2;
     *p++ = TYPE_CSD;
-    *p++ = 0;
-    if (len == 5) {
-        mem_swap_cpy(p, esam, 4);
+    if (big) {
+        *p++ = 1;
+        other_swap4(p, esam);
+        p += 4;
+        *p++ = 1;
+        other_swap4(p, &esam[4]);
+        p += 4;
+        *p++ = TYPE_unsigned;
+        *p++ = esam[8];
     } else {
-        memset(p, 0xFF, 4);
+        *p++ = 0;
+        if (len == 5) {
+            other_swap4(p, esam);
+        } else {
+            uint32_to_buf_lsb(0xFFFFFFFFu, p);
+        }
+        p += 4;
+        *p++ = TYPE_unsigned;
+        *p++ = (len == 5) ? esam[4] : 0xFF;
     }
-    p += 4;
-    *p++ = TYPE_unsigned;
-    *p++ = (len == 5) ? esam[4] : 0xFF;
-    return 10;
+    return (int)need;
 }
 
 static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
@@ -243,18 +217,20 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
     struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t esam[OTHER_ESAM_BUF] = { 0 };
     uint8_t *p = rsp->data;
-    uint16_t base = (oi == 0xF300u) ? (uint16_t)AutoDisplayList
-                                    : (uint16_t)KeyDisplayList;
-    uint8_t num = (oi == 0xF300u) ? nd_mbase_lcd_autodis_list_num(m)
-                                  : nd_mbase_lcd_keydis_list_num(m);
-    uint16_t i;
+    uint8_t is_auto = (uint8_t)(oi == 0xF300u);
+    uint16_t base = is_auto ? (uint16_t)AutoDisplayList
+                            : (uint16_t)KeyDisplayList;
+    uint8_t num = is_auto ? nd_mbase_lcd_autodis_list_num(m)
+                          : nd_mbase_lcd_keydis_list_num(m);
+    unsigned int i;
     int n;
 
     if (attr == 0x01) {
         return other_name(rsp, oi);
     }
     if (attr == 0x02) {
-        uint16_t first, last;
+        uint16_t first;
+        uint16_t last;
 
         if (index > 99) {
             return -DAR_OBJECT_NOT_EXIST;
@@ -273,14 +249,12 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
         }
         for (i = first; i < last; i++) {
             uint16_t displayid = 0;
-            uint8_t len;
 
             nd_get_index_port(port, other_eeprom_addr((uint16_t)(base + i)),
                               (uint8_t *)&displayid, 2);
-            len = display_id_to_oad(displayid, esam);
             n = other_csd_entry(
                 p, (uint16_t)(rsp->capacity - (uint16_t)(p - rsp->data)),
-                esam, len);
+                esam, display_id_to_oad(displayid, esam));
             if (n < 0) {
                 return n;
             }
@@ -297,12 +271,11 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
         if (!other_fits(rsp, 3)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        keep = (oi == 0xF300u) ? nd_mbase_lcd_autodis_keep_sec(m)
-                               : nd_mbase_lcd_keydis_keep_sec(m);
+        keep = is_auto ? nd_mbase_lcd_autodis_keep_sec(m)
+                       : nd_mbase_lcd_keydis_keep_sec(m);
         *p++ = TYPE_long_unsigned;
-        mem_swap_cpy(p, &keep, 2);
-        p += 2;
-        return (int)(p - rsp->data);
+        uint16_to_buf_msb(keep, p);
+        return 3;
     }
     if (attr == 0x04) {
         if (index > 2) {
@@ -312,12 +285,9 @@ static int other_display(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t oi,
             if (!other_fits(rsp, 6)) {
                 return -DAR_BUFFER_OVERFLOW;
             }
-            *p++ = TYPE_structure;
-            *p++ = 2;
-            *p++ = TYPE_unsigned;
-            *p++ = num;
-            *p++ = TYPE_unsigned;
-            *p++ = 99;
+            uint32_to_buf_lsb(0x00110202u, p);
+            p[3] = num;
+            uint16_to_buf_lsb(0x6311u, p + 4);
             return 6;
         }
         if (!other_fits(rsp, 2)) {
@@ -339,15 +309,25 @@ static __attribute__((noinline)) uint32_t other_minutes(uint32_t seconds)
 
 static uint32_t other_session_minutes(void *ctx, uint8_t client)
 {
-    uint32_t value = stategrid_698_connect_status(ctx, client)
-                         ? stategrid_698_esam_timeout(ctx, client) : 0u;
+    uint32_t value = 0;
+
+    if (nd_mb_get_valid(ctx)) {
+        int32_t channel = nd_mb_get_current_connect_channel(ctx, client);
+
+        if (channel >= 0 && channel < 4) {
+            if (nd_mb_get_connect_status(ctx, (uint16_t)channel, client)) {
+                value = (uint32_t)nd_mb_get_esam_connect_timeout(
+                    ctx, (uint16_t)channel, client);
+            }
+        }
+    }
     return other_minutes(value);
 }
 
-static __attribute__((noinline)) uint8_t *other_put_dlu(uint8_t *p, uint32_t value)
+static inline __attribute__((always_inline)) uint8_t *other_put_dlu(uint8_t *p, uint32_t value)
 {
     *p++ = TYPE_double_long_unsigned;
-    mem_swap_cpy(p, &value, 4);
+    uint32_to_buf_msb(value, p);
     return p + 4;
 }
 
@@ -361,14 +341,57 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     uint8_t index = get_OAD_Index(req->oad);
     uint32_t value;
     uint8_t i;
+    static const struct other_esam_row {
+        uint16_t src;
+        uint8_t attr;
+        uint8_t tag;
+        uint8_t payload;
+        uint8_t cmd;
+    } rows[] = {
+        { ND_OBJ_SRC_ESAM_SERIAL, 0x02, TYPE_octet_string, 8, 0x02 },
+        { ND_OBJ_SRC_ESAM_VERSION, 0x03, TYPE_octet_string, 5, 0x01 },
+        { ND_OBJ_SRC_SESSION_TIMEOUT, 0x05, TYPE_double_long_unsigned, 4, 0x05 },
+        { ND_OBJ_SRC_TERMINAL_ADDR, 0x12, TYPE_octet_string, 8, 0x11 },
+        { ND_OBJ_SRC_BCAST_COUNTER, 0x13, TYPE_double_long_unsigned, 4, 0x12 },
+        { ND_OBJ_SRC_TERM_SESSION_COUNTER, 0x14, TYPE_double_long_unsigned, 4, 0x13 },
+        { ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER, 0x04, 0, 0, 0 },
+        { ND_OBJ_SRC_SESSION_REMAINING, 0x06, 0, 0, 0 },
+        { ND_OBJ_SRC_IR_AUTH_REMAINING, 0x0F, 0, 0, 0 },
+        { ND_OBJ_SRC_SESSION_COUNTERS, 0x07, 0, 0, 0 },
+        { ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME, 0x0E, 0, 0, 0 },
+        { ND_OBJ_SRC_AUTH_ON, 0x11, 0, 0, 0 },
+        { ND_OBJ_SRC_TERM_SESSION_TIME, 0x15, 0, 0, 0 },
+    };
+    const struct other_esam_row *row = NULL;
 
     if (attr == 0x01) {
         return other_name(rsp, req->oid);
     }
-    if (src == ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER) {
-        if (attr != 0x04) {
-            return -DAR_OBJECT_NOT_EXIST;
+    for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+        if (rows[i].src == src) {
+            row = &rows[i];
+            break;
         }
+    }
+    if (row == NULL || attr != row->attr) {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
+    if (row->tag != 0) {
+        uint8_t prefix = (row->tag == TYPE_octet_string) ? 2u : 1u;
+
+        if (!other_fits(rsp, (uint32_t)prefix + row->payload)) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        read_esam_info(ctx, esam, sizeof(esam), row->cmd);
+        *p++ = row->tag;
+        if (prefix == 2) {
+            *p++ = row->payload;
+        }
+        memcpy(p, esam, row->payload);
+        return (int)(prefix + row->payload);
+    }
+    switch (src) {
+    case ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER:
         if (!other_fits(rsp, 18)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -382,46 +405,8 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         read_esam_info(ctx, esam, sizeof(esam), 0x04);
         memcpy(p, esam, 16);
         return 18;
-    }
-    {
-        static const struct {
-            uint16_t src;
-            uint8_t attr;
-            uint8_t tag;
-            uint8_t payload;
-            uint8_t cmd;
-        } k_reads[] = {
-            { ND_OBJ_SRC_ESAM_SERIAL, 0x02, TYPE_octet_string, 8, 0x02 },
-            { ND_OBJ_SRC_ESAM_VERSION, 0x03, TYPE_octet_string, 5, 0x01 },
-            { ND_OBJ_SRC_SESSION_TIMEOUT, 0x05, TYPE_double_long_unsigned, 4, 0x05 },
-            { ND_OBJ_SRC_TERMINAL_ADDR, 0x12, TYPE_octet_string, 8, 0x11 },
-            { ND_OBJ_SRC_BCAST_COUNTER, 0x13, TYPE_double_long_unsigned, 4, 0x12 },
-            { ND_OBJ_SRC_TERM_SESSION_COUNTER, 0x14, TYPE_double_long_unsigned, 4, 0x13 },
-        };
-        for (uint8_t k = 0; k < sizeof(k_reads) / sizeof(k_reads[0]); k++) {
-            uint8_t prefix;
-            if (k_reads[k].src != src) continue;
-            if (attr != k_reads[k].attr) {
-                return -DAR_OBJECT_NOT_EXIST;
-            }
-            prefix = (k_reads[k].tag == TYPE_octet_string) ? 2u : 1u;
-            if (!other_fits(rsp, (uint32_t)prefix + k_reads[k].payload)) {
-                return -DAR_BUFFER_OVERFLOW;
-            }
-            read_esam_info(ctx, esam, sizeof(esam), k_reads[k].cmd);
-            *p++ = k_reads[k].tag;
-            if (prefix == 2) {
-                *p++ = k_reads[k].payload;
-            }
-            memcpy(p, esam, k_reads[k].payload);
-            return (int)(prefix + k_reads[k].payload);
-        }
-    }
-    if (src == ND_OBJ_SRC_SESSION_REMAINING
-            || src == ND_OBJ_SRC_IR_AUTH_REMAINING) {
-        if (attr != ((src == ND_OBJ_SRC_SESSION_REMAINING) ? 0x06u : 0x0Fu)) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
+    case ND_OBJ_SRC_SESSION_REMAINING:
+    case ND_OBJ_SRC_IR_AUTH_REMAINING:
         if (!other_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -436,12 +421,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         p = other_put_dlu(p, value);
         return (int)(p - rsp->data);
-    }
-    switch (src) {
     case ND_OBJ_SRC_SESSION_COUNTERS:
-        if (attr != 0x07) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
         if (!other_fits(rsp, 17)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -455,9 +435,6 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         return 17;
     case ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME:
-        if (attr != 0x0E) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
         if (!other_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -465,9 +442,6 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         nd_get_index_port(port, other_eeprom_addr(IrAuthenTime), p, 4);
         return 5;
     case ND_OBJ_SRC_AUTH_ON:
-        if (attr != 0x11) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
         if (!other_fits(rsp, 2)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -480,9 +454,6 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         }
         return 2;
     case ND_OBJ_SRC_TERM_SESSION_TIME:
-        if (attr != 0x15) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
         read_esam_info(ctx, esam, sizeof(esam), 0x14);
         if (index > 2) {
             return -DAR_OTHERS_ERROR;
@@ -590,7 +561,7 @@ static int other_special(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (!other_fits(rsp, 4)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        memcpy(p, (nd_mbase_handler_code(nd_mb_mbase(ctx))), 4);
+        memcpy(p, (const uint8_t *)nd_mbase_handler_code(nd_mb_mbase(ctx)), 4);
         return 4;
     }
 #if RESET_INFO
@@ -627,45 +598,49 @@ int nd_obj_get_other(void *ctx, const nd_obj_row_t *row,
     if (!nd_mb_valid(ctx)) {
         return -DAR_OTHERS_ERROR;
     }
-    switch (row->src_a) {
-    case ND_OBJ_SRC_NAME:
-        return other_name(rsp, oi);
-    case ND_OBJ_SRC_RS485_MODULE:
-    case ND_OBJ_SRC_IR_MODULE:
-    case ND_OBJ_SRC_PLC_MODULE:
-        return other_module(ctx, rsp, row->src_a, attr, index, oi);
-    case ND_OBJ_SRC_RELAY_OUT:
-        return other_relay(ctx, rsp, attr, index, oi);
-    case ND_OBJ_SRC_MUL_PORT:
-        return other_multiport(ctx, rsp, attr, index, oi);
-    case ND_OBJ_SRC_AUTO_DISPLAY_LIST:
-    case ND_OBJ_SRC_KEY_DISPLAY_LIST:
-    case ND_OBJ_SRC_AUTO_DISPLAY_KEEP_SEC:
-    case ND_OBJ_SRC_KEY_DISPLAY_KEEP_SEC:
-    case ND_OBJ_SRC_DISPLAY_COUNTS:
-        return other_display(ctx, rsp, oi, attr, index);
-    case ND_OBJ_SRC_ESAM_SERIAL:
-    case ND_OBJ_SRC_ESAM_VERSION:
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER:
-    case ND_OBJ_SRC_SESSION_TIMEOUT:
-    case ND_OBJ_SRC_SESSION_REMAINING:
-    case ND_OBJ_SRC_SESSION_COUNTERS:
-    case ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME:
-    case ND_OBJ_SRC_IR_AUTH_REMAINING:
-    case ND_OBJ_SRC_AUTH_ON:
-    case ND_OBJ_SRC_TERMINAL_ADDR:
-    case ND_OBJ_SRC_BCAST_COUNTER:
-    case ND_OBJ_SRC_TERM_SESSION_COUNTER:
-    case ND_OBJ_SRC_TERM_SESSION_TIME:
-        return other_esam(ctx, rsp, row->src_a, req);
-    case ND_OBJ_SRC_PARAM_SECURITY_MODE:
-    case ND_OBJ_SRC_PARAM_SECURITY_EXDATA:
-        return other_security(ctx, rsp, row->src_a, attr, index, oi);
-    case ND_OBJ_SRC_PARAM_METERWR645_LIST:
-    case ND_OBJ_SRC_MBASE_HANDLER_CODE:
-    case ND_OBJ_SRC_RESET_INFO:
-        return other_special(ctx, rsp, row->src_a, attr, index);
-    default:
-        return -row->dar;
+    {
+        static const struct { uint8_t src; uint8_t family; } families[] = {
+            { ND_OBJ_SRC_NAME, 0 },
+            { ND_OBJ_SRC_RS485_MODULE, 1 }, { ND_OBJ_SRC_IR_MODULE, 1 },
+            { ND_OBJ_SRC_PLC_MODULE, 1 }, { ND_OBJ_SRC_RELAY_OUT, 1 },
+            { ND_OBJ_SRC_MUL_PORT, 1 },
+            { ND_OBJ_SRC_AUTO_DISPLAY_LIST, 2 },
+            { ND_OBJ_SRC_KEY_DISPLAY_LIST, 2 },
+            { ND_OBJ_SRC_AUTO_DISPLAY_KEEP_SEC, 2 },
+            { ND_OBJ_SRC_KEY_DISPLAY_KEEP_SEC, 2 },
+            { ND_OBJ_SRC_DISPLAY_COUNTS, 2 },
+            { ND_OBJ_SRC_ESAM_SERIAL, 3 }, { ND_OBJ_SRC_ESAM_VERSION, 3 },
+            { ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER, 3 },
+            { ND_OBJ_SRC_SESSION_TIMEOUT, 3 },
+            { ND_OBJ_SRC_SESSION_REMAINING, 3 },
+            { ND_OBJ_SRC_SESSION_COUNTERS, 3 },
+            { ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME, 3 },
+            { ND_OBJ_SRC_IR_AUTH_REMAINING, 3 },
+            { ND_OBJ_SRC_AUTH_ON, 3 }, { ND_OBJ_SRC_TERMINAL_ADDR, 3 },
+            { ND_OBJ_SRC_BCAST_COUNTER, 3 },
+            { ND_OBJ_SRC_TERM_SESSION_COUNTER, 3 },
+            { ND_OBJ_SRC_TERM_SESSION_TIME, 3 },
+            { ND_OBJ_SRC_PARAM_SECURITY_MODE, 4 },
+            { ND_OBJ_SRC_PARAM_SECURITY_EXDATA, 4 },
+            { ND_OBJ_SRC_PARAM_METERWR645_LIST, 5 },
+            { ND_OBJ_SRC_MBASE_HANDLER_CODE, 5 },
+            { ND_OBJ_SRC_RESET_INFO, 5 },
+        };
+        uint8_t family = 0xFF;
+        for (unsigned int i = 0; i < sizeof(families) / sizeof(families[0]); i++) {
+            if (families[i].src == row->src_a) {
+                family = families[i].family;
+                break;
+            }
+        }
+        switch (family) {
+        case 0: return other_name(rsp, oi);
+        case 1: return other_comm(ctx, rsp, row->src_a, attr, index, oi);
+        case 2: return other_display(ctx, rsp, oi, attr, index);
+        case 3: return other_esam(ctx, rsp, row->src_a, req);
+        case 4: return other_security(ctx, rsp, row->src_a, attr, index, oi);
+        case 5: return other_special(ctx, rsp, row->src_a, attr, index);
+        default: return -row->dar;
+        }
     }
 }

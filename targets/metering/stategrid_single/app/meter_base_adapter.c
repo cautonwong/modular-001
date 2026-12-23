@@ -3,8 +3,8 @@
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 
 #include <stddef.h>
+#include <string.h>
 
-#pragma GCC optimize("no-inline")
 
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "components/core/ports/resource_access.h"
@@ -15,21 +15,52 @@
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "components/core/utils/utils.h"
 
-static struct mbase_control_block_t *mb(void *instance)
+__attribute__((noinline)) struct mbase_control_block_t *nd_mb_mbase(void *instance)
 {
     stategrid_context_t *ctx = instance;
 
     return ctx != NULL ? ctx->mbase : NULL;
 }
 
-struct mbase_control_block_t *nd_mb_mbase(void *instance)
+static struct mbase_control_block_t *mb(void *instance)
+    __attribute__((alias("nd_mb_mbase")));
+
+static int32_t mb_get32(void *instance, uint32_t off)
 {
-    return mb(instance);
+    struct mbase_control_block_t *m = mb(instance);
+    return m != NULL ? (int32_t)*(uint32_t *)((uint8_t *)m + off) : 0;
 }
 
-/* Row views of the 698 session table stay consumer ports: the protocol reads
- * one client row directly and the profile component cannot index the packed
- * aggregate itself. */
+static int32_t mb_get16(void *instance, uint32_t off)
+{
+    struct mbase_control_block_t *m = mb(instance);
+    return m != NULL ? (int32_t)*(uint16_t *)((uint8_t *)m + off) : 0;
+}
+
+static int32_t mb_get8(void *instance, uint32_t off)
+{
+    struct mbase_control_block_t *m = mb(instance);
+    return m != NULL ? (int32_t)*(uint8_t *)((uint8_t *)m + off) : 0;
+}
+
+static void mb_set32(void *instance, uint32_t off, int32_t value)
+{
+    struct mbase_control_block_t *m = mb(instance);
+    if (m != NULL) *(uint32_t *)((uint8_t *)m + off) = (uint32_t)value;
+}
+
+static void mb_set16(void *instance, uint32_t off, int32_t value)
+{
+    struct mbase_control_block_t *m = mb(instance);
+    if (m != NULL) *(uint16_t *)((uint8_t *)m + off) = (uint16_t)value;
+}
+
+static void mb_set8(void *instance, uint32_t off, int32_t value)
+{
+    struct mbase_control_block_t *m = mb(instance);
+    if (m != NULL) *(uint8_t *)((uint8_t *)m + off) = (uint8_t)value;
+}
+
 uint32_t (*nd_mb_connect_timeout_ptr(void *instance))[2]
 {
     return nd_mbase_connect_timeout(mb(instance));
@@ -50,42 +81,38 @@ uint32_t (*nd_mb_connect_timeout_cnt_ptr(void *instance))[2]
     return nd_mbase_connect_timeout_cnt(mb(instance));
 }
 
-int nd_mb_valid(void *instance)
+int nd_mb_get_valid(void *instance)
 {
     return mb(instance) != NULL;
 }
 
-void nd_mb_save_report_2015_state(void *instance)
+int nd_mb_valid(void *instance) __attribute__((alias("nd_mb_get_valid")));
+
+static void mb_persist_save(void *instance, uint32_t off, uint8_t *buf,
+                            uint16_t len)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-    struct mbase_control_block_t *mbase_cb = mb(instance);
     uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
                     + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + nd_mbase_offset_report_2015state()
-                    - nd_mbase_offset_persistent_section_start();
+                    + off - nd_mbase_offset_persistent_section_start();
+    nd_set_offset_port(port, addr, buf, len);
+}
 
-    nd_set_offset_port(port, addr,
-                       (uint8_t *)&nd_mbase_report_2015state(mbase_cb)[0],
-                       4 * 4);
+void nd_mb_save_report_2015_state(void *instance)
+{
+    struct mbase_control_block_t *mbase_cb = mb(instance);
+    mb_persist_save(instance, nd_mbase_offset_report_2015state(),
+                    (uint8_t *)&nd_mbase_report_2015state(mbase_cb)[0], 4 * 4);
 }
 
 void nd_mb_save_active_report_state(void *instance)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
     struct mbase_control_block_t *mbase_cb = mb(instance);
-    uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
-                    + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + nd_mbase_offset_active_report_CMDtype()
-                    - nd_mbase_offset_persistent_section_start();
     uint32_t len = nd_mbase_offset_active_report_retry_cnt()
                    - nd_mbase_offset_active_report_CMDtype()
                    + sizeof(nd_mbase_active_report_retry_cnt(mbase_cb));
-
-    nd_set_offset_port(port, addr,
-                       (uint8_t *)&nd_mbase_active_report_CMDtype(mbase_cb),
-                       len);
+    mb_persist_save(instance, nd_mbase_offset_active_report_CMDtype(),
+                    (uint8_t *)&nd_mbase_active_report_CMDtype(mbase_cb), len);
 }
 
 uint32_t nd_mb_offset_limit_t_max(void)
@@ -112,7 +139,6 @@ uint32_t nd_mb_offset_lcd_poweron_all_dis_time(void)
 {
     return nd_mbase_offset_lcd_poweron_all_dis_time();
 }
-
 
 uint32_t nd_mb_offset_baut_rs485(void)
 {
@@ -167,17 +193,6 @@ uint32_t nd_mb_offset_zero_line_errs_duration_para(void)
 uint32_t nd_mb_offset_report_2015mode(void)
 {
     return nd_mbase_offset_report_2015mode();
-}
-
-int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type)
-{
-    return Get_Cal_Active_Energy_T(instance, fee, type);
-}
-
-int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
-                                 uint8_t type, uint8_t pn)
-{
-    return Get_Active_Energy_TABC(instance, phase, fee, type, pn);
 }
 
 uint32_t nd_mb_offset_persistent_section_start(void)
@@ -250,162 +265,131 @@ uint32_t nd_mb_offset_record_rollback_flag(void)
     return nd_mbase_offset_record_rollback_flag();
 }
 
-int nd_mb_get_valid(void *instance)
+int64_t nd_mb_cal_active_energy(void *instance, uint8_t fee, uint8_t type)
 {
-    return mb(instance) != NULL;
+    return Get_Cal_Active_Energy_T(instance, fee, type);
+}
+
+int64_t nd_mb_active_energy_tabc(void *instance, uint8_t phase, uint8_t fee,
+                                 uint8_t type, uint8_t pn)
+{
+    return Get_Active_Energy_TABC(instance, phase, fee, type, pn);
 }
 
 int32_t nd_mb_get_voltage_battery(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_voltage_battery(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_voltage_battery());
 }
 
 int32_t nd_mb_get_esam_chip_abnormal(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? nd_wire_status_to_semantic(*&nd_mbase_esam_chip_abnormal(m))
-                     : 0;
+    return nd_wire_status_to_semantic((uint8_t)mb_get8(
+        instance, nd_mbase_offset_esam_chip_abnormal()));
 }
 
 int32_t nd_mb_get_auth_on(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_AuthOn(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_AuthOn());
 }
 
 int32_t nd_mb_get_term_auth_timeout(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_term_auth_timeout(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_term_auth_timeout());
 }
 
 void nd_mb_set_term_auth_timeout(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_term_auth_timeout(m) = (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_term_auth_timeout(), value);
 }
 
 int32_t nd_mb_get_infrared_auth_timeout(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_infrared_auth_timeout(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_infrared_auth_timeout());
 }
 
 int32_t nd_mb_get_factor_mode(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_factor_mode(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_factor_mode());
 }
 
 int32_t nd_mb_get_key_state(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_key_state(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_key_state());
 }
 
 void nd_mb_set_backlight_tmr(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_BackLightTmr(m) = (uint16_t)value;
-    }
+    mb_set16(instance, nd_mbase_offset_BackLightTmr(), value);
 }
 
 void nd_mb_set_commdisp_ir485(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_commdisp_ir485(m) = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_commdisp_ir485(), value);
 }
 
 void nd_mb_set_commdisp_plc(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_commdisp_plc(m) = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_commdisp_plc(), value);
 }
 
 int32_t nd_mb_get_lcd_autodis_keep_sec(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_lcd_autodis_keep_sec(m) : 0;
+    return mb_get16(instance, nd_mbase_offset_lcd_autodis_keep_sec());
 }
 
 int32_t nd_mb_get_lcd_autodis_list_num(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_lcd_autodis_list_num(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_lcd_autodis_list_num());
 }
 
 int32_t nd_mb_get_power_on_sec_accum(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_power_on_sec_accum(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_power_on_sec_accum());
 }
 
 int32_t nd_mb_get_poweron_active_report_dly(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_poweron_active_report_dly(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_poweron_active_report_dly());
 }
 
 int32_t nd_mb_get_active_report_sec_limit(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_active_report_sec_limit(m) : 0;
+    return mb_get16(instance, nd_mbase_offset_active_report_sec_limit());
 }
 
 int32_t nd_mb_get_active_report_cmdtype(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_active_report_CMDtype(m) : 0;
+    return mb_get16(instance, nd_mbase_offset_active_report_CMDtype());
 }
 
 void nd_mb_set_active_report_cmdtype(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_active_report_CMDtype(m) = (uint16_t)value;
-    }
+    mb_set16(instance, nd_mbase_offset_active_report_CMDtype(), value);
 }
 
 int32_t nd_mb_get_report_2015_cache(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_report_2015state_cache(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_report_2015state_cache());
 }
 
 void nd_mb_set_report_2015_cache(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_report_2015state_cache(m) = (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_report_2015state_cache(), value);
 }
 
 int32_t nd_mb_get_report_2015_mode(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)*&nd_mbase_report_2015mode(m) : 0;
+    return mb_get32(instance, nd_mbase_offset_report_2015mode());
 }
 
 int32_t nd_mb_get_report_piid(void *instance)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? *&nd_mbase_report_piid(m) : 0;
+    return mb_get8(instance, nd_mbase_offset_report_piid());
 }
 
 void nd_mb_set_report_piid(void *instance, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        *&nd_mbase_report_piid(m) = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_report_piid(), value);
 }
 
 int32_t nd_mb_get_power_state(void *instance)
@@ -420,169 +404,129 @@ int32_t nd_mb_get_power_state(void *instance)
 int32_t nd_mb_get_connect_timeout(void *instance, uint16_t channel,
                                   uint16_t client)
 {
-    if (mb(instance) == NULL) {
-        return 0;
-    }
-    return (int32_t)nd_mb_connect_timeout_ptr(instance)[channel][client];
+    return mb_get32(instance, nd_mbase_offset_connect_timeout()
+                               + ((uint32_t)channel * 2u + client) * 4u);
 }
 
 void nd_mb_set_connect_timeout(void *instance, uint16_t channel,
                                uint16_t client, int32_t value)
 {
-    if (mb(instance) != NULL) {
-        nd_mb_connect_timeout_ptr(instance)[channel][client] = (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_connect_timeout()
+                         + ((uint32_t)channel * 2u + client) * 4u, value);
 }
 
 int32_t nd_mb_get_esam_connect_timeout(void *instance, uint16_t channel,
                                        uint16_t client)
 {
-    if (mb(instance) == NULL) {
-        return 0;
-    }
-    return (int32_t)nd_mb_esam_connect_timeout_ptr(instance)[channel][client];
+    return mb_get32(instance, nd_mbase_offset_esam_connect_timeout()
+                               + ((uint32_t)channel * 2u + client) * 4u);
 }
 
 void nd_mb_set_esam_connect_timeout(void *instance, uint16_t channel,
                                     uint16_t client, int32_t value)
 {
-    if (mb(instance) != NULL) {
-        nd_mb_esam_connect_timeout_ptr(instance)[channel][client] =
-            (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_esam_connect_timeout()
+                         + ((uint32_t)channel * 2u + client) * 4u, value);
 }
 
 int32_t nd_mb_get_connect_status(void *instance, uint16_t channel,
                                  uint16_t client)
 {
-    if (mb(instance) == NULL) {
-        return 0;
-    }
-    return nd_mb_connect_status_ptr(instance)[channel][client];
+    return mb_get8(instance, nd_mbase_offset_connect_status()
+                               + ((uint32_t)channel * 2u + client));
 }
 
 void nd_mb_set_connect_status(void *instance, uint16_t channel,
                               uint16_t client, int32_t value)
 {
-    if (mb(instance) != NULL) {
-        nd_mb_connect_status_ptr(instance)[channel][client] = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_connect_status()
+                         + ((uint32_t)channel * 2u + client), value);
 }
 
 int32_t nd_mb_get_connect_timeout_cnt(void *instance, uint16_t channel,
                                       uint16_t client)
 {
-    if (mb(instance) == NULL) {
-        return 0;
-    }
-    return (int32_t)nd_mb_connect_timeout_cnt_ptr(instance)[channel][client];
+    return mb_get32(instance, nd_mbase_offset_connect_timeout_cnt()
+                               + ((uint32_t)channel * 2u + client) * 4u);
 }
 
 void nd_mb_set_connect_timeout_cnt(void *instance, uint16_t channel,
                                    uint16_t client, int32_t value)
 {
-    if (mb(instance) != NULL) {
-        nd_mb_connect_timeout_cnt_ptr(instance)[channel][client] =
-            (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_connect_timeout_cnt()
+                         + ((uint32_t)channel * 2u + client) * 4u, value);
 }
 
 int32_t nd_mb_get_current_connect_channel(void *instance, uint16_t client)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? nd_mbase_current_connect_channel(m)[client] : 0;
+    return mb_get8(instance, nd_mbase_offset_current_connect_channel()
+                               + client);
 }
 
 void nd_mb_set_current_connect_channel(void *instance, uint16_t client,
                                        int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        nd_mbase_current_connect_channel(m)[client] = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_current_connect_channel() + client, value);
 }
 
 void nd_mb_set_clientaddr(void *instance, uint16_t channel, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        nd_mbase_clientaddr(m)[channel] = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_clientaddr() + channel, value);
 }
 
 int32_t nd_mb_get_report_2015_state(void *instance, uint16_t channel)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? (int32_t)nd_mbase_report_2015state(m)[channel] : 0;
+    return mb_get32(instance, nd_mbase_offset_report_2015state()
+                               + (uint32_t)channel * 4u);
 }
 
 void nd_mb_set_report_2015_state(void *instance, uint16_t channel,
                                  int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        nd_mbase_report_2015state(m)[channel] = (uint32_t)value;
-    }
+    mb_set32(instance, nd_mbase_offset_report_2015state()
+                         + (uint32_t)channel * 4u, value);
 }
 
 int32_t nd_mb_get_active_report_retry_cnt(void *instance, uint16_t type)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? nd_mbase_active_report_retry_cnt(m)[type] : 0;
+    return mb_get8(instance, nd_mbase_offset_active_report_retry_cnt()
+                               + type);
 }
 
 void nd_mb_set_active_report_retry_cnt(void *instance, uint16_t type,
                                        int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        nd_mbase_active_report_retry_cnt(m)[type] = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_active_report_retry_cnt() + type, value);
 }
 
 int32_t nd_mb_get_active_report_retry_dly(void *instance, uint16_t type)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    return m != NULL ? nd_mbase_active_report_retry_dly(m)[type] : 0;
+    return mb_get8(instance, nd_mbase_offset_active_report_retry_dly()
+                               + type);
 }
 
 void nd_mb_set_active_report_retry_dly(void *instance, uint16_t type,
                                        int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
-    if (m != NULL) {
-        nd_mbase_active_report_retry_dly(m)[type] = (uint8_t)value;
-    }
+    mb_set8(instance, nd_mbase_offset_active_report_retry_dly() + type, value);
 }
 
 void nd_mb_get_tsa(void *instance, uint8_t *buf, uint16_t length)
 {
-    const uint8_t *src;
-    uint16_t i;
     struct mbase_control_block_t *m = mb(instance);
 
-    if (m == NULL) {
-        return;
-    }
-    src = nd_mbase_tsa(m);
-    for (i = 0; i < length; i++) {
-        buf[i] = src[i];
+    if (m != NULL) {
+        memcpy(buf, nd_mbase_tsa(m), length);
     }
 }
 
 void nd_mb_get_report_random_data(void *instance, uint8_t *buf,
                                   uint16_t length)
 {
-    const uint8_t *src;
-    uint16_t i;
     struct mbase_control_block_t *m = mb(instance);
 
-    if (m == NULL) {
-        return;
-    }
-    src = nd_mbase_report_random_data(m);
-    for (i = 0; i < length; i++) {
-        buf[i] = src[i];
+    if (m != NULL) {
+        memcpy(buf, nd_mbase_report_random_data(m), length);
     }
 }
 

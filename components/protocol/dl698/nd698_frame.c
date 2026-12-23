@@ -14,13 +14,14 @@ _Static_assert((ND698_SA_LEN(0xFFu) + 1u)
                    <= sizeof(((nd698_tx_frame_t *)0)->addr),
                "tx address buffer holds the longest SA");
 
-static const uint16_t k_crc16_nibble[16] = {0x0000u, 0x1081u, 0x2102u, 0x3183u, 0x4204u, 0x5285u, 0x6306u, 0x7387u,
-                                             0x8408u, 0x9489u, 0xA50Au, 0xB58Bu, 0xC60Cu, 0xD68Du, 0xE70Eu, 0xF78Fu};
 uint16_t nd698_crc16(uint16_t crc, uint8_t byte)
 {
+    uint8_t i;
     crc = (uint16_t)(crc ^ byte);
-    crc = (uint16_t)((crc >> 4) ^ k_crc16_nibble[crc & 0x0Fu]);
-    crc = (uint16_t)((crc >> 4) ^ k_crc16_nibble[crc & 0x0Fu]);
+    for (i = 0; i < 8u; i++) {
+        uint16_t mask = (uint16_t)(-(int16_t)(crc & 1u));
+        crc = (uint16_t)((crc >> 1) ^ (0x8408u & mask));
+    }
     return crc;
 }
 
@@ -35,6 +36,7 @@ void nd698_frame_rx_reset(nd698_rx_frame_t *rx)
     rx->index = 0;
 }
 
+__attribute__((noinline))
 static nd698_rx_event_t rx_reject(nd698_rx_frame_t *rx,
                                   nd698_rx_error_t error)
 {
@@ -48,17 +50,12 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
 {
     uint8_t phase = (uint8_t)rx->phase;
 
-    /* Header bytes feed both CRC registers; FCS_LO/FCS_HI/TAIL compare. */
     if ((phase >= (uint8_t)ND698_RX_LEN_LO)
-        && (phase <= (uint8_t)ND698_RX_ADDR)) {
-        rx->crc_h = nd698_crc16(rx->crc_h, byte);
-    }
-    if (((phase >= (uint8_t)ND698_RX_LEN_LO)
-         && (phase <= (uint8_t)ND698_RX_ADDR))
-        || (phase == (uint8_t)ND698_RX_HCS_LO)
-        || (phase == (uint8_t)ND698_RX_HCS_HI)
-        || (phase == (uint8_t)ND698_RX_PAYLOAD)) {
+        && (phase <= (uint8_t)ND698_RX_PAYLOAD)) {
         rx->crc_f = nd698_crc16(rx->crc_f, byte);
+        if (phase <= (uint8_t)ND698_RX_ADDR) {
+            rx->crc_h = nd698_crc16(rx->crc_h, byte);
+        }
     }
 
     switch (rx->phase) {
@@ -170,26 +167,23 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
     return ND698_RX_EV_REJECT;
 }
 
-static void tx_wire(nd698_tx_frame_t *tx, nd_wire_w_t *w, uint8_t byte)
-{
-    tx->crc_f = nd698_crc16(tx->crc_f, byte);
-    nd_w_u8(w, byte);
-}
-
 int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
                          const uint8_t *addr, uint8_t addr_len,
                          uint8_t sa, uint8_t ca, uint8_t ctrl,
                          uint16_t apdu_len)
 {
-    nd_wire_w_t w;
+    uint8_t *o;
     uint16_t len;
+    uint16_t at;
+    uint16_t crc;
     uint16_t header_crc;
     uint8_t i;
-    uint8_t lo;
-    uint8_t hi;
 
     if ((tx == NULL) || (out.ptr == NULL) || (addr == NULL)
         || (addr_len == 0) || (addr_len > sizeof(tx->addr))) {
+        return -1;
+    }
+    if ((uint32_t)out.len + 12u + addr_len > out.cap) {
         return -1;
     }
     tx->out = out;
@@ -205,76 +199,75 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     tx->segment_no = 0;
 
     len = (uint16_t)(apdu_len + (uint16_t)(addr_len - 1) + 10);
-    lo = (uint8_t)(len & 0xff);
-    hi = (uint8_t)(len >> 8);
-    nd_w_init(&w, out);
-    for (i = 0; i < 4u; i++) {
-        nd_w_u8(&w, 0xfe);
+    o = out.ptr + out.len;
+    o[0] = 0xfe;
+    o[1] = 0xfe;
+    o[2] = 0xfe;
+    o[3] = 0xfe;
+    o[4] = 0x68;
+    o[5] = (uint8_t)len;
+    o[6] = (uint8_t)(len >> 8);
+    o[7] = tx->ctrl;
+    o[8] = sa;
+    memcpy(o + 9, addr, addr_len);
+    at = (uint16_t)(9u + addr_len);
+    o[at++] = ca;
+    crc = 0xffff;
+    for (i = 5; i < (uint8_t)at; i++) {
+        crc = nd698_crc16(crc, o[i]);
     }
-    nd_w_u8(&w, 0x68);
-
-    /* Header CRC covers L, C, SA, address and CA; FCS starts at L. */
-    tx_wire(tx, &w, lo);
-    tx_wire(tx, &w, hi);
-    tx_wire(tx, &w, tx->ctrl);
-    tx_wire(tx, &w, sa);
-    for (i = 0; i < addr_len; i++) {
-        tx_wire(tx, &w, tx->addr[i]);
-    }
-    tx_wire(tx, &w, ca);
-    header_crc = nd698_crc16_finish(tx->crc_f);
-    tx_wire(tx, &w, (uint8_t)(header_crc & 0xff));
-    tx_wire(tx, &w, (uint8_t)(header_crc >> 8));
-    if (w.err != 0u) {
-        return -1;
-    }
-    tx->length = w.len;
+    header_crc = nd698_crc16_finish(crc);
+    o[at++] = (uint8_t)(header_crc & 0xff);
+    o[at++] = (uint8_t)(header_crc >> 8);
+    tx->crc_f = nd698_crc16(nd698_crc16(crc, o[at - 2u]), o[at - 1u]);
+    tx->length = (uint16_t)(out.len + at);
     return 0;
 }
 
 int nd698_frame_tx_apdu(nd698_tx_frame_t *tx, nd_span_t apdu)
 {
-    nd_wire_w_t w;
-    uint8_t byte;
+    uint8_t *o;
+    uint8_t crc_byte;
     uint16_t i;
+    uint16_t crc;
 
     if ((tx == NULL) || (apdu.ptr == NULL)) {
         return -1;
     }
-    nd_w_init(&w, tx->out);
-    w.len = tx->length;
-    for (i = 0; i < apdu.len; i++) {
-        byte = apdu.ptr[i];
-        if (ND698_IS_SCRAMBLER(tx->ctrl)) {
-            byte = (uint8_t)(byte + 0x33);
-        }
-        tx->crc_f = nd698_crc16(tx->crc_f, byte);
-        nd_w_u8(&w, byte);
-    }
-    if (w.err != 0u) {
+    if ((uint32_t)tx->length + apdu.len > tx->out.cap) {
         return -1;
     }
-    tx->length = w.len;
+    o = tx->out.ptr + tx->length;
+    crc = tx->crc_f;
+    for (i = 0; i < apdu.len; i++) {
+        crc_byte = apdu.ptr[i];
+        if (ND698_IS_SCRAMBLER(tx->ctrl)) {
+            crc_byte = (uint8_t)(crc_byte + 0x33);
+        }
+        crc = nd698_crc16(crc, crc_byte);
+        o[i] = crc_byte;
+    }
+    tx->crc_f = crc;
+    tx->length = (uint16_t)(tx->length + apdu.len);
     return 0;
 }
 
 int nd698_frame_tx_finish(nd698_tx_frame_t *tx)
 {
-    nd_wire_w_t w;
+    uint8_t *o;
 
     if (tx == NULL) {
         return -1;
     }
     tx->crc_f = nd698_crc16_finish(tx->crc_f);
-    nd_w_init(&w, tx->out);
-    w.len = tx->length;
-    nd_w_u8(&w, (uint8_t)(tx->crc_f & 0xff));
-    nd_w_u8(&w, (uint8_t)(tx->crc_f >> 8));
-    nd_w_u8(&w, 0x16);
-    if (w.err != 0u) {
+    if ((uint32_t)tx->length + 3u > tx->out.cap) {
         return -1;
     }
-    tx->length = w.len;
+    o = tx->out.ptr + tx->length;
+    o[0] = (uint8_t)(tx->crc_f & 0xff);
+    o[1] = (uint8_t)(tx->crc_f >> 8);
+    o[2] = 0x16;
+    tx->length = (uint16_t)(tx->length + 3u);
     return 0;
 }
 

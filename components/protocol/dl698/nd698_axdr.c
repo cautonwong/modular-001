@@ -12,7 +12,7 @@
 enum { RSD_MARK_1, RSD_NUMBER_1, RSD_MARK_2, RSD_NUMBER_2 };
 
 
-static uint16_t cursor_remaining(const nd698_axdr_cursor_t *cur)
+static inline __attribute__((always_inline)) uint16_t cursor_remaining(const nd698_axdr_cursor_t *cur)
 {
     return (cur->offset >= cur->len)
                ? 0
@@ -107,12 +107,12 @@ uint8_t nd698_check_datetime_valid(const uint8_t *p)
     return (uint8_t)(Time_Format_Check(&timer[3]) == 0);
 }
 
-static uint8_t read_u8(nd698_axdr_cursor_t *cur)
+static inline __attribute__((always_inline)) uint8_t read_u8(nd698_axdr_cursor_t *cur)
 {
     return cur->data[cur->offset++];
 }
 
-static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
+static inline __attribute__((always_inline)) uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
 {
     const uint8_t *p = cur->data + cur->offset;
 
@@ -154,7 +154,7 @@ static int selector_2_payload_len(nd698_axdr_cursor_t *cur, uint16_t *total)
 }
 
 /* Protocol search ranges are half-open; the table driver reads them closed. */
-static void normalize_search_range(nd698_rsd_info_t *rsd)
+static inline __attribute__((always_inline)) void normalize_search_range(nd698_rsd_info_t *rsd)
 {
     if ((rsd->start_mark == 0u) && (rsd->end_mark == 0u)) {
         rsd->start_mark = 1;
@@ -164,7 +164,7 @@ static void normalize_search_range(nd698_rsd_info_t *rsd)
     }
 }
 
-static uint8_t freeze_periodic(uint16_t oi)
+static inline __attribute__((always_inline)) uint8_t freeze_periodic(uint16_t oi)
 {
     return (uint8_t)(((uint16_t)(oi - 0x5001u) <= 6u) && (oi != 0x5005u));
 }
@@ -359,24 +359,19 @@ int nd698_rsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     }
     rsd_oad = read_u32_msb(cur);
     if ((rsd_oad & 0x0000ffffu) == 0x00000200u) {
-        uint8_t mode = 0;
-        uint8_t shape = RSD_MARK_1;
-        uint8_t row_freeze = 0;
-        uint8_t found = 1;
-
-        switch ((uint16_t)(rsd_oad >> 16)) {
-        case 0x201eu: mode = 2; break;
-        case 0x2020u: mode = 3; break;
-        case 0x2022u: mode = 1; shape = RSD_NUMBER_1; break;
-        case 0x2021u: mode = 2; row_freeze = 1; break;
-        case 0x2023u: mode = 1; shape = RSD_NUMBER_1; row_freeze = 1; break;
-        default: found = 0; break;
-        }
-        if ((found != 0u) && (row_freeze == freeze)) {
-            return decode_body(cur, oad,
-                               (uint8_t)(shape
-                                         + (uint8_t)(selector - 1u) * 2u),
-                               mode, freeze, rsd);
+        uint16_t oi = (uint16_t)(rsd_oad >> 16);
+        if ((oi >= 0x201eu) && (oi <= 0x2023u)) {
+            static const uint8_t rows[6] = {
+                2u, 0xFFu, 3u, 0x0Au, 0x05u, 0x0Du
+            };
+            uint8_t row = rows[oi - 0x201eu];
+            if ((row != 0xFFu) && (((row >> 3) & 1u) == freeze)) {
+                return decode_body(cur, oad,
+                                   (uint8_t)(((row & 4u) != 0u
+                                              ? RSD_NUMBER_1 : RSD_MARK_1)
+                                             + (uint8_t)(selector - 1u) * 2u),
+                                   (uint8_t)(row & 3u), freeze, rsd);
+            }
         }
     }
     skip_payload(cur, selector);
@@ -427,24 +422,23 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
         }
     }
     if ((oad & 0xFFFF0000u) == 0x50020000u) {
-        uint8_t schem_no = 0xFF;
+        uint8_t schem_no = 0;
+        uint8_t have = 0;
 
         for (i = 0; i < count; i++) {
             uint32_t r = rcsd_list[1 + i];
-            uint8_t ignored = (uint8_t)((r == 0x20210200u)
-                                        || (r == 0x20230200u));
-            uint8_t schem = ND698_OAD_SCHEM(r);
+            uint8_t schem;
 
-            if (schem_no == 0xFF) {
-                if ((ignored == 0u) || ((uint8_t)(i + 1u) == count)) {
-                    schem_no = schem;
-                }
-            } else if ((ignored == 0u) && (schem_no != schem)) {
-                schem_no = 0x55;
+            if ((r == 0x20210200u) || (r == 0x20230200u)) {
+                continue;
             }
-        }
-        if (schem_no == 0x55u) {
-            return -DAR_RW_REJECT;
+            schem = ND698_OAD_SCHEM(r);
+            if (have == 0u) {
+                schem_no = schem;
+                have = 1;
+            } else if (schem_no != schem) {
+                return -DAR_RW_REJECT;
+            }
         }
     }
     return 1;

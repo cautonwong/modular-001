@@ -37,8 +37,9 @@ uint8_t nd_tariff_find_interval(const nd_tariff_interval_t *intervals,
     }
 
     for (uint8_t index = 0; index < count; index++) {
+        uint8_t next_index = index + 1u == count ? 0u : (uint8_t)(index + 1u);
         uint16_t start = intervals[index].start;
-        uint16_t next = intervals[(index + 1) % count].start;
+        uint16_t next = intervals[next_index].start;
 
         if (start < next) {
             if (now >= start && now < next) {

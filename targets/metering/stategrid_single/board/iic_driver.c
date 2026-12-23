@@ -34,50 +34,45 @@ static __attribute__((noinline)) void iic_delay(void)
 
 static void iic_ctrl(uint8_t ctrl)
 {
-    switch(ctrl)
+    if ((ctrl == ACK_1) || (ctrl == ACK_0))
     {
-        case START:
-          IIC_DELAY();
-          nd_iic_sda_set(1);
-          nd_iic_sda_output();
-          IIC_DELAY();
-          nd_iic_scl_set(1);
-          nd_iic_scl_output();
-          IIC_DELAY();
-          nd_iic_sda_set(0);
-          IIC_DELAY();
-          nd_iic_scl_set(0);
-          IIC_DELAY();
-          break;
-
-        case STOP:
-          nd_iic_sda_set(0);
-          nd_iic_sda_output();
-          IIC_DELAY();
-          nd_iic_scl_set(1);
-          nd_iic_scl_output();
-          IIC_DELAY();
-          nd_iic_sda_set(1);
-          IIC_DELAY();
-          break;
-         case ACK_1:
-          nd_iic_sda_set(0);
-          nd_iic_sda_output();
-          IIC_DELAY();
-          nd_iic_scl_set(1);
-          nd_iic_scl_output();
-          nd_iic_scl_set(0);
-          break;
-         case ACK_0:
-          nd_iic_sda_set(1);
-          nd_iic_sda_output();
-          IIC_DELAY();
-          nd_iic_scl_set(1);
-          nd_iic_scl_output();
-          nd_iic_scl_set(0);
-           break;
-    default:
-          break;
+        nd_iic_sda_set(ctrl == ACK_0);
+        nd_iic_sda_output();
+        IIC_DELAY();
+        nd_iic_scl_set(1);
+        nd_iic_scl_output();
+        nd_iic_scl_set(0);
+        return;
+    }
+    if (ctrl == START)
+    {
+        IIC_DELAY();
+        nd_iic_sda_set(1);
+    }
+    else if (ctrl == STOP)
+    {
+        nd_iic_sda_set(0);
+    }
+    else
+    {
+        return;
+    }
+    nd_iic_sda_output();
+    IIC_DELAY();
+    nd_iic_scl_set(1);
+    nd_iic_scl_output();
+    IIC_DELAY();
+    if (ctrl == START)
+    {
+        nd_iic_sda_set(0);
+        IIC_DELAY();
+        nd_iic_scl_set(0);
+        IIC_DELAY();
+    }
+    else
+    {
+        nd_iic_sda_set(1);
+        IIC_DELAY();
     }
 }
 
@@ -91,14 +86,7 @@ static int iic_send_byte(uint8_t data)
     nd_iic_sda_output();
     for( i=0;i<8;i++ )
     {
-        if( data & 0x00000080 )
-        {
-           nd_iic_sda_set(1);
-        }
-        else
-        {
-           nd_iic_sda_set(0);
-        }
+        nd_iic_sda_set((data & 0x00000080u) != 0u);
         IIC_DELAY();
         nd_iic_scl_set(1);
         data=data<<1;
@@ -139,8 +127,7 @@ static void iic_recive_byte(uint8_t *byte)
         nd_iic_scl_set(1);
         IIC_DELAY();
         rcv_data = rcv_data<<1;
-        if( nd_iic_sda_read() == 1 )
-                rcv_data |= 0x01;
+        rcv_data |= (uint32_t)(nd_iic_sda_read() == 1);
         nd_iic_scl_set(0);
         IIC_DELAY();
     }
@@ -164,6 +151,19 @@ void nd_board_iic_init(void)
 }
 
 
+static __attribute__((noinline)) int iic_send_block(const uint8_t *buf,
+                                                     uint16_t len)
+{
+    while (len > 0) {
+        if (!iic_send_byte(*buf)) {
+            return 0;
+        }
+        buf++;
+        len--;
+    }
+    return 1;
+}
+
 int nd_board_iic_write(uint8_t device, const uint8_t *prefix,
                        uint16_t prefix_len, const uint8_t *buf, uint16_t len)
 {
@@ -171,15 +171,11 @@ int nd_board_iic_write(uint8_t device, const uint8_t *prefix,
 
     iic_ctrl(START);
     ok = iic_send_byte(device);
-    while (ok && prefix_len > 0) {
-        ok = iic_send_byte(*prefix);
-        prefix++;
-        prefix_len--;
+    if (ok) {
+        ok = iic_send_block(prefix, prefix_len);
     }
-    while (ok && len > 0) {
-        ok = iic_send_byte(*buf);
-        buf++;
-        len--;
+    if (ok) {
+        ok = iic_send_block(buf, len);
     }
     iic_ctrl(STOP);
     return ok ? 0 : -1;
@@ -193,10 +189,8 @@ int nd_board_iic_read(uint8_t device, const uint8_t *prefix,
 
     iic_ctrl(START);
     ok = iic_send_byte(device);
-    while (ok && prefix_len > 0) {
-        ok = iic_send_byte(*prefix);
-        prefix++;
-        prefix_len--;
+    if (ok) {
+        ok = iic_send_block(prefix, prefix_len);
     }
     iic_ctrl(START);
     if (ok) {

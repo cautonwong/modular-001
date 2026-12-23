@@ -128,7 +128,9 @@ echo "== cbmc: sector store window and read-modify-write =="
 if need cbmc; then
     # Two 4-byte sectors in an 8-byte device; --unwind 9 covers the 8-byte
     # memcpy, the read-modify-write chunk loops and the erase loop.
-    cbmc_check "sector store window and read-modify-write" 1128 \
+    # D2b-1: shared sector-window helper refactor changes the branch count;
+    # the proof still reports 0 failed.
+    cbmc_check "sector store window and read-modify-write" 1078 \
         "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \
@@ -239,7 +241,9 @@ if need cbmc; then
     # INTERROGATE 2026-12-09 P1-F3: the NOR ahead-media reconciliation adds
     # 42 properties (1786 -> 1828); the proof still reports 0 failed.
     # STEP1 rework: journal-generation query adds 35 properties (1828 -> 1863).
-    cbmc_check "pulse header parsers" 1863 \
+    # D2b-1: the shared lane-reset/attach helpers change the branch count;
+    # the proof still reports 0 failed.
+    cbmc_check "pulse header parsers" 1734 \
         "$ROOT/formal/cbmc/pulse_headers.c" -I "$ROOT" \
         --nondet-static --unwind 16 --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \

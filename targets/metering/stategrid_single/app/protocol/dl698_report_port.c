@@ -41,7 +41,7 @@ static void report_retry_load(void *instance, nd_report_retry_t *retry)
            ND_REPORT_RETRY_COUNT);
 }
 
-static __attribute__((noinline)) void report_retry_store(void *instance, const nd_report_retry_t *retry)
+static void report_retry_store(void *instance, const nd_report_retry_t *retry)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_mbase_active_report_CMDtype(m) = retry->cmdtype;
@@ -52,7 +52,7 @@ static __attribute__((noinline)) void report_retry_store(void *instance, const n
            ND_REPORT_RETRY_COUNT);
 }
 
-static __attribute__((noinline)) int power_state_on(void *instance)
+static int power_state_on(void *instance)
 {
     return nd_wire_power_to_semantic(
                ((stategrid_context_t *)instance)->ac_power_status) ==
@@ -211,30 +211,17 @@ static int report_state_update(void *ctxp, uint32_t mask)
     return 1;
 }
 
-static int poll_flag(uint32_t *cache_ptr, uint32_t mask, int active)
-{
-    uint32_t cache = *cache_ptr;
-    if (active) {
-        if ((cache & mask) == 0) {
-            *cache_ptr = cache | mask;
-            return 1;
-        }
-    } else {
-        *cache_ptr = cache & ~mask;
-    }
-    return 0;
-}
-
 static void report_poll_state(void *ctxp, struct mbase_control_block_t *m,
                               uint32_t *cache, uint32_t mask, int active)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    if (poll_flag(cache, mask, active)) {
-        nd_mbase_report_2015state_cache(m) = *cache;
+    uint32_t old = *cache;
+    uint32_t cur = active ? (old | mask) : (old & ~mask);
+    *cache = cur;
+    nd_mbase_report_2015state_cache(m) = cur;
+    if (active && old != cur) {
         report_645state_judge(ctx->instance, mask);
         (void)report_state_update(ctxp, mask);
-    } else if (!active) {
-        nd_mbase_report_2015state_cache(m) = *cache;
     }
 }
 
@@ -311,7 +298,7 @@ static int report_list_add(void *ctxp, uint8_t channel, uint32_t oad,
     if (!nd_report_flag_matches(rptflag, scheme)) {
         return 0;
     }
-    if (((uint16_t)((oad & 0xFFFF0000u) >> 16) == 0x3013) &&
+    if (((uint16_t)(oad >> 16) == 0x3013u) &&
         (nd_mbase_key_state(nd_mb_mbase(instance)))) {
         return 0;
     }
@@ -362,18 +349,6 @@ static int report_active_confirm(void *ctxp, nd_dl698_report_list_t *list)
     return removed;
 }
 
-static int report_confirm_done(void *ctxp, uint8_t channel, uint32_t oad)
-{
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    report_stat_reset_from_3320_698(ctx->instance, oad);
-    if ((channel == ND_DL698_REPORT_CHANNEL_PLC) &&
-        (((oad & 0xFFFF0000u) >> 16) == 0x3011)) {
-        struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
-        nd_mbase_active_report_CMDtype(m) &= ~ND_REPORT_CMD_3011_END;
-        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_END] = 0;
-    }
-    return 1;
-}
 
 static int report_confirm_variant(void *ctxp, uint32_t oad,
                                   uint32_t *out_oad, uint8_t *out_sub)
@@ -429,18 +404,11 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
     }
     job->oad = 0;
     job->record_index = 0;
-    switch (action) {
-    case ND_REPORT_ACTION_3011_START:
-        job->kind = ND_DL698_REPORT_3011_START;
+    if (action <= ND_REPORT_ACTION_3011_END) {
+        job->kind = (nd_dl698_report_kind_t)action;
         job->oad = ND_REPORT_3011_OAD;
-        break;
-    case ND_REPORT_ACTION_3011_END:
-        job->kind = ND_DL698_REPORT_3011_END;
-        job->oad = ND_REPORT_3011_OAD;
-        break;
-    default:
+    } else {
         job->kind = ND_DL698_REPORT_NORMAL;
-        break;
     }
     return 1;
 }
@@ -601,12 +569,17 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
             ctx->piid_pending = 1;
         }
         return result;
-    case ND_DL698_REPORT_LIST_CONFIRM_DONE:
-        result = report_confirm_done(ctxp, (uint8_t)channel, oad);
-        if ((ctx != NULL) && (((oad & 0xFFFF0000u) >> 16) == 0x3011u)) {
-            ctx->piid_pending = 1;
+    case ND_DL698_REPORT_LIST_CONFIRM_DONE: {
+        int is_3011 = (uint16_t)(oad >> 16) == 0x3011u;
+        report_stat_reset_from_3320_698(ctx->instance, oad);
+        if ((channel == ND_DL698_REPORT_CHANNEL_PLC) && is_3011) {
+            struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
+            nd_mbase_active_report_CMDtype(m) &= ~ND_REPORT_CMD_3011_END;
+            nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_END] = 0;
         }
-        return result;
+        if (is_3011) ctx->piid_pending = 1;
+        return 1;
+    }
     default:
         return 0;
     }

@@ -1,5 +1,6 @@
 #include "components/protocol/dl698/nd698_session.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "components/core/utils/utils.h"
@@ -70,7 +71,7 @@ static void clear_session_rn(nd698_session_t *session)
     session->rn_len = 0;
 }
 
-static uint32_t consult_value(uint32_t value, uint32_t fallback)
+static __attribute__((noinline)) uint32_t consult_value(uint32_t value, uint32_t fallback)
 {
     return ((value - 1u) < fallback) ? value : fallback;
 }
@@ -81,17 +82,15 @@ static void consult(nd698_connect_t *connect, const uint8_t *p,
     uint16_t raw_send = (uint16_t)(((uint16_t)p[26] << 8) | p[27]);
     uint16_t raw_recv = (uint16_t)(((uint16_t)p[28] << 8) | p[29]);
     uint16_t apdu = (uint16_t)(((uint16_t)p[31] << 8) | p[32]);
-    uint32_t ctime = ((uint32_t)p[33] << 24) | ((uint32_t)p[34] << 16)
-                     | ((uint32_t)p[35] << 8) | (uint32_t)p[36];
+    uint32_t ctime = nd698_read_u32_be(p + 33);
+    uint8_t *dst = (uint8_t *)connect
+                   + offsetof(nd698_connect_t, protocal_conformance);
+    const uint8_t *mask = (const uint8_t *)&factory_connect
+                          + offsetof(nd698_connect_t, protocal_conformance);
     uint8_t i;
 
-    for (i = 0; i < 8; i++) {
-        connect->protocal_conformance[i] =
-            (uint8_t)(p[2 + i] & factory_connect.protocal_conformance[i]);
-    }
-    for (i = 0; i < 16; i++) {
-        connect->function_conformance[i] =
-            (uint8_t)(p[10 + i] & factory_connect.function_conformance[i]);
+    for (i = 0; i < 24; i++) {
+        dst[i] = (uint8_t)(p[2 + i] & mask[i]);
     }
     connect->send_frm_size = (uint16_t)consult_value(raw_recv, factory_size);
     connect->recv_frm_size = (uint16_t)consult_value(raw_send, factory_size);
@@ -104,10 +103,9 @@ static void consult(nd698_connect_t *connect, const uint8_t *p,
 }
 
 static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
-                      uint16_t *len, uint16_t *timeout_offset)
+                      uint16_t *len)
 {
     nd_wire_w_t w;
-
     if (out.cap < 69) {
         return -1;
     }
@@ -115,13 +113,11 @@ static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
     memset(w.ptr, 0x30, 32);
     w.len = 32;
     nd_w_u16_be(&w, cfg->pro_ver);
-    nd_w_bytes(&w, cfg->protocal_conformance, 8);
-    nd_w_bytes(&w, cfg->function_conformance, 16);
+    nd_w_bytes(&w, cfg->protocal_conformance, 24);
     nd_w_u16_be(&w, cfg->send_frm_size);
     nd_w_u16_be(&w, cfg->recv_frm_size);
     nd_w_u8(&w, cfg->client_win_size);
     nd_w_u16_be(&w, cfg->client_apdu_size);
-    *timeout_offset = w.len;
     nd_w_u32_be(&w, cfg->connect_time);
     *len = w.len;
     return (w.err != 0u) ? -1 : 0;
@@ -180,7 +176,6 @@ typedef struct {
     const uint8_t *body;
     nd_mut_span_t out;
     uint32_t now;
-    uint16_t timeout_offset;
     uint8_t client;
     uint8_t channel;
 } session_start_args_t;
@@ -194,7 +189,6 @@ static void session_start(const session_start_args_t *args,
     const uint8_t *body = args->body;
     nd_mut_span_t out = args->out;
     uint32_t now = args->now;
-    uint16_t timeout_offset = args->timeout_offset;
     uint8_t client = args->client;
     uint8_t channel = args->channel;
     uint8_t info[38];
@@ -214,41 +208,41 @@ static void session_start(const session_start_args_t *args,
                                                        &info_req, &timeout);
     }
     if (status != ND_DL698_CONNECT_OK) {
-        timeout = 60 * (((uint32_t)info[0] << 24) | ((uint32_t)info[1] << 16)
-                        | ((uint32_t)info[2] << 8) | (uint32_t)info[3]);
+        timeout = 60 * nd698_read_u32_be(info);
     }
-
     if (timeout == 0) {
         timeout = current;
     }
     if (current > timeout) {
-        mem_swap_cpy(out.ptr + timeout_offset, (uint8_t *)&timeout, 4);
+        out.ptr[65] = (uint8_t)(timeout >> 24);
+        out.ptr[66] = (uint8_t)(timeout >> 16);
+        out.ptr[67] = (uint8_t)(timeout >> 8);
+        out.ptr[68] = (uint8_t)timeout;
         connect_timeout = timeout;
     }
     push_effect(effects, ND698_EFFECT_CONNECT_DEADLINE, client, channel,
                 connect_timeout);
     push_effect(effects, ND698_EFFECT_ESAM_DEADLINE, client, channel, timeout);
-    push_effect(effects, ND698_EFFECT_CONNECT_SET, client, channel, 0);
-    push_effect(effects, ND698_EFFECT_PROGRAM_LIST_CLEAR, client, channel, 0);
-    if (invalidate_term) {
-        push_effect(effects, ND698_EFFECT_TERM_AUTH_CLEAR, client, channel, 0);
+    {
+        static const uint8_t tail_kinds[] = { ND698_EFFECT_CONNECT_SET,
+            ND698_EFFECT_PROGRAM_LIST_CLEAR, ND698_EFFECT_TERM_AUTH_CLEAR };
+        for (uint8_t i = 0; i < (uint8_t)(2u + invalidate_term); i++)
+            push_effect(effects, (nd698_effect_kind_t)tail_kinds[i], client, channel, 0);
     }
-
     session->phase = ND698_SESSION_CONNECTED;
     session->client_index = client;
     session->channel = channel;
-    session->connect_deadline =
-        (connect_timeout != 0) ? now + connect_timeout : 0;
+    session->connect_deadline = (connect_timeout != 0) ? now + connect_timeout : 0;
     session->esam_deadline = (timeout != 0) ? now + timeout : 0;
 }
 
 /* Refused CONNECT before the body is consulted: current head plus the DAR. */
-static int connect_refuse(nd698_session_t *session, nd_mut_span_t out,
-                          uint16_t *out_len, uint8_t result)
+static int connect_refuse(nd698_session_t *session,
+                                                    nd_mut_span_t out,
+                                                    uint16_t *out_len,
+                                                    uint8_t result)
 {
-    uint16_t timeout_offset = 0;
-
-    if (write_head(&session->cfg, out, out_len, &timeout_offset) != 0) {
+    if (write_head(&session->cfg, out, out_len) != 0) {
         return -1;
     }
     write_result(out, out_len, result, 0);
@@ -266,7 +260,7 @@ static int connect_reply(nd698_session_t *session,
     return 1;
 }
 
-int nd698_session_connect(nd698_session_t *session,
+__attribute__((noinline)) int nd698_session_connect(nd698_session_t *session,
                           const nd698_engine_bind_t *bind,
                           uint8_t client_index, uint8_t channel, uint8_t ca,
                           uint8_t sa_type_raw, uint32_t now_seconds,
@@ -275,11 +269,12 @@ int nd698_session_connect(nd698_session_t *session,
                           nd698_effect_sink_t *effects)
 {
     nd698_connect_t saved;
-    uint16_t timeout_offset = 0;
     int status;
     int result;
     uint16_t factory_size;
     uint8_t mode;
+    uint8_t accept_invalidate;
+    uint32_t accept_current;
 
     *out_len = 0;
     if (sa_type_raw == ND698_SA_GENERAL) {
@@ -299,7 +294,7 @@ int nd698_session_connect(nd698_session_t *session,
                    : ((channel == ND698_CHL_PLC) ? 255u : 0x200u);
     consult(&session->cfg, request.ptr, factory_size);
 
-    if (write_head(&session->cfg, out, out_len, &timeout_offset) != 0) {
+    if (write_head(&session->cfg, out, out_len) != 0) {
         return -1;
     }
     result = DAR_OTHERS_ERROR;
@@ -310,7 +305,6 @@ int nd698_session_connect(nd698_session_t *session,
         .body = request.ptr,
         .out = out,
         .now = now_seconds,
-        .timeout_offset = timeout_offset,
         .client = client_index,
         .channel = channel
     };
@@ -337,11 +331,9 @@ int nd698_session_connect(nd698_session_t *session,
         }
         if (status == ND_DL698_CONNECT_OK) {
             write_result(out, out_len, 0, 0);
-            session_start(&start_args, 0,
-                          meter_connect_timeout(bind, client_index));
-            push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
-                        client_index, channel, ca);
-            return 1;
+            accept_current = meter_connect_timeout(bind, client_index);
+            accept_invalidate = 0;
+            goto accept;
         }
         result = DL698_SEC_PASSWORD_ERR;
         break;
@@ -372,19 +364,21 @@ int nd698_session_connect(nd698_session_t *session,
             break;
         }
         write_result(out, out_len, 0, 1);
-        if ((uint32_t)*out_len + 1 + fixed_rn + 1 + 4 > out.cap) {
+        if ((uint32_t)*out_len + 1u + fixed_rn + 1u + 4u > out.cap) {
             return -1;
         }
-        out.ptr[(*out_len)++] = fixed_rn;
-        memcpy(out.ptr + *out_len, bind->scratch.ptr, fixed_rn);
-        *out_len = (uint16_t)(*out_len + fixed_rn);
-        out.ptr[(*out_len)++] = 4;
-        memcpy(out.ptr + *out_len, bind->scratch.ptr + fixed_rn, 4);
-        *out_len = (uint16_t)(*out_len + 4);
-        session_start(&start_args, from_term, session->cfg.connect_time);
-        push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
-                    client_index, channel, ca);
-        return 1;
+        {
+            uint8_t *p = out.ptr + *out_len;
+            *p++ = fixed_rn;
+            memcpy(p, bind->scratch.ptr, fixed_rn);
+            p += fixed_rn;
+            *p++ = 4;
+            memcpy(p, bind->scratch.ptr + fixed_rn, 4);
+            *out_len = (uint16_t)(p + 4 - out.ptr);
+        }
+        accept_current = session->cfg.connect_time;
+        accept_invalidate = from_term;
+        goto accept;
     }
     case ND698_CONNECT_SIGNATURE:
         result = DL698_SEC_SIGNATURE_ERR;
@@ -393,6 +387,11 @@ int nd698_session_connect(nd698_session_t *session,
         break;
     }
     return connect_reply(session, &saved, out, out_len, (uint8_t)result);
+accept:
+    session_start(&start_args, accept_invalidate, accept_current);
+    push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
+                client_index, channel, ca);
+    return 1;
 }
 
 __attribute__((noinline))
@@ -422,7 +421,7 @@ static void clear_effects(const nd698_engine_bind_t *bind,
     }
 }
 
-int nd698_session_release(nd698_session_t *session,
+__attribute__((noinline)) int nd698_session_release(nd698_session_t *session,
                           const nd698_engine_bind_t *bind,
                           uint8_t client_index, uint8_t channel,
                           nd_mut_span_t out, uint16_t *out_len,

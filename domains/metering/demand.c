@@ -65,7 +65,8 @@ static uint32_t recent_average(const nd_demand_t *demand, uint8_t count)
     uint8_t index = demand->slide_index;
 
     for (uint8_t taken = 0; taken < count; taken++) {
-        index = (uint8_t)((index + demand->config.max_slide - 1) % demand->config.max_slide);
+        index = index == 0 ? (uint8_t)(demand->config.max_slide - 1)
+                           : (uint8_t)(index - 1);
         sum += demand->config.slide[index];
     }
     return (uint32_t)ND_DIV_U64_U32(sum, demand->config.slide_num);
@@ -97,7 +98,10 @@ nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)
     demand->minute_count = 0;
     demand->cumulative_minute = 0;
     demand->cumulative_remainder = 0;
-    demand->slide_index = (uint8_t)((demand->slide_index + 1) % demand->config.max_slide);
+    demand->slide_index++;
+    if (demand->slide_index >= demand->config.max_slide) {
+        demand->slide_index = 0;
+    }
 
     if (demand->slide_count < demand->config.slide_num) {
         demand->slide_count++;

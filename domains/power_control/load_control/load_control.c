@@ -90,11 +90,13 @@ void load_control_request_repeat(load_control_state_t *state)
 
 static void tick_timers(load_control_state_t *state, const nd_load_inputs_t *inputs)
 {
+    uint32_t limit = inputs->protection_current / 10;
+    uint32_t current = magnitude(inputs->current);
+
     if (state->alarm_minutes > 0) {
         state->alarm_minutes--;
         if (state->alarm_minutes == 0) {
-            uint32_t limit = inputs->protection_current / 10;
-            if (inputs->protection_current != 0 && magnitude(inputs->current) > limit) {
+            if (inputs->protection_current != 0 && current > limit) {
                 state->current_limit_minutes = inputs->protection_minutes * 60;
             } else {
                 state->current_limit_minutes = 0;
@@ -102,8 +104,7 @@ static void tick_timers(load_control_state_t *state, const nd_load_inputs_t *inp
         }
     } else if (state->current_limit_minutes > 0) {
         state->current_limit_minutes--;
-        uint32_t limit = inputs->protection_current / 10;
-        if (inputs->protection_current == 0 || magnitude(inputs->current) < limit) {
+        if (inputs->protection_current == 0 || current < limit) {
             state->current_limit_minutes = 0;
         }
     }

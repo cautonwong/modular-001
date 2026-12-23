@@ -134,13 +134,6 @@ static const nd645_route_desc_t k_routes[] = {
     { 0x61, ND645_ROUTE_ACTION_MATCH(ND_DL645_WRITE_CALIBRATION, ND645_MATCH_WILD), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
 };
 
-static nd645_route_t route_make(nd645_dispatch_t dispatch,
-                                nd_dl645_action_t action, uint16_t offset,
-                                uint8_t readback)
-{
-    return (nd645_route_t){ dispatch, action, offset, readback };
-}
-
 static int route_match(uint8_t match, uint8_t addr[ND645_ADDR_LEN],
                        const uint8_t tsa[ND645_ADDR_LEN],
                        const nd645_request_t *request)
@@ -167,27 +160,34 @@ nd645_route_t nd645_request_route(const nd645_request_t *request,
                                   uint8_t frame_addr[ND645_ADDR_LEN],
                                   const uint8_t tsa[ND645_ADDR_LEN])
 {
-    const nd645_route_desc_t *row;
+    const nd645_route_desc_t *row = k_routes;
     const nd645_route_desc_t *end =
         k_routes + sizeof(k_routes) / sizeof(k_routes[0]);
+    nd645_dispatch_t dispatch;
+    nd_dl645_action_t action;
+    uint16_t offset;
+    uint8_t readback;
 
-    for (row = k_routes; row < end; row++) {
-        if (row->ctrl == request->ctrl) {
-            break;
-        }
+    while ((row < end) && (row->ctrl != request->ctrl)) {
+        row++;
     }
     if (row == end) {
         /* The legacy default still reaches the object port with action 0. */
-        return route_make(ND645_DISPATCH_OBJECT, (nd_dl645_action_t)0, 0u,
-                          0u);
+        dispatch = ND645_DISPATCH_OBJECT;
+        action = (nd_dl645_action_t)0;
+        offset = 0u;
+        readback = 0u;
+    } else if (route_match((uint8_t)(row->action_match >> 5), frame_addr,
+                           tsa, request) == 0) {
+        dispatch = ND645_DISPATCH_SILENT;
+        action = (nd_dl645_action_t)0;
+        offset = 0u;
+        readback = 0u;
+    } else {
+        dispatch = (nd645_dispatch_t)((row->flags >> 5) & 3u);
+        action = (nd_dl645_action_t)(row->action_match & 0x1Fu);
+        offset = (uint16_t)(row->flags & 0x0Fu);
+        readback = (uint8_t)((row->flags >> 4) & 1u);
     }
-    if (route_match((uint8_t)(row->action_match >> 5), frame_addr, tsa,
-                    request) == 0) {
-        return route_make(ND645_DISPATCH_SILENT, (nd_dl645_action_t)0, 0u,
-                          0u);
-    }
-    return route_make((nd645_dispatch_t)((row->flags >> 5) & 3u),
-                      (nd_dl645_action_t)(row->action_match & 0x1Fu),
-                      (uint16_t)(row->flags & 0x0Fu),
-                      (uint8_t)((row->flags >> 4) & 1u));
+    return (nd645_route_t){ dispatch, action, offset, readback };
 }

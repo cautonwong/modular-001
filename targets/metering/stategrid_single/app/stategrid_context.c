@@ -15,9 +15,7 @@ const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx)
 }
 
 struct tm *nd_sg_profile_time_mut(stategrid_context_t *ctx)
-{
-    return &ctx->time;
-}
+    __attribute__((alias("nd_sg_profile_time")));
 
 uint8_t *nd_sg_profile_scratch(void *instance)
 {
@@ -44,18 +42,7 @@ stg698_connect_t stategrid_698_default_connect(uint8_t channel)
     nd698_connect_t source = nd698_session_default_config(channel);
     stg698_connect_t out;
 
-    memset(&out, 0, sizeof(out));
-    out.pro_ver = source.pro_ver;
-    memcpy(out.protocal_conformance, source.protocal_conformance,
-           sizeof(out.protocal_conformance));
-    memcpy(out.function_conformance, source.function_conformance,
-           sizeof(out.function_conformance));
-    out.send_frm_size = source.send_frm_size;
-    out.recv_frm_size = source.recv_frm_size;
-    out.client_win_size = source.client_win_size;
-    out.client_apdu_size = source.client_apdu_size;
-    out.connect_time = source.connect_time;
-    out.connect_mode = source.connect_mode;
+    memcpy(&out, &source, sizeof(out));
     return out;
 }
 
@@ -67,9 +54,13 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
                                      uint16_t bufsize)
 {
     stategrid_context_t *ctx = instance;
-    nd_dl698_record_req_t req = { 0 };
+    nd_dl698_record_req_t req;
     nd_dl698_record_rsp_t rsp;
     uint32_t rcsd[1] = { capture_oad };
+    req.mode = 0;
+    req.start_mark = 0;
+    req.interval = 0;
+    req.interval_special = 0;
     uint16_t capacity = bufsize;
 
     if ((ctx == NULL) || (ctx->dl698_record_ctx == NULL)

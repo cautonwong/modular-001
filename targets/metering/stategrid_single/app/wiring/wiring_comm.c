@@ -2,23 +2,29 @@
 
 #include <string.h>
 
-void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
+static __attribute__((noinline)) void publish_event(stategrid_context_t *instance,
+                                                    nd_event_topic_t topic,
+                                                    uint8_t on, int power)
 {
-    nd_event_t event = { 0 };
+    nd_event_t event;
 
     event.topic = topic;
-    event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
+    event.timestamp_ms = instance->ms;
+    event.data.alarm.mask = 0;
+    if (power) {
+        event.data.power.on = on;
+    }
     nd_bus_publish(stategrid_board_root()->app.bus, &event);
+}
+
+void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
+{
+    publish_event(instance, topic, 0, 0);
 }
 
 void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t on)
 {
-    nd_event_t event = { 0 };
-
-    event.topic = ND_EVENT_POWER_CHANGE;
-    event.timestamp_ms = ((stategrid_context_t *)instance)->ms;
-    event.data.power.on = on;
-    nd_bus_publish(stategrid_board_root()->app.bus, &event);
+    publish_event(instance, ND_EVENT_POWER_CHANGE, on, 1);
 }
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
@@ -53,27 +59,34 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
     /* One scratch, one frame buffer and one APDU work area serve all 698
      * links; the poll call is serial and the work-area owner serializes any
      * transaction that outlives one poll pass. */
-    ctx->dl698_scratch = nd_malloc(instance, control_block_698_name,
-                                   STG_698_SCRATCH_SIZE);
-    ctx->dl698_tx = nd_malloc(instance, control_block_698_name,
-                              STG_698_TX_SIZE);
-    ctx->dl698_work = nd_malloc(instance, control_block_698_name,
-                                sizeof(nd698_apdu_work_t));
-    if ((ctx->dl698_scratch == NULL) || (ctx->dl698_tx == NULL)
-        || (ctx->dl698_work == NULL))
     {
-        return -1;
+        static const uint16_t sizes[3] = {
+            STG_698_SCRATCH_SIZE, STG_698_TX_SIZE,
+            sizeof(nd698_apdu_work_t),
+        };
+        uint8_t *p[3];
+        for (uint8_t i = 0; i < 3; i++) {
+            p[i] = nd_malloc(instance, control_block_698_name, sizes[i]);
+        }
+        ctx->dl698_scratch = p[0];
+        ctx->dl698_tx = p[1];
+        ctx->dl698_work = (nd698_apdu_work_t *)p[2];
+        if ((p[0] == NULL) || (p[1] == NULL) || (p[2] == NULL))
+        {
+            return -1;
+        }
     }
     memset(ctx->dl698_work, 0, sizeof(*ctx->dl698_work));
-    ctx->dl698_work->apdu =
-        nd_malloc(instance, control_block_698_name, STG_698_WORK_BUFFER_SIZE);
-    ctx->dl698_work->apdu_cap =
-        (ctx->dl698_work->apdu == NULL) ? 0 : STG_698_WORK_BUFFER_SIZE;
-    ctx->dl698_work->response =
-        nd_malloc(instance, control_block_698_name, STG_698_WORK_BUFFER_SIZE);
-    ctx->dl698_work->response_cap =
-        (ctx->dl698_work->response == NULL) ? 0 : STG_698_WORK_BUFFER_SIZE;
-    if ((ctx->dl698_work->apdu == NULL) || (ctx->dl698_work->response == NULL))
+    uint8_t *bufs[2];
+    for (uint8_t i = 0; i < 2; i++) {
+        bufs[i] = nd_malloc(instance, control_block_698_name,
+                            STG_698_WORK_BUFFER_SIZE);
+    }
+    ctx->dl698_work->apdu = bufs[0];
+    ctx->dl698_work->apdu_cap = bufs[0] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
+    ctx->dl698_work->response = bufs[1];
+    ctx->dl698_work->response_cap = bufs[1] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
+    if ((bufs[0] == NULL) || (bufs[1] == NULL))
     {
         return -1;
     }

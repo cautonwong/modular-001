@@ -20,20 +20,6 @@ static const uint32_t dl645_ir_readable_id[] = {
     0x00900200, /* remaining balance */
 };
 
-static uint32_t password_index(void *instance, uint8_t level)
-{
-    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
-                     + ((uint32_t)mbase_block_parameter << 16);
-
-    (void)instance;
-    if (level == 0x02u) {
-        index += Meter_02Password;
-    } else if (level == 0x04u) {
-        index += Meter_04Password;
-    }
-    return index;
-}
-
 static uint8_t password_matches(const uint8_t entered[4],
                                 const uint8_t stored[4])
 {
@@ -56,7 +42,11 @@ static uint8_t password_check(void *instance, const uint8_t entered[4])
     if (port == NULL) {
         return 1;
     }
-    nd_get_index_port(port, password_index(instance, entered[0]), stored, 4);
+    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
+                     + ((uint32_t)mbase_block_parameter << 16);
+    if (entered[0] == 0x02u) index += Meter_02Password;
+    else if (entered[0] == 0x04u) index += Meter_04Password;
+    nd_get_index_port(port, index, stored, 4);
     return password_matches(entered, stored);
 }
 
@@ -67,9 +57,10 @@ uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
     if (chl != (uint8_t)chl_ir_698) {
         return 1;
     }
-    if (((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En) == 0u)
-        && (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0u)
-        && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false)) {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    if (((nd_mbase_metertype(m) & F_Password_En) == 0u)
+        && (nd_mbase_infrared_auth_timeout(m) == 0u)
+        && (nd_mbase_factor_mode(m) == false)) {
         if (0x00000000u == (id & 0xFF0000FFu)) {
             return 1;
         }
@@ -91,25 +82,25 @@ uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
 uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
 {
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
-    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) {
+    if (nd_mbase_factor_mode(m) == true) {
         return 0;
     }
-    if ((entered[0] == 0x02u) && (nd_mbase_Pass02Err_Cnt(ctx->mbase) < 3u)) {
-        if (password_check(instance, entered) == 1u) {
-            nd_mbase_Pass02Err_Cnt(ctx->mbase)++;
-            return 1;
-        }
-        nd_mbase_Pass02Err_Cnt(ctx->mbase) = 0;
-        return 0;
+    uint8_t level = entered[0];
+    if (level != 0x02u && level != 0x04u) {
+        return 1;
     }
-    if ((entered[0] == 0x04u) && (nd_mbase_Pass04Err_Cnt(ctx->mbase) < 3u)) {
-        if (password_check(instance, entered) == 1u) {
-            nd_mbase_Pass04Err_Cnt(ctx->mbase)++;
-            return 1;
-        }
-        nd_mbase_Pass04Err_Cnt(ctx->mbase) = 0;
-        return 0;
+    uint8_t *cnt = level == 0x02u
+        ? &nd_mbase_Pass02Err_Cnt(ctx->mbase)
+        : &nd_mbase_Pass04Err_Cnt(ctx->mbase);
+    if (*cnt >= 3u) {
+        return 1;
     }
-    return 1;
+    if (password_check(instance, entered) == 1u) {
+        (*cnt)++;
+        return 1;
+    }
+    *cnt = 0;
+    return 0;
 }

@@ -1,3 +1,4 @@
+#include <string.h>
 #include "components/profiles/stategrid_single/include/message.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "components/profiles/stategrid_single/include/resource_ids.h"
@@ -57,6 +58,31 @@ static int persist_mbase_block(stategrid_context_t *instance)
     return nd_set_block(instance, res, (uint8_t *)addr, size) < 0 ? -1 : 1;
 }
 
+static __attribute__((noinline)) void gpio_eeprom_power_on(void)
+{
+    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    GPIOC->OEN &= ~(BIT4|BIT5|BIT6);
+    GPIOC->IE &= ~(BIT4|BIT5|BIT6);
+    GPIOC->DAT |= (BIT6);
+}
+
+static __attribute__((noinline)) void restore_persistent_tail(
+    stategrid_context_t *instance, void *port,
+    struct mbase_control_block_t *mbase_cb)
+{
+    size_t persistent_size = nd_mbase_offset_persistent_section_end()
+                             - nd_mbase_offset_persistent_section_start() + 1;
+    size_t ec_size = nd_mbase_offset_persistent_energy_EC_label()
+                     - nd_mbase_offset_persistent_section_start();
+    uint32_t addr = ((uint32_t)(RES_DEV_EEPROM << 24)
+                     + ((uint32_t)mbase_block_persistent_eprom << 16)
+                     + nd_mbase_offset_persistent_energy_EC_label()
+                     - nd_mbase_offset_persistent_section_start());
+    nd_get_offset_port(port, addr,
+                       (uint8_t *)&nd_mbase_persistent_energy_EC_label(mbase_cb),
+                       (uint16_t)(persistent_size - ec_size));
+}
+
 int PowerOff_Save_data(stategrid_context_t *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -76,10 +102,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
 
     __disable_irq();
     
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
-    GPIOC->OEN &= ~(BIT4|BIT5|BIT6); 
-    GPIOC->IE &= ~(BIT4|BIT5|BIT6);
-    GPIOC->DAT |= (BIT6);
+    gpio_eeprom_power_on();
     
     //掉电需要保存数据
     //先刷新停电时间ram
@@ -138,17 +161,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     memset((uint8_t *)&nd_mbase_voltage_ac(mbase_cb), 0x00, 32);
     memset((uint8_t *)&nd_mbase_AutoPtr(mbase_cb), 0x00, 10);
     //清空电池工作时间累加器
-    nd_mbase_battery_used_time_cnt(mbase_cb) = 0;
-    nd_mbase_PowerOffS_time_low_power_cnt(mbase_cb) = 0;  
-    nd_mbase_CoverOpenS_time_low_power_cnt(mbase_cb) = 0;        
-    nd_mbase_PowerAbnormalS_time_low_power_cnt(mbase_cb) = 0; 
-
-
-    nd_mbase_voltage_ac(mbase_cb) = 0;
-    nd_mbase_current_l(mbase_cb) = 0;
-    nd_mbase_active_power(mbase_cb) = 0;
-    nd_mbase_current_n(mbase_cb) = 0;
-    nd_mbase_power_factor(mbase_cb) = 0;
+    memset((uint8_t *)&nd_mbase_battery_used_time_cnt(mbase_cb), 0, 16);
     nd_mbase_power_abnormal_tick1(mbase_cb) = 0;
     nd_mbase_power_abnormal_tick(mbase_cb) = 0;
     event_poweroff_save(instance,pipeline,mesg);
@@ -389,10 +402,8 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
             res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
             nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //将EPROM中的数据恢复到RAM;  
 
-            //上电需要恢复数据   //跳过电能恢复 由电能模块处理  
-            addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-                nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-            nd_get_offset_port(port, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_cb), (mbase_block_persistent_size - persitent_ec_size));
+            //上电需要恢复数据   //跳过电能恢复 由电能模块处理
+            restore_persistent_tail(ctx, port, mbase_cb);
             if (ctx->demand != NULL)
             {
                 nd_demand_adapter_restore(ctx->demand,
@@ -424,16 +435,11 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
             fr_dl645_power_on(instance, pipeline);
             nd_mbase_power_on_sec_accum(mbase_cb) = 0;
             nd_mbase_Fee(mbase_cb) |= (F_TOUChange+F_ChangeTmOn+F_DAYTABChange);    //获取当前时区时段费率
-            nd_mbase_cmd_dostate(mbase_cb) = 0;  //上电清除控制命令状态字和错误状态字
-            nd_mbase_cmd_errstate(mbase_cb) = 0;
-            nd_mbase_relayerr_record(mbase_cb) = 0;  //继电器误动作记录起始标志
+            memset((uint8_t *)&nd_mbase_alarmmin(mbase_cb), 0, 17);
             if(nd_mbase_relay_do(mbase_cb) == 0)
             {
                 nd_mbase_relay_do(mbase_cb) = 0x5A; //远程命令有动作时应先执行，再后补
             }
-            nd_mbase_alarmmin(mbase_cb) = 0;     //上电后清零
-            nd_mbase_limitmin(mbase_cb) = 0;     //上电后清零
-            nd_mbase_imaxmin(mbase_cb) = 0;     //上电后清零
             nd_mbase_Baut_plc_neg(mbase_cb) = 0xfe;
             //nd_mbase_Baut_plc(mbase_cb) = DEF_BAUT_PLC;//6;  上电从e2p恢复
             nd_mbase_disp_borrow(mbase_cb) = 0; //借位
@@ -516,17 +522,12 @@ int app_meter_lowpower_event(stategrid_context_t * instance, uint8_t event)
         return -1;
     }
     //开启EE电源和IO口时钟
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
-    GPIOC->OEN &= ~(BIT4|BIT5|BIT6);
-    GPIOC->IE &= ~(BIT4|BIT5|BIT6);
-    GPIOC->DAT |= (BIT6);
+    gpio_eeprom_power_on();
 
     if(ctx->need_data_recovery == 0x5A) //数据恢复
     {
         //上电需要恢复数据   //跳过电能恢复 由电能模块处理
-        addr = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-            nd_mbase_offset_persistent_energy_EC_label()  -  nd_mbase_offset_persistent_section_start());
-        nd_get_offset_port(port, addr, (uint8_t*)&nd_mbase_persistent_energy_EC_label(mbase_control_block), (mbase_block_persistent_size - persitent_ec_size));
+        restore_persistent_tail(ctx, port, mbase_control_block);
 
         rtc_check_poweron(instance);
         Energy_Meter_PowerON(instance, pipeline);

@@ -2,44 +2,51 @@
 
 #include <string.h>
 
+static __attribute__((noinline)) int sector_range_ok(const nd_sector_store_t *store, uint32_t offset,
+                           size_t length)
+{
+    return store != NULL && offset <= store->capacity
+           && length <= store->capacity - offset;
+}
+
 static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
                       size_t length)
 {
     nd_sector_store_t *store = ctx;
-    if (store == NULL || store->read == NULL || store->sector == NULL
-        || offset > store->capacity || length > store->capacity - offset) {
+    if (!sector_range_ok(store, offset, length) || store->read == NULL
+        || store->sector == NULL) {
         return -1;
     }
-    if (store->window_enabled == 0u || length == 0u
-        || length > store->sector_size) {
-        return store->read(store->ctx, offset, buffer, length);
-    }
-    uint32_t base = offset & ~(store->sector_size - 1u);
-    uint32_t last = (offset + (uint32_t)length - 1u)
-                    & ~(store->sector_size - 1u);
-    if (last != base || store->capacity - base < store->sector_size) {
-        return store->read(store->ctx, offset, buffer, length);
-    }
-    if (store->window_valid == 0u || store->window_base != base) {
-        if (store->read(store->ctx, base, store->sector,
-                        store->sector_size) != 0) {
-            store->window_valid = 0u;
-            return -1;
+    if (store->window_enabled != 0u && length != 0u
+        && length <= store->sector_size) {
+        uint32_t base = offset & ~(store->sector_size - 1u);
+        uint32_t last = (offset + (uint32_t)length - 1u)
+                        & ~(store->sector_size - 1u);
+        if (last == base
+            && store->capacity - base >= store->sector_size) {
+            if (store->window_valid == 0u || store->window_base != base) {
+                if (store->read(store->ctx, base, store->sector,
+                                store->sector_size) != 0) {
+                    store->window_valid = 0u;
+                    return -1;
+                }
+                store->window_base = base;
+                store->window_valid = 1u;
+            }
+            memcpy(buffer, store->sector + (offset - base), length);
+            return 0;
         }
-        store->window_base = base;
-        store->window_valid = 1u;
     }
-    memcpy(buffer, store->sector + (offset - base), length);
-    return 0;
+    return store->read(store->ctx, offset, buffer, length);
 }
 
 static int store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
                        size_t length)
 {
     nd_sector_store_t *store = ctx;
-    if (store == NULL || store->read == NULL || store->erase == NULL
-        || store->write == NULL || store->sector == NULL
-        || offset > store->capacity || length > store->capacity - offset) {
+    if (!sector_range_ok(store, offset, length) || store->read == NULL
+        || store->erase == NULL || store->write == NULL
+        || store->sector == NULL) {
         return -1;
     }
     store->window_valid = 0u;
@@ -85,10 +92,10 @@ static int store_write(void *ctx, uint32_t offset, const uint8_t *buffer,
 static int store_erase(void *ctx, uint32_t offset, size_t length)
 {
     nd_sector_store_t *store = ctx;
-    if (store == NULL || store->erase == NULL || store->sector == NULL
+    if (!sector_range_ok(store, offset, length) || store->erase == NULL
+        || store->sector == NULL
         || (offset & (store->sector_size - 1u)) != 0
-        || (length % store->sector_size) != 0
-        || offset > store->capacity || length > store->capacity - offset) {
+        || (length % store->sector_size) != 0) {
         return -1;
     }
     store->window_valid = 0u;
@@ -118,15 +125,7 @@ void nd_sector_store_init(nd_sector_store_t *store, void *ctx,
     int geometry_ok = sector_buffer != NULL && sector_size != 0u
                       && (sector_size & (sector_size - 1u)) == 0u
                       && capacity % sector_size == 0u;
-    nd_sector_store_t valid = {
-        .ctx = ctx,
-        .read = read,
-        .erase = erase,
-        .write = write,
-        .capacity = capacity,
-        .sector_size = sector_size,
-        .sector = sector_buffer,
-        .window_enabled = enable_window,
+    *store = (nd_sector_store_t){
         .port = {
             .ctx = store,
             .read = store_read,
@@ -134,14 +133,16 @@ void nd_sector_store_init(nd_sector_store_t *store, void *ctx,
             .erase = store_erase,
         },
     };
-    *store = geometry_ok ? valid : (nd_sector_store_t){
-        .port = {
-            .ctx = store,
-            .read = store_read,
-            .write = store_write,
-            .erase = store_erase,
-        },
-    };
+    if (geometry_ok) {
+        store->ctx = ctx;
+        store->read = read;
+        store->erase = erase;
+        store->write = write;
+        store->capacity = capacity;
+        store->sector_size = sector_size;
+        store->sector = sector_buffer;
+        store->window_enabled = enable_window;
+    }
 }
 
 nd_store_t *nd_sector_store_port(nd_sector_store_t *store)

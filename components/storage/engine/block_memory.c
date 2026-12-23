@@ -96,27 +96,36 @@ static int file_program(void *ctx, uint32_t offset, const uint8_t *buffer,
     return fflush(file_of(block)) == 0 ? 0 : -1;
 }
 
-static int file_erase(void *ctx, uint32_t offset, uint32_t length)
+static int write_blanks(FILE *file, uint32_t length)
 {
-    nd_block_file_t *block = ctx;
     uint8_t blank[32];
     uint32_t done = 0;
 
-    if (offset > block->ops.size || length > block->ops.size - offset) {
-        return -1;
-    }
     memset(blank, 0xFF, sizeof(blank));
-    if (fseek(file_of(block), (long)offset, SEEK_SET) != 0) {
-        return -1;
-    }
     while (done < length) {
         size_t chunk = length - done < sizeof(blank) ? length - done
                                                      : sizeof(blank);
 
-        if (fwrite(blank, 1u, chunk, file_of(block)) != chunk) {
+        if (fwrite(blank, 1u, chunk, file) != chunk) {
             return -1;
         }
         done += (uint32_t)chunk;
+    }
+    return 0;
+}
+
+static int file_erase(void *ctx, uint32_t offset, uint32_t length)
+{
+    nd_block_file_t *block = ctx;
+
+    if (offset > block->ops.size || length > block->ops.size - offset) {
+        return -1;
+    }
+    if (fseek(file_of(block), (long)offset, SEEK_SET) != 0) {
+        return -1;
+    }
+    if (write_blanks(file_of(block), length) != 0) {
+        return -1;
     }
     return fflush(file_of(block)) == 0 ? 0 : -1;
 }
@@ -124,7 +133,6 @@ static int file_erase(void *ctx, uint32_t offset, uint32_t length)
 int nd_block_file_open(nd_block_file_t *block, const char *path, uint32_t size)
 {
     FILE *file;
-    uint8_t blank[32];
     long current;
 
     if (block == NULL || path == NULL) {
@@ -142,16 +150,10 @@ int nd_block_file_open(nd_block_file_t *block, const char *path, uint32_t size)
         return -1;
     }
     current = ftell(file);
-    memset(blank, 0xFF, sizeof(blank));
-    while (current >= 0 && (uint32_t)current < size) {
-        uint32_t remaining = size - (uint32_t)current;
-        size_t chunk = remaining < sizeof(blank) ? remaining : sizeof(blank);
-
-        if (fwrite(blank, 1u, chunk, file) != chunk) {
-            (void)fclose(file);
-            return -1;
-        }
-        current += (long)chunk;
+    if (write_blanks(file, current >= 0 && (uint32_t)current < size
+                               ? size - (uint32_t)current : 0u) != 0) {
+        (void)fclose(file);
+        return -1;
     }
     *block = (nd_block_file_t){
         .ops = {

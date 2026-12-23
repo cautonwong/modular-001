@@ -1,6 +1,6 @@
 /**
   ******************************************************************************
-  * @file    lib_LoadNVR.c 
+  * @file    lib_LoadNVR.c
   * @author  Application Team
   * @version V4.7.0
   * @date    2019-12-12
@@ -22,6 +22,41 @@ static uint32_t nvr_sum(const volatile uint32_t *p, uint32_t count)
     sum += p[i];
   }
   return ~sum;
+}
+
+static __attribute__((noinline)) int
+nvr_pick_pair(const volatile uint32_t *base, uint32_t stride,
+              uint32_t *first, uint32_t *second)
+{
+  for (uint32_t i = 0; i < 2; i++) {
+    uint32_t a = base[0];
+    uint32_t b = base[1];
+    if (~(a + b) == base[2]) {
+      *first = a;
+      *second = b;
+      return 1;
+    }
+    base += stride;
+  }
+  return 0;
+}
+
+static __attribute__((noinline)) int
+nvr_pick_sums(const volatile uint32_t *base, uint32_t stride, uint32_t words,
+              uint32_t *out)
+{
+  for (uint32_t i = 0; i < 2; i++) {
+    uint32_t sum = 0;
+    for (uint32_t j = 0; j < words; j++) {
+      out[j] = base[j];
+      sum += out[j];
+    }
+    if (~sum == base[words]) {
+      return 1;
+    }
+    base += stride;
+  }
+  return 0;
 }
 
 static uint32_t nvr_adc_params(const volatile uint32_t *base, uint32_t index,
@@ -61,17 +96,15 @@ static uint32_t nvr_load_ana(const volatile uint32_t *trim,
   *           - return 1.
   * @param  None
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_LoadANADataManual(void)
 {
-  if (nvr_load_ana(NVR_ANA_TRIMDATA1, NVR_ANA_OPREG1, NVR_ANA_CHECKSUM1) == 0)
-  {
-    return 0;
-  }
-  if (nvr_load_ana(NVR_ANA_TRIMDATA2, NVR_ANA_OPREG2, NVR_ANA_CHECKSUM2) == 0)
-  {
-    return 0;
+  const volatile uint32_t *base = NVR_ANA_TRIMDATA1;
+  for (uint32_t i = 0; i < 2; i++, base += 4) {
+    if (nvr_load_ana(base, base + 1, base + 3) == 0) {
+      return 0;
+    }
   }
   return 1;
 }
@@ -79,31 +112,12 @@ uint32_t NVR_LoadANADataManual(void)
 /**
   * @breif  Get the parameters of ADC voltage measuring.
   * @note   Voltage(unit:V) = aParameter*ADC_DATA + bParameter
-  *             ADC_DATA: ADC channel original data
-  *             aParameter/bParameter: Get from this function
-  * @param  [in]Mode:
-  *                NVR_3V_EXTERNAL_NODIV
-  *                NVR_3V_EXTERNAL_RESDIV
-  *                NVR_3V_EXTERNAL_CAPDIV
-  *                NVR_3V_VDD_RESDIV
-  *                NVR_3V_VDD_CAPDIV
-  *                NVR_3V_BATRTC_RESDIV
-  *                NVR_3V_BATRTC_CAPDIV
-  *                NVR_5V_EXTERNAL_NODIV
-  *                NVR_5V_EXTERNAL_RESDIV
-  *                NVR_5V_EXTERNAL_CAPDIV
-  *                NVR_5V_VDD_RESDIV
-  *                NVR_5V_VDD_CAPDIV
-  *                NVR_5V_BATRTC_RESDIV
-  *                NVR_5V_BATRTC_CAPDIV
-  * @param  [out]Parameter: The parameters get from NVR
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_GetADCVoltageParameter(uint32_t Mode, NVR_ADCVOLPARA *Parameter)
 {
-  const volatile uint32_t *base1;
-  const volatile uint32_t *base2;
+  const volatile uint32_t *base;
   uint32_t index;
 
   /* Check the parameters */
@@ -111,24 +125,21 @@ uint32_t NVR_GetADCVoltageParameter(uint32_t Mode, NVR_ADCVOLPARA *Parameter)
 
   if (0x100UL & Mode)
   {
-    base1 = NVR_5VPARA_BASEADDR1;
-    base2 = NVR_5VPARA_BASEADDR2;
+    base = NVR_5VPARA_BASEADDR1;
     index = 2u * (Mode - 0x100UL);
   }
   else
   {
-    base1 = NVR_3VPARA_BASEADDR1;
-    base2 = NVR_3VPARA_BASEADDR2;
+    base = NVR_3VPARA_BASEADDR1;
     index = 2u * Mode;
   }
 
-  if (nvr_sum(base1, 14) == base1[14])
+  for (uint32_t i = 0; i < 2; i++, base += 16u)
   {
-    return nvr_adc_params(base1, index, Parameter);
-  }
-  if (nvr_sum(base2, 14) == base2[14])
-  {
-    return nvr_adc_params(base2, index, Parameter);
+    if (nvr_sum(base, 14) == base[14])
+    {
+      return nvr_adc_params(base, index, Parameter);
+    }
   }
   return 1;
 }
@@ -137,26 +148,20 @@ uint32_t NVR_GetADCVoltageParameter(uint32_t Mode, NVR_ADCVOLPARA *Parameter)
   * @breif  Get BAT Measure result.
   * @param  [out]MEAResult   The pointer to struct NVR_BATMEARES.
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_GetBATOffset(NVR_BATMEARES *MEAResult)
 {
-  for (uint32_t i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *r = i ? NVR_BAT_R2 : NVR_BAT_R1;
-    const volatile uint32_t *c = i ? NVR_BAT_C2 : NVR_BAT_C1;
-    const volatile uint32_t *chk = i ? NVR_BATMEA_CHECHSUM2 : NVR_BATMEA_CHECHSUM1;
-    uint32_t bat_r = *r;
-    uint32_t bat_c = *c;
+  uint32_t bat_r;
+  uint32_t bat_c;
 
-    if (~(bat_r + bat_c) == *chk)
-    {
-      MEAResult->BATRESResult = (float)((int32_t)bat_r / 1000.0f);
-      MEAResult->BATCAPResult = (float)((int32_t)bat_c / 1000.0f);
-      return 0;
-    }
+  if (!nvr_pick_pair(NVR_BAT_R1, 4, &bat_r, &bat_c))
+  {
+    return 1;
   }
-  return 1;
+  MEAResult->BATRESResult = (float)((int32_t)bat_r / 1000.0f);
+  MEAResult->BATCAPResult = (float)((int32_t)bat_c / 1000.0f);
+  return 0;
 }
 
 /**
@@ -167,7 +172,7 @@ uint32_t NVR_GetBATOffset(NVR_BATMEARES *MEAResult)
            !0: Function not succeeded, load default value to registers.
             bit[0]=1: Temperature Measure delta information checksum error, default value is 0.
             bit[1]=1: P paramters checksum error, default value as follows
-                [P0]-214, [P1]1060, [P2]-19746971, [P5]6444, [P6]1342, [P7]0 
+                [P0]-214, [P1]1060, [P2]-19746971, [P5]6444, [P6]1342, [P7]0
             bit[2]=1: P4 checksum error, default value is 0
             bit[3]=1: ACKx checksum error,  default value as follows
                 [K1]20827, [K2]21496, [K3]22020, [K4]24517, [K5]25257
@@ -176,82 +181,52 @@ uint32_t NVR_GetBATOffset(NVR_BATMEARES *MEAResult)
   */
 uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
 {
+  RTC_TypeDef *rtc = RTC;
   uint32_t real_temp, mea_temp;
-  uint32_t rtc_data1, rtc_data2, rtc_data3, rtc_data4;
+  uint32_t rtc_data[4];
   uint32_t rtc_p4;
   uint32_t rtc_ack[5];
   uint32_t rtc_acti;
   uint32_t rtc_acktemp;
-  uint32_t checksum;
   float pclk_mul;
-  
   int16_t TempDelta = 0;
   uint32_t retval = 0;
-  uint32_t i;
-  
-/*------------------------ Temperature Measure delta -------------------------*/
-  for (i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *rt = i ? NVR_REALTEMP2 : NVR_REALTEMP1;
-    const volatile uint32_t *mt = i ? NVR_MEATEMP2 : NVR_MEATEMP1;
-    const volatile uint32_t *chk = i ? NVR_TEMP_CHECKSUM2 : NVR_TEMP_CHECKSUM1;
 
-    real_temp = *rt;
-    mea_temp  = *mt;
-    if (~(real_temp + mea_temp) == *chk)
-    {
-      TempDelta = (int16_t)real_temp - (int16_t)mea_temp;
-      break;
-    }
+/*------------------------ Temperature Measure delta -------------------------*/
+  if (nvr_pick_pair(NVR_REALTEMP1, 3, &real_temp, &mea_temp))
+  {
+    TempDelta = (int16_t)real_temp - (int16_t)mea_temp;
   }
-  if (i >= 2)
+  else
   {
     TempDelta = 0;
     retval |= BIT0;
   }
   /* Get Measure delta information */
   RTCTempData->RTCTempDelta = TempDelta;
-  
+
 /*------------------------------ P parameters --------------------------------*/
   /* Wait until the RTC registers be synchronized */
-  RTC_WaitForSynchro(); 
+  RTC_WaitForSynchro();
   /* Disable RTC Registers write-protection */
   RTC_WriteProtection(DISABLE);
-  
+
   /* Get PCLK */
   RTCTempData->APBClock = CLK_GetPCLKFreq();
   pclk_mul = RTCTempData->APBClock / 6553600.0f;
-  
-  rtc_data1 = 0;
-  rtc_data2 = 0;
-  rtc_data3 = 0;
-  rtc_data4 = 0;
-  for (i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *pb = i ? NVR_RTC2_P1_P0 : NVR_RTC1_P1_P0;
-    const volatile uint32_t *chk = i ? NVR_RTC2_PCHECHSUM : NVR_RTC1_PCHECHSUM;
 
-    rtc_data1 = pb[0];
-    rtc_data2 = pb[1];
-    rtc_data3 = pb[2];
-    rtc_data4 = pb[3];
-    if (~(rtc_data1 + rtc_data2 + rtc_data3 + rtc_data4) == *chk)
-    {
-      break;
-    }
-  }
   {
     int16_t p0, p1, p5, p6, p7;
     int32_t p2;
 
-    if (i < 2)
+    if (nvr_pick_sums(NVR_RTC1_P1_P0, 5, 4, rtc_data))
     {
-      p0 = (int16_t)(rtc_data1);
-      p1 = (int16_t)(rtc_data1 >> 16);
-      p2 = (int32_t)((int32_t)rtc_data2 + (((int32_t)TempDelta)*256));
-      p5 = (int16_t)(rtc_data3 >> 16);
-      p6 = (int16_t)(rtc_data4 * pclk_mul);
-      p7 = (int16_t)(rtc_data4 >> 16);
+      p0 = (int16_t)(rtc_data[0]);
+      p1 = (int16_t)(rtc_data[0] >> 16);
+      p2 = (int32_t)((int32_t)rtc_data[1] + (((int32_t)TempDelta)*256));
+      p5 = (int16_t)(rtc_data[2] >> 16);
+      p6 = (int16_t)(rtc_data[3] * pclk_mul);
+      p7 = (int16_t)(rtc_data[3] >> 16);
     }
     else
     {
@@ -273,61 +248,32 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
     RTCTempData->RTCTempP7 = p7;
 
     /* Load data to ACPx register */
-    RTC->ACP0 = (uint16_t)p0;
-    RTC->ACP1 = (uint16_t)p1;
-    RTC->ACP2 = (uint32_t)p2;
-    RTC->ACP5 = (uint16_t)p5;
-    RTC->ACP6 = (uint16_t)p6;
-    RTC->ACP7 = (uint16_t)p7;
+    volatile uint32_t *acp = &rtc->ACP0;
+    acp[0] = (uint16_t)p0;
+    acp[1] = (uint16_t)p1;
+    acp[2] = (uint32_t)p2;
+    acp[5] = (uint16_t)p5;
+    acp[6] = (uint16_t)p6;
+    acp[7] = (uint16_t)p7;
   }
- 
-/*----------------------------------- P4 -------------------------------------*/
-  for (i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *src = i ? NVR_RTC2_P4 : NVR_RTC1_P4;
-    const volatile uint32_t *chk = i ? NVR_RTC2_P4_CHKSUM : NVR_RTC1_P4_CHKSUM;
 
-    rtc_p4 = *src;
-    if (~rtc_p4 == *chk)
-    {
-      break;
-    }
-  }
-  if (i < 2)
+/*----------------------------------- P4 -------------------------------------*/
+  if (nvr_pick_sums(NVR_RTC1_P4, 2, 1, &rtc_p4))
   {
     rtc_p4 = *NVR_RTC1_P4;
     RTCTempData->RTCTempP4 = (int16_t)rtc_p4;
-    RTC->ACP4 = rtc_p4;
+    rtc->ACP4 = rtc_p4;
   }
   else
   {
     RTCTempData->RTCTempP4 = 0;
-    RTC->ACP4 = 0;
+    rtc->ACP4 = 0;
     retval |= BIT2;
   }
 
 /*-------------------------- RTC ACKx parameters -----------------------------*/
   {
-    uint32_t ack_ok = 0;
-
-    for (i = 0; i < 2; i++)
-    {
-      const volatile uint32_t *base = i ? NVR_RTC2_ACK1 : NVR_RTC1_ACK1;
-      const volatile uint32_t *chk = i ? NVR_RTC2_ACK_CHKSUM : NVR_RTC1_ACK_CHKSUM;
-
-      checksum = 0;
-      for (uint32_t j = 0; j < 5; j++)
-      {
-        rtc_ack[j] = base[j];
-        checksum += rtc_ack[j];
-      }
-      if (~checksum == *chk)
-      {
-        ack_ok = 1;
-        break;
-      }
-    }
-    if (!ack_ok)
+    if (!nvr_pick_sums(NVR_RTC1_ACK1, 6, 5, rtc_ack))
     {
       rtc_ack[0] = 20827;
       rtc_ack[1] = 21496;
@@ -345,26 +291,16 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
     RTCTempData->RTCTempK5 = (int16_t)rtc_ack[4];
 
     /* Load data to ACKx register */
-    RTC->ACK1 = rtc_ack[0];
-    RTC->ACK2 = rtc_ack[1];
-    RTC->ACK3 = rtc_ack[2];
-    RTC->ACK4 = rtc_ack[3];
-    RTC->ACK5 = rtc_ack[4];
+    volatile uint32_t *ack = &rtc->ACK1;
+    ack[0] = rtc_ack[0];
+    ack[1] = rtc_ack[1];
+    ack[2] = rtc_ack[2];
+    ack[3] = rtc_ack[3];
+    ack[4] = rtc_ack[4];
   }
-  
-/*-------------------------- RTC ACTI parameters -----------------------------*/
-  for (i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *src = i ? NVR_RTC2_ACTI : NVR_RTC1_ACTI;
-    const volatile uint32_t *chk = i ? NVR_RTC2_ACTI_CHKSUM : NVR_RTC1_ACTI_CHKSUM;
 
-    rtc_acti = *src;
-    if (~rtc_acti == *chk)
-    {
-      break;
-    }
-  }
-  if (i >= 2)
+/*-------------------------- RTC ACTI parameters -----------------------------*/
+  if (!nvr_pick_sums(NVR_RTC1_ACTI, 2, 1, &rtc_acti))
   {
     rtc_acti = 0x1800;
     retval |= BIT4;
@@ -372,21 +308,10 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   /* Get information */
   RTCTempData->RTCACTI = (int16_t)rtc_acti;
   /* Load data to ACKx register */
-  RTC->ACTI = rtc_acti;
-  
-/*------------------------- RTC ACKTemp parameters ---------------------------*/
-  for (i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *src = i ? NVR_RTC2_ACKTEMP : NVR_RTC1_ACKTEMP;
-    const volatile uint32_t *chk = i ? NVR_RTC2_ACKTEMP_CHKSUM : NVR_RTC1_ACKTEMP_CHKSUM;
+  rtc->ACTI = rtc_acti;
 
-    rtc_acktemp = *src;
-    if (~rtc_acktemp == *chk)
-    {
-      break;
-    }
-  }
-  if (i >= 2)
+/*------------------------- RTC ACKTemp parameters ---------------------------*/
+  if (!nvr_pick_sums(NVR_RTC1_ACKTEMP, 2, 1, &rtc_acktemp))
   {
     rtc_acktemp = 0x3C2800EC;
     retval |= BIT5;
@@ -394,16 +319,19 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   /* Get information */
   RTCTempData->RTCACKTemp = rtc_acktemp;
   /* Load data to ACKx register */
-  RTC->ACKTEMP = rtc_acktemp;
+  rtc->ACKTEMP = rtc_acktemp;
 /*--------------------------------- ACF200 -----------------------------------*/
-  RTCTempData->RTCACF200 = (uint32_t)((int32_t)(pclk_mul*0x320000));
-  RTC->ACF200 = (uint32_t)((int32_t)(pclk_mul*0x320000));
+  {
+    uint32_t acf200 = (uint32_t)((int32_t)(pclk_mul*0x320000));
+    RTCTempData->RTCACF200 = acf200;
+    rtc->ACF200 = acf200;
+  }
 
   /* Enable RTC Registers write-protection */
   RTC_WriteProtection(ENABLE);
   /* Wait until the RTC registers be synchronized */
-  RTC_WaitForSynchro(); 
-  
+  RTC_WaitForSynchro();
+
   return retval;
 }
 
@@ -411,81 +339,62 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   * @breif  Get Power/Clock Measure result.
   * @param  [out]MEAResult   The pointer to struct NVR_PWRMEARES.
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_GetMISCGain(NVR_MISCGain *MEAResult)
 {
-  for (uint32_t i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *base = i ? NVR_DVCC_MEA2 : NVR_DVCC_MEA1;
-    const volatile uint32_t *chk = i ? NVR_PWR_CHECKSUM2 : NVR_PWR_CHECKSUM1;
-    uint32_t avcc_data = base[1];
-    uint32_t dvcc_data = base[0];
-    uint32_t bgp_data = base[2];
-    uint32_t rcl_data = base[3];
-    uint32_t rch_data = base[4];
+  uint32_t v[5];
 
-    if (~(avcc_data + dvcc_data + bgp_data + rcl_data + rch_data) == *chk)
-    {
-      MEAResult->AVCCMEAResult = avcc_data;
-      MEAResult->DVCCMEAResult = dvcc_data;
-      MEAResult->BGPMEAResult   = bgp_data;
-      MEAResult->RCLMEAResult   = rcl_data;
-      MEAResult->RCHMEAResult   = rch_data;
-      return 0;
-    }
+  if (!nvr_pick_sums(NVR_DVCC_MEA1, 6, 5, v))
+  {
+    return 1;
   }
-  return 1;
+  MEAResult->AVCCMEAResult = v[1];
+  MEAResult->DVCCMEAResult = v[0];
+  MEAResult->BGPMEAResult   = v[2];
+  MEAResult->RCLMEAResult   = v[3];
+  MEAResult->RCHMEAResult   = v[4];
+  return 0;
 }
 
 /**
   * @breif  Get Chip ID.
   * @param  [out]ChipID   The pointer to struct NVR_CHIPID.
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_GetChipID(NVR_CHIPID *ChipID)
 {
-  for (uint32_t i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *base = i ? NVR_CHIP2_ID0 : NVR_CHIP1_ID0;
-    const volatile uint32_t *chk = i ? NVR_CHIP2_CHECKSUM : NVR_CHIP1_CHECKSUM;
-    uint32_t id0 = base[0];
-    uint32_t id1 = base[1];
+  uint32_t id0;
+  uint32_t id1;
 
-    if (~(id0 + id1) == *chk)
-    {
-      ChipID->ChipID0 = id0;
-      ChipID->ChipID1 = id1;
-      return 0;
-    }
+  if (!nvr_pick_pair(NVR_CHIP1_ID0, 3, &id0, &id1))
+  {
+    return 1;
   }
-  return 1;
+  ChipID->ChipID0 = id0;
+  ChipID->ChipID1 = id1;
+  return 0;
 }
 
 /**
   * @breif  Get LCD information.
   * @param  [out]LCDInfo   The pointer to struct NVR_LCDINFO.
   * @retval 0: Function succeeded.
-            1: Function failed(Checksum error). 
+            1: Function failed(Checksum error).
   */
 uint32_t NVR_GetLCDInfo(NVR_LCDINFO *LCDInfo)
 {
-  for (uint32_t i = 0; i < 2; i++)
-  {
-    const volatile uint32_t *base = i ? NVR_LCD_LDO2 : NVR_LCD_LDO1;
-    const volatile uint32_t *chk = i ? NVR_LCD_CHECKSUM2 : NVR_LCD_CHECKSUM1;
-    uint32_t lcd_ldo = base[0];
-    uint32_t lcd_vol = base[1];
+  uint32_t lcd_ldo;
+  uint32_t lcd_vol;
 
-    if (~(lcd_ldo + lcd_vol) == *chk)
-    {
-      LCDInfo->MEALCDLDO = lcd_ldo;
-      LCDInfo->MEALCDVol = lcd_vol;
-      return 0;
-    }
+  if (!nvr_pick_pair(NVR_LCD_LDO1, 3, &lcd_ldo, &lcd_vol))
+  {
+    return 1;
   }
-  return 1;
+  LCDInfo->MEALCDLDO = lcd_ldo;
+  LCDInfo->MEALCDVol = lcd_vol;
+  return 0;
 }
 
 /*********************************** END OF FILE ******************************/

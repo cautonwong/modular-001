@@ -19,7 +19,8 @@ uint8_t nd_calendar_bcd(uint8_t value)
     if (value > 99) {
         return 0;
     }
-    return (uint8_t)((value / 10) * 0x10 + value % 10);
+    uint8_t q = value / 10u;
+    return (uint8_t)(q * 0x10u + (value - q * 10u));
 }
 
 uint8_t nd_calendar_from_bcd(uint8_t value)
@@ -126,9 +127,10 @@ int nd_calendar_add_seconds(const nd_datetime_t *datetime, int32_t seconds,
     if (days == 0) {
         return -1;
     }
-    int64_t total = (int64_t)days * 86400
-        + (int64_t)datetime->hour * 3600 + (int64_t)datetime->minute * 60
-        + datetime->second + seconds;
+    uint32_t time_of_day = (uint32_t)datetime->hour * 3600u
+                           + (uint32_t)datetime->minute * 60u
+                           + datetime->second;
+    int64_t total = (int64_t)days * 86400 + (int64_t)time_of_day + seconds;
     if (total < 86400) {
         return -1;
     }
@@ -186,23 +188,22 @@ uint8_t nd_calendar_weekday(uint8_t day, uint8_t month, uint16_t year)
 
 void nd_calendar_to_rtc_hex(const nd_datetime_t *datetime, uint8_t out[ND_RTC_HEX_LEN])
 {
-    out[0] = datetime->second;
-    out[1] = datetime->minute;
-    out[2] = datetime->hour;
-    out[3] = datetime->day;
-    out[4] = datetime->month;
+    const uint8_t *fields = (const uint8_t *)datetime;
+
+    for (uint8_t i = 0; i < 5u; i++) {
+        out[i] = fields[i];
+    }
     out[5] = (uint8_t)(datetime->year & 0xFF);
     out[6] = (uint8_t)((datetime->year >> 8) & 0xFF);
 }
 
 void nd_calendar_to_rtc_bcd(const nd_datetime_t *datetime, uint8_t out[ND_RTC_BCD_LEN])
 {
-    out[0] = nd_calendar_bcd(datetime->second);
-    out[1] = nd_calendar_bcd(datetime->minute);
-    out[2] = nd_calendar_bcd(datetime->hour);
-    out[3] = nd_calendar_bcd(datetime->day);
-    out[4] = nd_calendar_bcd(datetime->month);
-
+    const uint8_t *fields = (const uint8_t *)datetime;
     uint16_t year = datetime->year > 2000 ? datetime->year - 2000 : 0;
+
+    for (uint8_t i = 0; i < 5u; i++) {
+        out[i] = nd_calendar_bcd(fields[i]);
+    }
     out[5] = nd_calendar_bcd((uint8_t)year);
 }

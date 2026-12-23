@@ -12,7 +12,15 @@ const  uint8_t FirmWareVersion[20] =
   'X','D','W','G'   //10
 };
 
-#pragma default_variable_attributes = @ "Pd"
+/* Shared constant storage: aliases keep every public symbol and its bytes
+ * while storing identical initializer blobs once in ROM. */
+const uint8_t init_zero_pool[101] = { 0 };
+
+extern const uint8_t init_Report_channel[] __attribute__((alias("init_zero_pool")));
+extern const uint8_t init_Event_ReportMode_0[] __attribute__((alias("init_zero_pool")));
+extern const uint8_t init_MeterWrS_oad[] __attribute__((alias("init_zero_pool")));
+extern const uint8_t init_SecurityMode_EXData[101] __attribute__((alias("init_zero_pool")));
+
 
 //参数配置 
 #define METER_TYPE_CONFIG  (0x0801)  //表功能配置字
@@ -26,18 +34,14 @@ const uint8_t  init_ParaInitFinish_Flag[]   = {0x55,0x55,0xaa,0xaa,};// 恢复�
 
 
 const uint8_t  init_4007[] = { 0x02, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93,}; /**< 电能表掉电事件 */
-const uint8_t  init_4008[] = { 0x00 }; /**< 电能表编程事件 */
-/**< 电能表清零事件 */
-const uint8_t  init_4009[] = 
-{ 
-    0x02, 
-    0x01, 0x00, 0x93, 0x01, 0x10, 0x93,
-}; 
 
-const uint8_t  init_400B[] = { 0x00 }; /**< 电能表事件清零事件 */
+/**< 电能表清零事件 */
+ 
+
+
  /**< 电能表校时事件 */
-const uint8_t  init_400C[] = { 0x02, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93, /*0x01, 0x00, 0x2b, 0x04, 0x01, 0x2b,*/ };
-const uint8_t  init_400D[] = { 0x00 }; /**< 电能表时段表编程事件 */
+
+
 const uint8_t  init_400E[] = { 0x01, 0x01, 0x1c, 0x4b, }; /**< 电能表时区表编程事件 */
 const uint8_t  init_400F[] = { 0x01, 0x01, 0x1d, 0x4b, }; /**< 电能表周休日编程事件 */
 const uint8_t  init_4010[] = { 0x01, 0x01, 0x1e, 0x4b, }; /**< 电能表结算日编程事件 */
@@ -51,31 +55,23 @@ const uint8_t  init_4011[] =
 
 
 /**< 电能表跳闸事件 */
-const uint8_t  init_4015[] = 
-{ 
-    0x02,
-    0x01, 0x00, 0x93, 0x01, 0x10, 0x93, 
-}; 
+ 
 /**< 电能表合闸事件 */
-const uint8_t  init_4016[] = 
-{ 
-    0x02,
-    0x01, 0x00, 0x93, 0x01, 0x10, 0x93, 
-}; 
-const uint8_t  init_4017[] = { 0x00 }; /**< 电能表节假日编程事件 */
+ 
+
 const uint8_t  init_4018[] = { 0x01, 0x01, 0x1f, 0x4b, }; /**< 电能表有功组合方式编程事件 */
 const uint8_t  init_4019[] = { 0x02, 0x01, 0x20, 0x4b, 0x01, 0x21, 0x4b, }; /**< 电能表无功组合方式编程事件 */
 const uint8_t  init_401A[] = { 0x02, 0x01, 0x22, 0x4b, 0x01, 0x23, 0x4b, }; /**< 电能表费率参数表编程事件 */
 const uint8_t  init_401B[] = { 0x02, 0x01, 0x24, 0x4b, 0x01, 0x25, 0x4b, }; /**< 电能表阶梯表编程事件 */
 const uint8_t  init_401C[] = { 0x01, 0x01, 0x03, 0x5a, }; /**< 电能表密钥更新事件 */
-const uint8_t  init_401D[] = { 0x00 }; /**< 电能表异常插卡事件 */
+
 /**< 电能表购电记录 */
 const uint8_t  init_401E[] = 
 { 
     0x06, 
     0x04, 0x04, 0x5f, 0x01, 0xe0, 0x6f, 0x01, 0xe6, 0x6f, 0x01, 0xe2, 0x6f, 0x04, 0xe1, 0x6f, 0x04, 0x07, 0x5f, 
 }; 
-const uint8_t  init_401F[] = { 0x00 }; /**< 电能表退费记录 */
+
 
   /**< 电能表负荷开关误动作事件 */
 const uint8_t  init_4021[] = 
@@ -83,13 +79,13 @@ const uint8_t  init_4021[] =
     0x05, 
     0x01, 0x1a, 0x4b, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93, 0x04, 0x00, 0x93, 0x04, 0x10, 0x93,
 };
-const uint8_t  init_4022[] = { 0x02, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93,  }; /**< 电能表电源异常事件 */
+ /**< 电能表电源异常事件 */
 
 
-const uint8_t  init_4024[] = { 0x04, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93, 0x04, 0x00, 0x93,0x04, 0x10, 0x93, }; /**< 电能表时钟故障事件 */
-const uint8_t  init_4025[] = { 0x02, 0x01, 0x00, 0x93, 0x01, 0x10, 0x93,/* 0x04, 0x00, 0x93,0x04, 0x10, 0x93,*/}; /**< 电能表计量芯片故障事件 */
-const uint8_t  init_4026[] = { 0x02,  0x01, 0x00, 0x93, 0x01, 0x10, 0x93,/* 0x01, 0x00, 0x2b, 0x04, 0x01, 0x2b,*/};  /**< 广播校时事件 */
-const uint8_t  init_4E5A[] = { 0x02,  0x01, 0x00, 0x93, 0x01, 0x10, 0x93,/* 0x01, 0x00, 0x2b, 0x04, 0x01, 0x2b,*/};  /**< 广播校时异常事件事件 */
+ /**< 电能表时钟故障事件 */
+ /**< 电能表计量芯片故障事件 */
+  /**< 广播校时事件 */
+  /**< 广播校时异常事件事件 */
 
 
 
@@ -105,27 +101,27 @@ const uint8_t  init_4505[] =
 }; 
 
 
-const uint8_t  init_4509[] = { 0x00 }; /**< 电能表无功需量超限事件 */
+
 const uint8_t  init_4D50[] = { 0x02, 0x01, 0x04, 0xC0, 0x01, 0x14, 0xC0, };/**< 零线电流异常事件默认关联对象 */
 /* 事件上报方式为 主动*/
-const uint8_t  init_4EXX_active[] = { 0x00 };
+
 /* 事件上报方式为 跟随*/
 const uint8_t  init_4EXX_follow[] = { 0x01 }; 
 
 
 /* DL/T 698.45 事件记录 - 配置参数-判定延时时间  0x50C0 - 0x50FF */
-const uint8_t  init_50C7[] = { 0x01 }; /**< 电能表掉电事件 */
+
 const uint8_t  init_50E1[] = { 0x3c }; /**< 电能表负荷开关误动作事件 （数据快照未使用）*/
-const uint8_t  init_50E2[] = { 0x3c }; /**< 电能表电源异常事件 （数据快照未使用）*/
-const uint8_t  init_50E4[] = { 0x3c }; /**< 电能表时钟故障事件 （数据快照未使用）*/
-const uint8_t  init_50E5[] = { 0x3c }; /**< 电能表计量芯片故障事件 （数据快照未使用）*/
+
+
+
 
 /* DL/T 698.45 分项事件记录 - 过流事件-配置参数  0x55EC - 0x55EF */
 const uint8_t  init_55EC[] = { 0x80, 0xfc, 0x0a, 0x00 }; /**< 电能表过流事件 - 电流触发下限 */
-const uint8_t  init_55ED[] = { 0x3c }; /**< 电能表过流事件 - 判定延时时间 */
+
 
 const uint8_t  init_5FD3[] = { 0x88, 0x13 }; /**< 零线电流异常事件不平衡限值 */
-const uint8_t  init_5FD4[] = { 0x3c }; /**< 零线电流异常事件 - 判定延时时间 */
+
 const uint8_t  init_5FD5[] = { 0x10, 0x27, 0x00, 0x00 }; /**< 零线电流异常事件 - 电流触发下限 */
 
 
@@ -137,10 +133,10 @@ const uint8_t  init_4903[] = { 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0
 const uint8_t  init_4904[] = { 0x05, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 日冻结 */
 const uint8_t  init_4905[] = { 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; /**< 结算日冻结 */
 const uint8_t  init_4906[] = { 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 月冻结 */
-const uint8_t  init_4908[] = { 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 时区表切换冻结 */
-const uint8_t  init_4909[] = { 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 日时段表切换冻结 */
-const uint8_t  init_490A[] = { 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 费率电价切换冻结 */
-const uint8_t  init_490B[] = { 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 阶梯切换冻结 */
+ /**< 时区表切换冻结 */
+ /**< 日时段表切换冻结 */
+ /**< 费率电价切换冻结 */
+ /**< 阶梯切换冻结 */
 const uint8_t  init_490C[] = { 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 阶梯结算冻结 */
 
 /* 冻结 关联对象 0x4910 - 0x491F */
@@ -215,29 +211,13 @@ const uint8_t  init_4916[] =
   
 };
 /**< 时区表切换冻结 */
-const uint8_t  init_4918[] = 
-{ 
-    0x03, 
-    0x00, 0x2A, 0x70, 0x00, 0x2B, 0x70, 0x00, 0x06, 0x72, 
-};  
+  
 /**< 日时段表切换冻结 */
-const uint8_t  init_4919[] = 
-{ 
-    0x03, 
-    0x00, 0x2A, 0x70, 0x00, 0x2B, 0x70, 0x00, 0x06, 0x72, 
-}; 
+ 
 /**< 费率电价切换冻结 */
-const uint8_t  init_491A[] = 
-{ 
-    0x03, 
-    0x00, 0x2A, 0x70, 0x00, 0x2B, 0x70, 0x00, 0x06, 0x72, 
-}; 
+ 
 /**< 阶梯切换冻结 */
-const uint8_t  init_491B[] = 
-{ 
-    0x03, 
-    0x00, 0x2A, 0x70, 0x00, 0x2B, 0x70, 0x00, 0x06, 0x72, 
-}; 
+ 
 /**< 阶梯结算冻结 */
 const uint8_t  init_491C[] = 
 { 
@@ -256,9 +236,9 @@ const uint8_t  init_4924[] =
 const uint8_t  init_4925[] = { 0x04, 0x0c, 0x00, 0x0c, 0x00,0x0c, 0x00,0x0c, 0x00, }; /**< 结算日冻结 */
 const uint8_t  init_4926[] = { 0x03, 0x18, 0x00, 0x18, 0x00,0x18, 0x00, }; /**< 月冻结 */
 const uint8_t  init_4928[] = { 0x03, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00,  }; /**< 时区表切换冻结 */
-const uint8_t  init_4929[] = { 0x03, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00,  }; /**< 日时段表切换冻结 */
-const uint8_t  init_492A[] = { 0x03, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00,  }; /**< 费率电价切换冻结 */
-const uint8_t  init_492B[] = { 0x03, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00,  }; /**< 阶梯切换冻结 */
+ /**< 日时段表切换冻结 */
+ /**< 费率电价切换冻结 */
+ /**< 阶梯切换冻结 */
 const uint8_t  init_492C[] = { 0x01, 0x04, 0x00, }; /**< 阶梯结算冻结 */
 
 /*参数初始化*/
@@ -269,7 +249,7 @@ const uint8_t  init_Meter_Num[] = { 1, 0x01 };////计量元件数
 const uint8_t  init_Meter_Location1[] = { 10, 0x02, 0x04, 0x16, 0, 0x11, 0, 0x11, 0, 0x11, 0 }; /**< 设备地理位置 */
 const uint8_t  init_Meter_Location3[] = { 5, 0x06, 0, 0, 0, 0 }; /**< 设备地理位置 */
 
-const uint8_t  init_24d2[] = { 1 }; /**< 安全模式使能 */
+
 
 
 /**< LCD参数 */
@@ -279,21 +259,21 @@ const uint8_t  init_2202[] = { 0x0a, 0x00 };     /**< LCD参数 显示查看背�
 const uint8_t  init_2203[] = { 0x1e, 0x00 };     /**< LCD参数 无电按键屏幕驻留最大时间 */
 const uint8_t  init_2204[] = { 2 };      /**< LCD参数 显示电能小数位数 */
 const uint8_t  init_2205[] = { 4 };      /**< LCD参数 显示功率（最大需量）小数位数 */
-const uint8_t  init_2206[] = { 0 };      /**< LCD参数 液晶①②字样意义 */
+
 #define init_5FE4 init_2206  /**< LCD参数 液晶①②字样意义 */
 const uint8_t  init_SeasonTable_Changetime[] = { 7, 0, 0, 0, 0, 0, 0, 0xFF }; /**< 两套时区表切换时间 */
 
 /**< 时区时段数 */
 const uint8_t  init_SeasonDay_Para[] = { 5, 0x01, 0x02, 0x08, 0x04, 0x00 }; /**< 年时区数14/日时段表数8/日时段数14/费率数63/公共假日数256 */
-const uint8_t  init_3205[] = { 0 }; /**< 阶梯数 */
+
 const uint8_t  init_SecretKey_Num[] = { 1, 32 }; /**< 密钥总条数 */
-const uint8_t  init_2211[] = { 1, 0x01 }; /**< 计量元件数 */
+
 //const uint8_t  init_301C[] = { 1 }; /**< 广播校时默认响应限值1min */
-const uint8_t  init_5FD0[] = { 0x01 }; /**< 广播校时出厂默认明文模式 */
-const uint8_t  init_4E62[] = { 0x3C, 0x00 }; /**< 广播校时出厂默认密文响应限值 */
+
+
 const uint8_t  init_4E63[] = { 0x2C, 0x01 }; /**< 广播校时出厂默认明文响应限值 */
 
-const uint8_t  init_2A12[] = { 0x00 }; /**< 主备时段表切换标志 */
+
 
 const uint8_t  init_HoliDay_Table[] = 
 { 120,
@@ -309,7 +289,7 @@ const uint8_t  init_Season_Table0[] =
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }; /**< 当前套时区表 */
 /*  备用套单个索引 */
 const uint8_t  init_4B40[] = {3,17,1,17,1,17,1};
-const uint8_t  init_4B41[] = {3,17,1,17,1,17,1};
+
 #define init_4B30 init_4B40
 #define init_4B31 init_4B41
      
@@ -410,16 +390,16 @@ const uint8_t  init_Meter_Password[] = {8, '0', '0', '0', '0', '0', '0', '0', '0
 const uint8_t  init_Meter_02Password[] ={4, 0x02, 0x56, 0x34, 0x12};    //02级密码
 const uint8_t  init_Meter_04Password[] ={4, 0x04, 0x78, 0x56, 0x34};    //02级密码
 const uint8_t  init_MeterRunWord[] = { 1,0 };//运行特征字
-const uint8_t  init_4580[] = { 0 /*0x03*/ }; /**< 上报标识*/
-const uint8_t  init_4585[] = { 1 };/**< 上报标识*/
-const uint8_t  init_4207[] = { 3 };/**< 上报标识*/
-const uint8_t  init_4211[] = { 1 };/**< 上报标识*/
-const uint8_t  init_4224[] = { 1 };/**< 上报标识*/
 
-const uint8_t  init_4590[] = { 0x01 }; /**< 有效标识*/
+
+const uint8_t  init_4207[] = { 3 };/**< 上报标识*/
+
+
+
+
 
 const uint8_t  init_2272[] = { 0x80, 0x25 }; /**< RS485 - 1波特率  9600 */
-const uint8_t  init_2273[] = { 0x80, 0x25 }; /**< 载波 - 波特率  9600 */
+
 const uint8_t  init_2274[] = { 0, 4, 0x0a, 0x02, 'x', 'x', 0x0a, 0x02, 'x', 'x', 26, 0xff, 0xff, 0xff, 0xff, 0xff, 18, 0x00, 0x00 }; /**< 载波/微功率无线接口 */
 const uint8_t  init_Factory_No[] = { 4, 'X', 'X', 'X', 'X' }; /**< 厂商代码       visible-string(SIZE (4)) */
 const uint8_t  init_Date_SoftWare[] = {  6,'X', 'X', 'X', 'X', 'X', 'X' }; /**< 软件版本日期   visible-string(SIZE (6)) */
@@ -427,7 +407,7 @@ const uint8_t  init_Extend_Info[] = { 8, 'X', 'X', 'X', 'X','X', 'X', 'X', 'X' }
 const uint8_t  init_Produced_Date[] = { 10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }; /**< 生产日期 - 设备的出厂日期，数据格式date_time_s */
 const uint8_t  init_Protocol_List[ND_PROTOCOL_LIST_BYTES] = { 22, 1, 20, 'D', 'L', '/', 'T', '6', '9', '8', '.', '4', '5' ,'-', '2' , '0', '1', '7', '-', '2', '0', '2', '0' }; /**< 支持规约列表1+16*3 */
 /* Channels are disabled; a zero count keeps the 13-byte GET path in bounds. */
-const uint8_t  init_Report_channel[ND_REPORT_CHANNEL_BYTES] = { 0 }; /**< 上报通道*/
+
 
 const uint8_t  init_4b00[] =
 {
@@ -444,12 +424,12 @@ const uint8_t  init_2522[] = { 32, 0, 0, 0, 0 };    /**< 跟随上报状态字2 
 #define init_2529 init_2522                         /**< 跟随上报状态字1 红外 */
 
 
-const uint8_t  init_2523[] = { 32, 0x00, 0x00, 0x00, 0x00 }; /**< 跟随上报模式字 */
+
 const uint8_t  init_IrAuthenTime[] = { 4, 0x00, 0x00, 0x00, 0x1e }; /**< 红外认证时效门限 */
 const uint8_t  init_ImaxProtectValue[] = { 4, 0x00, 0x04, 0x93, 0xe0 }; /**< 继电器拉闸控制电流门限值  - 继电器拉闸电流门限值 */
 const uint8_t  init_ImaxProtectTime[] = { 2, 0x05, 0xa0 }; /**< 超拉闸控制电流门限保护延时时间  - 超电流门限保护延时时间 */
 const uint8_t  init_Blt_Alarm_Byte[] = {4, 0x20, 0x00, 0x00, 0x00};  /**背光报警配置字*/
-const uint8_t  init_2144[] = { 0x3c, 0x00 }; /**< 按键显示退出时间 */
+
 const uint8_t  init_2145[] = { 0x05, 0x00 }; /**< 自动轮显每屏显示时间 */
 
  /**< 自动循环显示对象FSID列表 */
@@ -506,14 +486,14 @@ const uint8_t  display_prepay_tab[] =
     0x95, 0x79,0x94, 0x79, //用户号
 };
 
-const uint8_t  init_report_enable[] = { 0x01 };
+
 
 const uint8_t  init_5FE5[] = {0x10,0x0E}; // 3600秒 掉电事件主动上报的上电时间阈值
 
 /**< 小电流不滤除 AA开启 */ 
-const uint8_t  init_5FE6[] = {0x00};
+
 /* DL/T 698.45 事件记录 - 当前值-事件发生源NULL  多个事件占用 */
-const uint8_t  init_5FE7[] = {0x00};
+
 
 /************************* 645相关 *************************/
 const uint8_t   init_HourFroze_StartTime[] = {0x05, 0x00, 0x01, 0x01, 0x00, 0x00};
@@ -535,12 +515,11 @@ const uint8_t   init_LoadRec_Time[] = {4,0x01,0x01,0x00,0x00};
 const uint8_t   init_LoadRec_Inv1[] = {2, 0x00, 0x15};
 
 // 恢复出厂标志
-const uint8_t  init_3090[] = {0x55,0x55,0xaa,0xaa,};
+
 
 const uint8_t init_EC_SaveDiff_E[] = { 0xC8, 0x00 };//电能定量保存阈值hex  默认--2.00kwh 
 
 
-#pragma default_variable_attributes =
 
 
 /**@}*/

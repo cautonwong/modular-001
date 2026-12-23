@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 /* The record catalog: one row per OAD record object, generated from
  * tools/objcat/dl698_record_ids.csv. The table carries the five storage ids,
@@ -34,6 +35,9 @@ typedef struct nd_obj_record_addr {
     uint32_t report_flag;
     uint32_t report_mode;
 } nd_obj_record_addr_t;
+
+/* Encode the wire date-time octet string used by record captures. */
+void nd_obj_put_tm(uint8_t *p, const struct tm *t);
 
 /* Look up an OAD's record row; NULL when the OAD has no record object. */
 const nd_obj_record_t *nd_obj_record_find(uint32_t oad);

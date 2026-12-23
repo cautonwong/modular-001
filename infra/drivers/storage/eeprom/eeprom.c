@@ -94,7 +94,7 @@ static uint16_t segment_length(const struct nd_eeprom_async *op)
     return in_page < op->len ? in_page : op->len;
 }
 
-static void begin_segment(struct nd_eeprom_async *op)
+static __attribute__((noinline)) void begin_segment(struct nd_eeprom_async *op)
 {
     op->seg_len = segment_length(op);
     op->offset = 0u;

@@ -28,17 +28,11 @@ int nd_backlight_tick(const nd_backlight_inputs_t *inputs, uint16_t *timer)
         (*timer)--;
     }
 
-    if (inputs->page_id == 0xFFFF) {
+    if ((inputs->page_id == 0xFFFF) || inputs->remote_alarm
+        || inputs->alarm_minutes_active || inputs->current_limit_active) {
         return 1;
     }
-    if (inputs->remote_alarm) {
-        return 1;
-    }
-    if (inputs->alarm_minutes_active || inputs->current_limit_active) {
-        return 1;
-    }
-    if ((inputs->alarm_word & 0x00400000u) == 0x00400000u
-        && inputs->rtc_battery_undervoltage) {
+    if ((inputs->alarm_word & 0x00400000u) && inputs->rtc_battery_undervoltage) {
         *timer = 3;
     }
     return *timer != 0;

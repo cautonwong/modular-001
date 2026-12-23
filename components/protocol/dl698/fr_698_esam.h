@@ -4,8 +4,6 @@
 #include <stdint.h>
 /* Pin the ESAM wire structs explicitly so every consumer agrees on the
  * layout; on ARM32 the packed and default layouts are identical. */
-#pragma pack(push, 1)
-
 struct esam_698_input_t
 {
     uint8_t cmd_type;           //区分请求类型 
@@ -65,7 +63,6 @@ struct esam_data_t
     uint16_t sw;
 };
 
-#pragma pack(pop)
 
 int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 

@@ -1,5 +1,7 @@
 #include "fifo.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 
@@ -100,27 +102,30 @@ void fifoBuf_removeData(struct fifo_t *buf, uint16_t len)
     buf->rd = rd;
 }
 
-int16_t fifoBuf_patchByteB(struct fifo_t *buf,uint8_t b, uint16_t offset)
-{       // remove a number of bytes from the buffer
-
+static uint8_t *fifo_offset_ptr(struct fifo_t *buf, uint16_t offset)
+{
     uint16_t rd = buf->rd;
     uint16_t buf_size = buf->buf_size;
-
-    // get number of bytes available
     uint16_t num_bytes = fifoBuf_getUsed(buf);
-    if (num_bytes < 1)
-        return -1;                         // nothing to remove
 
-    //n_assert(num_bytes >= offset);
+    if (num_bytes < 1)
+        return NULL;
     if (num_bytes > offset)
         num_bytes = offset;
-
     rd += num_bytes;
     if (rd >= buf_size)
         rd -= buf_size;
+    return buf->buf_ptr + rd;
+}
 
-    buf->buf_ptr[rd] = b;
-    return 0;            // return the byte
+int16_t fifoBuf_patchByteB(struct fifo_t *buf,uint8_t b, uint16_t offset)
+{       // remove a number of bytes from the buffer
+    uint8_t *slot = fifo_offset_ptr(buf, offset);
+
+    if (slot == NULL)
+        return -1;
+    *slot = b;
+    return 0;
 }
 
 uint16_t fifo_popData(struct fifo_t* buf,uint16_t len, int (*callback)(void* ctx, uint8_t *b), void* ctx)
@@ -236,12 +241,9 @@ int ringbuffer_filter(struct fifo_t *buf, int (*callback)(void* ctx, uint8_t *b)
             if (++rd >= buf_size)//删掉一字节
                 rd = 0;
             
-            num_bytes = wr - rd;
-            if (wr < rd)
-            {
-                num_bytes = (uint16_t)((buf_size - rd) + wr);
-            }            
             buf->rd = rd;
+            num_bytes = wr >= rd ? (uint16_t)(wr - rd)
+                                 : (uint16_t)((buf_size - rd) + wr);
             i = 0;
             if (num_bytes < 1)
             {
@@ -267,25 +269,10 @@ int ringbuffer_filter(struct fifo_t *buf, int (*callback)(void* ctx, uint8_t *b)
 }
 
 int16_t fifoBuf_peekByteB(struct fifo_t *buf, uint16_t offset)
-{       // remove a number of bytes from the buffer
+{       // peek one byte at an offset from the read pointer
+    uint8_t *slot = fifo_offset_ptr(buf, offset);
 
-    uint16_t rd = buf->rd;
-    uint16_t buf_size = buf->buf_size;
-
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-    if (num_bytes < 1)
-        return -1;                         // nothing to remove
-
-    //n_assert(num_bytes >= offset);
-    if (num_bytes > offset)
-        num_bytes = offset;
-
-    rd += num_bytes;
-    if (rd >= buf_size)
-        rd -= buf_size;
-
-    return buf->buf_ptr[rd];            // return the byte
+    return slot != NULL ? *slot : -1;
 }
 
 int16_t fifoBuf_peekByteBuf(struct fifo_t* p_fifo, uint16_t offset, uint8_t* data, uint16_t len)
@@ -304,274 +291,159 @@ int16_t fifoBuf_peekByteBuf(struct fifo_t* p_fifo, uint16_t offset, uint8_t* dat
 
 int16_t fifoBuf_getBytePeek(struct fifo_t *buf)
 {	// get a data byte from the buffer without removing it
-
-    uint16_t rd = buf->rd;
-
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-    //n_assert(num_bytes >= 1);
-    if (num_bytes < 1)
-        return -1;                      // no byte retuened
-
-    return buf->buf_ptr[rd];            // return the byte
+    return fifoBuf_peekByteB(buf, 0);
 }
 
 int16_t fifoBuf_getByte(struct fifo_t *buf)
 {       // get a data byte from the buffer
+    uint8_t b;
 
-    uint16_t rd = buf->rd;
+    return ringbuffer_popU8(buf, &b) == 1 ? (int16_t)b : -1;
+}
+
+static uint16_t fifo_copy_ring(struct fifo_t *buf, const void *data, uint16_t len,
+                               uint8_t mode)
+{
+    /* mode 0 peek out, 1 consume out, 2 write in */
+    uint16_t pos = mode == 2 ? buf->wr : buf->rd;
     uint16_t buf_size = buf->buf_size;
     uint8_t *buff = buf->buf_ptr;
+    uint8_t *p = (uint8_t *)(uintptr_t)data;
+    uint16_t num_bytes =
+        mode == 2 ? fifoBuf_getFree(buf) : fifoBuf_getUsed(buf);
+    uint16_t i = 0;
 
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
+    if (num_bytes > len)
+        num_bytes = len;
+
     if (num_bytes < 1)
-        return -1;                     // empty FIFO, not a stored zero
+        return 0;
 
-    uint8_t b = buff[rd];
-    if (++rd >= buf_size)
-        rd = 0;
+    while (num_bytes > 0)
+    {
+        uint16_t j = buf_size - pos;
+        if (j > num_bytes)
+            j = num_bytes;
+        if (mode == 2)
+            memcpy(buff + pos, p + i, j);
+        else
+            memcpy(p + i, buff + pos, j);
+        i += j;
+        num_bytes -= j;
+        pos += j;
+        if (pos >= buf_size)
+            pos = 0;
+    }
 
-    buf->rd = rd;
+    if (mode == 2)
+        buf->wr = pos;
+    else if (mode == 1)
+        buf->rd = pos;
 
-    return b;                           // return the byte
+    return i;
 }
 
 uint16_t fifoBuf_getDataPeek(struct fifo_t *buf, void *data, uint16_t len)
 {       // get data from the buffer without removing it
-
-    uint16_t rd = buf->rd;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t *buff = buf->buf_ptr;
-
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-
-    if (num_bytes > len)
-        num_bytes = len;
-
-    if (num_bytes < 1)
-        return 0;		// return number of bytes copied
-
-    uint8_t *p = (uint8_t *)data;
-    uint16_t i = 0;
-
-    while (num_bytes > 0)
-    {
-        uint16_t j = buf_size - rd;
-        if (j > num_bytes)
-            j = num_bytes;
-        memcpy(p + i, buff + rd, j);
-        i += j;
-        num_bytes -= j;
-        rd += j;
-        if (rd >= buf_size)
-            rd = 0;
-    }
-
-    return i;                   // return number of bytes copied
+    return fifo_copy_ring(buf, data, len, 0);
 }
 
 uint16_t fifoBuf_getData(struct fifo_t *buf, void *data, uint16_t len)
 {       // get data from our rx buffer
+    return fifo_copy_ring(buf, data, len, 1);
+}
 
+static int ringbuffer_get_be(struct fifo_t* buf, uint32_t* data,
+                             uint16_t width)
+{
     uint16_t rd = buf->rd;
     uint16_t buf_size = buf->buf_size;
-    uint8_t *buff = buf->buf_ptr;
-
-    // get number of bytes available
+    uint8_t* buff = buf->buf_ptr;
     uint16_t num_bytes = fifoBuf_getUsed(buf);
 
-    if (num_bytes > len)
-        num_bytes = len;
+    if (num_bytes > width)
+        num_bytes = width;
 
     if (num_bytes < 1)
-        return 0;               // return number of bytes copied
+        return -1;
 
-    uint8_t *p = (uint8_t *)data;
-    uint16_t i = 0;
+    *data = 0;
 
     while (num_bytes > 0)
     {
-        uint16_t j = buf_size - rd;
-        if (j > num_bytes)
-            j = num_bytes;
-        memcpy(p + i, buff + rd, j);
-        i += j;
-        num_bytes -= j;
-        rd += j;
-        if (rd >= buf_size)
+        *data |= (uint32_t)buff[rd] << ((num_bytes - 1) * 8);
+        num_bytes--;
+        if (++rd >= buf_size)
             rd = 0;
     }
 
     buf->rd = rd;
+    return 4;
+}
 
-    return i;                   // return number of bytes copied
+static int ringbuffer_put_be(struct fifo_t* buf, uint32_t data, uint16_t width)
+{
+    uint16_t wr = buf->wr;
+    uint16_t buf_size = buf->buf_size;
+    uint8_t* buff = buf->buf_ptr;
+    uint16_t num_bytes = fifoBuf_getFree(buf);
+
+    if (num_bytes > width)
+        num_bytes = width;
+
+    if (num_bytes < 1)
+        return -1;
+
+    while (num_bytes > 0)
+    {
+        buff[wr] = (uint8_t)(data >> (num_bytes - 1) * 8);
+        num_bytes--;
+        if (++wr >= buf_size)
+            wr = 0;
+    }
+
+    buf->wr = wr;
+    return 4;
 }
 
 int ringbuffer_getU32(struct fifo_t* buf, uint32_t* data)
-{       // get data from our rx buffer
-
-    uint16_t rd = buf->rd;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-
-    if (num_bytes > 4)
-        num_bytes = 4;
-
-    if (num_bytes < 1)
-        return -1;               // return number of bytes copied
-
-    *data = 0;
-
-    while (num_bytes > 0)
-    {
-        *data |= (buff[rd] << (num_bytes - 1) * 8);
-        num_bytes--;
-        if (++rd >= buf_size)
-            rd = 0;
-    }
-
-    buf->rd = rd;
-
-    return 4;                   // return number of bytes copied
+{
+    return ringbuffer_get_be(buf, data, 4);
 }
 
 int ringbuffer_putU32(struct fifo_t* buf, uint32_t data)
-{       // add data to the buffer
-
-    uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    uint16_t num_bytes = fifoBuf_getFree(buf);
-    if (num_bytes > 4)
-        num_bytes = 4;
-    //n_assert(num_bytes >= len);//overflow
-    if (num_bytes < 4)
-    {
-        wr = buf->wr;
-    }
-
-    if (num_bytes < 1)
-        return -1;               // return number of bytes copied
-
-    while (num_bytes > 0)
-    {
-        buff[wr] = (uint8_t)(data >> (num_bytes - 1) * 8);
-        num_bytes--;
-        if (++wr >= buf_size)
-            wr = 0;
-    }
-
-    buf->wr = wr;
-
-    return 4;                   
+{
+    return ringbuffer_put_be(buf, data, 4);
 }
 
 int ringbuffer_getU16(struct fifo_t* buf, uint16_t* data)
-{       // get data from our rx buffer
+{
+    uint32_t value;
 
-    uint16_t rd = buf->rd;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    // get number of bytes available
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-
-    if (num_bytes > 2)
-        num_bytes = 2;
-
-    if (num_bytes < 1)
-        return -1;               // return number of bytes copied
-
-    *data = 0;
-
-    while (num_bytes > 0)
-    {
-        *data |= (buff[rd] << (num_bytes - 1) * 8);
-        num_bytes--;
-        if (++rd >= buf_size)
-            rd = 0;
-    }
-
-    buf->rd = rd;
-
-    return 4;                   // return number of bytes copied
-}
-int ringbuffer_putU16(struct fifo_t* buf, uint16_t data)
-{       // add data to the buffer
-
-    uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    uint16_t num_bytes = fifoBuf_getFree(buf);
-    if (num_bytes > 2)
-        num_bytes = 2;
-    //n_assert(num_bytes >= len);//overflow
-    if (num_bytes < 2)
-    {
-        wr = buf->wr;
-    }
-
-    if (num_bytes < 1)
-        return -1;               // return number of bytes copied
-
-    while (num_bytes > 0)
-    {
-        buff[wr] = (uint8_t)(data >> (num_bytes - 1) * 8);
-        num_bytes--;
-        if (++wr >= buf_size)
-            wr = 0;
-    }
-
-    buf->wr = wr;
-
+    if (ringbuffer_get_be(buf, &value, 2) != 4)
+        return -1;
+    *data = (uint16_t)value;
     return 4;
+}
+
+int ringbuffer_putU16(struct fifo_t* buf, uint16_t data)
+{
+    return ringbuffer_put_be(buf, data, 2);
 }
 
 int ringbuffer_popU8(struct fifo_t* buf, uint8_t* data)
 {       // get data from our rx buffer
+    int16_t b = fifo_pop(buf, NULL, NULL);
 
-    uint16_t rd = buf->rd;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    uint16_t num_bytes = fifoBuf_getUsed(buf);
-    if (num_bytes < 1)
-        return -1;               // return number of bytes copied
-
-    *data = buff[rd];
-    if (++rd >= buf_size)
-        rd = 0;
-
-    buf->rd = rd;
-
-    return 1;                   // return number of bytes copied
+    if (b < 0)
+        return -1;
+    *data = (uint8_t)b;
+    return 1;
 }
 
 int fifoBuf_pushU8(struct fifo_t* buf, uint8_t b)
-{       
-    uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t* buff = buf->buf_ptr;
-
-    uint16_t num_bytes = fifoBuf_getFree(buf);
-    //n_assert(num_bytes >= 1);//overflow
-    if (num_bytes < 1)
-        return -1;
-
-    buff[wr] = b;
-    if (++wr >= buf_size)
-        wr = 0;
-
-    buf->wr = wr;
-
-    return 1;                   
+{
+    return append_byte(buf, b, NULL, NULL) != 0 ? 1 : -1;
 }
 
 uint16_t fifoBuf_putByte(struct fifo_t *buf, const uint8_t b)
@@ -592,42 +464,9 @@ uint16_t fifoBuf_putByte(struct fifo_t *buf, const uint8_t b)
 
 uint16_t fifoBuf_putData(struct fifo_t *buf, const void *data, uint16_t len)
 {       // add data to the buffer
-
-    uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t *buff = buf->buf_ptr;
-
-    uint16_t num_bytes = fifoBuf_getFree(buf);
-    if (num_bytes > len)
-        num_bytes = len;
-    //n_assert(num_bytes >= len);//overflow
-    if (num_bytes < len)
-    {
-        wr = buf->wr;
-    }
-
-    if ((num_bytes < 1) || (buf_size == 0))
-        return 0;               // return number of bytes copied
-
-    const uint8_t *p = (const uint8_t *)data;
-    uint16_t i = 0;
-
-    while (num_bytes > 0)
-    {
-        uint16_t j = buf_size - wr;
-        if (j > num_bytes)
-            j = num_bytes;
-        memcpy(buff + wr, p + i, j);
-        i += j;
-        num_bytes -= j;
-        wr += j;
-        if (wr >= buf_size)
-            wr = 0;
-    }
-
-    buf->wr = wr;
-
-    return i;                   // return number of bytes copied
+    if (buf->buf_size == 0)
+        return 0;
+    return fifo_copy_ring(buf, data, len, 2);
 }
 
 uint16_t append_data(struct fifo_t* buf, const void* data, uint16_t len, int (*callback)(void* ctx, uint8_t *b), void* ctx)
@@ -686,20 +525,7 @@ void init_cache(struct cache_t* cache, void* buffer, uint16_t capacity)
 
 int append_byte_to_cache(struct cache_t* cache, uint8_t b, int (*callback)(void* ctx, uint8_t *b), void* ctx)
 {
-    uint32_t used = cache->used;
-    if (used < cache->capacity)
-    {
-        cache->buf[used] = b;
-        if (callback != NULL)
-        {
-            callback(ctx, cache->buf+used);
-        }
-        cache->used++;
-        return 1;
-    }
-
-    //n_assert(0);
-    return 0;
+    return append_data_to_cache(cache, &b, 1, callback, ctx);
 }
 
 int append_data_to_cache(struct cache_t* cache, uint8_t* data, size_t len, fifo_callback_t callback, void* ctx)
@@ -729,22 +555,11 @@ int append_data_to_cache(struct cache_t* cache, uint8_t* data, size_t len, fifo_
 //用于协议apdu 2k缓存计算  剩余大小
 uint16_t apdu_cache_getFree(struct fifo_t *buf)
 {       // return the free space size in the buffer
-
     uint16_t buf_size = buf->buf_size;
-    uint16_t rd = buf->rd;
-    uint16_t wr = buf->wr;
-    uint16_t num_bytes = wr >= rd ? (uint16_t)(wr - rd)
-                                  : (uint16_t)((buf_size - rd) + wr);
+    uint16_t num_bytes = fifoBuf_getUsed(buf);
 
-    if(num_bytes >= (buf_size - 1))   
-    {
-        num_bytes = 0;
-    }
-    else
-    {
-        num_bytes = (uint16_t)(buf_size - num_bytes - 1);
-    }
-
-    return num_bytes;
+    if (num_bytes >= (buf_size - 1))
+        return 0;
+    return (uint16_t)(buf_size - num_bytes - 1);
 }
 

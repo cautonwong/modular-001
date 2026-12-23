@@ -37,6 +37,7 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         uint32_t eeprom_used = 0;
         uint32_t persistent_addr = 0;
         nd_pulse_snapshot_config_t energy_config;
+        stategrid_board_state_t *board = stategrid_board_root();
 
         if (!energy_region_free(instance, &eeprom_used)
             || get_block_frist_addr(instance, RES_DEV_EEPROM,
@@ -46,19 +47,16 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         {
             return -1;
         }
-        nd_eeprom_block_init(&ctx->energy_block, board_eeprom(ctx->board),
+        nd_eeprom_block_init(&ctx->energy_block, board_eeprom(board),
                              BOARD_EEPROM_SIZE);
         nd_driver_block_ops_t *eeprom = nd_eeprom_block_port(&ctx->energy_block);
         if (eeprom == NULL)
         {
             return -1;
         }
-        stategrid_board_root()->app.eeprom_ops = (nd_block_ops_t){
-            .ctx = eeprom->ctx, .read = eeprom->read,
-            .program = eeprom->program, .erase = eeprom->erase,
-            .size = eeprom->size, .erase_unit = eeprom->erase_unit,
-        };
-        energy_config.block = &stategrid_board_root()->app.eeprom_ops;
+        memcpy(&board->app.eeprom_ops, eeprom,
+               sizeof(board->app.eeprom_ops));
+        energy_config.block = &board->app.eeprom_ops;
         energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
         energy_config.blob_bytes = STG_ENERGY_SNAPSHOT_BLOB_BYTES;
         if (nd_pulse_snapshot_init(&ctx->energy_store_storage,

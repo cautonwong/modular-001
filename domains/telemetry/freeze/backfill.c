@@ -59,10 +59,9 @@ uint8_t nd_freeze_bill_backfill(const nd_datetime_t *now,
                                 nd_freeze_bill_event_t *out, uint8_t max)
 {
     nd_datetime_t cursor = *power_down;
-    nd_datetime_t last = *last_bill;
     uint32_t now_seconds = total_seconds(now);
     uint32_t power_down_seconds = total_seconds(power_down);
-    uint32_t last_seconds = total_seconds(&last);
+    uint32_t last_seconds = total_seconds(last_bill);
     uint8_t count = 0;
     uint8_t month;
 
@@ -120,7 +119,6 @@ uint8_t nd_freeze_bill_backfill(const nd_datetime_t *now,
                 out[count].when = when[i];
                 out[count].slot = slot[i];
                 count++;
-                last = when[i];
                 last_seconds = when_seconds;
             }
         }

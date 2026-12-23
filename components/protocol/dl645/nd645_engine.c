@@ -110,7 +110,6 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
     nd645_command_result_t result;
     uint16_t len;
     uint16_t first;
-    memset(&ctx, 0, sizeof(ctx));
     ctx.port = engine->bind.object_port;
     ctx.port_ctx = engine->bind.object_ctx;
     ctx.scratch = engine->bind.scratch;
@@ -208,6 +207,7 @@ static void process_frame(nd645_engine_t *engine)
     }
 }
 
+__attribute__((noinline))
 static void rx_drop_one(nd645_engine_t *engine)
 {
     memmove(engine->rx, engine->rx + 1,

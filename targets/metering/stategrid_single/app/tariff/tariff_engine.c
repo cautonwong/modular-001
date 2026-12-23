@@ -18,6 +18,11 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/app/tariff_lookup.h"
 #include "targets/metering/stategrid_single/app/param_access.h"
+static struct mbase_control_block_t *mbase_of(void *instance)
+{
+    return ((stategrid_context_t *)instance)->mbase;
+}
+
 static void tariff_now_datetime(const struct tm *time, nd_datetime_t *out) {
     out->second = (uint8_t)time->tm_sec;
     out->minute = (uint8_t)time->tm_min;
@@ -49,7 +54,10 @@ void rtc_format_change_from_tm(struct tm *time, uint8_t *p) {
 }
 static void switch_record(void *instance, uint16_t record_id) {
     uint8_t payload[13], tmp[7];
-    uint32_to_buf_msb(0x20210200, &payload[0]);
+    payload[0] = 0x20;
+    payload[1] = 0x21;
+    payload[2] = 0x02;
+    payload[3] = 0x00;
     payload[4] = 8;
     payload[5] = 0x1C;
     tm_to_hex_rtc(&((stategrid_context_t *)instance)->time, tmp);
@@ -73,7 +81,7 @@ void FeeTable_Change(void *instance, void *pipeline) {
     (void)pipeline;
     void *port = res_port(instance);
     struct tm *time = &((stategrid_context_t *)instance)->time;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = mbase_of(instance);
     uint8_t Buf[50], row[42];
     unsigned long CurrentTime;
     Buf[0] = (uint8_t)time->tm_min;
@@ -153,7 +161,7 @@ static void GetTOUFee(void *instance, struct mbase_control_block_t *m) {
     }
 }
 void TouFeePro(void *instance, void *pipeline) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = mbase_of(instance);
     nd_mbase_PortTouCut(m) = 0;
     if (nd_mbase_Fee(m) & F_ChangeTmOn) {
         nd_mbase_Fee(m) &= (uint8_t)~F_ChangeTmOn;
@@ -176,20 +184,16 @@ void TouFeePro(void *instance, void *pipeline) {
 void Rtc_Prossecc(void *instance, void *pipeline) {
     (void)pipeline;
     struct tm *time = &((stategrid_context_t *)instance)->time;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if (((stategrid_context_t *)instance)->ac_power_status == ND_WIRE_POWER_ON) {
-        if (time->tm_sec != 20) {
-            time->tm_sec++;
-            rtc_tm_normalize(time);
-        } else {
-            read_mcu_rtc(0x00, time);
-        }
-        if (time->tm_sec == 0) {
-            nd_mbase_Fee(m) |= (F_TOUChange + F_ChangeTmOn + F_DAYTABChange);
-        }
+    struct mbase_control_block_t *m = mbase_of(instance);
+    uint8_t power_on = (((stategrid_context_t *)instance)->ac_power_status == ND_WIRE_POWER_ON);
+    if (power_on && (time->tm_sec == 20)) {
+        read_mcu_rtc(0x00, time);
     } else {
         time->tm_sec++;
         rtc_tm_normalize(time);
+    }
+    if (power_on && (time->tm_sec == 0)) {
+        nd_mbase_Fee(m) |= (F_TOUChange + F_ChangeTmOn + F_DAYTABChange);
     }
     if ((time->tm_hour == 0) && (time->tm_min == 0) && (time->tm_sec == 0)) {
         nd_mbase_boardadjtime(m) = 0;

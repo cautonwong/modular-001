@@ -239,7 +239,7 @@ name = "stategrid_gnu_linkcheck"
 # The State Grid vector table routes every IRQ to Default_Handler (a polling
 # product), so the ISR term is the four-level exception frame only; a product
 # that adds real handlers must re-model its interrupt stack here.
-recursion_bounds = [ { edge = "event_out.lto_priv.0 -> report_state.lto_priv.0", depth = 1, reason = "report_state dispatches mutually exclusive actions; EVENT_OUT runs report_event_out, which never reaches the reset path" }, { edge = "report_stat_reset_from_698.isra.0 -> event_out.lto_priv.0", depth = 1, reason = "CONFIRM_2015 clears the 2015 state before the nested EVENT_OUT; the edge is the shared dispatch switch, not a re-entry" }, ]
+recursion_bounds = [ { edge = "event_out.lto_priv.0 -> event_out_ctx.lto_priv.0", depth = 1, reason = "event_out runs the EVENT_OUT dispatch once; the callback never calls event_out_check again" }, { edge = "event_out_ctx.lto_priv.0 -> report_state.lto_priv.0", depth = 1, reason = "report_state dispatches mutually exclusive actions; EVENT_OUT runs report_event_out, which never reaches the reset path" }, { edge = "report_stat_reset_from_698.isra.0 -> stat_commit.lto_priv.0", depth = 1, reason = "report_stat_reset_from_698 clears the 2015 bits and commits once; stat_commit only reaches EVENT_OUT" }, { edge = "stat_commit.lto_priv.0 -> event_out.lto_priv.0", depth = 1, reason = "CONFIRM_2015 clears the 2015 state before the nested EVENT_OUT; the edge is the shared dispatch switch, not a re-entry" }, ]
 elf = "stategrid_single-port-bindings.elf"
 map = "stategrid_single-link.map"
 analysis = ["stategrid_single-analysis"]
@@ -313,7 +313,11 @@ symbols = "stategrid_single-objects.tsv"
 # 154,164 B (-16,723 B from D1b/170,887 B); ceiling 154,036 + 128 B
 # tolerance. RAM+stack 25,472 B = 77.7% (static RAM 24,176 B, worst stack
 # 1,296 B).
-rom_limit = 154036
+# D2b-1 (2026-12-24): pure C11 dispatch/table slimming, out-of-line stack
+# barriers and ESAM layout cleanup measure ROM 141,800 B (-12,364 B from
+# D2a/154,164 B); ceiling 141,672 + 128 B tolerance. RAM+stack 25,464 B =
+# 77.7% (static RAM 24,176 B, worst stack 1,288 B).
+rom_limit = 141672
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25472

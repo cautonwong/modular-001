@@ -19,40 +19,85 @@
 #define RUN_STATE_COVER_OPEN 0x4000u
 #define RUN_STATE_POWER_OFF 0x0004u
 
-static void set_bit(uint16_t *word, uint16_t mask, int on)
-{
-    if (on) {
-        *word = (uint16_t)(*word | mask);
-    } else {
-        *word = (uint16_t)(*word & (uint16_t)~mask);
-    }
-}
-
 void nd_run_status_update(const nd_run_status_inputs_t *inputs, uint16_t words[8])
 {
     int reverse = inputs->power_direction == 1;
+    uint16_t word;
 
-    set_bit(&words[1], RUN_STATE_BAT_LOW, inputs->battery_mv < 300);
-    set_bit(&words[1], RUN_STATE_REVERSE, reverse);
-    set_bit(&words[2], RUN_STATE_NEGATIVE, reverse);
-    set_bit(&words[1], RUN_STATE_RELAY_ERROR, inputs->switch_error != 0);
-    set_bit(&words[1], RUN_STATE_ESAM_ERROR, inputs->esam_error != 0);
-    set_bit(&words[1], RUN_STATE_EEPROM_ERROR, inputs->memory_error != 0);
-    set_bit(&words[1], RUN_STATE_CLOCK_ERROR, inputs->rtc_error != 0);
+    word = (uint16_t)(words[1]
+                      & ~(RUN_STATE_BAT_LOW | RUN_STATE_REVERSE
+                          | RUN_STATE_RELAY_ERROR | RUN_STATE_ESAM_ERROR
+                          | RUN_STATE_EEPROM_ERROR | RUN_STATE_CLOCK_ERROR));
+    if (inputs->battery_mv < 300) {
+        word |= RUN_STATE_BAT_LOW;
+    }
+    if (reverse) {
+        word |= RUN_STATE_REVERSE;
+    }
+    if (inputs->switch_error != 0) {
+        word |= RUN_STATE_RELAY_ERROR;
+    }
+    if (inputs->esam_error != 0) {
+        word |= RUN_STATE_ESAM_ERROR;
+    }
+    if (inputs->memory_error != 0) {
+        word |= RUN_STATE_EEPROM_ERROR;
+    }
+    if (inputs->rtc_error != 0) {
+        word |= RUN_STATE_CLOCK_ERROR;
+    }
+    words[1] = word;
 
-    set_bit(&words[4], RUN_STATE_IMAX_OVER, inputs->over_current != 0);
+    word = (uint16_t)(words[2] & ~RUN_STATE_NEGATIVE);
+    if (reverse) {
+        word |= RUN_STATE_NEGATIVE;
+    }
+    words[2] = word;
 
-    set_bit(&words[3], RUN_STATE_IR_AUTH, inputs->infrared_authenticated != 0);
-    set_bit(&words[3], RUN_STATE_TERM_ID_AUTH,
-            inputs->terminal_authenticated != 0);
-    set_bit(&words[3], RUN_STATE_TERM_AUTH, inputs->terminal_security != 0);
-    set_bit(&words[3], RUN_STATE_MASTER_AUTH, inputs->master_security != 0);
-    set_bit(&words[3], RUN_STATE_RELAY_ALARM, inputs->relay_alarm != 0);
-    set_bit(&words[3], RUN_STATE_RELAY_COMMAND,
-            inputs->relay_commanded_off != 0 && inputs->protected_supply == 0);
-    set_bit(&words[3], RUN_STATE_PROTECTED_SUPPLY, inputs->protected_supply != 0);
-    set_bit(&words[3], RUN_STATE_RELAY_OFF, inputs->relay_off != 0);
+    word = (uint16_t)(words[4] & ~RUN_STATE_IMAX_OVER);
+    if (inputs->over_current != 0) {
+        word |= RUN_STATE_IMAX_OVER;
+    }
+    words[4] = word;
 
-    set_bit(&words[7], RUN_STATE_COVER_OPEN, inputs->cover_open != 0);
-    set_bit(&words[7], RUN_STATE_POWER_OFF, inputs->power_off != 0);
+    word = (uint16_t)(words[3]
+                      & ~(RUN_STATE_IR_AUTH | RUN_STATE_TERM_ID_AUTH
+                          | RUN_STATE_TERM_AUTH | RUN_STATE_MASTER_AUTH
+                          | RUN_STATE_RELAY_ALARM | RUN_STATE_RELAY_COMMAND
+                          | RUN_STATE_PROTECTED_SUPPLY | RUN_STATE_RELAY_OFF));
+    if (inputs->infrared_authenticated != 0) {
+        word |= RUN_STATE_IR_AUTH;
+    }
+    if (inputs->terminal_authenticated != 0) {
+        word |= RUN_STATE_TERM_ID_AUTH;
+    }
+    if (inputs->terminal_security != 0) {
+        word |= RUN_STATE_TERM_AUTH;
+    }
+    if (inputs->master_security != 0) {
+        word |= RUN_STATE_MASTER_AUTH;
+    }
+    if (inputs->relay_alarm != 0) {
+        word |= RUN_STATE_RELAY_ALARM;
+    }
+    if (inputs->relay_commanded_off != 0 && inputs->protected_supply == 0) {
+        word |= RUN_STATE_RELAY_COMMAND;
+    }
+    if (inputs->protected_supply != 0) {
+        word |= RUN_STATE_PROTECTED_SUPPLY;
+    }
+    if (inputs->relay_off != 0) {
+        word |= RUN_STATE_RELAY_OFF;
+    }
+    words[3] = word;
+
+    word = (uint16_t)(words[7]
+                      & ~(RUN_STATE_COVER_OPEN | RUN_STATE_POWER_OFF));
+    if (inputs->cover_open != 0) {
+        word |= RUN_STATE_COVER_OPEN;
+    }
+    if (inputs->power_off != 0) {
+        word |= RUN_STATE_POWER_OFF;
+    }
+    words[7] = word;
 }

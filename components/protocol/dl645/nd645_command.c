@@ -1,39 +1,37 @@
 #include "components/protocol/dl645/nd645_command.h"
 
+#include <stddef.h>
 #include <string.h>
 
 static nd_dl645_action_fn action_method(const nd_dl645_object_port_t *port,
                                         nd_dl645_action_t action)
 {
-    switch (action) {
-    case ND_DL645_READ_DI:
-    case ND_DL645_READ_CALIBRATION:
-        return port->read_di;
-    case ND_DL645_WRITE_DI:
-    case ND_DL645_WRITE_CALIBRATION:
-        return port->write_di;
-    case ND_DL645_CONTROL_REMOTE:
-    case ND_DL645_CONTROL_MULTIPORT:
-        return port->control;
-    case ND_DL645_FREEZE_RECORD:
-        return port->freeze;
-    case ND_DL645_CLEAR_METER:
-    case ND_DL645_CLEAR_EVENTS:
-        return port->clear;
-    case ND_DL645_UPGRADE_IMAGE_READ:
-    case ND_DL645_UPGRADE_IMAGE_WRITE:
-    case ND_DL645_UPGRADE_FILE:
-        return port->upgrade;
-    case ND_DL645_SECURITY_AUTHENTICATE:
-        return port->security;
-    case ND_DL645_OTHER_TIME_ADJUST:
-    case ND_DL645_OTHER_WRITE_ADDRESS:
-    case ND_DL645_OTHER_SET_BAUD:
-    case ND_DL645_OTHER_VENDOR:
-        return port->other;
-    default:
+    static const uint8_t offset[17] = {
+        (uint8_t)offsetof(nd_dl645_object_port_t, read_di),
+        (uint8_t)offsetof(nd_dl645_object_port_t, read_di),
+        (uint8_t)offsetof(nd_dl645_object_port_t, write_di),
+        (uint8_t)offsetof(nd_dl645_object_port_t, write_di),
+        (uint8_t)offsetof(nd_dl645_object_port_t, control),
+        (uint8_t)offsetof(nd_dl645_object_port_t, control),
+        (uint8_t)offsetof(nd_dl645_object_port_t, freeze),
+        (uint8_t)offsetof(nd_dl645_object_port_t, clear),
+        (uint8_t)offsetof(nd_dl645_object_port_t, clear),
+        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
+        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
+        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
+        (uint8_t)offsetof(nd_dl645_object_port_t, security),
+        (uint8_t)offsetof(nd_dl645_object_port_t, other),
+        (uint8_t)offsetof(nd_dl645_object_port_t, other),
+        (uint8_t)offsetof(nd_dl645_object_port_t, other),
+        (uint8_t)offsetof(nd_dl645_object_port_t, other)
+    };
+    nd_dl645_action_fn method;
+    uint32_t idx = (uint32_t)((int32_t)action - 1);
+    if (idx >= 17u) {
         return NULL;
     }
+    memcpy(&method, (const uint8_t *)port + offset[idx], sizeof(method));
+    return method;
 }
 
 static void result_silent(nd645_command_result_t *result)
@@ -85,7 +83,6 @@ void nd645_command_run(const nd645_command_ctx_t *ctx,
         return;
     }
 
-    memset(&call, 0, sizeof(call));
     call.action = route->action;
     call.channel = ctx->link->channel;
     call.rx = ctx->frame + route->rx_offset;

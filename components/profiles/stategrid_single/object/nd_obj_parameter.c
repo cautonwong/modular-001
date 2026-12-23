@@ -30,6 +30,7 @@ typedef struct {
     uint16_t index;
 } param_get4300_item_t;
 #include "nd_obj_parameter_tables.inc"
+
 static uint32_t param_addr(uint16_t index)
 {
     return ((uint32_t)DEV_EEPROM << 24) |
@@ -49,10 +50,9 @@ static const param_item_t *param_item_find(uint16_t src)
 
 /* offset is an item offset inside the parameter row, matching the legacy
  * index + n addressing the block hook turns into n * len. */
-static int param_read(void *ctx, uint16_t src, uint16_t offset,
-                      uint8_t *buf, uint16_t size)
+static int param_read(void *ctx, uint32_t key, uint8_t *buf, uint16_t size)
 {
-    const param_item_t *item = param_item_find(src);
+    const param_item_t *item = param_item_find((uint16_t)(key >> 16));
     void *port =
         stategrid_resource_port((stategrid_context_t *)ctx);
 
@@ -60,22 +60,23 @@ static int param_read(void *ctx, uint16_t src, uint16_t offset,
         return -1;
     }
     return nd_get_index_port(port,
-                             param_addr((uint16_t)(item->index + offset)),
+                             param_addr((uint16_t)(item->index
+                                                   + (uint16_t)key)),
                              buf, size);
 }
 
 static uint8_t *put_be16(uint8_t *p, uint16_t value)
 {
-    mem_swap_cpy(p, &value, 2);
+    uint16_to_buf_msb(value, p);
     return p + 2;
 }
 
 static uint8_t *param_put_unsigned_fields(uint8_t *p, const uint8_t *vals,
-                                           uint8_t count)
+                                           unsigned int count)
 {
     *p++ = TYPE_structure;
     *p++ = count;
-    for (uint8_t i = 0; i < count; i++) {
+    for (unsigned int i = 0; i < count; i++) {
         *p++ = TYPE_unsigned;
         *p++ = vals[i];
     }
@@ -121,13 +122,14 @@ static int param_limit(void *ctx, const nd_obj_row_t *row,
     if (row->index == 0) {
         *p++ = TYPE_structure;
         *p++ = 2;
-    }
-    *p++ = TYPE_long_unsigned;
-    p = put_be16(p, (row->index == 2) ? nd_mbase_Limit_T_Max(m)
-                                      : nd_mbase_Limit_T_Min(m));
-    if (row->index == 0) {
+        *p++ = TYPE_long_unsigned;
+        p = put_be16(p, nd_mbase_Limit_T_Min(m));
         *p++ = TYPE_long_unsigned;
         p = put_be16(p, nd_mbase_Limit_T_Max(m));
+    } else {
+        *p++ = TYPE_long_unsigned;
+        p = put_be16(p, (row->index == 2) ? nd_mbase_Limit_T_Max(m)
+                                          : nd_mbase_Limit_T_Min(m));
     }
     return (int)(p - rsp->data);
 }
@@ -139,7 +141,7 @@ static int param_before_after_time(void *ctx, uint16_t src,
         return -DAR_BUFFER_OVERFLOW;
     }
     rsp->data[0] = TYPE_date_time_s;
-    param_read(ctx, src, 0, &rsp->data[1], 7);
+    param_read(ctx, ((uint32_t)(src) << 16) | (uint32_t)(0), &rsp->data[1], 7);
     return 8;
 }
 
@@ -154,7 +156,7 @@ static __attribute__((noinline)) int param_item_read(
     if (rsp->capacity < item->len) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    param_read(ctx, row->src_a, 0, rsp->data, item->len);
+    param_read(ctx, ((uint32_t)(row->src_a) << 16) | (uint32_t)(0), rsp->data, item->len);
     return item->len;
 }
 
@@ -169,11 +171,11 @@ static int param_location(void *ctx, const nd_obj_row_t *row,
         }
         *p++ = TYPE_structure;
         *p++ = 3;
-        param_read(ctx, ND_OBJ_SRC_PARAM_LOCATION1, 0, p, 10);
+        param_read(ctx, ((uint32_t)(ND_OBJ_SRC_PARAM_LOCATION1) << 16) | (uint32_t)(0), p, 10);
         p += 10;
-        param_read(ctx, ND_OBJ_SRC_PARAM_LOCATION2, 0, p, 10);
+        param_read(ctx, ((uint32_t)(ND_OBJ_SRC_PARAM_LOCATION2) << 16) | (uint32_t)(0), p, 10);
         p += 10;
-        param_read(ctx, ND_OBJ_SRC_PARAM_LOCATION3, 0, p, 5);
+        param_read(ctx, ((uint32_t)(ND_OBJ_SRC_PARAM_LOCATION3) << 16) | (uint32_t)(0), p, 5);
         p += 5;
         return (int)(p - rsp->data);
     }
@@ -204,7 +206,7 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
     uint8_t *p = rsp->data;
     uint8_t first;
     uint8_t count;
-    uint8_t i;
+    unsigned int i;
 
     if (row->index > 7) {
         return -row->dar;
@@ -226,50 +228,95 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
     }
     for (i = 0; i < count; i++) {
         const lcd_field_t *f = &fields[first + i];
+        const uint8_t *src = (const uint8_t *)m + f->off;
         *p++ = f->tag;
-        mem_swap_cpy(p, (uint8_t *)m + f->off, f->len);
-        p += f->len;
+        if (f->len == 1u) {
+            *p++ = src[0];
+        } else {
+            p[0] = src[1];
+            p[1] = src[0];
+            p += 2;
+        }
     }
     return (int)(p - rsp->data);
 }
 
 /* Legacy writes five counters even though the catalog format symbol is
  * STRUCT6_U8; the acceptance corpus pins the five-counter body. */
-static int param_seasonday(void *ctx, const nd_obj_row_t *row,
-                           const nd_dl698_object_req_t *req,
-                           nd_dl698_object_rsp_t *rsp)
+static uint8_t *param_put_holiday(uint8_t *p, const uint8_t *temp);
+
+typedef struct {
+    uint8_t num_off;
+    uint8_t max_num;
+    uint8_t elem_len;
+    uint8_t fields;
+    uint8_t tag;
+} param_rows_t;
+
+static __attribute__((noinline)) int param_rows(void *ctx,
+                                                nd_dl698_object_rsp_t *rsp,
+                                                uint8_t index,
+                                                const param_rows_t *def,
+                                                uint16_t src)
 {
+    uint8_t temp[6];
     uint8_t *p = rsp->data;
-    uint8_t i;
-    uint8_t index = (uint8_t)(req->oad & 0xFF);
+    uint8_t num;
     uint8_t first;
     uint8_t count;
+    uint8_t read_len;
+    unsigned int i;
 
-    (void)row;
-    if (index > 5) {
+    if (index > def->max_num) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (index == 0) {
-        if (rsp->capacity < 12) {
+        num = def->max_num;
+        if (def->num_off != 0xFFu) {
+            param_read(ctx, ((uint32_t)(ND_OBJ_SRC_SEASONDAY_PARA) << 16) | (uint32_t)(def->num_off), &num, 1);
+            if (num > def->max_num) {
+                num = def->max_num;
+            }
+        }
+        if ((uint32_t)rsp->capacity < 2u + (uint32_t)num * def->elem_len) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        *p++ = TYPE_structure;
-        *p++ = 5;
+        *p++ = def->tag;
+        *p++ = num;
         first = 0;
-        count = 5;
+        count = num;
     } else {
-        if (rsp->capacity < 2) {
+        if (rsp->capacity < def->elem_len) {
             return -DAR_BUFFER_OVERFLOW;
         }
         first = (uint8_t)(index - 1);
         count = 1;
     }
+    read_len = (def->fields == 0) ? 1u
+             : ((def->fields == 1) ? 6u : def->fields);
     for (i = 0; i < count; i++) {
-        *p++ = TYPE_unsigned;
-        param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, (uint16_t)(first + i), p, 1);
-        p++;
+        param_read(ctx, ((uint32_t)(src) << 16) | (uint32_t)((uint16_t)(first + i)), temp, read_len);
+        if (def->fields == 0) {
+            *p++ = TYPE_unsigned;
+            *p++ = temp[0];
+        } else if (def->fields == 1) {
+            p = param_put_holiday(p, temp);
+        } else {
+            p = param_put_unsigned_fields(p, temp, def->fields);
+        }
     }
     return (int)(p - rsp->data);
+}
+
+static int param_seasonday(void *ctx, const nd_obj_row_t *row,
+                           const nd_dl698_object_req_t *req,
+                           nd_dl698_object_rsp_t *rsp)
+{
+    static const param_rows_t def = { 0xFF, 5, 2, 0, TYPE_structure };
+
+    (void)row;
+    return param_rows(ctx, rsp, (uint8_t)(req->oad & 0xFF), &def,
+                      ND_OBJ_SRC_SEASONDAY_PARA);
 }
 
 static uint8_t *param_put_holiday(uint8_t *p, const uint8_t *temp)
@@ -288,67 +335,32 @@ static int param_holiday(void *ctx, const nd_obj_row_t *row,
                          const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
 {
-    uint8_t temp[6];
-    uint8_t *p = rsp->data;
-    uint8_t num;
-    uint8_t first;
-    uint8_t count;
-    uint8_t i;
-    uint8_t index = (uint8_t)(req->oad & 0xFF);
+    static const param_rows_t def = {
+        4, ND_TARIFF_MAX_HOLIDAYS, 10, 1, TYPE_array
+    };
 
     (void)row;
-    if (index > ND_TARIFF_MAX_HOLIDAYS) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    if (index == 0) {
-        param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, 4, &num, 1);
-        if (num > ND_TARIFF_MAX_HOLIDAYS) {
-            num = ND_TARIFF_MAX_HOLIDAYS;
-        }
-        if ((uint32_t)rsp->capacity < 2u + (uint32_t)num * 10u) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_array;
-        *p++ = num;
-        first = 0;
-        count = num;
-    } else {
-        if (rsp->capacity < 10) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        first = (uint8_t)(index - 1);
-        count = 1;
-    }
-    for (i = 0; i < count; i++) {
-        param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, (uint16_t)(first + i),
-                   temp, 6);
-        p = param_put_holiday(p, temp);
-    }
-    return (int)(p - rsp->data);
+    return param_rows(ctx, rsp, (uint8_t)(req->oad & 0xFF), &def,
+                      ND_OBJ_SRC_HOLIDAY_TABLE);
 }
 
 static int param_season(void *ctx, const nd_dl698_object_req_t *req,
                         const nd_obj_row_t *row, nd_dl698_object_rsp_t *rsp)
 {
-    uint8_t temp[3];
-    uint8_t *p = rsp->data;
+    static const param_rows_t def = {
+        0, ND_TARIFF_MAX_SEASONS, 8, 3, TYPE_array
+    };
     uint16_t base;
-    uint8_t num;
-    uint8_t first;
-    uint8_t count;
-    uint8_t i;
 
     /* 0x40152200 is the programming-event snapshot: an opaque block, and
      * the legacy answers 114 bytes even when the block header is invalid. */
     if (req->oad == 0x40152200u) {
-        int ret;
-
         if (rsp->capacity < 114) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        ret = param_read(ctx, ND_OBJ_SRC_PARAM_BEFOR_SET_SEASON, 0,
-                         rsp->data, 114);
-        if (ret < 0 || rsp->data[1] > ND_TARIFF_MAX_SEASONS
+        if (param_read(ctx, ((uint32_t)(ND_OBJ_SRC_PARAM_BEFOR_SET_SEASON) << 16) | (uint32_t)(0),
+                       rsp->data, 114) < 0
+            || rsp->data[1] > ND_TARIFF_MAX_SEASONS
             || rsp->data[0] != TYPE_array) {
             rsp->data[0] = 0;
         }
@@ -360,41 +372,15 @@ static int param_season(void *ctx, const nd_dl698_object_req_t *req,
     } else {
         base = row->src_a;
     }
-    if (row->index > ND_TARIFF_MAX_SEASONS) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    if (row->index == 0) {
-        param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, 0, &num, 1);
-        if (num > ND_TARIFF_MAX_SEASONS) {
-            num = ND_TARIFF_MAX_SEASONS;
-        }
-        if ((uint32_t)rsp->capacity < 2u + (uint32_t)num * 8u) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_array;
-        *p++ = num;
-        first = 0;
-        count = num;
-    } else {
-        if (rsp->capacity < 8) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        first = (uint8_t)(row->index - 1);
-        count = 1;
-    }
-    for (i = 0; i < count; i++) {
-        param_read(ctx, base, (uint16_t)(first + i), temp, 3);
-        p = param_put_unsigned_fields(p, temp, 3);
-    }
-    return (int)(p - rsp->data);
+    return param_rows(ctx, rsp, row->index, &def, base);
 }
 
-static __attribute__((noinline)) uint8_t *param_day_table(void *ctx, uint8_t *p, uint16_t base,
-                                uint16_t index, uint8_t count, uint8_t *temp)
+static inline __attribute__((always_inline)) uint8_t *param_day_table(void *ctx, uint8_t *p, uint16_t base,
+                                uint16_t index, unsigned int count, uint8_t *temp)
 {
-    uint8_t i;
+    unsigned int i;
 
-    param_read(ctx, base, index, temp, (uint16_t)(count * 3));
+    param_read(ctx, ((uint32_t)(base) << 16) | (uint32_t)(index), temp, (uint16_t)(count * 3));
     for (i = 0; i < count; i++) {
         p = param_put_unsigned_fields(p, &temp[i * 3], 3);
     }
@@ -408,7 +394,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
     uint8_t temp[ND_TARIFF_MAX_PERIODS * 3];
     uint8_t counts[ND_TARIFF_MAX_DAY_TABLES];
     uint8_t num;
-    uint8_t j;
+    unsigned int j;
     uint16_t total;
     uint16_t base = row->src_a;
     uint8_t *p = rsp->data;
@@ -418,13 +404,13 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (index == 0) {
-        param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, 1, &num, 1);
+        param_read(ctx, ((uint32_t)(ND_OBJ_SRC_SEASONDAY_PARA) << 16) | (uint32_t)(1), &num, 1);
         if (num > ND_TARIFF_MAX_DAY_TABLES) {
             num = ND_TARIFF_MAX_DAY_TABLES;
         }
         total = 2;
         for (j = 0; j < num; j++) {
-            param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, 2, &counts[j], 1);
+            param_read(ctx, ((uint32_t)(ND_OBJ_SRC_SEASONDAY_PARA) << 16) | (uint32_t)(2), &counts[j], 1);
             if (counts[j] > ND_TARIFF_MAX_PERIODS) {
                 counts[j] = ND_TARIFF_MAX_PERIODS;
             }
@@ -442,7 +428,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
         }
         return (int)(p - rsp->data);
     }
-    param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, 2, &num, 1);
+    param_read(ctx, ((uint32_t)(ND_OBJ_SRC_SEASONDAY_PARA) << 16) | (uint32_t)(2), &num, 1);
     if (num > ND_TARIFF_MAX_PERIODS) {
         num = ND_TARIFF_MAX_PERIODS;
     }
@@ -458,44 +444,17 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
 static int param_balance(void *ctx, const nd_dl698_object_req_t *req,
                          const nd_obj_row_t *row, nd_dl698_object_rsp_t *rsp)
 {
-    uint8_t temp[2];
-    uint8_t *p = rsp->data;
-    uint8_t first;
-    uint8_t count;
-    uint8_t i;
+    static const param_rows_t def = { 0xFF, 3, 6, 2, TYPE_array };
 
     /* 0x41162200 is the programming-event snapshot of the settlement days. */
     if (req->oad == 0x41162200u) {
         if (rsp->capacity < 20) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        param_read(ctx, ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE, 0, p, 20);
+        param_read(ctx, ((uint32_t)(ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE) << 16) | (uint32_t)(0), rsp->data, 20);
         return 20;
     }
-    if (row->index > 3) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    if (row->index == 0) {
-        if (rsp->capacity < 20) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_array;
-        *p++ = 3;
-        first = 0;
-        count = 3;
-    } else {
-        if (rsp->capacity < 6) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        first = (uint8_t)(row->index - 1);
-        count = 1;
-    }
-    for (i = 0; i < count; i++) {
-        param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, (uint16_t)(first + i),
-                   temp, 2);
-        p = param_put_unsigned_fields(p, temp, 2);
-    }
-    return (int)(p - rsp->data);
+    return param_rows(ctx, rsp, row->index, &def, ND_OBJ_SRC_BALANCE_TIME);
 }
 
 static void param_connect_channel(const nd_dl698_object_req_t *req,
@@ -534,7 +493,8 @@ static uint8_t *param_connect_element(uint8_t element, uint8_t *p,
     if (element <= 3) {
         *p++ = TYPE_long_unsigned;
         v16 = (element == 0) ? connect->pro_ver : connect->client_apdu_size;
-        mem_swap_cpy(p, &v16, 2);
+        p[0] = (uint8_t)(v16 >> 8);
+        p[1] = (uint8_t)v16;
         return p + 2;
     }
     if (element == 4) {
@@ -553,7 +513,7 @@ static uint8_t *param_connect_element(uint8_t element, uint8_t *p,
     if (element == 6) {
         *p++ = TYPE_double_long_unsigned;
         v32 = connect->connect_time;
-        mem_swap_cpy(p, &v32, 4);
+        uint32_to_buf_msb(v32, p);
         return p + 4;
     }
     return p;
@@ -566,30 +526,29 @@ static int param_connect(void *ctx, const nd_dl698_object_req_t *req,
     static const uint8_t element_len[7] = { 3, 3, 3, 3, 10, 19, 5 };
     stg698_connect_t connect;
     uint8_t *p = rsp->data;
-    uint8_t element;
-    uint8_t i;
+    uint8_t first = 0;
+    uint8_t count = 7;
+    uint16_t need = 48;
 
-    if (row->index == 0) {
-        if (rsp->capacity < 48) {
-            return -DAR_BUFFER_OVERFLOW;
+    if (row->index != 0) {
+        if (row->index > 7) {
+            return -DAR_OBJECT_UNDEF;
         }
-        param_connect_current(ctx, req, &connect);
-        *p++ = TYPE_structure;
-        *p++ = 7;
-        for (i = 0; i < 7; i++) {
-            p = param_connect_element(i, p, &connect);
-        }
-        return (int)(p - rsp->data);
+        first = (uint8_t)(row->index - 1);
+        count = 1;
+        need = element_len[first];
     }
-    element = (uint8_t)(row->index - 1);
-    if (element > 6) {
-        return -DAR_OBJECT_UNDEF;
-    }
-    param_connect_current(ctx, req, &connect);
-    if (rsp->capacity < element_len[element]) {
+    if (rsp->capacity < need) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    p = param_connect_element(element, p, &connect);
+    param_connect_current(ctx, req, &connect);
+    if (row->index == 0) {
+        *p++ = TYPE_structure;
+        *p++ = 7;
+    }
+    for (unsigned int i = 0; i < count; i++) {
+        p = param_connect_element((uint8_t)(first + i), p, &connect);
+    }
     return (int)(p - rsp->data);
 }
 
@@ -646,57 +605,46 @@ static int param_get4300_protocol_list(void *ctx,
                                        const nd_dl698_object_req_t *req,
                                        nd_dl698_object_rsp_t *rsp)
 {
-    void *port =
-        stategrid_resource_port((stategrid_context_t *)ctx);
+    void *port = stategrid_resource_port((stategrid_context_t *)ctx);
     uint8_t temp[76];
-    uint8_t maxlen = (76 - 1) / 3;
+    uint8_t *p = rsp->data;
     uint8_t index = (uint8_t)(req->oad & 0xFFu);
     uint8_t count;
-    uint8_t len;
-    uint8_t i;
-    uint8_t n;
     uint8_t first;
+    uint8_t n;
+    unsigned int i;
     uint16_t total;
+
     uint8_t *entry;
-    uint8_t *p = rsp->data;
 
     nd_get_index_port(port, param_addr(Protocol_List), temp, 76);
     count = temp[0];
     if (index > count || count > 3) {
         return -DAR_OTHERS_ERROR;
     }
-    if (index == 0) {
-        total = 2;
-        entry = &temp[1];
-        for (i = 0; i < count; i++, entry += maxlen) {
-            len = (uint8_t)(*entry + 1);
-            if (len > maxlen) {
-                return -DAR_OTHERS_ERROR;
-            }
-            total = (uint16_t)(total + 1 + len);
-        }
-        if (rsp->capacity < total) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_array;
-        *p++ = count;
-        first = 0;
-        n = count;
-    } else {
-        first = (uint8_t)(index - 1);
-        entry = &temp[1 + first * maxlen];
-        len = (uint8_t)(*entry + 1);
-        if (len > maxlen) {
+    first = (index == 0) ? 0u : (uint8_t)(index - 1);
+    n = (index == 0) ? count : 1u;
+    total = (index == 0) ? 2u : 1u;
+    entry = &temp[1 + first * 25];
+    for (i = 0; i < n; i++, entry += 25) {
+        uint8_t len = (uint8_t)(entry[0] + 1);
+
+        if (len > 25) {
             return -DAR_OTHERS_ERROR;
         }
-        if (rsp->capacity < (uint16_t)(1 + len)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        n = 1;
+        total = (uint16_t)(total + 1 + len);
     }
-    entry = &temp[1 + first * maxlen];
-    for (i = 0; i < n; i++, entry += maxlen) {
-        len = (uint8_t)(*entry + 1);
+    if (rsp->capacity < total) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    if (index == 0) {
+        *p++ = TYPE_array;
+        *p++ = count;
+    }
+    entry = &temp[1 + first * 25];
+    for (i = 0; i < n; i++, entry += 25) {
+        uint8_t len = (uint8_t)(entry[0] + 1);
+
         *p++ = TYPE_visible_string;
         ndv_memcopy(p, entry, len);
         p += len;
@@ -707,11 +655,10 @@ static int param_get4300_protocol_list(void *ctx,
 static int param_get4300_report_channel(void *ctx,
                                         nd_dl698_object_rsp_t *rsp)
 {
-    void *port =
-        stategrid_resource_port((stategrid_context_t *)ctx);
+    void *port = stategrid_resource_port((stategrid_context_t *)ctx);
     uint8_t temp[13];
     uint8_t num;
-    uint8_t i;
+    unsigned int i;
     uint8_t *p = rsp->data;
 
     num = (nd_get_index_port(port, param_addr(Report_channel), temp, 13) < 0)
@@ -726,30 +673,32 @@ static int param_get4300_report_channel(void *ctx,
     }
     *p++ = TYPE_array;
     *p++ = num;
-    {
-        uint8_t *entry = &temp[1];
-        for (i = 0; i < num; i++, entry += 4) {
-            *p++ = TYPE_OAD;
-            mem_swap_cpy(p, entry, 4);
-            p += 4;
-        }
+    for (i = 0; i < num; i++) {
+        const uint8_t *entry = &temp[1 + i * 4];
+
+        *p++ = TYPE_OAD;
+        p[0] = entry[3];
+        p[1] = entry[2];
+        p[2] = entry[1];
+        p[3] = entry[0];
+        p += 4;
     }
     return (int)(p - rsp->data);
 }
 
-static uint8_t *param_4300_put(void *port, uint8_t *p,
+static __attribute__((noinline)) uint8_t *param_4300_put(void *port, uint8_t *p,
                                const param_get4300_item_t *item,
-                               uint8_t tag, int with_len)
+                               uint8_t tag)
 {
     *p++ = tag;
-    if (with_len) {
+    if (tag == TYPE_visible_string) {
         *p++ = item->len;
     }
     nd_get_index_port(port, param_addr(item->index), p, item->len);
     return p + item->len;
 }
 
-static __attribute__((noinline)) int param_get4300(void *ctx, const nd_dl698_object_req_t *req,
+static int param_get4300(void *ctx, const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
 {
     void *port =
@@ -758,7 +707,7 @@ static __attribute__((noinline)) int param_get4300(void *ctx, const nd_dl698_obj
     uint16_t idl = (uint16_t)(req->oad & 0xFFFFu);
     uint16_t needed;
     uint8_t *p = rsp->data;
-    uint8_t i;
+    unsigned int i;
 
     item = param_get4300_find(idl);
     if (item != NULL) {
@@ -767,8 +716,7 @@ static __attribute__((noinline)) int param_get4300(void *ctx, const nd_dl698_obj
         if (rsp->capacity < needed) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        p = param_4300_put(port, p, item, item->tag,
-                           item->tag == TYPE_visible_string);
+        p = param_4300_put(port, p, item, item->tag);
         return (int)(p - rsp->data);
     }
     if (idl == 0x0200u) {
@@ -786,15 +734,16 @@ static __attribute__((noinline)) int param_get4300(void *ctx, const nd_dl698_obj
         }
         *p++ = TYPE_structure;
         *p++ = 6;
-        for (i = 1; i <= 6; i++) {
-            item = param_get4300_find((uint16_t)(0x0300u + i));
-            if (item == NULL) {
+        for (i = 0; i < sizeof(param_get4300_items) /
+                        sizeof(param_get4300_items[0]); i++) {
+            item = &param_get4300_items[i];
+            if ((item->id & 0xFF00u) != 0x0300u) {
                 continue;
             }
             if ((uint32_t)(p - rsp->data) + 2u + item->len > rsp->capacity) {
                 return -DAR_BUFFER_OVERFLOW;
             }
-            p = param_4300_put(port, p, item, TYPE_visible_string, 1);
+            p = param_4300_put(port, p, item, TYPE_visible_string);
         }
         return (int)(p - rsp->data);
     }
@@ -819,25 +768,57 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
                          const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
 {
+    static const struct { uint8_t src; uint8_t kind; } map[] = {
+        { ND_OBJ_SRC_NAME, 0 }, { ND_OBJ_SRC_RTC, 1 },
+        { ND_OBJ_SRC_LIMIT_T_MIN, 2 }, { ND_OBJ_SRC_LIMIT_T_MAX, 2 },
+        { ND_OBJ_SRC_PARAM_BEFOR_SET_TIME, 3 },
+        { ND_OBJ_SRC_PARAM_AFTER_SET_TIME, 3 },
+        { ND_OBJ_SRC_MBASE_TSA, 4 }, { ND_OBJ_SRC_MBASE_METER_NO, 4 },
+        { ND_OBJ_SRC_PARAM_LOCATION1, 5 },
+        { ND_OBJ_SRC_PARAM_LOCATION2, 5 },
+        { ND_OBJ_SRC_PARAM_LOCATION3, 5 },
+        { ND_OBJ_SRC_LCD_STRUCT, 6 },
+        { ND_OBJ_SRC_LCD_POWERON_ALL_DIS_TIME, 6 },
+        { ND_OBJ_SRC_LCD_BACKLIGHT_KEY_TIME, 6 },
+        { ND_OBJ_SRC_LCD_CHECKDIS_KEEP_SEC, 6 },
+        { ND_OBJ_SRC_LCD_NOPOWER_KEY_KEEP_SEC, 6 },
+        { ND_OBJ_SRC_ENERGY_POINT, 6 }, { ND_OBJ_SRC_POWER_POINT, 6 },
+        { ND_OBJ_SRC_LCD_12_MEAN, 6 },
+        { ND_OBJ_SRC_SEASONDAY_PARA, 7 },
+        { ND_OBJ_SRC_HOLIDAY_TABLE, 8 },
+        { ND_OBJ_SRC_PARAM_BEFOR_SET_SEASON, 9 },
+        { ND_OBJ_SRC_SEASON_TABLE0, 9 }, { ND_OBJ_SRC_SEASON_TABLE1, 9 },
+        { ND_OBJ_SRC_DAY_TABLE00, 10 }, { ND_OBJ_SRC_DAY_TABLE10, 10 },
+        { ND_OBJ_SRC_PARAM_4013_22, 11 }, { ND_OBJ_SRC_PARAM_4112_22, 11 },
+        { ND_OBJ_SRC_MBASE_ACTIVE_ENERGY_CAL_WORD, 12 },
+        { ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE, 13 },
+        { ND_OBJ_SRC_BALANCE_TIME, 13 },
+        { ND_OBJ_SRC_GET4300_PARA, 14 },
+        { ND_OBJ_SRC_CONNECT, 15 },
+        { ND_OBJ_SRC_CONNECT_PRO_VER, 15 },
+        { ND_OBJ_SRC_CONNECT_CLIENT_APDU, 15 },
+        { ND_OBJ_SRC_CONNECT_CONFORMANCE, 15 },
+        { ND_OBJ_SRC_CONNECT_FUNCTION, 15 },
+        { ND_OBJ_SRC_CONNECT_TIMEOUT, 15 },
+        { ND_OBJ_SRC_CONNECT_ELEMENT7, 15 },
+        { ND_OBJ_SRC_CLIENT_ADDR, 16 },
+        { ND_OBJ_SRC_CONNECT_MODE, 17 },
+    };
+    uint8_t kind = 0xFF;
+
     if (!nd_mb_valid(ctx)) {
         return -DAR_OTHERS_ERROR;
     }
-    switch (row->src_a) {
-    case ND_OBJ_SRC_NAME:
-        return param_logic_name(req, rsp);
-    case ND_OBJ_SRC_RTC:
-        return param_rtc(ctx, rsp);
-    case ND_OBJ_SRC_LIMIT_T_MIN:
-    case ND_OBJ_SRC_LIMIT_T_MAX:
-        return param_limit(ctx, row, rsp);
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_TIME:
-    case ND_OBJ_SRC_PARAM_AFTER_SET_TIME:
-        return param_before_after_time(ctx, row->src_a, rsp);
-    case ND_OBJ_SRC_MBASE_TSA:
-    case ND_OBJ_SRC_MBASE_METER_NO:
-        if (rsp->capacity < 8) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
+    for (unsigned int i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        if (map[i].src == row->src_a) { kind = map[i].kind; break; }
+    }
+    switch (kind) {
+    case 0: return param_logic_name(req, rsp);
+    case 1: return param_rtc(ctx, rsp);
+    case 2: return param_limit(ctx, row, rsp);
+    case 3: return param_before_after_time(ctx, row->src_a, rsp);
+    case 4:
+        if (rsp->capacity < 8) { return -DAR_BUFFER_OVERFLOW; }
         rsp->data[0] = TYPE_octet_string;
         rsp->data[1] = 6;
         if (row->src_a == ND_OBJ_SRC_MBASE_TSA) {
@@ -846,60 +827,24 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
             memcpy(&rsp->data[2], (nd_mbase_meterNo(nd_mb_mbase(ctx))), 6);
         }
         return 8;
-    case ND_OBJ_SRC_PARAM_LOCATION1:
-    case ND_OBJ_SRC_PARAM_LOCATION2:
-    case ND_OBJ_SRC_PARAM_LOCATION3:
-        return param_location(ctx, row, rsp);
-    case ND_OBJ_SRC_LCD_STRUCT:
-    case ND_OBJ_SRC_LCD_POWERON_ALL_DIS_TIME:
-    case ND_OBJ_SRC_LCD_BACKLIGHT_KEY_TIME:
-    case ND_OBJ_SRC_LCD_CHECKDIS_KEEP_SEC:
-    case ND_OBJ_SRC_LCD_NOPOWER_KEY_KEEP_SEC:
-    case ND_OBJ_SRC_ENERGY_POINT:
-    case ND_OBJ_SRC_POWER_POINT:
-    case ND_OBJ_SRC_LCD_12_MEAN:
-        return param_lcd(ctx, row, rsp);
-    case ND_OBJ_SRC_SEASONDAY_PARA:
-        return param_seasonday(ctx, row, req, rsp);
-    case ND_OBJ_SRC_HOLIDAY_TABLE:
-        return param_holiday(ctx, row, req, rsp);
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_SEASON:
-    case ND_OBJ_SRC_SEASON_TABLE0:
-    case ND_OBJ_SRC_SEASON_TABLE1:
-        return param_season(ctx, req, row, rsp);
-    case ND_OBJ_SRC_DAY_TABLE00:
-    case ND_OBJ_SRC_DAY_TABLE10:
-        return param_day(ctx, row, req, rsp);
-    case ND_OBJ_SRC_PARAM_4013_22:
-    case ND_OBJ_SRC_PARAM_4112_22:
-        return param_item_read(ctx, row, rsp);
-    case ND_OBJ_SRC_MBASE_ACTIVE_ENERGY_CAL_WORD:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        rsp->data[0] = 0x04;
-        rsp->data[1] = 0x08;
+    case 5: return param_location(ctx, row, rsp);
+    case 6: return param_lcd(ctx, row, rsp);
+    case 7: return param_seasonday(ctx, row, req, rsp);
+    case 8: return param_holiday(ctx, row, req, rsp);
+    case 9: return param_season(ctx, req, row, rsp);
+    case 10: return param_day(ctx, row, req, rsp);
+    case 11: return param_item_read(ctx, row, rsp);
+    case 12:
+        if (rsp->capacity < 3) { return -DAR_BUFFER_OVERFLOW; }
+        rsp->data[0] = 0x04; rsp->data[1] = 0x08;
         rsp->data[2] = nd_mbase_active_energy_cal_word(nd_mb_mbase(ctx));
         return 3;
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE:
-    case ND_OBJ_SRC_BALANCE_TIME:
-        return param_balance(ctx, req, row, rsp);
-    case ND_OBJ_SRC_GET4300_PARA:
-        return param_get4300(ctx, req, rsp);
-    case ND_OBJ_SRC_CONNECT:
-    case ND_OBJ_SRC_CONNECT_PRO_VER:
-    case ND_OBJ_SRC_CONNECT_CLIENT_APDU:
-    case ND_OBJ_SRC_CONNECT_CONFORMANCE:
-    case ND_OBJ_SRC_CONNECT_FUNCTION:
-    case ND_OBJ_SRC_CONNECT_TIMEOUT:
-    case ND_OBJ_SRC_CONNECT_ELEMENT7:
-        return param_connect(ctx, req, row, rsp);
-    case ND_OBJ_SRC_CLIENT_ADDR:
-        return param_client_addr(ctx, req, rsp);
-    case ND_OBJ_SRC_CONNECT_MODE:
-        return param_connect_mode(ctx, req, rsp);
-    default:
-        return -row->dar;
+    case 13: return param_balance(ctx, req, row, rsp);
+    case 14: return param_get4300(ctx, req, rsp);
+    case 15: return param_connect(ctx, req, row, rsp);
+    case 16: return param_client_addr(ctx, req, rsp);
+    case 17: return param_connect_mode(ctx, req, rsp);
+    default: return -row->dar;
     }
 }
 

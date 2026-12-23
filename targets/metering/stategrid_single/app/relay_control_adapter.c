@@ -44,7 +44,6 @@ void relay_control_second(void *instance)
     load_control_state_t *state = ((stategrid_context_t *)instance)->relay_control;
     nd_load_inputs_t inputs;
     nd_load_actions_t actions;
-    uint8_t voltage_blocked;
     uint8_t command;
     uint8_t voltage_ok;
 
@@ -108,11 +107,17 @@ void relay_control_second(void *instance)
         nd_mbase_relay_do(mbase_cb) = 0;
     }
 
-    voltage_blocked = (uint8_t)(!inputs.factory_mode
-                                && (inputs.voltage < inputs.volt_low
-                                    || inputs.voltage > inputs.volt_high));
-    if (!voltage_blocked) {
+    if (voltage_ok) {
         nd_mbase_meterclear(mbase_cb) = 0;
+    }
+}
+
+static void report_switch_success(void *instance, uint8_t *flag, uint8_t code)
+{
+    if (*flag == 0x5A) {
+        *flag = 0;
+        report_645state_judge(instance, code);
+        stategrid_report_2015_state_update(instance, code);
     }
 }
 
@@ -123,6 +128,7 @@ void relay_control_led(void *instance)
     nd_load_feedback_inputs_t inputs;
     nd_load_feedback_t feedback;
     relay_control_led_t led;
+    uint8_t relay_true;
 
     if (nd_mbase_Page_ID(mbase_cb) == 0xFFFF) {
         nd_board_relay_led_set(1);
@@ -143,11 +149,11 @@ void relay_control_led(void *instance)
 
     load_control_feedback(state, &inputs, &feedback);
 
+    relay_true = load_control_relay_true(state);
     led = relay_control_ui_led(&((stategrid_context_t *)instance)->relay_ui,
-                               load_control_command(state),
-                               load_control_relay_true(state),
+                               load_control_command(state), relay_true,
                                ((stategrid_context_t *)instance)->time.tm_sec);
-    nd_mbase_relay_true_sta(mbase_cb) = load_control_relay_true(state);
+    nd_mbase_relay_true_sta(mbase_cb) = relay_true;
     nd_board_relay_led_set(led.led_on);
     if (led.led_blink) {
         return;
@@ -155,14 +161,12 @@ void relay_control_led(void *instance)
 
     nd_mbase_SwitchErrS_status(mbase_cb) = feedback.misoperation;
 
-    if (feedback.event_switch_off && nd_mbase_switch_off_succees(mbase_cb) == 0x5A) {
-        nd_mbase_switch_off_succees(mbase_cb) = 0;
-        report_645state_judge(instance, RPT_2015_SWITCH_OFF_SUCCEES);
-        stategrid_report_2015_state_update(instance, RPT_2015_SWITCH_OFF_SUCCEES);
+    if (feedback.event_switch_off) {
+        report_switch_success(instance, &nd_mbase_switch_off_succees(mbase_cb),
+                              RPT_2015_SWITCH_OFF_SUCCEES);
     }
-    if (feedback.event_switch_on && nd_mbase_switch_on_succees(mbase_cb) == 0x5A) {
-        nd_mbase_switch_on_succees(mbase_cb) = 0;
-        report_645state_judge(instance, RPT_2015_SWITCH_ON_SUCCEES);
-        stategrid_report_2015_state_update(instance, RPT_2015_SWITCH_ON_SUCCEES);
+    if (feedback.event_switch_on) {
+        report_switch_success(instance, &nd_mbase_switch_on_succees(mbase_cb),
+                              RPT_2015_SWITCH_ON_SUCCEES);
     }
 }

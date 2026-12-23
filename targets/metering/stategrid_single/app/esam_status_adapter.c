@@ -6,6 +6,7 @@
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include <stddef.h>
+#include <string.h>
 #include "components/core/utils/utils.h"
 
 static struct mbase_control_block_t *mb(void *instance)
@@ -51,27 +52,16 @@ int nd_esam_status_meter_no_update(void *instance,
 
     struct mbase_control_block_t *block = mb(instance);
     uint32_t addr;
-    int i;
 
     if (block == NULL || meter_no == NULL)
     {
         return 0;
     }
-    for (i = 0; i < 6; i++)
-    {
-        if (nd_mbase_meterNo(block)[i] != meter_no[i])
-        {
-            break;
-        }
-    }
-    if (i == 6)
+    if (memcmp(nd_mbase_meterNo(block), meter_no, 6) == 0)
     {
         return 0;
     }
-    for (i = 0; i < 6; i++)
-    {
-        nd_mbase_meterNo(block)[i] = meter_no[i];
-    }
+    memcpy(nd_mbase_meterNo(block), meter_no, 6);
     addr = ((uint32_t)(RES_DEV_EEPROM << 24)
             + ((uint32_t)mbase_block_static_eprom << 16)
             + nd_mbase_offset_meterNo());

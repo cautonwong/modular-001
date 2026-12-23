@@ -180,7 +180,7 @@ int nd_rn8209_read_id(nd_rn8209_t *dev, uint32_t *id)
     return 0;
 }
 
-static int write_config(nd_rn8209_t *dev, uint8_t reg, uint16_t value)
+static __attribute__((noinline)) int write_config(nd_rn8209_t *dev, uint8_t reg, uint16_t value)
 {
     return nd_rn8209_write(dev, reg, &value, 2);
 }

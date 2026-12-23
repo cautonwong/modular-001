@@ -56,9 +56,10 @@ struct record_item_t
 {
     uint16_t  event_flag_id_start;  // 事件代码
     uint16_t  event_flag_id_end;    // 事件代码2   若无填0
-    uint32_t len;                   // 申请e2p时 为字节长度，申请flash时为扇区数
-    uint32_t max_depth;             // 默认最大深度
+    uint16_t len;                   // 申请e2p时 为字节长度
+    uint16_t max_depth;             // 默认最大深度
 };
+_Static_assert(sizeof(struct record_item_t) == 8u, "compact record entry");
 struct record_item_compact_t
 {
     uint16_t  event_flag_id_start;
@@ -81,7 +82,7 @@ typedef struct
 }parameter_item_t;
 
 //一个表格只能放在一个存储器上，注册的时候绑定设备
-const struct record_item_compact_t  record_item[] =
+const struct record_item_t  record_item[] =
 {
     { OverCurrentAS     ,   OverCurrentAE   ,               630 ,       10   },//  0x3005  电能表过流事件
     { PowerOffS         ,   PowerOffE       ,               3560,       100  },//  0x3011  电能表掉电事件             
@@ -142,11 +143,17 @@ const struct record_item_range_t  record_item_1[] =
 
 //一个表格只能放在一个存储器上，注册的时候绑定设备   FLASH  其他
 // 计算冻结空间大小处同步修改
-const struct record_item_t  record_item_2[] =
+struct record_flash_item_t
 {
-    { HourFreeze ,          0,                          HourFreeze_SECTION_SIZE * 4096,         254 },//小时冻结
-    { DayFreeze  ,          0,                          DayFreeze_SECTION_SIZE * 4096,          365 },//日冻结
-    { MonthFreeze,          0,                          MonthFreeze_SECTION_SIZE * 4096,         24 },//月冻结
+    uint16_t event_flag_id_start;
+    uint16_t len_sectors;
+    uint16_t max_depth;
+};
+const struct record_flash_item_t  record_item_2[] =
+{
+    { HourFreeze ,          HourFreeze_SECTION_SIZE,          254 },//小时冻结
+    { DayFreeze  ,          DayFreeze_SECTION_SIZE,           365 },//日冻结
+    { MonthFreeze,          MonthFreeze_SECTION_SIZE,          24 },//月冻结
 };
 
 #if defined(ND_PARAM_TABLE_ORACLE)
@@ -560,11 +567,12 @@ const  parameter_item_t  parameter_item_1[] =
 void nd_perf_param_probe(void);
 #endif
 
-int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
+static __attribute__((noinline)) int16_t supply_param_common(
+    void *instance, uint16_t id, uint32_t *addr, uint32_t *size,
+    uint32_t *offset, uint8_t table)
 {
-    size_t lo = 0u, hi = ND_SG_PARAMETER_PARAM_RANGE_COUNT;
-    nd_param_compact_t row;
-    int found = 0;
+    size_t lo = 0u, hi = table ? ND_SG_PARAMETER_1_PARAM_RANGE_COUNT
+                               : ND_SG_PARAMETER_PARAM_RANGE_COUNT;
 
     (void)instance;
     POINTER_EMPTY(addr);
@@ -573,40 +581,38 @@ int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint3
     while (lo < hi)
     {
 #ifdef ND_PERF_PROBE
-        nd_perf_param_probe();
+        if (!table) nd_perf_param_probe();
 #endif
         size_t mid = lo + (hi - lo) / 2u;
-        nd_param_compact_t probe;
-        (void)nd_sg_parameter_param_get_row(mid, &probe);
-        uint32_t first = (uint32_t)probe.first_id;
+        nd_param_compact_t row;
+        if (table) row = k_sg_parameter_1_param_rows[mid];
+        else (void)nd_sg_parameter_param_get_row(mid, &row);
+        uint32_t first = (uint32_t)row.first_id;
 
         if ((uint32_t)id < first)
         {
             hi = mid;
         }
-        else if ((uint32_t)id >= first + (uint32_t)probe.count)
+        else if ((uint32_t)id >= first + (uint32_t)row.count)
         {
             lo = mid + 1u;
         }
         else
         {
-            row = probe;
-            found = 1;
-            break;
+            *addr = row.addr;
+            POINTER_EMPTY(size);
+            *size = (uint32_t)row.count * (uint32_t)row.len + 0x02u;
+            POINTER_EMPTY(offset);
+            *offset = ((uint32_t)id - row.first_id) * (uint32_t)row.len;
+            return 1;
         }
     }
-    if (!found)
-    {
-        return -1;
-    }
-    *addr = row.addr;
-    POINTER_EMPTY(size);
-    *size = (uint32_t)row.count * (uint32_t)row.len + 0x02u;
+    return -1;
+}
 
-    POINTER_EMPTY(offset);
-    *offset = ((uint32_t)id - row.first_id) * (uint32_t)row.len;
-
-    return 1;
+int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
+{
+    return supply_param_common(instance, id, addr, size, offset, 0u);
 }
 
 #ifdef ND_PERF_PROBE
@@ -636,121 +642,79 @@ uint16_t nd_perf_parameter_ids(uint16_t *ids, uint16_t capacity)
 
 int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {
-    size_t lo = 0u, hi = ND_SG_PARAMETER_1_PARAM_RANGE_COUNT;
-    const nd_param_compact_t *row = NULL;
-
-    (void)instance;
-    POINTER_EMPTY(addr);
-    *addr = 0x00;
-
-    while (lo < hi)
-    {
-        size_t mid = lo + (hi - lo) / 2u;
-        uint32_t first = (uint32_t)k_sg_parameter_1_param_rows[mid].first_id;
-
-        if ((uint32_t)id < first)
-        {
-            hi = mid;
-        }
-        else if ((uint32_t)id >= first + (uint32_t)k_sg_parameter_1_param_rows[mid].count)
-        {
-            lo = mid + 1u;
-        }
-        else
-        {
-            row = &k_sg_parameter_1_param_rows[mid];
-            break;
-        }
-    }
-    if (NULL == row)
-    {
-        return -1;
-    }
-    *addr = row->addr;
-    POINTER_EMPTY(size);
-    *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
-
-    POINTER_EMPTY(offset);
-    *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
-
-    return 1;
+    return supply_param_common(instance, id, addr, size, offset, 1u);
 }
 
-int16_t supply_event_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
+static int16_t event_table_find(const struct record_item_t *tab, uint16_t count,
+                                uint16_t event_flag, uint32_t *addr,
+                                const struct record_item_t **match)
 {
-    uint16_t i;
-
-    POINTER_EMPTY(addr);
-    *addr = 0x00;
-    for (i = 0; i < sizeof(record_item) / sizeof(record_item[0]); i++)
+    uint32_t off = 0;
+    if (addr == NULL) return -1;
+    for (uint16_t i = 0; i < count; i++, tab++)
     {
-        
-        if ((event_flag == record_item[i].event_flag_id_start) || 
-            (event_flag == record_item[i].event_flag_id_end))
+        if ((event_flag == tab->event_flag_id_start) ||
+            (event_flag == tab->event_flag_id_end))
         {
-            POINTER_EMPTY(size);
-            *size = record_item[i].len;
-
-            POINTER_EMPTY(depth); 
-            *depth = record_item[i].max_depth;
-
+            *addr = off;
+            *match = tab;
             return 1;
         }
-        *addr += record_item[i].len;
+        off += tab->len;
     }
     *addr = 0x00;
     return -1;
 }
 
+int16_t supply_event_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
+{
+    const struct record_item_t *row;
+    (void)instance;
+    if (event_table_find(record_item, (uint16_t)eleof(record_item), event_flag,
+                         addr, &row) < 0) {
+        return -1;
+    }
+    if (size == NULL) return -1;
+    *size = row->len;
+    if (depth == NULL) return -1;
+    *depth = row->max_depth;
+    return 1;
+}
+
+static void read_eeprom_or_zero(void *port, uint32_t addr, uint8_t *buf, uint16_t len)
+{
+    if (nd_get_index_port(port, addr, buf, len) < 0) {
+        memset(buf, 0, len);
+    }
+}
+
 int16_t supply_event_flash_1_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint16_t i;
+    uint16_t sector_size[9];
+    uint8_t tempbuf[2*8];
     uint32_t addr_index;
-    uint16_t sector_size[9] = { 0 };
-    uint8_t tempbuf[2*8] = { 0 };
-    int ret;
-    addr_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + MinFrez_Sectors); //待调整  可优化到ram
-    ret = nd_get_index_port(port, addr_index, (uint8_t*)&sector_size[0], 18);
-    if (ret < 0)
-    {
-        memset(&sector_size[0], 0, sizeof(sector_size));
-    }
 
-    addr_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + MinuteFreeze_depth);//待调整  可优化到ram
-    ret = nd_get_index_port(port, addr_index, (uint8_t*)&tempbuf[0], 16);
-    if (ret < 0)
-    {
-        memset(&tempbuf[0], 0, sizeof(tempbuf));
+    if (addr == NULL) {
+        return -1;
     }
-
-    POINTER_EMPTY(addr);
-    *addr = 0x00;
-    for (i = 0; i < sizeof(record_item_1) / sizeof(record_item_1[0]); i++)
+    addr_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16));
+    read_eeprom_or_zero(port, addr_index + MinFrez_Sectors, (uint8_t*)&sector_size[0], 18);
+    read_eeprom_or_zero(port, addr_index + MinuteFreeze_depth, &tempbuf[0], 16);
+    for (uint16_t i = 0; i < sizeof(record_item_1) / sizeof(record_item_1[0]); i++)
     {
-        *addr = sector_size[i] * 4096;//record_item_1[i].len;
         if ((event_flag == record_item_1[i].event_flag_id_start) ||
             (event_flag == record_item_1[i].event_flag_id_end))
         {
-            POINTER_EMPTY(addr);
-
-            //*size = record_item_1[i].len;
-            if (sector_size[i + 1] > sector_size[i])
-            {
-                *size = (sector_size[i + 1] - sector_size[i]) * 4096;
+            *addr = sector_size[i] * 4096;
+            *size = (sector_size[i + 1] > sector_size[i])
+                ? (sector_size[i + 1] - sector_size[i]) * 4096 : 0x00;
+            if (depth == NULL) {
+                return -1;
             }
-            else
-            {
-                *size = 0x00;
-            }
-            
-            POINTER_EMPTY(depth);
-            //*depth = record_item_1[i].max_depth;
             *depth = buf_to_uint16_msb(&tempbuf[2 * i]);
-
             return 1;
         }
-        
     }
     *addr = 0x00;
     return -1;
@@ -758,29 +722,25 @@ int16_t supply_event_flash_1_info(void *instance, uint16_t event_flag, uint32_t*
 
 int16_t supply_event_flash_2_info(void *instance, uint16_t event_flag, uint32_t* addr, uint32_t* size, uint32_t* depth)
 {
-    uint16_t i;
-
-    POINTER_EMPTY(addr);
-    *addr = 0x00;
-    for (i = 0; i < sizeof(record_item_2) / sizeof(record_item_2[0]); i++)
-    {
-        
-        if ((event_flag == record_item_2[i].event_flag_id_start) ||
-            (event_flag == record_item_2[i].event_flag_id_end))
-        {
-            POINTER_EMPTY(addr);
-            *size = record_item_2[i].len;
-
-            POINTER_EMPTY(depth);
-            *depth = record_item_2[i].max_depth;
-
+    uint32_t off = 0;
+    (void)instance;
+    if (addr == NULL) return -1;
+    for (uint16_t i = 0; i < (uint16_t)eleof(record_item_2); i++) {
+        const struct record_flash_item_t *row = &record_item_2[i];
+        if (event_flag == row->event_flag_id_start) {
+            *addr = off;
+            if (size == NULL) return -1;
+            *size = (uint32_t)row->len_sectors * 4096u;
+            if (depth == NULL) return -1;
+            *depth = row->max_depth;
             return 1;
         }
-        *addr += record_item_2[i].len;
+        off += (uint32_t)row->len_sectors * 4096u;
     }
     *addr = 0x00;
     return -1;
 }
+
 //快照记录头类型
 // 冻结记录头
 const uint32_t record_head_freez[] = {2, 0x20230200, 0x20210200 };
@@ -876,27 +836,22 @@ int get_record_id_info(void *instance, uint32_t oad,
 // 通过oad 获取 事件rcsd
 // mode = 1，获取记录头；   mode=2，获取配置关联对象， mode = 3，获取所有关联对象
 static void capture_head_append(uint32_t *rcsd_list,
-                                const uint32_t *record_head, uint32_t oad,
+                                const uint32_t *record_head, uint32_t scheme,
                                 uint8_t head_count)
 {
     for (uint8_t i = 0; i < head_count; i++)
     {
-        uint32_t v;
-        memcpy(&v, (record_head + 1 + i), 4);
-        if ((oad & 0xFFFF0000u) == 0x50020000u)
-        {
-            v |= (oad & 0x0000E000u);
-        }
-        rcsd_list[1 + i] = v;
+        rcsd_list[1 + i] = record_head[1 + i] | scheme;
     }
 }
 
 int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t num, head_count = 0, kept = 0;
+    uint8_t num = 0, head_count = 0, kept = 0;
     uint8_t schemNo = get_OAD_Schem(oad);
+    uint8_t filter = ((oad & 0xFFFF0000u) == 0x50020000u);
     uint32_t base_oad = (oad & 0xFFFF1FFF);
+    uint32_t scheme = filter ? (oad & 0x0000E000u) : 0u;
     nd_obj_record_addr_t addr;
     const nd_obj_record_t *record;
     const uint32_t *record_head;
@@ -923,43 +878,49 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t 
 
     if (mode & 0x02)
     {
-        nd_get_index_port(port, addr.capture, &num, 1);
+        nd_get_index_port(instance, addr.capture, &num, 1);
         if (num > REQ_RCSD_MAXNUM)
         {
             if (head_count != 0)
             {
-                capture_head_append(rcsd_list, record_head, oad, head_count);
+                capture_head_append(rcsd_list, record_head, scheme, head_count);
             }
-            *rcsd_list = head_count; // 记录头
+            *rcsd_list = head_count;
             return -1;
         }
         if (num != 0)
         {
             uint8_t *raw = (uint8_t *)rcsd_list;
-            nd_get_index_port(port, addr.capture, raw,
+            nd_get_index_port(instance, addr.capture, raw,
                               (uint16_t)(1 + 4 * num));
-            for (int i = (int)num - 1; i >= 0; i--)
+            uint8_t *q = raw + 1 + 4 * (num - 1);
+            for (uint8_t i = num; i != 0; i--)
             {
-                uint32_t v;
-                mem_swap_cpy((uint8_t *)&v, raw + 1 + 4 * i, 4);
-                rcsd_list[1 + (uint32_t)i] = v;
+                rcsd_list[i] = buf_to_uint32_msb(q);
+                q -= 4;
             }
-            for (uint8_t i = 0; i < num; i++)
+            if (filter)
             {
-                uint32_t v = rcsd_list[1 + i];
-                if (((oad & 0xFFFF0000u) == 0x50020000u)
-                    && (schemNo != get_OAD_Schem(v)))
+                for (uint8_t i = 0; i < num; i++)
                 {
-                    continue;
+                    uint32_t v = rcsd_list[1 + i];
+                    if (schemNo != get_OAD_Schem(v))
+                    {
+                        continue;
+                    }
+                    rcsd_list[1 + kept] = v;
+                    kept++;
                 }
-                rcsd_list[1 + kept] = v;
-                kept++;
+            }
+            else
+            {
+                kept = num;
             }
             if (head_count != 0)
             {
                 memmove(&rcsd_list[1 + head_count], &rcsd_list[1],
                         (size_t)kept * sizeof(uint32_t));
-                capture_head_append(rcsd_list, record_head, oad, head_count);
+                capture_head_append(rcsd_list, record_head, scheme, head_count);
             }
         }
     }
@@ -977,312 +938,63 @@ enum rec_conv_kind {
     RC_COPY_OFF, RC_BALANCE, RC_MODE, RC_WEEKDAY, RC_PROGLIST, RC_MONTH
 };
 
-struct rec_conv_row {
-    uint32_t oad;
-    uint16_t orig;
-    uint16_t store;
-    uint8_t dialects; /* 1 = 698, 2 = 645 */
-    uint8_t kind;
-    uint8_t fn;
+enum rec_op {
+    OP_DT, OP_SCALAR, OP_AXDR, OP_COPY_OFF, OP_BALANCE, OP_MODE,
+    OP_WEEKDAY, OP_PROGLIST, OP_MONTH
 };
 
-static int rec_conv_match(uint32_t tab, uint32_t oad)
+struct rec_conv_row {
+    uint32_t key;
+    uint8_t orig;
+    uint8_t store;
+    uint8_t dialects;
+    uint8_t op;
+    uint8_t arg;
+    uint8_t mask;
+};
+_Static_assert(sizeof(struct rec_conv_row) == 12u, "compact conversion row");
+#define REC_LEN_NONE 0xFFu
+#define REC_MASK_FULL 0u
+#define REC_MASK_CLASS 1u
+#define REC_MASK_ANY 2u
+static uint32_t rec_row_mask(uint8_t mask)
 {
-    uint32_t cmp = oad;
-    for (uint8_t b = 0; b < 4; b++) {
-        if ((uint8_t)(tab >> (b * 8)) == 0xFFu) cmp |= 0xFFu << (b * 8);
-    }
-    if ((tab & 0x0000F000u) != 0) return cmp == tab;
-    return (cmp & 0xFFFF1FFFu) == tab;
+    static const uint32_t k_masks[3] = {
+        0xFFFF1FFFu, 0xFFFF1F00u, 0xFFFFFFFFu
+    };
+    return k_masks[mask];
 }
 
-static int rec_conv_dt(void *instance, uint32_t oad_req, uint32_t oad_src,
-                       uint8_t *des, uint8_t *src,
-                       enum format_conversion_mode mode,
-                       const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src;
-    if (dialect == 2) {
-        uint8_t *p = des, tmp[8] = { 0 };
-        uint16_t year;
-        uint16_t len = row->orig;
-        if (mode == RFC_WRITE) return 0;
-        src++;
-        if (mode == RFC_READ) {
-            uint32_t temp = buf_to_uint32_msb(src);
-            second_to_dt_buf(temp, tmp);
-            year = buf_to_uint16_msb(tmp);
-            p[0] = BYTE_BCD((uint8_t)(year - 2000u));
-            p[1] = BYTE_BCD(tmp[2]);
-            p[2] = BYTE_BCD(tmp[3]);
-            p[3] = BYTE_BCD(tmp[4]);
-            p[4] = BYTE_BCD(tmp[5]);
-            if (len == 6) p[5] = BYTE_BCD(tmp[6]);
-            swap_buffer(p, len);
-            p += len;
-        }
-        return (int)(p - des);
-    }
-    uint8_t *p = des;
-    uint32_t temp;
-    *p++ = *src++;
-    if (mode == RFC_WRITE) {
-        temp = dt_buf_to_second(src);
-        p += uint32_to_buf_msb(temp, p);
-    } else if (mode == RFC_READ) {
-        temp = buf_to_uint32_msb(src);
-        p += second_to_dt_buf(temp, p);
-    }
-    return (int)(p - des);
-}
-
-static const uint8_t rec_s_orig645[5] = {0, 6, 9, 12, 8};
-static const uint8_t rec_s_orig645_nz[5] = {0, 2, 3, 3, 2};
-static const uint8_t rec_s_orig698[5] = {0, 5, 7, 12, 8};
-static const uint8_t rec_s_orig698_nz[5] = {0, 3, 5, 5, 3};
-
-static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
-                           uint8_t *des, uint8_t *src,
-                           enum format_conversion_mode mode,
-                           const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_src;
-    uint8_t idx = (uint8_t)oad_req;
-    uint8_t *p = des;
-    uint8_t width = row->store; /* 2 or 4 */
-
-    if (mode == RFC_GET_ORIGINAL_LEN) {
-        const uint8_t *t = (dialect == 2)
-            ? (idx ? rec_s_orig645_nz : rec_s_orig645)
-            : (idx ? rec_s_orig698_nz : rec_s_orig698);
-        return t[row->kind];
-    }
-    if (dialect == 2) {
-        if (mode == RFC_GET_STORE_LEN) return width;
-        if (mode != RFC_READ) return 0;
-        if (row->kind == RC_VOLT) {
-            uint16_t v = shorthex_to_bcd((uint16_t)((src[0] << 8) + src[1]));
-            uint16_to_buf_lsb(v, p);
-            p += 2;
-            if (idx == 0) { memset(p, 0xFF, 4); p += 4; }
-            return (int)(p - des);
-        }
-        if (row->kind == RC_PF) {
-            int16_t v = (int16_t)((src[0] << 8) + src[1]);
-            HEX_BCD_Signed(v, p, 2);
-            p += 2;
-            if (idx == 0) {
-                HEX_BCD_Signed(v, p, 2);
-                p += 2;
-                memset(p, 0xFF, 4);
-                p += 4;
-            }
-            return (int)(p - des);
-        }
-        int32_t v = ((int32_t)src[0] << 24) + (src[1] << 16)
-                    + (src[2] << 8) + src[3];
-        HEX_BCD_Signed(v, p, 3);
-        p += 3;
-        if (idx == 0) {
-            if (row->kind == RC_POWER) {
-                HEX_BCD_Signed(v, p, 3);
-                p += 3;
-            }
-            memset(p, 0xFF, 6);
-            p += 6;
-        }
-        return (int)(p - des);
-    }
-
-    /* 698 dialect */
-    if (mode == RFC_WRITE) {
-        if (idx == 0) src += 3;
-        else if (idx == 1 || (idx == 2 && (row->kind == RC_POWER || row->kind == RC_PF))) src++;
-        else return 0;
-        ndv_memcopy(des, src, width);
-        return width;
-    }
-    if (mode != RFC_READ) return 0;
-    uint8_t tag = TYPE_long_unsigned;
-    uint8_t reps = 1;
-    if (row->kind == RC_CURR) { tag = TYPE_double_long; }
-    else if (row->kind == RC_POWER) { tag = TYPE_double_long; reps = 2; }
-    else if (row->kind == RC_PF) { tag = TYPE_long; reps = 2; }
-    uint8_t max_idx = (row->kind == RC_VOLT || row->kind == RC_CURR) ? 1 : 2;
-    if (idx != 0 && idx > max_idx) return 0;
-    uint8_t n = 1;
-    if (idx == 0) {
-        *p++ = TYPE_array;
-        *p++ = reps;
-        n = reps;
-    }
-    for (uint8_t i = 0; i < n; i++) {
-        *p++ = tag;
-        ndv_memcopy(p, src, width);
-        p += width;
-    }
-    return (int)(p - des);
-}
-
-static int rec_conv_fun02(void *instance, uint32_t oad_req, uint32_t oad_src,
-                          uint8_t *des, uint8_t *src,
-                          enum format_conversion_mode mode,
-                          const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode == RFC_WRITE) {
-        ndv_memcopy(des, src, 52);
-        return 52;
-    }
-    if (mode == RFC_READ) {
-        uint16_t decode_len = (uint16_t)(5 * (*(src + 1)) + 2);
-        if (decode_len > 52) decode_len = 0;
-        ndv_memcopy(des, src, decode_len);
-        return decode_len;
-    }
-    return 0;
-}
-
-static int rec_conv_fun03(void *instance, uint32_t oad_req, uint32_t oad_src,
-                          uint8_t *des, uint8_t *src,
-                          enum format_conversion_mode mode,
-                          const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)dialect;
-    if (mode == RFC_GET_ORIGINAL_LEN) return axdr_get_len(src, row->store);
-    if (mode == RFC_WRITE) {
-        if (row->store != 0xFFFF) {
-            ndv_memcopy(des, src, row->store);
-            return row->store;
-        }
-        return 0;
-    }
-    if (mode == RFC_READ) {
-        uint16_t decode_len = axdr_get_len(src, row->store);
-        if (decode_len > row->store) decode_len = 0;
-        ndv_memcopy(des, src, decode_len);
-        return decode_len;
-    }
-    return 0;
-}
-
-static int rec_conv_copy_off(void *instance, uint32_t oad_req,
-                             uint32_t oad_src, uint8_t *des, uint8_t *src,
-                             enum format_conversion_mode mode,
-                             const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    if (row->orig == 4) {
-        src += 3;
-        mem_swap_cpy(des, src, 4);
-        return 4;
-    }
-    src += 12;
-    des[0] = src[0];
-    return 1;
-}
-
-static int rec_conv_balance(void *instance, uint32_t oad_req, uint32_t oad_src,
-                            uint8_t *des, uint8_t *src,
-                            enum format_conversion_mode mode,
-                            const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    uint8_t *p = des;
-    src += 2;
-    for (uint8_t i = 0; i < 3; i++) {
-        src += 3;
-        p[1] = BYTE_BCD(src[0]); src += 2;
-        p[0] = BYTE_BCD(src[0]); src++;
-        p += 2;
-    }
-    return (int)(p - des);
-}
-
-static int rec_conv_mode(void *instance, uint32_t oad_req, uint32_t oad_src,
-                         uint8_t *des, uint8_t *src,
-                         enum format_conversion_mode mode,
-                         const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    src += 2;
-    des[0] = swap_byte_bit(src[0]);
-    return 1;
-}
-
-static int rec_conv_weekday(void *instance, uint32_t oad_req, uint32_t oad_src,
-                            uint8_t *des, uint8_t *src,
-                            enum format_conversion_mode mode,
-                            const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    src += 1;
-    des[0] = BYTE_BCD(src[0]);
-    return 1;
-}
-
-static int rec_conv_proglist(void *instance, uint32_t oad_req, uint32_t oad_src,
-                             uint8_t *des, uint8_t *src,
-                             enum format_conversion_mode mode,
-                             const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    uint8_t *p = des;
-    src += 1;
-    uint8_t num = *src++;
-    if (num == 0 || num > 10) return 0;
-    for (uint8_t i = 0; i < 10; i++) {
-        src++;
-        if (i < num) mem_swap_cpy(p, src, 4);
-        else memset(p, 0xFF, 4);
-        p += 4; src += 4;
-    }
-    return 40;
-}
-
-static int rec_conv_month(void *instance, uint32_t oad_req, uint32_t oad_src,
-                          uint8_t *des, uint8_t *src,
-                          enum format_conversion_mode mode,
-                          const struct rec_conv_row *row, uint8_t dialect)
-{
-    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
-    if (mode != RFC_READ) return 0;
-    uint32_t v;
-    src += 1;
-    mem_swap_cpy((uint8_t *)&v, src, 4);
-    HEX_BCD(des, v);
-    return 4;
-}
+static const uint8_t k_scalar_tag[4] = {
+    TYPE_long_unsigned, TYPE_double_long, TYPE_double_long, TYPE_long
+};
+static const uint8_t k_scalar_len[16] = {
+    5, 7, 12, 8, 3, 5, 5, 3, 6, 9, 12, 8, 2, 3, 3, 2
+};
 
 static uint8_t rec_energy_block_num(void *instance, uint8_t clamp)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t block_num = 5;
     uint32_t addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
                      + SeasonDay_Para + 3);
-    nd_get_index_port(port, addr, &block_num, 1);
-    block_num = (uint8_t)(block_num + 1);
-    if (clamp && block_num > 13) block_num = 13;
-    return block_num;
+    nd_get_index_port(instance, addr, &block_num, 1);
+    block_num++;
+    return (clamp && block_num > 13) ? 13 : block_num;
 }
 
 static uint8_t rec_energy_sign(uint16_t oi)
 {
-    return ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
-        || ((oi & 0x0FF0) == 0x0040);
+    uint8_t q = (uint8_t)(oi >> 4);
+    return (q == 0u) || ((uint8_t)(q - 3u) <= 1u);
 }
 
-static int64_t rec_energy_value(const uint8_t *src, uint8_t sign_flag)
+static __attribute__((noinline)) int64_t rec_energy_value(const uint8_t *src, uint8_t sign_flag)
 {
-    int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
-                + (src[2] << 16) + (src[3] << 8) + src[4];
-    if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
-    return v;
+    uint32_t lo = ((uint32_t)src[1] << 24) | ((uint32_t)src[2] << 16)
+                | ((uint32_t)src[3] << 8) | src[4];
+    uint32_t hi = src[0];
+    if (sign_flag && (src[0] & 0x80u)) hi |= 0xFFFFFF00u;
+    return (int64_t)(((uint64_t)hi << 32) | lo);
 }
 
 static int rec_energy_convert(uint8_t dialect, void *instance,
@@ -1291,65 +1003,52 @@ static int rec_energy_convert(uint8_t dialect, void *instance,
                               enum format_conversion_mode mode)
 {
     uint8_t attr = get_OAD_Attribute(oad_req);
-    uint8_t index = get_OAD_Index(oad_req);
-    uint8_t index_src = get_OAD_Index(oad_src);
+    uint8_t index = (uint8_t)oad_req;
     uint16_t oi = get_OAD_OI(oad_req);
 
-    if (dialect == 1 && oi != 0x0000 && oi != 0x0010 && oi != 0x0020) return -1;
+    if (dialect == 1 && ((oi & 0xFFCFu) != 0u || oi > 0x0020u)) return -1;
     uint8_t block_num = rec_energy_block_num(instance, dialect == 2);
-    if (mode == RFC_GET_ORIGINAL_LEN) {
-        if (dialect == 1) {
-            if (attr == 2) return index ? 5 : (uint16_t)(5 * block_num + 2);
-            if (attr == 4) return index ? 9 : (uint16_t)(9 * block_num + 2);
-            return 0;
+    uint8_t is_e = (attr == 2u) || (attr == 4u);
+
+    if ((mode == RFC_GET_ORIGINAL_LEN) || (mode == RFC_GET_STORE_LEN)) {
+        if (!is_e) return 0;
+        if (mode == RFC_GET_STORE_LEN) return index ? 5 : 65;
+        static const uint8_t wtab[4] = { 5, 9, 4, 5 };
+        uint8_t w = wtab[((dialect == 2) ? 2u : 0u) + ((attr == 4u) ? 1u : 0u)];
+        uint16_t len = (uint16_t)(w * (index ? 1u : block_num));
+        if (dialect == 1 && !index) len = (uint16_t)(len + 2u);
+        return len;
+    }
+    if (dialect == 1 && block_num > 13) block_num = 13;
+    if (dialect == 1 && mode == RFC_WRITE) {
+        if (!is_e) return 0;
+        uint8_t width = (attr == 4u) ? 5 : 4;
+        uint8_t pad = (attr == 2u) ? 1 : 4;
+        if (index) {
+            src += pad;
+            ndv_memcopy(des, src, width);
+            return width;
         }
-        if (attr == 2 || attr == 4)
-            return (attr == 2 ? 4 : 5) * (index ? 1 : block_num);
-        return 0;
-    }
-    if (mode == RFC_GET_STORE_LEN) {
-        if (attr == 2 || attr == 4) return index ? 5 : 65;
-        return 0;
-    }
-    if (dialect == 1) {
-        if (block_num > 13) block_num = 13;
         uint8_t *p = des;
-        if (mode == RFC_WRITE) {
-            if (attr != 2 && attr != 4) return 0;
-            uint8_t width = (attr == 4) ? 5 : 4;
-            if (index) {
-                if (attr == 2) src++;
-                else src += 4;
-                ndv_memcopy(des, src, width);
-                return width;
-            }
-            if (attr == 2) {
-                src += 2;
-                for (uint8_t i = 0; i < 13; i++) {
-                    src++;
-                    if (i < block_num) ndv_memcopy(p, src, 4);
-                    else memset(p, 0, 4);
-                    src += 4; p += 4;
-                }
-                return 52;
-            }
-            src += 2;
-            for (uint8_t i = 0; i < 13; i++) {
-                src += 4;
-                if (i < block_num) ndv_memcopy(p, src, 5);
-                else memset(p, 0, 5);
-                src += 5; p += 5;
-            }
-            return 65;
+        src += (uint16_t)(2u + pad);
+        for (uint8_t i = 0; i < block_num; i++) {
+            ndv_memcopy(p, src, width);
+            src += (uint8_t)(width + pad);
+            p += width;
         }
-        if (mode != RFC_READ) return 0;
-        if (attr != 2 && attr != 4) return 0;
-        uint8_t sign_flag = rec_energy_sign(oi);
-        uint8_t tag;
-        if (attr == 2) tag = sign_flag ? TYPE_double_long : TYPE_double_long_unsigned;
-        else tag = sign_flag ? TYPE_long64 : TYPE_long64_unsigned;
-        if (index && index_src == 0) src += (index - 1) * 5;
-        uint8_t count = index ? 1 : block_num;
+        memset(p, 0, (uint16_t)(13u - block_num) * width);
+        return (int)(13u * width);
+    }
+    if (mode != RFC_READ) return 0;
+    if (dialect == 2 ? (attr != 2u) : !is_e) return 0;
+    uint8_t sign_flag = rec_energy_sign(oi);
+    if (index && (uint8_t)oad_src == 0) src += (index - 1) * 5;
+    uint8_t count = index ? 1 : block_num;
+    uint8_t *p = des;
+    if (dialect == 1) {
+        uint8_t tag = (attr == 2u)
+            ? (sign_flag ? TYPE_double_long : TYPE_double_long_unsigned)
+            : (sign_flag ? TYPE_long64 : TYPE_long64_unsigned);
         if (!index) {
             *p++ = TYPE_array;
             *p++ = block_num;
@@ -1357,72 +1056,52 @@ static int rec_energy_convert(uint8_t dialect, void *instance,
         for (uint8_t i = 0; i < count; i++) {
             int64_t v = rec_energy_value(src, sign_flag);
             *p++ = tag;
-            if (attr == 2) {
-                v = nd_div_s64_u32(v, 100u);
-                uint32_t u = (uint32_t)v;
-                p[0] = (uint8_t)(u >> 24);
-                p[1] = (uint8_t)(u >> 16);
-                p[2] = (uint8_t)(u >> 8);
-                p[3] = (uint8_t)u;
+            if (attr == 2u) {
+                (void)uint32_to_buf_msb((uint32_t)nd_div_s64_u32(v, 100u), p);
                 p += 4;
             } else {
-                uint64_t u = (uint64_t)v;
-                for (uint8_t b = 0; b < 8; b++)
-                    p[b] = (uint8_t)(u >> ((7 - b) * 8));
+                (void)uint32_to_buf_msb((uint32_t)((uint64_t)v >> 32), p);
+                (void)uint32_to_buf_msb((uint32_t)v, p + 4);
                 p += 8;
             }
             src += 5;
         }
-        return (int)(p - des);
-    }
-    uint8_t *p = des;
-    if (mode != RFC_READ) return 0;
-    uint8_t sign_flag = rec_energy_sign(oi);
-    if (attr != 2) return 0;
-    uint8_t count = index ? 1 : block_num;
-    if (index && index_src == 0) src += (index - 1) * 5;
-    for (uint8_t i = 0; i < count; i++) {
-        int64_t v = rec_energy_value(src, sign_flag);
-        v = nd_div_s64_u32(v, 100u);
-        if (sign_flag) HEX_BCD(p, (uint32_t)v);
-        else HEX_BCD_Signed((int32_t)v, p, 4);
-        p += 4; src += 5;
+    } else {
+        for (uint8_t i = 0; i < count; i++) {
+            int64_t v = nd_div_s64_u32(rec_energy_value(src, sign_flag), 100u);
+            if (sign_flag) HEX_BCD(p, (uint32_t)v);
+            else HEX_BCD_Signed((int32_t)v, p, 4);
+            p += 4;
+            src += 5;
+        }
     }
     return (int)(p - des);
 }
 
-static int (*const k_rec_conv_fns[])(void *, uint32_t, uint32_t,
-                                    uint8_t *, uint8_t *,
-                                    enum format_conversion_mode,
-                                    const struct rec_conv_row *, uint8_t) = {
-    rec_conv_dt, rec_conv_scalar, rec_conv_fun02, rec_conv_fun03,
-    rec_conv_copy_off, rec_conv_balance, rec_conv_mode, rec_conv_weekday,
-    rec_conv_proglist, rec_conv_month,
-};
 static const struct rec_conv_row k_rec_conv[] = {
-    { 0x201E0200u, 8, 5, 1, RC_DT, 0u },
-    { 0x20200200u, 8, 5, 1, RC_DT, 0u },
-    { 0x20210200u, 8, 5, 1, RC_DT, 0u },
-    { 0x40000200u, 8, 5, 1, RC_DT, 0u },
-    { 0x201E0200u, 6, 5, 2, RC_DT, 0u },
-    { 0x20200200u, 6, 5, 2, RC_DT, 0u },
-    { 0x20210200u, 5, 5, 2, RC_DT, 0u },
-    { 0x40000200u, 6, 5, 2, RC_DT, 0u },
-    { 0x200002FFu, 0xFFFF, 2, 3, RC_VOLT, 1u },
-    { 0x200102FFu, 0xFFFF, 4, 3, RC_CURR, 1u },
-    { 0x200402FFu, 0xFFFF, 4, 3, RC_POWER, 1u },
-    { 0x200A02FFu, 0xFFFF, 2, 3, RC_PF, 1u },
-    { 0x33020206u, 0xFFFF, 52, 1, RC_FUN02, 2u },
-    { 0x33140207u, 0xFFFF, 114, 1, RC_FUN03, 3u },
-    { 0x40152200u, 0xFFFF, 114, 1, RC_FUN03, 3u },
-    { 0x41162200u, 0xFFFF, 20, 1, RC_FUN03, 3u },
-    { 0x330C0206u, 4, 7, 2, RC_COPY_OFF, 4u },
-    { 0xF2050201u, 1, 15, 2, RC_COPY_OFF, 4u },
-    { 0x41160200u, 6, 20, 2, RC_BALANCE, 5u },
-    { 0x41120200u, 1, 3, 2, RC_MODE, 6u },
-    { 0x40130200u, 1, 2, 2, RC_WEEKDAY, 7u },
-    { 0xFFFE0000u, 40, 52, 2, RC_PROGLIST, 8u },
-    { 0x20310200u, 4, 5, 2, RC_MONTH, 9u },
+    { 0x201E0200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
+    { 0x20200200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
+    { 0x20210200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
+    { 0x40000200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
+    { 0x201E0200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
+    { 0x20200200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
+    { 0x20210200u, 5, 5, 2, OP_DT, 0u, REC_MASK_FULL },
+    { 0x40000200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
+    { 0x20000200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_VOLT, REC_MASK_CLASS },
+    { 0x20010200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_CURR, REC_MASK_CLASS },
+    { 0x20040200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_POWER, REC_MASK_CLASS },
+    { 0x200A0200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_PF, REC_MASK_CLASS },
+    { 0x33020206u, 0, 52, 1, OP_AXDR, 0u, REC_MASK_FULL },
+    { 0x33140207u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_FULL },
+    { 0x40152200u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_ANY },
+    { 0x41162200u, REC_LEN_NONE, 20, 1, OP_AXDR, 1u, REC_MASK_ANY },
+    { 0x330C0206u, 4, 7, 2, OP_COPY_OFF, 0u, REC_MASK_FULL },
+    { 0xF2050201u, 1, 15, 2, OP_COPY_OFF, 0u, REC_MASK_FULL },
+    { 0x41160200u, 6, 20, 2, OP_BALANCE, 0u, REC_MASK_FULL },
+    { 0x41120200u, 1, 3, 2, OP_MODE, 0u, REC_MASK_FULL },
+    { 0x40130200u, 1, 2, 2, OP_WEEKDAY, 0u, REC_MASK_FULL },
+    { 0xFFFE0000u, 40, 52, 2, OP_PROGLIST, 0u, REC_MASK_FULL },
+    { 0x20310200u, 4, 5, 2, OP_MONTH, 0u, REC_MASK_FULL },
 };
 
 static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
@@ -1432,14 +1111,162 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
     if (get_OAD_Class(oad_req) == 0) {
         return rec_energy_convert(dialect, instance, oad_req, oad_src, des, src, mode);
     }
-    for (uint16_t i = 0; i < sizeof(k_rec_conv) / sizeof(k_rec_conv[0]); i++) {
-        const struct rec_conv_row *row = &k_rec_conv[i];
-        if ((row->dialects & dialect) == 0) continue;
-        if (!rec_conv_match(row->oad, oad_req)) continue;
-        if (mode == RFC_GET_ORIGINAL_LEN && row->orig != 0xFFFF) return row->orig;
-        if (mode == RFC_GET_STORE_LEN && row->store != 0xFFFF) return row->store;
-        return k_rec_conv_fns[row->fn](instance, oad_req, oad_src, des, src,
-                                       mode, row, dialect);
+    const struct rec_conv_row *row = k_rec_conv;
+    for (uint8_t i = (uint8_t)eleof(k_rec_conv); i != 0; i--, row++) {
+        if ((row->dialects & dialect) == 0 ||
+            ((oad_req & rec_row_mask(row->mask)) != row->key)) continue;
+        if (mode == RFC_GET_ORIGINAL_LEN && row->orig != REC_LEN_NONE) return row->orig;
+        if (mode == RFC_GET_STORE_LEN && row->store != REC_LEN_NONE) return row->store;
+        switch (row->op) {
+        case OP_DT: {
+            if (dialect == 2) {
+                if (mode != RFC_READ) return 0;
+                uint8_t tmp[8];
+                uint16_t len = row->orig;
+                second_to_dt_buf(buf_to_uint32_msb(src + 1), tmp);
+                des[0] = BYTE_BCD((uint8_t)(buf_to_uint16_msb(tmp) - 2000u));
+                for (uint8_t j = 1; j < len; j++) des[j] = BYTE_BCD(tmp[j + 1]);
+                swap_buffer(des, len);
+                return (int)len;
+            }
+            uint8_t *p = des;
+            *p++ = *src++;
+            if (mode == RFC_WRITE) {
+                p += uint32_to_buf_msb(dt_buf_to_second(src), p);
+            } else if (mode == RFC_READ) {
+                p += second_to_dt_buf(buf_to_uint32_msb(src), p);
+            }
+            return (int)(p - des);
+        }
+        case OP_SCALAR: {
+            uint8_t idx = (uint8_t)oad_req;
+            uint8_t kind = row->arg;
+            if (mode == RFC_GET_ORIGINAL_LEN) {
+                return k_scalar_len[((dialect == 2) ? 8u : 0u)
+                                    | ((idx != 0) ? 4u : 0u)
+                                    | (uint8_t)(kind - RC_VOLT)];
+            }
+            if (dialect == 2) {
+                if (mode != RFC_READ) return 0;
+                if (kind == RC_VOLT) {
+                    uint16_to_buf_lsb(shorthex_to_bcd(buf_to_uint16_msb(src)), des);
+                    if (idx == 0) { memset(des + 2, 0xFF, 4); return 6; }
+                    return 2;
+                }
+                int32_t v;
+                uint8_t slen;
+                if (kind == RC_PF) {
+                    v = (int16_t)buf_to_uint16_msb(src);
+                    slen = 2;
+                } else {
+                    v = (int32_t)buf_to_uint32_msb(src);
+                    slen = 3;
+                }
+                uint8_t *p = des;
+                HEX_BCD_Signed(v, p, slen);
+                p += slen;
+                if (idx == 0) {
+                    if (kind >= RC_POWER) {
+                        HEX_BCD_Signed(v, p, slen);
+                        p += slen;
+                    }
+                    uint8_t ff = (kind == RC_PF) ? 4u : 6u;
+                    memset(p, 0xFF, ff);
+                    p += ff;
+                }
+                return (int)(p - des);
+            }
+            uint8_t width = row->store;
+            if (mode == RFC_WRITE) {
+                if (idx == 0) src += 3;
+                else if (idx == 1 || (idx == 2 && kind >= RC_POWER)) src++;
+                else return 0;
+                ndv_memcopy(des, src, width);
+                return width;
+            }
+            if (mode != RFC_READ) return 0;
+            uint8_t reps = (kind >= RC_POWER) ? 2u : 1u;
+            if (idx != 0 && idx > reps) return 0;
+            uint8_t n = reps;
+            uint8_t *p = des;
+            if (idx == 0) {
+                *p++ = TYPE_array;
+                *p++ = reps;
+            } else {
+                n = 1;
+            }
+            uint8_t tag = k_scalar_tag[kind - RC_VOLT];
+            for (uint8_t j = 0; j < n; j++) {
+                *p++ = tag;
+                ndv_memcopy(p, src, width);
+                p += width;
+            }
+            return (int)(p - des);
+        }
+        case OP_AXDR: {
+            if (mode == RFC_GET_ORIGINAL_LEN) return axdr_get_len(src, row->store);
+            if (mode == RFC_WRITE) {
+                ndv_memcopy(des, src, row->store);
+                return row->store;
+            }
+            if (mode != RFC_READ) return 0;
+            uint16_t n = row->arg ? axdr_get_len(src, row->store)
+                                  : (uint16_t)(5 * src[1] + 2);
+            if (n > row->store) n = 0;
+            ndv_memcopy(des, src, n);
+            return (int)n;
+        }
+        case OP_COPY_OFF:
+            if (mode != RFC_READ) return 0;
+            if (row->orig == 4) {
+                mem_swap_cpy(des, src + 3, 4);
+                return 4;
+            }
+            des[0] = src[12];
+            return 1;
+        case OP_BALANCE: {
+            if (mode != RFC_READ) return 0;
+            uint8_t *p = des;
+            src += 2;
+            for (uint8_t j = 0; j < 3; j++) {
+                src += 3;
+                p[1] = BYTE_BCD(src[0]); src += 2;
+                p[0] = BYTE_BCD(src[0]); src++;
+                p += 2;
+            }
+            return 6;
+        }
+        case OP_MODE:
+            if (mode != RFC_READ) return 0;
+            des[0] = swap_byte_bit(src[2]);
+            return 1;
+        case OP_WEEKDAY:
+            if (mode != RFC_READ) return 0;
+            des[0] = BYTE_BCD(src[1]);
+            return 1;
+        case OP_PROGLIST: {
+            if (mode != RFC_READ) return 0;
+            uint8_t num = src[1];
+            if (num == 0 || num > 10) return 0;
+            uint8_t *p = des;
+            src += 3;
+            for (uint8_t j = 0; j < 10; j++) {
+                if (j < num) mem_swap_cpy(p, src, 4);
+                else memset(p, 0xFF, 4);
+                p += 4;
+                src += 5;
+            }
+            return 40;
+        }
+        case OP_MONTH: {
+            if (mode != RFC_READ) return 0;
+            uint32_t v;
+            mem_swap_cpy((uint8_t *)&v, src + 1, 4);
+            HEX_BCD(des, v);
+            return 4;
+        }
+        default: return -1;
+        }
     }
     return -1;
 }
@@ -1473,8 +1300,9 @@ static int param_init_direct(uint16_t id)
 
     for (i = 0u; i < ND_SG_PARAMETER_PARAM_INIT_COUNT; i++)
     {
-        if ((id >= k_sg_parameter_param_init_ranges[i].first_id) &&
-            (id <= k_sg_parameter_param_init_ranges[i].last_id))
+        uint32_t first = k_sg_parameter_param_init_ranges[i].first_id;
+        if (((uint32_t)id - first) <=
+            (uint32_t)(k_sg_parameter_param_init_ranges[i].last_id - first))
         {
             return 1;
         }
@@ -1483,6 +1311,58 @@ static int param_init_direct(uint16_t id)
     (void)id;
     return 0;
 }
+
+struct para_init_defaults_t
+{
+    uint32_t meter_const;
+    uint8_t active_energy_cal_word;
+    uint8_t lcd_poweron_all_dis_time;
+    uint16_t backlight_key_time;
+    uint16_t lcd_checkdis_keep_sec;
+    uint16_t lcd_nopower_key_keep_sec;
+    uint8_t energy_point;
+    uint8_t power_point;
+    uint8_t lcd_12_mean;
+    uint16_t lcd_keydis_keep_sec;
+    uint8_t lcd_autodis_list_num;
+    uint8_t lcd_autodis_list_maxnum;
+    uint8_t lcd_keydis_list_num;
+    uint8_t lcd_keydis_list_maxnum;
+    uint16_t lcd_autodis_keep_sec;
+    uint8_t Baut_rs485;
+    uint8_t Baut_plc;
+    uint8_t SafeEn;
+    uint8_t relay_ctl_mode;
+    uint16_t Limit_T_Max;
+    uint16_t Limit_T_Min;
+    uint32_t OverCurrent_threshold;
+    uint16_t ZeroLineErrS_rate_threshold;
+    uint32_t ZeroLineErrS_Current_threshold;
+    uint8_t OverCurrent_duration_para;
+    uint8_t PowerOffS_duration_para;
+    uint8_t CoverOpenS_duration_para;
+    uint8_t SwitchErrS_duration_para;
+    uint8_t EmuErrS_duration_para;
+    uint8_t RTCErrS_duration_para;
+    uint8_t ZeroLineErrS_duration_para;
+    uint32_t report_2015mode;
+    uint16_t active_report_sec_limit;
+    uint8_t report_mode_645[8];
+    uint8_t factor_mode;
+};
+
+static const struct para_init_defaults_t k_para_init_defaults = {
+    2000, 0xA0, 5, 60, 10, 30, 2, 4, 0,
+    60, 5, 99, 23, 99, 5, 10, DEF_BAUT_PLC,
+    1, 0, 300, 60, 720000, 5000, 10000,
+    60, 0, 3, 60, 60, 1, 60,
+    0, 3600, { 0 }, true,
+};
+
+_Static_assert(nd_mbase_offset_factor_mode() -
+               nd_mbase_offset_meter_const() ==
+               offsetof(struct para_init_defaults_t, factor_mode),
+               "para init default layout mismatch");
 
 int para_init(void *instance )
 {
@@ -1505,62 +1385,24 @@ int para_init(void *instance )
     //}
 
     
-    nd_mbase_meter_const(m) = 2000;
-    nd_mbase_active_energy_cal_word(m) = 0xA0;
-    
-    nd_mbase_lcd_poweron_all_dis_time(m) = 5;            //上电全显时间
-    nd_mbase_backlight_key_time(m) = 60;                  //背光点亮时间
-    nd_mbase_lcd_checkdis_keep_sec(m) = 10;               //显示查看背光点亮时间
-    nd_mbase_lcd_nopower_key_keep_sec(m) = 30;            //无电按键驻留时间
-    nd_mbase_energy_point(m) = 2;                        //电能小数显示位
-    nd_mbase_power_point(m) = 4;                         //功率小数显示位
-    nd_mbase_lcd_12_mean(m) = 0;                         //液晶12字样意义
-    nd_mbase_lcd_autodis_list_num(m) = 5;                           //轮显屏数
-    nd_mbase_lcd_autodis_list_maxnum(m) = 99;                       //最大轮显屏数
-    nd_mbase_lcd_keydis_list_num(m) = 23;                           //键显屏数
-    nd_mbase_lcd_keydis_list_maxnum(m) = 99;      //键显最大屏数
-    nd_mbase_lcd_autodis_keep_sec(m) = 5;                           /*轮显持续时间 */
-    nd_mbase_lcd_keydis_keep_sec(m) = 60;                           /*按键轮显持续时间 */
-    nd_mbase_Baut_rs485(m) = 10;//6;
-    nd_mbase_Baut_plc(m) = DEF_BAUT_PLC;//6;
-    nd_mbase_SafeEn(m) = 1;       //安全模式启用
-    nd_mbase_relay_ctl_mode(m) = 0; //脉冲式控制方式
-    nd_mbase_Limit_T_Max(m) = 300;  //广播校时最大允许时间
-    nd_mbase_Limit_T_Min(m) = 60;   //广播校时最小允许时间
-    
-    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    nd_mb_offset_meter_no());
-    s_len = nd_mb_offset_over_current_threshold() - nd_mb_offset_meter_no();
+    memcpy((uint8_t *)&m->meter_const, &k_para_init_defaults,
+           offsetof(struct para_init_defaults_t, factor_mode) + 1u);
+
+    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
+    nd_mbase_offset_meterNo());
+    s_len = nd_mbase_offset_OverCurrent_threshold() - nd_mbase_offset_meterNo();
     nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_meterNo(m)), s_len);
     
     memset((nd_mbase_tsa(m)), 0x11, 6);//表地址
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    nd_mb_offset_tsa());
+    nd_mbase_offset_tsa());
     nd_set_offset_port(port, s_index, (nd_mbase_tsa(m)), 6);
     
 
-    nd_mbase_OverCurrent_threshold(m) = 720000;         //参数 电能表过流事件-电流触发下限 
-    nd_mbase_ZeroLineErrS_rate_threshold(m) = 5000;   // 电能表零线电流异常事件 限值
-    nd_mbase_ZeroLineErrS_Current_threshold(m) = 10000;// 电能表零线电流异常事件-电流触发下限
-    nd_mbase_OverCurrent_duration_para(m) = 60;  //参数 判定延时时间  
-    nd_mbase_PowerOffS_duration_para(m) = 0;    //参数 判定延时时间  
-    nd_mbase_CoverOpenS_duration_para(m) = 3;   //参数 判定延时时间  
-    nd_mbase_SwitchErrS_duration_para(m) = 5;   //参数 判定延时时间  
-    nd_mbase_EmuErrS_duration_para(m) = 60;      //参数 判定延时时间  
-    nd_mbase_RTCErrS_duration_para(m) = 1;      //参数 判定延时时间  
-    nd_mbase_ZeroLineErrS_duration_para(m) = 60; //参数 判定延时时间      
-
-    nd_mbase_report_2015mode(m) = 0;
-
-    nd_mbase_active_report_sec_limit(m) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
-    memset((nd_mbase_report_mode_645(m)), 0x00, 8);//645主动上报模式 待调整
-
-    nd_mbase_factor_mode(m) = true; //用于 自动初始化时  进入厂内
-
-    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-    nd_mb_offset_over_current_threshold());
-    s_len = nd_mb_offset_factor_mode() - nd_mb_offset_over_current_threshold() + sizeof(nd_mbase_factor_mode(m));
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(m), s_len);  
+    s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) +
+    nd_mbase_offset_OverCurrent_threshold());
+    s_len = nd_mbase_offset_factor_mode() - nd_mbase_offset_OverCurrent_threshold() + sizeof(nd_mbase_factor_mode(m));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(m), s_len);
 
     // 波特率更新标志
     nd_mbase_baud_chg(m) = 0xFF;
@@ -1568,7 +1410,7 @@ int para_init(void *instance )
     //掉电保存区
     nd_mbase_sta(m) = 0; //继电器命令状态
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
-        nd_mb_offset_sta()) -  nd_mb_offset_persistent_section_start();
+        nd_mbase_offset_sta()) -  nd_mbase_offset_persistent_section_start();
     nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_sta(m), sizeof(nd_mbase_sta(m)));
 
     //双备份区初始化
@@ -1584,6 +1426,7 @@ int para_init(void *instance )
     v85xxp_clear_watchdog();
     //EE部分更新
     uint16_t dflt_row = 46u;
+    uint32_t param_base = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter << 16));
     for(i=0; i<ND_SG_PARAMETER_PARAM_DEFAULT_COUNT; i++)
     {
         if (i > 0u) dflt_row = (uint16_t)(dflt_row + nd_sg_parameter_param_default_delta_at((uint8_t)(i - 1u)));
@@ -1596,7 +1439,7 @@ int para_init(void *instance )
         v85xxp_clear_watchdog();
         if (param_init_direct(row.first_id))
         {
-            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row.first_id);
+            s_index = param_base + row.first_id;
             if (row.len == ND_EVENT_OAD_LIST_BYTES)
             {
                 uint8_t pad[ND_EVENT_OAD_LIST_BYTES] = { 0 };
@@ -1615,7 +1458,7 @@ int para_init(void *instance )
             sm = ((Day_Table00 == row.first_id) || (Day_Table10 == row.first_id)) ? row.count : 1u;
             for(j=0; j<sm; j++)
             {
-                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row.first_id + j);
+                s_index = param_base + row.first_id + j;
                 nd_set_index_port(port, s_index, (uint8_t *)(p_init + 1), p_init[0]);
             }
         }
@@ -1638,45 +1481,34 @@ int auto_parameter_inital(void *instance)
     uint32_t s_index = 0;
     int ret = 0;
     uint8_t* buf = ((stategrid_context_t *)instance)->apdu_cache;
-    uint8_t i,meter_cover_flag = 0;
-    uint16_t check_id[3] = {KeyDisplayList, Report_channel, OverCurrentAS_oad  }; //mbase_block_parameter 区参数   按键显示项、上报通道、过流事件关联对象
-
+    static const uint16_t check_id[3] = {KeyDisplayList, Report_channel, OverCurrentAS_oad};
+    uint8_t i;
 
     nd_board_cover_input_enable();
-    if(!nd_board_cover_closed())//开盖下
+    if(!nd_board_cover_closed())
     {
         ret = nd_get_index_e2p_port(port, buf, mbase_block_parameter, ParaInitFinish_Flag, 2);
-        if((ret > 0) && ((buf[0] == 0x55) || (buf[1] == 0x55) || (buf[2] == 0xaa) || (buf[1] != 0xaa)) )
+        if((ret > 0) && ((buf[1] != 0xaa) || (buf[0] == 0x55) || (buf[2] == 0xaa)))
         {
             return 0;
         }
-        
-        ret = Check_para_Pro(instance);     //判断static参数区效验
-        if(ret > 0) 
+        ret = Check_para_Pro(instance);
+        if(ret > 0)
         {
             return 0;
         }
-
-        for(i=0;i<(sizeof(check_id)/sizeof(check_id[0]));i++) //判断 三个 mbase_block_parameter 区参数 
+        if (nd_get_index_e2p_port(port, buf, mbase_block_parameter, check_id[0], 1) > 0
+            || nd_get_index_e2p_port(port, buf, mbase_block_parameter, check_id[1], 1) > 0
+            || nd_get_index_e2p_port(port, buf, mbase_block_parameter, check_id[2], 1) > 0)
         {
-            ret = nd_get_index_e2p_port(port, buf, mbase_block_parameter, check_id[i], 1); 
-            if(ret > 0)
-            {
-                break;
-            }
+            return 0;
         }
-        // 若存储器异常 退出
-        if (i == (sizeof(check_id)/sizeof(check_id[0])))
-        {
-            para_init( instance );
-            reset_all_channel_baud(instance); 
-            //执行完成标志
-            buf[0] = 0x55; buf[1] = 0x55; buf[2] = 0xaa; buf[3] = 0xaa;
-            nd_set_index_e2p_port(port, buf, mbase_block_parameter, ParaInitFinish_Flag, 2);
-            return 1;
-        } 
-    }   
-    
+        para_init(instance);
+        reset_all_channel_baud(instance);
+        buf[0] = 0x55; buf[1] = 0x55; buf[2] = 0xaa; buf[3] = 0xaa;
+        nd_set_index_e2p_port(port, buf, mbase_block_parameter, ParaInitFinish_Flag, 2);
+        return 1;
+    }
     return 0;
     
 }
@@ -1708,50 +1540,46 @@ void fr_dl645_sec_task(void *instance,  void *pipeline)
 // 698协议 秒任务
 void fr_dl698_sec_task(void *instance,  void *pipeline)
 {
-    uint8_t i,cilent_index, channel;
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
-
+    (void)pipeline;
     if (nd_mbase_infrared_auth_timeout(m) > 0)    nd_mbase_infrared_auth_timeout(m)--;
     if (nd_mbase_term_auth_timeout(m) > 0)        nd_mbase_term_auth_timeout(m)--;
     if (nd_mbase_poweron_active_report_dly(m) < 10)     nd_mbase_poweron_active_report_dly(m)++;
 
-
-    for(i = 0; i < 4; i++)
+    uint8_t *retry_dly = nd_mbase_active_report_retry_dly(m);
+    for (uint8_t i = 0; i < 4; i++)
     {
-        if((nd_mbase_active_report_retry_dly(m))[i] > 0)
+        if (retry_dly[i] > 0)
         {
-            (nd_mbase_active_report_retry_dly(m))[i]--;  //R_3011_END
+            retry_dly[i]--;
         }
     }
 
-
-    for(cilent_index=0; cilent_index<2; cilent_index++)
+    uint8_t (*status)[2] = nd_mbase_connect_status(m);
+    uint32_t (*esam_timeout)[2] = nd_mbase_esam_connect_timeout(m);
+    uint32_t (*conn_timeout)[2] = nd_mbase_connect_timeout(m);
+    uint32_t (*conn_cnt)[2] = nd_mbase_connect_timeout_cnt(m);
+    for (uint8_t client = 0; client < 2; client++)
     {
-        //待调整  块抄读 超时复位
-        for(channel=0; channel<4; channel++)
+        for (uint8_t channel = 0; channel < 4; channel++)
         {
-            if ((nd_mbase_connect_status(m))[channel][cilent_index])
+            if (!status[channel][client])
             {
-                if ((nd_mbase_esam_connect_timeout(m))[channel][cilent_index] > 0)
-                {
-                    (nd_mbase_esam_connect_timeout(m))[channel][cilent_index]--;
-                }
-
-                (nd_mbase_connect_timeout_cnt(m))[channel][cilent_index]++;
-
-                if (((nd_mbase_connect_timeout_cnt(m))[channel][cilent_index] >  (nd_mbase_connect_timeout(m))[channel][cilent_index]) || ((nd_mbase_esam_connect_timeout(m))[channel][cilent_index] == 0))
-                {
-                    //待调整    释放链接通知
-                    //return release_notification(channel, s,cilent_index);
-                    stategrid_dl698_disconnect(instance, cilent_index, channel);
-                    
-                }
+                continue;
             }
-
+            if (esam_timeout[channel][client] > 0)
+            {
+                esam_timeout[channel][client]--;
+            }
+            conn_cnt[channel][client]++;
+            if ((conn_cnt[channel][client] > conn_timeout[channel][client])
+                || (esam_timeout[channel][client] == 0))
+            {
+                stategrid_dl698_disconnect(instance, client, channel);
+            }
         }
     }
-    
 }
 
 // 645协议相关的认证、上报等数据上电初始化
@@ -1776,12 +1604,8 @@ void fr_dl698_power_on(void *instance,  void *pipeline)
 
     nd_mbase_infrared_auth_timeout(m) = 0;
     nd_mbase_term_auth_timeout(m) = 0;
-    nd_mbase_poweron_active_report_dly(m) = 0;   
-    (nd_mbase_active_report_retry_dly(m))[R_3320] = 0;  //R_3011_END
-    (nd_mbase_active_report_retry_dly(m))[R_2015] = 0;
-    (nd_mbase_active_report_retry_dly(m))[R_3011_END] = 0;
-    (nd_mbase_active_report_retry_dly(m))[R_3011_START] = 0;
-
+    nd_mbase_poweron_active_report_dly(m) = 0;
+    memset(nd_mbase_active_report_retry_dly(m), 0, 4);
     (nd_mbase_active_report_retry_cnt(m))[R_3011_END] = 0;
     (nd_mbase_active_report_retry_cnt(m))[R_3011_START] = 0;
 
@@ -1874,7 +1698,7 @@ int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
     }
     if (depth != 0)
     {
-        sector += nd_freeze_scheme_units(0, offset, depth);
+        sector = nd_freeze_scheme_units(0, offset, depth);
     }
     return (sector <= sectorMax) ? 1 : -1;
 }
@@ -1900,14 +1724,13 @@ const uint8_t  init_MonthFreeze_oad[]       = { 0x03, U32toBufMSB(0x00000400), U
 #if RESET_INFO  
 const uint8_t  init_StepCutFreeze_oad[]     = { 0x02, U32toBufMSB(0xFFFF0201), U32toBufMSB(0xFFFF0202), }; //复位次数      测试代码
 #else
-const uint8_t  init_StepCutFreeze_oad[]     = { 0x03, U32toBufMSB(0x00100400), U32toBufMSB(0x00200400), U32toBufMSB(0x20040200) };
+extern const uint8_t init_StepCutFreeze_oad[] __attribute__((alias("init_DayFreeze_oad")));
 #endif
 const uint8_t  init_StepBillFreeze_oad[]    = { 0x01, U32toBufMSB(0x20320200)};
 
 const uint8_t  init_Event_ReportFlag_3[]    = { 0x03 };
 
 const uint8_t  init_Event_ReportMode_1[] = { 0x01 }; // 跟随
-const uint8_t  init_Event_ReportMode_0[] = { 0x00 }; // 主动
 
 const uint8_t  init_MinuteFreeze_period[]   = { 0x07, 0x00, 0x0F,     0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00,   0x00, 0x00, 0x00, };   
 const uint8_t  init_HourFreeze_period[]     = { 0x02, 0x00, 0x01 };
@@ -1925,7 +1748,7 @@ const uint8_t  init_SeasonTabCutFreeze_depth[] = { 0x00,0x02 };
 #if RESET_INFO  
 const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x05 };//复位记录  测试 
 #else
-const uint8_t  init_StepCutFreeze_depth[] = { 0x00,0x02 };
+extern const uint8_t init_StepCutFreeze_depth[] __attribute__((alias("init_SeasonTabCutFreeze_depth")));
 #endif
 
 const uint8_t  init_InstantFreeze_depth[] = { 0x00,0x03 };
@@ -1934,7 +1757,6 @@ const uint8_t  init_BeforSet_SeasonT [ND_BEFOR_SET_SEASON_T_BYTES] = { 0x01,0x01
 
 
 
-const uint8_t  init_SecurityMode_EXData[ND_SECURITY_MODE_EXDATA_BYTES] = { 0x00 };
 const uint8_t  init_AuthTime_DL645[] = {  0x1E, 0x00 };
 
 
@@ -1942,7 +1764,6 @@ const uint8_t  init_AuthTime_DL645[] = {  0x1E, 0x00 };
 
 const uint8_t  init_OverCurrentAS_oad[] = { 0x08, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201), U32toBufMSB(0x20002200), U32toBufMSB(0x20012200), U32toBufMSB(0x20042200), U32toBufMSB(0x200A2200), U32toBufMSB(0x00108201), U32toBufMSB(0x00208201) };
 const uint8_t  init_PowerOffS_oad[]     = { 0x02, U32toBufMSB(0x00102201), U32toBufMSB(0x00202201)};
-const uint8_t  init_MeterWrS_oad[]      = { 0x00 };
 const uint8_t  init_SeasonTabWrS_oad[]  = { 0x01, U32toBufMSB(0x40152200)};
 const uint8_t  init_WeekTabWrS_oad[]    = { 0x01, U32toBufMSB(0x40132200) };
 const uint8_t  init_BillDayWrS_oad[]    = { 0x01, U32toBufMSB(0x41162200) };
@@ -1960,55 +1781,44 @@ const uint8_t  init_ZeroLineErrS_oad[]  = { 0x02, U32toBufMSB(0x20012201), U32to
 // 获取事件参数配置表
 int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *para_pack)
 {
-    uint16_t OI = ((uint16_t)((oad & 0xFFFF0000) >> 16));
-    if (!nd_mb_valid(instance))
-    {
+    static const struct evp_entry {
+        uint16_t oi;
+        uint16_t off;
+        uint8_t tag;
+        uint8_t len;
+    } entries[] = {
+        { 0x3005u, nd_mbase_offset_OverCurrent_threshold(), TYPE_double_long, 4 },
+        { 0x3005u, nd_mbase_offset_OverCurrent_duration_para(), TYPE_unsigned, 1 },
+        { 0x3011u, nd_mbase_offset_PowerOffS_duration_para(), TYPE_unsigned, 1 },
+        { 0x302Fu, nd_mbase_offset_EmuErrS_duration_para(), TYPE_unsigned, 1 },
+        { 0x3040u, nd_mbase_offset_ZeroLineErrS_Current_threshold(), TYPE_double_long, 4 },
+        { 0x3040u, nd_mbase_offset_ZeroLineErrS_rate_threshold(), TYPE_long_unsigned, 2 },
+        { 0x3040u, nd_mbase_offset_ZeroLineErrS_duration_para(), TYPE_unsigned, 1 },
+    };
+    uint16_t OI = (uint16_t)(oad >> 16);
+
+    if (!nd_mb_valid(instance)) {
         return -1;
     }
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *base = (uint8_t *)nd_mb_mbase(instance);
     struct para_698_tag_t *ep = para_pack->event_para;
-
-    switch (OI) //
-    {
-        case 0x3005:// 过流
-            ep[0].tag = TYPE_double_long;
-            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_OverCurrent_threshold(m);
-            ep[0].datalen = 4;
-            ep[1].tag = TYPE_unsigned;
-            ep[1].ctrlblock_para = (uint8_t*)&nd_mbase_OverCurrent_duration_para(m);
-            ep[1].datalen = 1;
-            para_pack->para_num = 2;
-            return 1;
-        case 0x3011:// 掉电事件
-            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_PowerOffS_duration_para(m);
-            break;
-        case 0x302F:// 计量芯片故障
-            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_EmuErrS_duration_para(m);
-            break;
-        case 0x3040:// 零线电流异常
-            ep[0].tag = TYPE_double_long;
-            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_Current_threshold(m);
-            ep[0].datalen = 4;
-            ep[1].tag = TYPE_long_unsigned;
-            ep[1].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_rate_threshold(m);
-            ep[1].datalen = 2;
-            ep[2].tag = TYPE_unsigned;
-            ep[2].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_duration_para(m);
-            ep[2].datalen = 1;
-            para_pack->para_num = 3;
-            return 1;
-        default:
-            return -1;
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < eleof(entries); i++) {
+        const struct evp_entry *e = &entries[i];
+        if (e->oi != OI) {
+            continue;
+        }
+        ep[n].tag = e->tag;
+        ep[n].ctrlblock_para = base + e->off;
+        ep[n].datalen = e->len;
+        n++;
     }
-    ep[0].tag = TYPE_unsigned;
-    ep[0].datalen = 1;
-    para_pack->para_num = 1;
+    if (n == 0) {
+        return -1;
+    }
+    para_pack->para_num = n;
     return 1;
 }
-
-
-
-
 
 //现存事件oad列表
 const uint32_t event_oad_list[] =

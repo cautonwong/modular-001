@@ -124,16 +124,28 @@ static uint8_t debounce(uint16_t *counter, uint8_t *active, uint16_t limit,
     return 0;
 }
 
-static uint16_t effective_time(uint16_t specific, uint16_t fallback)
+static __attribute__((noinline)) uint16_t effective_time(uint16_t specific, uint16_t fallback)
 {
     uint16_t value = specific != 0 ? specific : fallback;
     return value == 0 ? 1 : value;
 }
 
-static void phase_stat(uint16_t *timer, uint8_t *active, uint16_t *count,
-                       uint32_t *duration, int32_t *magnitude, uint16_t limit,
-                       uint8_t condition, int32_t value, int sag)
+static __attribute__((noinline)) void phase_stat(nd_pq_state_t *state,
+                                                  uint8_t phase, uint16_t limit,
+                                                  uint8_t condition, int32_t value,
+                                                  int sag)
 {
+    uint16_t *timer = sag ? &state->sag_phase_timer[phase]
+                          : &state->swell_phase_timer[phase];
+    uint8_t *active = sag ? &state->sag_phase_active[phase]
+                          : &state->swell_phase_active[phase];
+    uint16_t *count = sag ? &state->sag_phase_count[phase]
+                          : &state->swell_phase_count[phase];
+    uint32_t *duration = sag ? &state->sag_phase_duration[phase]
+                             : &state->swell_phase_duration[phase];
+    int32_t *magnitude = sag ? &state->sag_phase_magnitude[phase]
+                             : &state->swell_phase_magnitude[phase];
+
     if (condition) {
         if (*timer < 0xFFFF) {
             (*timer)++;
@@ -200,19 +212,11 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         }
         sum += voltage[phase].value;
         if (phase < 3) {
-            phase_stat(&state->sag_phase_timer[phase],
-                       &state->sag_phase_active[phase],
-                       &state->sag_phase_count[phase],
-                       &state->sag_phase_duration[phase],
-                       &state->sag_phase_magnitude[phase], sag_time,
+            phase_stat(state, phase, sag_time,
                        state->config.voltage_sag > 0
                            && voltage[phase].value < state->config.voltage_sag,
                        value, 1);
-            phase_stat(&state->swell_phase_timer[phase],
-                       &state->swell_phase_active[phase],
-                       &state->swell_phase_count[phase],
-                       &state->swell_phase_duration[phase],
-                       &state->swell_phase_magnitude[phase], swell_time,
+            phase_stat(state, phase, swell_time,
                        state->config.voltage_swell > 0
                            && voltage[phase].value > state->config.voltage_swell,
                        value, 0);
@@ -277,14 +281,8 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                      other_time, unbalance)) {
             int64_t permille = 0;
             if (average > 0) {
-                uint64_t numerator = (uint64_t)deviation * 1000u;
-                uint64_t denominator = (uint64_t)average;
-                while (denominator > UINT32_MAX) {
-                    denominator >>= 1;
-                    numerator >>= 1;
-                }
                 permille = (int64_t)ND_DIV_U64_U32(
-                    numerator, (uint32_t)denominator);
+                    (uint64_t)deviation * 1000u, (uint32_t)average);
             }
             count = emit(events, max_events, count,
                          ND_EVENT_VOLTAGE_UNBALANCE, now, 0,

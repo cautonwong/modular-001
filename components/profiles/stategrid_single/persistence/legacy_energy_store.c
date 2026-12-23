@@ -107,6 +107,27 @@ static int read_backup_month(const legacy_energy_sources_t *sources,
  * is a fault, not an absent half: on first boot it must not fall back to EC1,
  * and on a torn snapshot the EC1 fallback is recovered but reported through
  * *degraded because the total may regress to the last power-off value. */
+static __attribute__((noinline)) void try_adopt_energy(
+    legacy_energy_record_t *record, nd_metering_snapshot_t *snapshot,
+    int read_ok, int *adopted)
+{
+    if (read_ok == 0 && !*adopted && legacy_energy_valid_energy(record)) {
+        legacy_energy_decode_energy(record, &snapshot->forward,
+                                    &snapshot->reverse);
+        *adopted = 1;
+    }
+}
+
+static __attribute__((noinline)) void try_adopt_month(
+    legacy_energy_record_t *record, nd_metering_snapshot_t *snapshot,
+    int read_ok, int *adopted)
+{
+    if (read_ok == 0 && !*adopted && legacy_energy_valid_month(record)) {
+        legacy_energy_decode_month(record, &snapshot->month);
+        *adopted = 1;
+    }
+}
+
 static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
                                nd_metering_snapshot_t *snapshot,
                                legacy_energy_record_t *record, int torn,
@@ -140,31 +161,13 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
 
         if (poweroff_pass) {
             poweroff_read = read_poweroff_record(sources, record);
-            if ((poweroff_read == 0) && !energy
-                && legacy_energy_valid_energy(record)) {
-                legacy_energy_decode_energy(record, &snapshot->forward,
-                                            &snapshot->reverse);
-                energy = 1;
-            }
-            if ((poweroff_read == 0) && !month
-                && legacy_energy_valid_month(record)) {
-                legacy_energy_decode_month(record, &snapshot->month);
-                month = 1;
-            }
+            try_adopt_energy(record, snapshot, poweroff_read, &energy);
+            try_adopt_month(record, snapshot, poweroff_read, &month);
         } else if (sources->backup != NULL) {
             backup_energy_read = read_backup_energy(sources, record);
-            if ((backup_energy_read == 0) && !energy
-                && legacy_energy_valid_energy(record)) {
-                legacy_energy_decode_energy(record, &snapshot->forward,
-                                            &snapshot->reverse);
-                energy = 1;
-            }
+            try_adopt_energy(record, snapshot, backup_energy_read, &energy);
             backup_month_read = read_backup_month(sources, record);
-            if ((backup_month_read == 0) && !month
-                && legacy_energy_valid_month(record)) {
-                legacy_energy_decode_month(record, &snapshot->month);
-                month = 1;
-            }
+            try_adopt_month(record, snapshot, backup_month_read, &month);
         }
     }
 

@@ -36,7 +36,7 @@ CHECK_ELF_DEBUG=1 python3 tools/check_elf_budgets.py --build-root build --only s
 - `unresolved_indirect_calls N`：列出寄存器间接调用点。间接调用会切断静态栈调用边。新增计数或调用者时，先消掉函数指针调用，或给出独立证明。
 - `recursion edges`、`unbounded recursion edges`、`unbounded dynamic stack`、`reachable functions without a stack frame`、`writable symbols ... outside targets/baseline` 都会失败。先修根因。
 - 缺少 `.ci` 侧车时报 `.su files have no sibling .ci`。重新构建目标，避免复用缺侧车的 ccache 产物。
-- 当前 stategrid 实测基线：ROM load span `154,164 B`，`rom_limit = 154036`，`rom_tolerance = 128`；static RAM `24,176 B`，worst stack `1,296 B`，RAM+stack `25,472 B`，`ram_limit = 25472`，余 `0 B`（ENDSTATE 80% 上限 26,214 B 仍余 742 B）。新增代码不得再增长这两项。
+- 当前 stategrid 实测基线：ROM load span `141,800 B`，`rom_limit = 141,672`，`rom_tolerance = 128`；static RAM `24,176 B`，worst stack `1,288 B`，RAM+stack `25,464 B`，`ram_limit = 25472`，余 `8 B`（ENDSTATE 80% 上限 26,214 B 仍余 750 B）。新增代码不得再增长这两项。
 - 完整运行还会检查 `tools/user_alloc_baseline.txt` 的陈旧条目。`--only` 会跳过这项检查。收尾时必须跑全量。
 
 stategrid 新增存储注册或元数据块时，`targets/metering/stategrid_single/app/ram_budget.h` 的 `STG_RAM_METADATA_BLOCKS` 与 `STG_RAM_METADATA_DEVICES` 必须同步。运行 `python3 tools/checks/check_ram_budget_counts.py` 验证。
@@ -47,7 +47,7 @@ stategrid 新增存储注册或元数据块时，`targets/metering/stategrid_sin
 - 预算净降时，把 ceiling 降到新的实测值。不要把释放出的空间留作无记录的 remeasure。
 - `128 B` LTO tolerance 只吸收 LTO 分区哈希引起的跨 checkout 波动。不要把新功能增长记到 tolerance。
 - 100 KiB IDIS 硬上限不变。`tools/checks/check_rom_budget_docs.py` 校验链接脚本与文档中的 `100 KiB` 字样。
-- `ram_limit` 是 RAM+stack 的硬上限。`ram_usage_percent = 80` 是 ENDSTATE 80% 目标。stategrid 当前为 `77.7%`（25,472 B），距 ENDSTATE 80% 上限 26,214 B 余 742 B，后续不得增长。
+- `ram_limit` 是 RAM+stack 的硬上限。`ram_usage_percent = 80` 是 ENDSTATE 80% 目标。stategrid 当前为 `77.7%`（25,464 B），距 ENDSTATE 80% 上限 26,214 B 余 750 B，后续不得增长。
 
 ## 3. 预算净降后的联动顺序
 

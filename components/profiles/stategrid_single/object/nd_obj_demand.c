@@ -4,6 +4,7 @@
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+void nd_obj_put_tm(uint8_t *p, const struct tm *t);
 
 /* Demand family: legacy GET_1_Demand. Attribute 1 answers the logic name,
  * attribute 3 the scaler/unit, attribute 2 the six-member demand structure
@@ -14,30 +15,21 @@
 
 static uint8_t *put_u32(uint8_t *p, uint32_t value)
 {
-    mem_swap_cpy(p, (uint8_t *)&value, 4);
+    uint32_to_buf_msb(value, p);
     return p + 4;
 }
 static uint8_t *put_time(uint8_t *p, uint32_t seconds)
 {
     struct tm time;
 
-    *p++ = TYPE_date_time_s;
     if (seconds == 0) {
-        memset(p, 0, 7);
-        return p + 7;
+        p[0] = TYPE_date_time_s;
+        memset(p + 1, 0, 7);
+        return p + 8;
     }
     rtc_localtime(seconds, &time);
-    {
-        uint32_t year = (uint32_t)(time.tm_year + 1900);
-        *p++ = (uint8_t)(year >> 8);
-        *p++ = (uint8_t)year;
-    }
-    *p++ = (uint8_t)(time.tm_mon + 1);
-    *p++ = (uint8_t)time.tm_mday;
-    *p++ = (uint8_t)time.tm_hour;
-    *p++ = (uint8_t)time.tm_min;
-    *p++ = (uint8_t)time.tm_sec;
-    return p;
+    nd_obj_put_tm(p, &time);
+    return p + 8;
 }
 
 int nd_obj_get_demand(void *ctx, const nd_obj_row_t *row,
@@ -64,9 +56,8 @@ int nd_obj_get_demand(void *ctx, const nd_obj_row_t *row,
         if (rsp->capacity < 38) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        const uint32_t vals[4] = { view->value, view->fee_value,
-                                   view->max_value, view->max_fee_value };
-        uint8_t i;
+        const uint32_t *vals = &view->value;
+        unsigned int i;
 
         *p++ = TYPE_structure;
         *p++ = 6;

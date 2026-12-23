@@ -19,8 +19,41 @@
 
 #define Isr_Function (stategrid_board_root()->isr_table)
 
+static __attribute__((noinline)) void isr_dispatch(uint8_t irq)
+{
+    struct isr_reg_ctx_t *entry = &Isr_Function[irq];
 
+    if ((entry->IsrFunctionRegister) && (entry->irq_index == irq))
+    {
+        entry->IsrFunctionRegister(entry->para);
+    }
+}
 
+static UART_TypeDef *const uart_irq_ports[6] = {
+    UART0, UART1, UART2, UART3, UART4, UART5,
+};
+
+static __attribute__((noinline)) void uart_irq_handle(uint8_t uart_index)
+{
+    UART_TypeDef *uart = uart_irq_ports[uart_index];
+    uint8_t irq_tx = (uint8_t)(IRQ_UART0_TX + (uart_index << 1));
+    uint8_t irq_rx = (uint8_t)(irq_tx + 1u);
+
+    if (uart->INTSTS & UART_INTSTS_TXDONEIF)
+    {
+        isr_dispatch(irq_tx);
+        uart->INTSTS = UART_INTSTS_TXDONEIF;
+    }
+    if (uart->INTSTS & UART_INTSTS_RXIF)
+    {
+        isr_dispatch(irq_rx);
+        uart->INTSTS = UART_INTSTS_RXIF;
+    }
+    if (uart->INTSTS & 0x00000062)
+    {
+        uart->INTSTS = 0x00000062;
+    }
+}
 
 uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isrRegctx , uint8_t irq)
 {
@@ -28,9 +61,10 @@ uint8_t Isr_handle_regsit(struct isr_reg_ctx_t *isrRegctx , uint8_t irq)
    {
       if(isrRegctx->IsrFunctionRegister != 0)
       {
-          Isr_Function[irq].IsrFunctionRegister = isrRegctx->IsrFunctionRegister;
-          Isr_Function[irq].para = isrRegctx->para;
-          Isr_Function[irq].irq_index = irq;
+          struct isr_reg_ctx_t *dst = &Isr_Function[irq];
+          dst->IsrFunctionRegister = isrRegctx->IsrFunctionRegister;
+          dst->para = isrRegctx->para;
+          dst->irq_index = irq;
           return 1;
       }
    }
@@ -113,10 +147,7 @@ void NMI_Handler(void)
 #define relay_on_chk (stategrid_board_root()->relay_on_chk)
 void SysTick_Handler(void) //10ms
 {    
-    if((Isr_Function[IRQ_SYSTICK].IsrFunctionRegister)&&(Isr_Function[IRQ_SYSTICK].irq_index==IRQ_SYSTICK))
-    {
-        Isr_Function[IRQ_SYSTICK].IsrFunctionRegister(Isr_Function[IRQ_SYSTICK].para);
-    }
+    isr_dispatch(IRQ_SYSTICK);
     
     nd_board_relay_feedback_input_enable();
     if(nd_board_relay_is_off())   //拉闸状态
@@ -167,10 +198,7 @@ void TMR3_IRQHandler(void)
     if( TMR_GetINTStatus(TMR3))
     {
         TMR_ClearINTStatus(TMR3);
-        if((Isr_Function[IRQ_TMR3].IsrFunctionRegister)&&(Isr_Function[IRQ_TMR3].irq_index==IRQ_TMR3))
-        {
-            Isr_Function[IRQ_TMR3].IsrFunctionRegister(Isr_Function[IRQ_TMR3].para);
-        }
+        isr_dispatch(IRQ_TMR3);
     }
 }
 
@@ -217,10 +245,7 @@ void PWM3_IRQHandler(void)
   */
 void DMA_IRQHandler(void)
 {
-    if((Isr_Function[IRQ_DMA].IsrFunctionRegister)&&(Isr_Function[IRQ_DMA].irq_index==IRQ_DMA))
-    {
-        Isr_Function[IRQ_DMA].IsrFunctionRegister(Isr_Function[IRQ_DMA].para);
-    }
+    isr_dispatch(IRQ_DMA);
 }
 
 /**
@@ -272,10 +297,7 @@ void RTC_IRQHandler(void)
 {
     if(RTC->INTSTS & BIT(0))
     {        
-        if((Isr_Function[IRQ_RTC].IsrFunctionRegister)&&(Isr_Function[IRQ_RTC].irq_index==IRQ_RTC))
-        {
-            Isr_Function[IRQ_RTC].IsrFunctionRegister(Isr_Function[IRQ_RTC].para);
-        }        
+        isr_dispatch(IRQ_RTC);
     }
     RTC->INTSTS = 0xFF; 
 }
@@ -287,10 +309,7 @@ void RTC_IRQHandler(void)
   */
 void PMU_IRQHandler(void)
 {
-    if((Isr_Function[IRQ_PMU].IsrFunctionRegister)&&(Isr_Function[IRQ_PMU].irq_index==IRQ_PMU))
-    {
-        Isr_Function[IRQ_PMU].IsrFunctionRegister(Isr_Function[IRQ_PMU].para);
-    }
+    isr_dispatch(IRQ_PMU);
 }
 
 
@@ -303,26 +322,7 @@ void PMU_IRQHandler(void)
 *******************************************************************************/
 void UART0_IRQHandler(void)
 {
-    if(UART0->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART0_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART0_TX].irq_index==IRQ_UART0_TX))
-        {
-            Isr_Function[IRQ_UART0_TX].IsrFunctionRegister(Isr_Function[IRQ_UART0_TX].para);
-        }
-        UART0->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART0->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART0_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART0_RX].irq_index==IRQ_UART0_RX))
-        {
-            Isr_Function[IRQ_UART0_RX].IsrFunctionRegister(Isr_Function[IRQ_UART0_RX].para);
-        }
-        UART0->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART0->INTSTS & 0x00000062)
-    {
-        UART0->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(0);
 }
 /*******************************************************************************
 * Function Name  : UART1_HANDLER
@@ -333,26 +333,7 @@ void UART0_IRQHandler(void)
 *******************************************************************************/
 void UART1_IRQHandler(void)
 {
-    if(UART1->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART1_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART1_TX].irq_index==IRQ_UART1_TX))
-        {
-            Isr_Function[IRQ_UART1_TX].IsrFunctionRegister(Isr_Function[IRQ_UART1_TX].para);
-        }
-        UART1->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART1->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART1_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART1_RX].irq_index==IRQ_UART1_RX))
-        {
-            Isr_Function[IRQ_UART1_RX].IsrFunctionRegister(Isr_Function[IRQ_UART1_RX].para);
-        }
-        UART1->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART1->INTSTS & 0x00000062)
-    {
-        UART1->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(1);
 }
 
 /*******************************************************************************
@@ -364,26 +345,7 @@ void UART1_IRQHandler(void)
 *******************************************************************************/
 void UART2_IRQHandler(void)
 {
-    if(UART2->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART2_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART2_TX].irq_index==IRQ_UART2_TX))
-        {
-            Isr_Function[IRQ_UART2_TX].IsrFunctionRegister(Isr_Function[IRQ_UART2_TX].para);
-        }
-        UART2->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART2->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART2_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART2_RX].irq_index==IRQ_UART2_RX))
-        {
-            Isr_Function[IRQ_UART2_RX].IsrFunctionRegister(Isr_Function[IRQ_UART2_RX].para);
-        }
-        UART2->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART2->INTSTS & 0x00000062)
-    {
-        UART2->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(2);
 }
 
 /*******************************************************************************
@@ -395,26 +357,7 @@ void UART2_IRQHandler(void)
 *******************************************************************************/
 void UART3_IRQHandler(void)
 {
-    if(UART3->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART3_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART3_TX].irq_index==IRQ_UART3_TX))
-        {
-            Isr_Function[IRQ_UART3_TX].IsrFunctionRegister(Isr_Function[IRQ_UART3_TX].para);
-        }
-        UART3->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART3->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART3_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART3_RX].irq_index==IRQ_UART3_RX))
-        {
-            Isr_Function[IRQ_UART3_RX].IsrFunctionRegister(Isr_Function[IRQ_UART3_RX].para);
-        }
-        UART3->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART3->INTSTS & 0x00000062)
-    {
-        UART3->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(3);
 }
 //uint32_t test_ir_RX_CNT = 0;//¸Ä»ØÀ´
 /*******************************************************************************
@@ -426,26 +369,7 @@ void UART3_IRQHandler(void)
 *******************************************************************************/
 void UART4_IRQHandler(void)
 {
-    if(UART4->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART4_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART4_TX].irq_index==IRQ_UART4_TX))
-        {
-            Isr_Function[IRQ_UART4_TX].IsrFunctionRegister(Isr_Function[IRQ_UART4_TX].para);
-        }
-        UART4->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART4->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART4_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART4_RX].irq_index==IRQ_UART4_RX))
-        {
-            Isr_Function[IRQ_UART4_RX].IsrFunctionRegister(Isr_Function[IRQ_UART4_RX].para);
-        }
-        UART4->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART4->INTSTS & 0x00000062)
-    {
-        UART4->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(4);
 }
 
 /*******************************************************************************
@@ -457,26 +381,7 @@ void UART4_IRQHandler(void)
 *******************************************************************************/
 void UART5_IRQHandler(void)
 {
-    if(UART5->INTSTS & UART_INTSTS_TXDONEIF)
-    {
-        if((Isr_Function[IRQ_UART5_TX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART5_TX].irq_index==IRQ_UART5_TX))
-        {
-            Isr_Function[IRQ_UART5_TX].IsrFunctionRegister(Isr_Function[IRQ_UART5_TX].para);
-        }
-        UART5->INTSTS = UART_INTSTS_TXDONEIF;
-    }
-    if(UART5->INTSTS & UART_INTSTS_RXIF)
-    {
-        if((Isr_Function[IRQ_UART5_RX].IsrFunctionRegister)&&(Isr_Function[IRQ_UART5_RX].irq_index==IRQ_UART5_RX))
-        {
-            Isr_Function[IRQ_UART5_RX].IsrFunctionRegister(Isr_Function[IRQ_UART5_RX].para);
-        }        
-        UART5->INTSTS = UART_INTSTS_RXIF;
-    }
-    if(UART5->INTSTS & 0x00000062)
-    {
-        UART5->INTSTS = 0x00000062;
-    }
+    uart_irq_handle(5);
 }
 /*******************************************************************************
 * Function Name  : CMP_HANDLER

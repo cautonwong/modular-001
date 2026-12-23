@@ -14,44 +14,33 @@
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
 
 /* Every OAD the freeze module needs is built here, at the protocol boundary. */
+static const uint32_t k_freeze_oad[6] = {
+    0x50020200u, 0x50030200u, 0x50040200u,
+    0x50060200u, 0x50050200u, 0x50000200u,
+};
+static const uint16_t k_freeze_record[6] = {
+    MinuteFreeze1, HourFreeze, DayFreeze, MonthFreeze, BillFreeze,
+    InstantFreeze,
+};
+
 static uint32_t freeze_oad(nd_freeze_key_t key)
 {
-    switch (key.kind) {
-    case ND_FREEZE_MINUTE:
-        return 0x50020200u + ((uint32_t)(key.scheme & 0x07u) << 13);
-    case ND_FREEZE_HOUR:
-        return 0x50030200u;
-    case ND_FREEZE_DAY:
-        return 0x50040200u;
-    case ND_FREEZE_MONTH:
-        return 0x50060200u;
-    case ND_FREEZE_BILL:
-        return 0x50050200u;
-    case ND_FREEZE_INSTANT:
-        return 0x50000200u;
-    default:
+    if (key.kind >= 6u) {
         return 0;
     }
+    return k_freeze_oad[key.kind] +
+           (key.kind == ND_FREEZE_MINUTE
+                ? ((uint32_t)(key.scheme & 0x07u) << 13) : 0u);
 }
 
 static uint16_t freeze_record_id(nd_freeze_key_t key)
 {
-    switch (key.kind) {
-    case ND_FREEZE_MINUTE:
-        return (uint16_t)(MinuteFreeze1 + (key.scheme & 0x07u));
-    case ND_FREEZE_HOUR:
-        return HourFreeze;
-    case ND_FREEZE_DAY:
-        return DayFreeze;
-    case ND_FREEZE_MONTH:
-        return MonthFreeze;
-    case ND_FREEZE_BILL:
-        return BillFreeze;
-    case ND_FREEZE_INSTANT:
-        return InstantFreeze;
-    default:
+    if (key.kind >= 6u) {
         return 0;
     }
+    return key.kind == ND_FREEZE_MINUTE
+               ? (uint16_t)(MinuteFreeze1 + (key.scheme & 0x07u))
+               : k_freeze_record[key.kind];
 }
 
 static int freeze_record_info(void *ctx, nd_freeze_key_t key,
@@ -61,7 +50,7 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     uint32_t addr = 0, size = 0, depth = 0;
     uint32_t oad = freeze_oad(key);
     int ret = 0;
-    uint8_t on_flash = 1;
+    uint8_t on_flash = (uint8_t)(key.kind <= ND_FREEZE_MONTH);
 
     if (oad == 0 || out == NULL) {
         return -1;
@@ -75,14 +64,10 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     if (key.kind == ND_FREEZE_MINUTE) {
         size = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
         depth = 0;
+    } else if (on_flash) {
+        ret = supply_event_flash_2_info(ctx, record_id, &addr, &size, &depth);
     } else {
-        if (key.kind >= ND_FREEZE_HOUR && key.kind <= ND_FREEZE_MONTH) {
-            ret = supply_event_flash_2_info(ctx, record_id, &addr, &size, &depth);
-            on_flash = 1;
-        } else {
-            ret = supply_event_info(ctx, record_id, &addr, &size, &depth);
-            on_flash = 0;
-        }
+        ret = supply_event_info(ctx, record_id, &addr, &size, &depth);
     }
 
     out->save_index = info.save_index;
@@ -148,8 +133,7 @@ static int freeze_record_create(void *ctx, nd_freeze_key_t key,
 
     uint32_to_buf_msb(0x20210200, &payload[0]);
     payload[4] = 8;
-    payload[5] = 0x1C; /* TYPE_date_time_s */
-    rtc_format_change_from_tm((struct tm *)when, tmp);
+    payload[5] = 0x1C; /* TYPE_date_time_s */    rtc_format_change_from_tm((struct tm *)when, tmp);
     if (key.kind == ND_FREEZE_INSTANT) {
         tmp[0] = 0; /* instant freeze rounds the timestamp to the minute */
     }

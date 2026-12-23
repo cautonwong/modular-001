@@ -12,28 +12,15 @@
  * */
 int check_date(int year, int month, int day, int hour, int min, int sec)
 {
-	struct tm tm_new;
-
 	//0xFF:表示时间无效，控制下发参数（0x8105）的起始、结束时间会有FF数据下发
 	if (year == 0xFFFF || month == 0xFF || day == 0xFF || hour == 0xFF || min == 0xFF || sec == 0xFF) {
 		return 0;
 	}
-	if (year < 1900 || month <= 0 || month > 12 || day <= 0 || day > 31
-		|| hour < 0 || hour > 23 || min < 0 || min>59 || sec < 0 || sec > 59) {
+	if (year < 1900 || (unsigned)month - 1u > 11u || (unsigned)day - 1u > 30u
+		|| (unsigned)hour > 23u || (unsigned)min > 59u || (unsigned)sec > 59u) {
 		return -1;
 	}
-	tm_new.tm_year = year - 1900;
-	tm_new.tm_mon = month - 1;
-	tm_new.tm_mday = day;
-	tm_new.tm_hour = hour;
-	tm_new.tm_min = min;
-	tm_new.tm_sec = sec;
-	if (tm_new.tm_year != (year - 1900) || tm_new.tm_mon != (month - 1) || tm_new.tm_mday != day) {
-		return -1;
-	}
-	else {
-		return 0;
-	}
+	return 0;
 }
 
 
@@ -42,17 +29,13 @@ const unsigned int  DayTab[13] = { 0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 27
 
 uint8_t swap_byte_bit(uint8_t hex)
 {
-    uint8_t i, value = 0;
+    uint8_t value = 0;
 
-    for(i=0; i<8;i++)
-    {
-        if(hex & (1<<i))
-        {
-            value |= (1<<(7-i));
-        }
+    for (uint8_t i = 0; i < 8; i++) {
+        value = (uint8_t)((value << 1) | (hex & 1u));
+        hex >>= 1;
     }
     return value;
-    
 }
 
 
@@ -64,7 +47,7 @@ uint8_t swap_byte_bit(uint8_t hex)
 /***********************************************************************/
 unsigned char BCD_BYTE( unsigned char BCD )
 {
-     return( ((BCD>>4) & 0x0F)*10 + (BCD & 0x0F) );
+    return bcd_to_hex(BCD);
 }
 
 
@@ -74,7 +57,8 @@ unsigned char BYTE_BCD( unsigned char HEX )
 	if( HEX > 99 )
 		return 0x00;
 
-	return( (HEX/10)*0x10 + HEX%10 );
+	unsigned char q = HEX / 10;
+	return (unsigned char)(q * 0x10 + (HEX - q * 10));
 }
 
 uint8_t bcd_to_hex(uint8_t bcd)
@@ -125,17 +109,7 @@ uint32_t long_bcd_tohex(uint32_t bcd)
 
 bool Isbcddataarray(uint8_t *src, uint8_t len)
 {
-    uint8_t i;
-
-    for (i = 0; i < len; i++)
-    {
-        if (((src[i] & 0x0F) > 0x09) || ((src[i] & 0xF0) > 0x90))
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return BCD_Check(src, len) == 0;
 }
 /************************************************************************/
 const uint8_t  gui_HexVar[7] =
@@ -255,11 +229,11 @@ void HEX_BCD( unsigned char* BCD, unsigned long HEX )
 	{
 		for( i=0;i<4;i++ )
 		{
-			*BCD = (unsigned char)(HEX%10);
-	        	HEX = HEX/10;
-	        	*BCD += (unsigned char)((HEX%10)<<4) & 0xF0;
-	        	HEX = HEX/10;
-	        	BCD++;
+			uint32_t low = HEX % 10u;
+			HEX /= 10u;
+			uint32_t high = HEX % 10u;
+			HEX /= 10u;
+			*BCD++ = (unsigned char)(low | (high << 4));
 		}
 	}
 }
@@ -267,15 +241,14 @@ void HEX_BCD( unsigned char* BCD, unsigned long HEX )
 
 void HEX_BCD_Signed(int32_t hex , uint8_t *dest , uint8_t len)
 {
-    uint32_t ret=0; 
-    uint32_t bit_space[3] = {0x00008000,0x00800000,0x80000000};
+    uint32_t ret=0;
     uint32_t tmp = 0;
     if(hex < 0)
     {
         hex = ~hex + 1;
         if((len>1)&&(len<5))
         {
-            ret = bit_space[len-2];
+            ret = 0x8000u << (8u * (len - 2u));
         }
     }
     HEX_BCD( (uint8_t *)&tmp, hex );
@@ -316,48 +289,43 @@ static const uint16_t __mon_yday[2][13] = {
  */
 void date_from_timestamp(uint32_t timestamp, DateTimeT *date_time)
 {
-	uint16_t y;
-	int16_t days;
-	uint32_t rem;
+	int16_t days = (int16_t)(timestamp / SECS_PER_DAY);
+	uint32_t rem = timestamp % SECS_PER_DAY;
+	uint16_t y = 1970;
+	uint16_t m = 11;
 
-	days = timestamp / SECS_PER_DAY;
-	rem = timestamp % SECS_PER_DAY;
-
-	date_time->hour = rem / SECS_PER_HOUR;
+	date_time->hour = (uint8_t)(rem / SECS_PER_HOUR);
 	rem %= SECS_PER_HOUR;
-	date_time->min = rem / 60;
-	date_time->sec = rem % 60;
+	date_time->min = (uint8_t)(rem / 60u);
+	date_time->sec = (uint8_t)(rem % 60u);
 	/* January 1, 1970 was a Thursday.  */
-	date_time->wday = (4 + days) % 7;
-	y = 1970;
+	date_time->wday = (uint8_t)((4 + days) % 7);
 
-#define DIV(a, b) ((a) / (b) - ((a) % (b) < 0))
-#define LEAPS_THRU_END_OF(y) (DIV (y, 4) - DIV (y, 100) + DIV (y, 400))
-
-	while (days < 0 || days >= (__isleap (y) ? 366 : 365))
-	{
-		/* Guess a corrected year, assuming 365 days per year.  */
-		uint16_t yg = y + days / 365 - (days % 365 < 0);
-
-		/* Adjust DAYS and Y to match the guessed year.  */
-		days -= ((yg - y) * 365
-				 + LEAPS_THRU_END_OF (yg - 1)
-				 - LEAPS_THRU_END_OF (y - 1));
-		y = yg;
+	while (days < 0) {
+		y--;
+		days += ((y & 3u) == 0u && y != 1900u) ? 366 : 365;
 	}
-	date_time->year = y - 1900;
-	if (date_time->year != y - 1900)
-	{
-		/* The year cannot be represented due to overflow.  */
+	for (;;) {
+		uint16_t year_days =
+			((y & 3u) == 0u && y != 1900u) ? 366 : 365;
+		if (days < year_days) {
+			break;
+		}
+		days -= year_days;
+		y++;
+	}
+	date_time->year = (uint8_t)(y - 1900);
+	if (date_time->year != y - 1900) {
 		return;
 	}
-	const uint16_t *ip = __mon_yday[__isleap(y)];
-	for (y = 11; days < (uint16_t)ip[y]; --y){
-		continue;
+	const uint16_t *ip =
+		__mon_yday[(y & 3u) == 0u && y != 1900u ? 1 : 0];
+	while (days < (uint16_t)ip[m]) {
+		m--;
 	}
-	days -= ip[y];
-	date_time->mon = y;
-	date_time->mday = days + 1;
+	days -= ip[m];
+	date_time->mon = (uint8_t)m;
+	date_time->mday = (uint8_t)(days + 1);
 }
 
 uint16_t buf_to_uint16_msb(uint8_t* buf)
@@ -448,27 +416,7 @@ void mem_swap_cpy(void* dest, void* src, unsigned short length)
 
 void ndv_memcopy(void *tb, void *sb, uint16_t length)
 {
-    uint8_t *tbuff = tb;
-    uint8_t *sbuff = sb;
-
-    // 先判断是否有正向移动重叠区域 
-    if ((sbuff < tbuff) && (sbuff + length > tbuff))
-    {
-        // 有就从反向移动 
-        while (length != 0)                 // 根据长度进行移动 
-        {
-            length--;
-            tbuff[length] = sbuff[length];  // 移动 
-        }
-    }
-    else                                    // 其它情况进行正向移动 
-    {
-        while (length != 0)
-        {
-            length--;
-            *tbuff++ = *sbuff++;            // 移动 
-        }
-    }
+    ndv_move_buffer((uint8_t *)sb, (uint8_t *)tb, length);
 }
 void ndv_move_buffer(uint8_t *sbuff, uint8_t *tbuff, uint16_t length)
 {
@@ -535,41 +483,19 @@ uint8_t BCD_Check( uint8_t* Addr, uint8_t Len )
 	return 0;
 }
 
-static const uint16_t crc16_tab[256] =
+static const uint16_t crc16_nibble[16] =
 {
-    0x0000, 0x1189, 0x2312, 0x329b, 0x4624, 0x57ad, 0x6536, 0x74bf,
-    0x8c48, 0x9dc1, 0xaf5a, 0xbed3, 0xca6c, 0xdbe5, 0xe97e, 0xf8f7,
-    0x1081, 0x0108, 0x3393, 0x221a, 0x56a5, 0x472c, 0x75b7, 0x643e,
-    0x9cc9, 0x8d40, 0xbfdb, 0xae52, 0xdaed, 0xcb64, 0xf9ff, 0xe876,
-    0x2102, 0x308b, 0x0210, 0x1399, 0x6726, 0x76af, 0x4434, 0x55bd,
-    0xad4a, 0xbcc3, 0x8e58, 0x9fd1, 0xeb6e, 0xfae7, 0xc87c, 0xd9f5,
-    0x3183, 0x200a, 0x1291, 0x0318, 0x77a7, 0x662e, 0x54b5, 0x453c,
-    0xbdcb, 0xac42, 0x9ed9, 0x8f50, 0xfbef, 0xea66, 0xd8fd, 0xc974,
-    0x4204, 0x538d, 0x6116, 0x709f, 0x0420, 0x15a9, 0x2732, 0x36bb,
-    0xce4c, 0xdfc5, 0xed5e, 0xfcd7, 0x8868, 0x99e1, 0xab7a, 0xbaf3,
-    0x5285, 0x430c, 0x7197, 0x601e, 0x14a1, 0x0528, 0x37b3, 0x263a,
-    0xdecd, 0xcf44, 0xfddf, 0xec56, 0x98e9, 0x8960, 0xbbfb, 0xaa72,
-    0x6306, 0x728f, 0x4014, 0x519d, 0x2522, 0x34ab, 0x0630, 0x17b9,
-    0xef4e, 0xfec7, 0xcc5c, 0xddd5, 0xa96a, 0xb8e3, 0x8a78, 0x9bf1,
-    0x7387, 0x620e, 0x5095, 0x411c, 0x35a3, 0x242a, 0x16b1, 0x0738,
-    0xffcf, 0xee46, 0xdcdd, 0xcd54, 0xb9eb, 0xa862, 0x9af9, 0x8b70,
-    0x8408, 0x9581, 0xa71a, 0xb693, 0xc22c, 0xd3a5, 0xe13e, 0xf0b7,
-    0x0840, 0x19c9, 0x2b52, 0x3adb, 0x4e64, 0x5fed, 0x6d76, 0x7cff,
-    0x9489, 0x8500, 0xb79b, 0xa612, 0xd2ad, 0xc324, 0xf1bf, 0xe036,
-    0x18c1, 0x0948, 0x3bd3, 0x2a5a, 0x5ee5, 0x4f6c, 0x7df7, 0x6c7e,
-    0xa50a, 0xb483, 0x8618, 0x9791, 0xe32e, 0xf2a7, 0xc03c, 0xd1b5,
-    0x2942, 0x38cb, 0x0a50, 0x1bd9, 0x6f66, 0x7eef, 0x4c74, 0x5dfd,
-    0xb58b, 0xa402, 0x9699, 0x8710, 0xf3af, 0xe226, 0xd0bd, 0xc134,
-    0x39c3, 0x284a, 0x1ad1, 0x0b58, 0x7fe7, 0x6e6e, 0x5cf5, 0x4d7c,
-    0xc60c, 0xd785, 0xe51e, 0xf497, 0x8028, 0x91a1, 0xa33a, 0xb2b3,
-    0x4a44, 0x5bcd, 0x6956, 0x78df, 0x0c60, 0x1de9, 0x2f72, 0x3efb,
-    0xd68d, 0xc704, 0xf59f, 0xe416, 0x90a9, 0x8120, 0xb3bb, 0xa232,
-    0x5ac5, 0x4b4c, 0x79d7, 0x685e, 0x1ce1, 0x0d68, 0x3ff3, 0x2e7a,
-    0xe70e, 0xf687, 0xc41c, 0xd595, 0xa12a, 0xb0a3, 0x8238, 0x93b1,
-    0x6b46, 0x7acf, 0x4854, 0x59dd, 0x2d62, 0x3ceb, 0x0e70, 0x1ff9,
-    0xf78f, 0xe606, 0xd49d, 0xc514, 0xb1ab, 0xa022, 0x92b9, 0x8330,
-    0x7bc7, 0x6a4e, 0x58d5, 0x495c, 0x3de3, 0x2c6a, 0x1ef1, 0x0f78
+    0x0000, 0x1081, 0x2102, 0x3183, 0x4204, 0x5285, 0x6306, 0x7387,
+    0x8408, 0x9489, 0xa50a, 0xb58b, 0xc60c, 0xd68d, 0xe70e, 0xf78f
 };
+
+static uint16_t crc16_byte(uint16_t cs, uint8_t byte)
+{
+    cs ^= byte;
+    cs = (uint16_t)((cs >> 4) ^ crc16_nibble[cs & 0x0fu]);
+    cs = (uint16_t)((cs >> 4) ^ crc16_nibble[cs & 0x0fu]);
+    return cs;
+}
 
 uint16_t crc16(uint16_t init, uint8_t* buf, size_t len)
 {
@@ -577,7 +503,7 @@ uint16_t crc16(uint16_t init, uint8_t* buf, size_t len)
 
     while (len--)
     {
-        cs = (cs >> 8) ^ crc16_tab[(cs ^ *buf++) & 0xff];
+        cs = crc16_byte(cs, *buf++);
     }
     cs ^= 0xffff;
     return cs;
@@ -585,21 +511,14 @@ uint16_t crc16(uint16_t init, uint8_t* buf, size_t len)
 
 uint16_t nd_get_crc16(uint8_t* buf, size_t len)
 {
-    uint16_t cs = 0xffff;
-
-    while (len--)
-    {
-        cs = (cs >> 8) ^ crc16_tab[(cs ^ *buf++) & 0xff];
-    }
-    cs ^= 0xffff;
-    return cs;
+    return crc16(0xffffu, buf, len);
 }
 
 uint16_t update_crc16(uint16_t init, uint8_t byte)
 {
     uint16_t cs = init;/**<  0xffff; */
 
-    cs = (cs >> 8) ^ crc16_tab[(cs ^ byte) & 0xff];
+    cs = crc16_byte(cs, byte);
     //cs ^= 0xffff;
 
     return cs;

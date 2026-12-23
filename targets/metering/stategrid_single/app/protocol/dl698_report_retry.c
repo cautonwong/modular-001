@@ -87,40 +87,27 @@ int nd_report_retry_normal_prepare(nd_report_retry_t *state, uint8_t get_data,
                                    int *include_3320, int *include_2015)
 {
     int need_piid = 0;
+    int has[2] = { has_3320, has_2015 };
+    int *include[2] = { include_3320, include_2015 };
 
     *include_3320 = 0;
     *include_2015 = 0;
 
-    if ((state->cmdtype & ND_REPORT_CMD_3320)
-        && retry_due(state, ND_REPORT_RETRY_3320)) {
-        if (has_3320) {
-            *include_3320 = 1;
-            if (get_data) {
-                state->retry_cnt[ND_REPORT_RETRY_3320]++;
-                if (state->retry_cnt[ND_REPORT_RETRY_3320]
-                    == ND_REPORT_RETRY_LIMIT) {
-                    need_piid = 1;
+    for (uint8_t i = 0; i < 2u; i++) {
+        if (((state->cmdtype & (1u << i)) != 0u)
+            && (state->retry_dly[ND_REPORT_RETRY_3320] == 0u)
+            && (state->retry_cnt[i] < ND_REPORT_RETRY_LIMIT)) {
+            if (has[i]) {
+                *include[i] = 1;
+                if (get_data) {
+                    state->retry_cnt[i]++;
+                    if (state->retry_cnt[i] == ND_REPORT_RETRY_LIMIT) {
+                        need_piid = 1;
+                    }
                 }
+            } else if (get_data) {
+                state->cmdtype &= (uint16_t)~(1u << i);
             }
-        } else if (get_data) {
-            state->cmdtype &= (uint16_t)~ND_REPORT_CMD_3320;
-        }
-    }
-
-    if ((state->cmdtype & ND_REPORT_CMD_2015)
-        && (state->retry_dly[ND_REPORT_RETRY_3320] == 0u)
-        && (state->retry_cnt[ND_REPORT_RETRY_2015] < ND_REPORT_RETRY_LIMIT)) {
-        if (has_2015) {
-            *include_2015 = 1;
-            if (get_data) {
-                state->retry_cnt[ND_REPORT_RETRY_2015]++;
-                if (state->retry_cnt[ND_REPORT_RETRY_2015]
-                    == ND_REPORT_RETRY_LIMIT) {
-                    need_piid = 1;
-                }
-            }
-        } else if (get_data) {
-            state->cmdtype &= (uint16_t)~ND_REPORT_CMD_2015;
         }
     }
 
@@ -129,7 +116,6 @@ int nd_report_retry_normal_prepare(nd_report_retry_t *state, uint8_t get_data,
     }
     return need_piid;
 }
-
 void nd_report_retry_normal_sent(nd_report_retry_t *state, uint8_t get_data,
                                  int success)
 {

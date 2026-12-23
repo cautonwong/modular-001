@@ -1,6 +1,7 @@
 /* State Grid energy glue: legacy EEPROM mirror, checksum recovery and the
  * pulse hand-off into the domain ledger. */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "components/core/ports/resource_access.h"
@@ -9,6 +10,7 @@
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_layout.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
@@ -21,80 +23,103 @@
 #define DEC_POS 0x40
 #define ADD_NEG 0x20
 #define DEC_NEG 0x10
-static uint16_t ec_span(uint8_t type) {
-    return type == 0 ? (uint16_t)legacy_energy_checksum_span()
-                     : (uint16_t)legacy_energy_use_checksum_span();
-}
-static uint16_t ec_size(uint8_t type) {
-    return type == 0 ? legacy_energy_checksum_size()
-                     : legacy_energy_use_checksum_size();
-}
-static uint32_t ec_get(struct mbase_control_block_t *m, uint8_t type) {
-    return type == 0 ? nd_mbase_Energy_chksum(m) : nd_mbase_UseEnergy_chksum(m);
-}
-static void ec_set(struct mbase_control_block_t *m, uint8_t type, uint32_t v) {
-    if (type == 0) nd_mbase_Energy_chksum(m) = v;
-    else nd_mbase_UseEnergy_chksum(m) = v;
-}
-static uint8_t *ec_base(struct mbase_control_block_t *m, uint8_t type) {
-    return type == 0 ? (uint8_t *)nd_mbase_active_p(m)
-                     : (uint8_t *)&nd_mbase_MonthEnegery_dec(m);
-}
-static uint16_t ec_block_id(uint8_t type) {
-    return type == 0 ? Energy_block : UseEnergy_block;
-}
-/* 0: energy, 1: monthly use. */
-static uint32_t ec_checksum(void *instance, uint8_t type) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    return do_checksum(ec_base(m, type), ec_span(type));
-}
 /* 1 valid, -1 invalid, 0 unknown type. */
 static int judge_ec_checksum(void *instance, uint8_t type) {
+    const legacy_energy_record_t *record;
     if (type > 1) {
         return 0;
     }
-    return (ec_get(nd_mb_mbase(instance), type) == ec_checksum(instance, type)) ? 1 : -1;
+    record = (const legacy_energy_record_t *)(const void *)
+        nd_mbase_active_p(nd_mb_mbase(instance));
+    if (type == 0) {
+        return legacy_energy_valid_energy(record) ? 1 : -1;
+    }
+    return legacy_energy_valid_month(record) ? 1 : -1;
 }
 static int updata_ec_checksum(void *instance, uint8_t type) {
+    struct mbase_control_block_t *m;
+    legacy_energy_record_t *record;
+    uint32_t sum;
+
     if (type > 1) {
         return 0;
     }
-    ec_set(nd_mb_mbase(instance), type, ec_checksum(instance, type));
+    m = nd_mb_mbase(instance);
+    record = (legacy_energy_record_t *)(void *)nd_mbase_active_p(m);
+    if (type == 0) {
+        sum = legacy_energy_checksum((const uint8_t *)record,
+                                     offsetof(legacy_energy_record_t, energy_checksum));
+        nd_mbase_Energy_chksum(m) = sum;
+    } else {
+        sum = legacy_energy_checksum((const uint8_t *)&record->month_energy_dec,
+                                     offsetof(legacy_energy_record_t, use_energy_checksum) -
+                                     offsetof(legacy_energy_record_t, month_energy_dec));
+        nd_mbase_UseEnergy_chksum(m) = sum;
+    }
     return 1;
 }
+static __attribute__((noinline)) void ec_clear_save_flag(void *instance,
+                                                         struct mbase_control_block_t *m) {
+    uint32_t s_index =
+        ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) +
+         legacy_energy_ec_offset());
+    nd_mbase_ec_save_success(m) = 0;
+    nd_set_offset_port(res_port(instance), s_index,
+                       (uint8_t *)&nd_mbase_ec_save_success(m),
+                       legacy_energy_ec_size());
+}
+static uint8_t *ec2_item(struct mbase_control_block_t *m, uint8_t type,
+                        uint16_t *len, uint32_t *index) {
+    legacy_energy_record_t *record =
+        (legacy_energy_record_t *)(void *)nd_mbase_active_p(m);
+    uint32_t base = (uint32_t)(DEV_EEPROM << 24)
+                    + ((uint32_t)mbase_block_parameter_1 << 16);
+
+    if (type == 0) {
+        *len = (uint16_t)(offsetof(legacy_energy_record_t, energy_checksum) + 4u);
+        *index = base + Energy_block;
+        return (uint8_t *)record;
+    }
+    *len = (uint16_t)(offsetof(legacy_energy_record_t, use_energy_checksum) -
+                      offsetof(legacy_energy_record_t, month_energy_dec) + 4u);
+    *index = base + UseEnergy_block;
+    return (uint8_t *)&record->month_energy_dec;
+}
+
 int16_t Save_EC2(void *instance, uint8_t type) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m;
+    uint8_t *base;
+    uint16_t len;
+    uint32_t index;
+
     if (type > 1) {
         return -1;
     }
-    uint16_t len = (uint16_t)(ec_span(type) + ec_size(type));
-    uint32_t index = (uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) +
-                     ec_block_id(type);
-    return nd_set_index_port(res_port(instance), index, ec_base(m, type), len) < 0 ? -1 : 1;
+    m = nd_mb_mbase(instance);
+    base = ec2_item(m, type, &len, &index);
+    return nd_set_index_port(res_port(instance), index, base, len) < 0 ? -1 : 1;
 }
 /* mode 0: power-on recovery (EC1 then EC2); mode 1: run-time EC2 check. */
 static int Check_EC_recover(void *instance, uint8_t type, uint8_t mode) {
     void *port = res_port(instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *base;
     uint16_t len;
+    uint32_t index;
+
     if (type > 1) {
         return 0;
     }
     if (judge_ec_checksum(instance, type) > 0) {
         return 1;
     }
-    len = (uint16_t)(ec_span(type) + ec_size(type));
     if (mode == 0 && nd_mbase_ec_save_success(m) == 0x5AA5) {
         uint32_t s_index =
             ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) +
              legacy_energy_persistent_offset());
         (void)nd_get_offset_port(port, s_index, (uint8_t *)nd_mbase_active_p(m),
                                  (uint16_t)legacy_energy_block_span());
-        nd_mbase_ec_save_success(m) = 0;
-        s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) +
-                   legacy_energy_ec_offset());
-        nd_set_offset_port(port, s_index, (uint8_t *)&nd_mbase_ec_save_success(m),
-                           legacy_energy_ec_size());
+        ec_clear_save_flag(instance, m);
         if (judge_ec_checksum(instance, type) > 0) {
             for (uint8_t i = 0; i < 2; i++) {
                 updata_ec_checksum(instance, i);
@@ -103,9 +128,8 @@ static int Check_EC_recover(void *instance, uint8_t type, uint8_t mode) {
             return 1;
         }
     }
-    uint32_t index = (uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) +
-                     ec_block_id(type);
-    if (nd_get_index_port(port, index, ec_base(m, type), len) < 0) {
+    base = ec2_item(m, type, &len, &index);
+    if (nd_get_index_port(port, index, base, len) < 0) {
         return -1;
     }
     return judge_ec_checksum(instance, type) < 0 ? -1 : 1;
@@ -120,25 +144,26 @@ static void add_pulses(void *instance, nd_energy_update_t *update) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_energy_ledger_t *ledger =
         metering_energy_ledger_from_instance((stategrid_context_t *)instance);
-    nd_energy_update_t part = metering_energy_add(ledger, ND_ENERGY_FORWARD, nd_mbase_p_pluse(m));
-    merge_update(update, part);
-    nd_mbase_p_pluse(m) = 0;
-    part = metering_energy_add(ledger, ND_ENERGY_REVERSE, nd_mbase_n_pluse(m));
-    merge_update(update, part);
-    nd_mbase_n_pluse(m) = 0;
+    for (uint8_t side = 0; side < 2; side++) {
+        uint8_t *pulse = side == 0 ? &nd_mbase_p_pluse(m) : &nd_mbase_n_pluse(m);
+        nd_energy_update_t part = metering_energy_add(
+            ledger, side == 0 ? ND_ENERGY_FORWARD : ND_ENERGY_REVERSE, *pulse);
+        merge_update(update, part);
+        *pulse = 0;
+    }
 }
 static void save_updates(void *instance, const nd_energy_update_t *update) {
-    if (update->energy_changed) {
-        updata_ec_checksum(instance, 0);
+    for (uint8_t type = 0; type < 2; type++) {
+        int changed = type == 0 ? update->energy_changed : update->month_changed;
+        if (changed) {
+            updata_ec_checksum(instance, type);
+        }
     }
-    if (update->month_changed) {
-        updata_ec_checksum(instance, 1);
-    }
-    if (update->energy_save_due) {
-        Save_EC2(instance, 0);
-    }
-    if (update->month_save_due) {
-        Save_EC2(instance, 1);
+    for (uint8_t type = 0; type < 2; type++) {
+        int due = type == 0 ? update->energy_save_due : update->month_save_due;
+        if (due) {
+            Save_EC2(instance, type);
+        }
     }
 }
 void Energy_Meter(void *instance, void *pipeline) {
@@ -169,12 +194,7 @@ void Energy_Meter_PowerON(void *instance, void *pipeline) {
         (void)Check_EC_recover(instance, type, 0);
     }
     if (nd_mbase_ec_save_success(m) == 0x5AA5) {
-        uint32_t s_index =
-            ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) +
-             legacy_energy_ec_offset());
-        nd_mbase_ec_save_success(m) = 0;
-        nd_set_offset_port(port, s_index, (uint8_t *)&nd_mbase_ec_save_success(m),
-                           legacy_energy_ec_size());
+        ec_clear_save_flag(instance, m);
     }
     uint32_t s_index =
         ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16) + EC_SaveDiff_E);
@@ -185,7 +205,11 @@ void Energy_Meter_PowerON(void *instance, void *pipeline) {
 /* Power-off path: mirror the pulse tail and the changed checksums. */
 void Energy_Meter_PowerOFF(void *instance, void *pipeline) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    nd_energy_update_t update = {0};
+    nd_energy_update_t update;
+    update.energy_changed = 0;
+    update.month_changed = 0;
+    update.energy_save_due = 0;
+    update.month_save_due = 0;
     nd_mbase_ec_save_success(m) = 0;
     for (uint8_t i = 0; i < 2; i++) {
         if (judge_ec_checksum(instance, i) < 0) {
@@ -250,10 +274,12 @@ static void write_ec1(void *instance) {
                        legacy_energy_block_span());
 }
 static void commit_energy_change(void *instance) {
-    updata_ec_checksum(instance, 0);
-    updata_ec_checksum(instance, 1);
-    Save_EC2(instance, 0);
-    Save_EC2(instance, 1);
+    for (uint8_t type = 0; type < 2; type++) {
+        updata_ec_checksum(instance, type);
+    }
+    for (uint8_t type = 0; type < 2; type++) {
+        Save_EC2(instance, type);
+    }
     write_ec1(instance);
 }
 int Energy_clr(void *instance) {

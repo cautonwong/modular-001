@@ -1,5 +1,4 @@
 #include <string.h>
-
 #include "components/core/ports/resource_access.h"
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/object/nd_obj_freeze.h"
@@ -10,8 +9,6 @@
 #include "components/profiles/stategrid_single/object/nd_obj_record.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-
-
 /* Freeze family, GET side: legacy GET_5_Frozen. Attribute 1 answers the logic
  * name for a supported record OI, attribute 2 rejects, attribute 3 reads the
  * capture list plus the period/depth tables through the resource port and
@@ -19,12 +16,10 @@
  * the period/depth slot for the minute freeze (OI 0x5002); every other OI
  * uses slot 0. The period/depth tables come back in the same shape get_frozen
  * used, including the count byte the legacy read for non-minute freeze depth. */
-
 #define FROZEN_CAPTURE_MAX 200
 #define FROZEN_PERIOD_LEN (1 + 3 * 8)
 #define FROZEN_DEPTH_LEN (1 + 2 * 15)
 #define FROZEN_ENTRY_LEN 11
-
 #define FROZEN_MODE_SET 0u
 #define FROZEN_MODE_ADD_ONE 1u
 #define FROZEN_MODE_ADD_MULTI 2u
@@ -46,12 +41,13 @@ static int frozen_objects(void *ctx, uint32_t oad,
     uint8_t num;
     uint8_t maxnum;
     uint8_t scheme;
+    uint8_t is_minute = (uint8_t)((uint16_t)(oad >> 16) == 0x5002);
     int i;
 
     if (record == NULL || nd_obj_record_resolve(oad, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    maxnum = (uint8_t)((record->capture_len - 1) / 4);
+    maxnum = (uint8_t)((record->capture_len - 1u) >> 2);
     nd_get_index_port(port, addr.capture, capture, sizeof(capture));
     nd_get_index_port(port, addr.period, period, sizeof(period));
     nd_get_index_port(port, addr.depth, depth, sizeof(depth));
@@ -65,17 +61,18 @@ static int frozen_objects(void *ctx, uint32_t oad,
     }
     *p++ = num;
     for (i = 0; i < num; i++) {
-        scheme = (uint8_t)((capture[1 + i * 4 + 2] >> 5) & 0x07);
-        if ((uint16_t)(oad >> 16) != 0x5002) {
-            scheme = 0;
-        }
+        const uint8_t *cap = &capture[1 + i * 4];
+        scheme = is_minute ? (uint8_t)((cap[2] >> 5) & 0x07) : 0;
         *p++ = TYPE_structure;
         *p++ = 3;
         *p++ = TYPE_long_unsigned;
         *p++ = period[scheme * 3 + 1];
         *p++ = period[scheme * 3 + 2];
         *p++ = TYPE_OAD;
-        memcpy(p, &capture[1 + i * 4], 4);
+        p[0] = cap[0];
+        p[1] = cap[1];
+        p[2] = cap[2];
+        p[3] = cap[3];
         p += 4;
         *p++ = TYPE_long_unsigned;
         *p++ = depth[scheme * 2];
@@ -93,18 +90,17 @@ int nd_obj_get_frozen(void *ctx, const nd_obj_row_t *row,
     }
     switch (row->attr) {
     case 0x01:
+    case 0x02:
         if (nd_obj_record_find(req->oad) == NULL) {
             return -DAR_OBJECT_NOT_EXIST;
+        }
+        if (row->attr == 0x02) {
+            return -DAR_RW_REJECT;
         }
         if (rsp->capacity < 4) {
             return -DAR_BUFFER_OVERFLOW;
         }
         return stategrid_698_logic_name(rsp->data, req->oid);
-    case 0x02:
-        if (nd_obj_record_find(req->oad) == NULL) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        return -DAR_RW_REJECT;
     case 0x03:
         return frozen_objects(ctx, req->oad, rsp);
     default:
@@ -201,7 +197,7 @@ static int frozen_oad_class_ok(uint32_t oad)
 
 static uint8_t frozen_maxnum(const nd_obj_record_t *record)
 {
-    return (uint8_t)((record->capture_len - 1) / 4);
+    return (uint8_t)((record->capture_len - 1u) >> 2);
 }
 
 static int frozen_delete_one(void *ctx, uint32_t oad, const uint8_t *data,
@@ -344,10 +340,9 @@ static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
             return (mode == FROZEN_MODE_ADD_MULTI) ? -DAR_OTHERS_ERROR
                                                    : -DAR_RW_REJECT;
         }
-        (void)uint16_to_buf_msb(period_value, t.period + scheme * 3 + 1);
+        uint16_to_buf_msb(period_value, t.period + scheme * 3 + 1);
         t.period[scheme * 3]++;
-        (void)uint32_to_buf_msb(capture_oad,
-                                t.capture + t.capture[0] * 4 + 1);
+        uint32_to_buf_msb(capture_oad, t.capture + t.capture[0] * 4 + 1);
         t.capture[0]++;
         {
             uint8_t doff = (oi == 0x5002) ? (uint8_t)(scheme * 2) : 0;
@@ -356,10 +351,10 @@ static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
             }
             if ((mode != FROZEN_MODE_SET || i != 0)
                 && t.period[scheme * 3] > 1
-                && depth_value != buf_to_uint16_msb(t.depth + doff)) {
+                && depth_value != (uint16_t)(((uint16_t)t.depth[doff] << 8) | t.depth[doff + 1])) {
                 return -DAR_OTHERS_ERROR;
             }
-            (void)uint16_to_buf_msb(depth_value, t.depth + doff);
+            uint16_to_buf_msb(depth_value, t.depth + doff);
         }
     }
     {

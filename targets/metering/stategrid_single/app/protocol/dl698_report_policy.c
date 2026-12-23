@@ -1,4 +1,5 @@
 #include "targets/metering/stategrid_single/app/protocol/dl698_report_policy.h"
+#include <string.h>
 
 static uint32_t channel_oad(uint16_t channel)
 {
@@ -48,8 +49,8 @@ int nd_report_channel_enabled(uint16_t channel, const uint8_t *buffer,
 
     for (i = 0; i < count; i++) {
         const uint8_t *p = buffer + 1u + 4u * i;
-        uint32_t oad = (uint32_t)p[0] | ((uint32_t)p[1] << 8)
-                       | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+        uint32_t oad;
+        memcpy(&oad, p, sizeof(oad));
 
         if (oad == expected) {
             return 1;

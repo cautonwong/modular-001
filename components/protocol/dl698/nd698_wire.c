@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
-
 static uint8_t w_fit(nd_wire_w_t *w, uint16_t n)
 {
     if (w->err != 0u) {
@@ -33,37 +32,38 @@ void nd_w_u8(nd_wire_w_t *w, uint8_t value)
 
 void nd_w_u16_be(nd_wire_w_t *w, uint16_t value)
 {
-    if (w_fit(w, 2u) != 0u) {
-        w->ptr[w->len++] = (uint8_t)(value >> 8);
-        w->ptr[w->len++] = (uint8_t)value;
-    }
+    uint8_t b[2];
+    b[0] = (uint8_t)(value >> 8);
+    b[1] = (uint8_t)value;
+    nd_w_bytes(w, b, 2u);
 }
 
 void nd_w_u32_be(nd_wire_w_t *w, uint32_t value)
 {
-    if (w_fit(w, 4u) != 0u) {
-        w->ptr[w->len++] = (uint8_t)(value >> 24);
-        w->ptr[w->len++] = (uint8_t)(value >> 16);
-        w->ptr[w->len++] = (uint8_t)(value >> 8);
-        w->ptr[w->len++] = (uint8_t)value;
-    }
+    uint8_t b[4];
+    b[0] = (uint8_t)(value >> 24);
+    b[1] = (uint8_t)(value >> 16);
+    b[2] = (uint8_t)(value >> 8);
+    b[3] = (uint8_t)value;
+    nd_w_bytes(w, b, 4u);
 }
 
 void nd_w_u32_le(nd_wire_w_t *w, uint32_t value)
 {
-    if (w_fit(w, 4u) != 0u) {
-        w->ptr[w->len++] = (uint8_t)value;
-        w->ptr[w->len++] = (uint8_t)(value >> 8);
-        w->ptr[w->len++] = (uint8_t)(value >> 16);
-        w->ptr[w->len++] = (uint8_t)(value >> 24);
-    }
+    uint8_t b[4];
+    b[0] = (uint8_t)value;
+    b[1] = (uint8_t)(value >> 8);
+    b[2] = (uint8_t)(value >> 16);
+    b[3] = (uint8_t)(value >> 24);
+    nd_w_bytes(w, b, 4u);
 }
 
 void nd_w_bytes(nd_wire_w_t *w, const uint8_t *src, uint16_t n)
 {
     if ((w_fit(w, n) != 0u) && (n != 0u)) {
-        memcpy(w->ptr + w->len, src, n);
-        w->len = (uint16_t)(w->len + n);
+        uint16_t len = w->len;
+        memcpy(w->ptr + len, src, n);
+        w->len = (uint16_t)(len + n);
     }
 }
 
@@ -176,14 +176,13 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     if (result >= 0) {
         return DAR_SUCCESS;
     }
-    switch (result) {
-    case ND_DL698_SEC_DENY_RW:
-        return DAR_RW_REJECT;
-    case ND_DL698_SEC_DENY_AUTH:
-        return DAR_SECURITY_AUTH_NOT_MATCH;
-    case ND_DL698_SEC_DENY_AUTH_FAILED:
-        return DAR_SECURITY_AUTH_FAILED;
-    default:
+    {
+        static const uint8_t dar_map[4] = { DAR_RW_REJECT, DAR_SECURITY_AUTH_NOT_MATCH,
+            DAR_SECURITY_AUTH_FAILED, DAR_UNAUTHORIZED };
+        uint32_t magnitude = (uint32_t)(-result);
+        if (magnitude <= 4u) {
+            return dar_map[magnitude - 1u];
+        }
         return (int)-result;
     }
 }

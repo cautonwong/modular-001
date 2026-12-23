@@ -106,7 +106,6 @@ static int record_item(const nd698_engine_bind_t *bind,
         return -1;
     }
 
-    memset(&rsd, 0, sizeof(rsd));
     cur.data = body;
     cur.len = body_len;
     cur.offset = *cursor;
@@ -210,7 +209,7 @@ static int record_item(const nd698_engine_bind_t *bind,
     return 0;
 }
 
-nd698_result_t nd698_record_get(const nd698_engine_bind_t *bind,
+__attribute__((noinline)) nd698_result_t nd698_record_get(const nd698_engine_bind_t *bind,
                                 const nd698_request_t *req,
                                 nd_mut_span_t out, uint16_t *out_len)
 {

@@ -244,131 +244,76 @@ static const nd_display_data_port_t *display_data(void *instance)
 
 typedef struct
 {
-    unsigned short  Id; //显示项ID
-    unsigned char   Source; //语义数据源, 仅 E2PROM 项使用
-    unsigned char   Sequ;//序号
-	unsigned int    Info;//数据信息
-	uintptr_t       Sign;//显示内容信息（指向显示符号表）
-} DISPLAYTAB;
+    unsigned short id;
+    unsigned char info;
+    unsigned char flags;
+    unsigned char oad[4];
+} DISPLAYPAGE;
 
- 
+static const uint16_t k_page_info[7] = {
+    DispData_RAM + 3,
+    DispData_RAM + DispData_HEX + 2,
+    DispData_RAM + DispData_Sign + DispData_HEX + 3,
+    DispData_RAM + DispData_Sign + DispData_HEX + 2,
+    DispData_E2PROM + DispData_BCD + 2,
+    DispData_E2PROM + DispData_BCD + 4,
+    DispData_E2PROM + DispData_HEX + 4,
+};
+
+static const DISPLAYPAGE DisplayPages[] =
+{
+    { 0xA001, 0, 0x18, { 0x40, 0x00, 0x02, 0x00 } },
+    { 0xA002, 0, 0x29, { 0x40, 0x00, 0x02, 0x00 } },
+    { 0xA003, 0x01, 0x01, { 0x20, 0x00, 0x02, 0x01 } },
+    { 0xA006, 0x22, 0x02, { 0x20, 0x01, 0x02, 0x01 } },
+    { 0xA009, 0xA2, 0x03, { 0x20, 0x01, 0x04, 0x00 } },
+    { 0xA00A, 0x42, 0x04, { 0x20, 0x04, 0x02, 0x01 } },
+    { 0xA00B, 0x42, 0x04, { 0x20, 0x04, 0x02, 0x02 } },
+    { 0xA012, 0xE3, 0x05, { 0x20, 0x0A, 0x02, 0x01 } },
+    { 0xA013, 0xE3, 0x05, { 0x20, 0x0A, 0x02, 0x02 } },
+    { 0xB001, 4, 0x10, { 0x40, 0x01, 0x02, 0x00 } },
+    { 0xB002, 5, 0x20, { 0x40, 0x01, 0x02, 0x00 } },
+    { 0xB003, 4, 0x16, { 0x40, 0x02, 0x02, 0x00 } },
+    { 0xB004, 5, 0x26, { 0x40, 0x02, 0x02, 0x00 } },
+    { 0xB005, 4, 0x17, { 0x40, 0x03, 0x02, 0x00 } },
+    { 0xB006, 5, 0x27, { 0x40, 0x03, 0x02, 0x00 } },
+    { 0xB007, 6, 0x0A, { 0x41, 0x09, 0x02, 0x00 } },};
+
+#define DisplayTabNum (sizeof(DisplayPages) / sizeof(DisplayPages[0]))
+#define displaytablenum DisplayTabNum
 
 typedef struct
 {
-		unsigned char   Alarm;
-		unsigned char   Disp;
-		unsigned char   Key;
-        unsigned char Run;
+    unsigned char Alarm;
+    unsigned char Disp;
+    unsigned char Key;
+    unsigned char Run;
 } FLAG;
-
 
 #define Flag (stategrid_board_root()->display.flag)
 #define Lcdcon (stategrid_board_root()->display.lcdcon)
 #define Buffer (stategrid_board_root()->display.buffer)
 
-//按键
-
-//空表格
-const unsigned char  SIGN_NULL[9] = { Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-//瞬时量
-const unsigned char  SIGN_DIANYA[9] = { Sign_dot1,Sign_Dianya, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_DIANLIU[9] = { Sign_dot3,Sign_Dianliu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_LINGXIANDIANLIU[9] = { Sign_dot3,Sign_Linxiandianliu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_GONGLV[9] = { Sign_kW, Sign_dot4, Sign_Gonglv, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_GONGLVYINSU[9] = { Sign_dot3,Sign_Gonglvyinsu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-//费率表
-//表号
-const unsigned char  SIGN_BIAOHAO[9] = { Sign_biaohao, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-//户号
-const unsigned char  SIGN_HUHAO[9] = { Sign_huhao, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-//当前时间
-const unsigned char  SIGN_RIQI[9] = { Sign_shi, Sign_jian2, Sign_date, Sign_dangqian, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_SHIJIAN[9] = { Sign_shi, Sign_jian2, Sign_time, Sign_dangqian, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-const unsigned char  SIGN_CHANGSHU[9] = { Sign_changshu, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null, Sign_Null };
-
-//显示表格定义
-const  DISPLAYTAB DisplayTab[] =
-{
-    //当前时间
-    0xA001,     0,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_RIQI,//日期
-    0xA002,     0,     0x00,   DispData_RAM + 3,					                    (uintptr_t)SIGN_SHIJIAN,//时间
-    0xA003,     0,     0x00,   DispData_RAM + DispData_HEX + 2,						(uintptr_t)SIGN_DIANYA,//电压
-    0xA006,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_DIANLIU,//火线电流
-    0xA009,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_LINGXIANDIANLIU,//零线电流
-    0xA00A,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 3,		(uintptr_t)SIGN_GONGLV,//A相功率
-    0xA00B,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +3,		    (uintptr_t)SIGN_GONGLV,//A相功率
-    0xA012,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX +2,		    (uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
-    0xA013,     0,     0x00,   DispData_RAM + DispData_Sign + DispData_HEX + 2,		(uintptr_t)SIGN_GONGLVYINSU,//A相功率因数
-    
-    0xB001,		ND_DISPLAY_ID_METER_ADDRESS,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_NULL,//表地址高4位
-    0xB002,		ND_DISPLAY_ID_METER_ADDRESS,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_NULL,//表地址低8位
-    0xB003,		ND_DISPLAY_ID_METER_NUMBER,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_BIAOHAO,//表号高4位
-    0xB004,		ND_DISPLAY_ID_METER_NUMBER,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_BIAOHAO,//表号低8位
-    0xB005,		ND_DISPLAY_ID_CUSTOMER_NUMBER,     0x01,   DispData_E2PROM + DispData_BCD +2,						(uintptr_t)SIGN_HUHAO,//客户编号高4位
-    0xB006,		ND_DISPLAY_ID_CUSTOMER_NUMBER,     0x02,   DispData_E2PROM + DispData_BCD +4,						(uintptr_t)SIGN_HUHAO,//客户编号低8位
-    0xB007,		ND_DISPLAY_ID_METER_CONSTANT,     0x00,   DispData_E2PROM + DispData_HEX +4,						(uintptr_t)SIGN_CHANGSHU,//电表有功常数  
-};
-#define 	DisplayTabNum		sizeof(DisplayTab)/sizeof(DISPLAYTAB)
-
-typedef struct
-{
-    unsigned short  Id;     //显示项ID
-    unsigned char   oad[4]; //oad
-    unsigned char   Sequ;   //序号
-} DISPLAYLIST;
-
-const  DISPLAYLIST   Display_List[] = 
-{
-    0xA001,     0x40,0x00,0x02,0x00,        0x01,   //日期
-    0xA002,     0x40,0x00,0x02,0x00,        0x02,   //时间
-    0xA003,     0x20,0x00,0x02,0x01,        0x00,   //电压
-    0xA006,     0x20,0x01,0x02,0x01,        0x00,   //火线电流
-    0xA009,     0x20,0x01,0x04,0x00,        0x00,   //零线电流
-    0xA00A,     0x20,0x04,0x02,0x01,        0x00,   //A相功率
-    0xA00B,     0x20,0x04,0x02,0x02,        0x00,   //A相功率
-    0xA012,     0x20,0x0A,0x02,0x01,        0x00,   //A相功率因数
-    0xA013,     0x20,0x0A,0x02,0x02,        0x00,   //A相功率因数
-    
-    0xB001,		0x40,0x01,0x02,0x00,        0x01,   //表地址高4位
-    0xB002,		0x40,0x01,0x02,0x00,        0x02,   //表地址低8位
-    0xB003,		0x40,0x02,0x02,0x00,        0x01,   //表号高4位
-    0xB004,		0x40,0x02,0x02,0x00,        0x02,   //表号低8位
-    0xB005,		0x40,0x03,0x02,0x00,        0x01,   //客户编号高4位
-    0xB006,		0x40,0x03,0x02,0x00,        0x02,   //客户编号低8位
-    0xB007,		0x41,0x09,0x02,0x00,        0x00,   //电表有功常数  
-    
-    /************************ 组合电能 ************************/
-	//总电能   0xC1FF,     0xC000~0xC00C:总，费率1~12;   0xC000~0xC180:当前~上24月正向总电能
-	
-	/************************ 正向电能 ************************/
-	
-	/************************ 反向电能 ************************/
+static const unsigned char k_signs[11][4] = {
+    { 0, 0, 0, 0 },
+    { Sign_dot1, Sign_Dianya, 0, 0 },
+    { Sign_dot3, Sign_Dianliu, 0, 0 },
+    { Sign_dot3, Sign_Linxiandianliu, 0, 0 },
+    { Sign_kW, Sign_dot4, Sign_Gonglv, 0 },
+    { Sign_dot3, Sign_Gonglvyinsu, 0, 0 },
+    { Sign_biaohao, 0, 0, 0 },
+    { Sign_huhao, 0, 0, 0 },
+    { Sign_shi, Sign_jian2, Sign_date, Sign_dangqian },
+    { Sign_shi, Sign_jian2, Sign_time, Sign_dangqian },
+    { Sign_changshu, 0, 0, 0 },
 };
 
-#define displaytablenum     sizeof(Display_List)/sizeof(DISPLAYLIST)
-
-void HEX64_BCD( unsigned char* BCD, unsigned long long HEX )
+static void HEX64_BCD( unsigned char* BCD, uint32_t v )
 {
-	unsigned char i;
-
-	if( HEX > 9999999999999999 )
-	{
-        memset(BCD, 0x00, 8);
-	}
-	else
-	{
-		for( i=0;i<8;i++ )
-		{
-			unsigned long long q = nd_div_u64_u32(HEX, 10u);
-			unsigned char lo = (unsigned char)(HEX - q * 10u);
-			HEX = q;
-			q = nd_div_u64_u32(HEX, 10u);
-			unsigned char hi = (unsigned char)(HEX - q * 10u);
-			HEX = q;
-			*BCD = (unsigned char)(lo | ((hi << 4) & 0xF0));
-            BCD++;
-		}
-	}
+    if (v > 99999999u) {
+        v %= 100000000u;
+    }
+    HEX_BCD(BCD, v);
 }
 
 static const uint32_t k_display_energy_bases[6] = {
@@ -391,17 +336,26 @@ static int display_energy_base_index(unsigned long oad)
     return -1;
 }
 
-static unsigned char display_energy_id_from_oad(unsigned long oad,
+static uint32_t display_rd32(const unsigned char *p)
+{
+    return buf_to_uint32_lsb((unsigned char *)p);
+}
+
+static void display_wr32(unsigned char *p, uint32_t v)
+{
+    (void)uint32_to_buf_lsb(v, (uint8_t *)p);
+}
+
+static unsigned char display_energy_id_from_oad(uint32_t oad,
                                                 unsigned short *id,
                                                 unsigned char need_dot)
 {
     int base = display_energy_base_index(oad);
     if (base < 0) return 0;
-    if (need_dot && ((oad & 0xFFul) == 0
-                     || (oad & 0xFFul) > (ND_TARIFF_MAX_FEES + 1))) {
+    unsigned char idl = (unsigned char)(oad & 0xFFul);
+    if (need_dot && (idl == 0 || idl > (ND_TARIFF_MAX_FEES + 1))) {
         return 0;
     }
-    unsigned char idl = (unsigned char)(oad & 0xFFul);
     if (idl > 0x0D) return 0;
     *id |= (unsigned short)((0xC000u + (unsigned short)(base << 11)) | idl);
     return 1;
@@ -409,86 +363,84 @@ static unsigned char display_energy_id_from_oad(unsigned long oad,
 
 unsigned char display_id_to_oad(unsigned short id, unsigned char *oad)
 {
-    unsigned char idmid,idl,len=0;
-    unsigned long oad1,oad2;
-    unsigned short idh;
-    
-    for(idh=0; idh<displaytablenum; idh++)
+    unsigned char len = 0;
+    for(unsigned short idh = 0; idh < displaytablenum; idh++)
     {
-        if(id == Display_List[idh].Id)
+        const DISPLAYPAGE *pg = &DisplayPages[idh];
+        if(id == pg->id)
         {
-            len = 5;
-            oad[0] = Display_List[idh].oad[3];
-            oad[1] = Display_List[idh].oad[2];
-            oad[2] = Display_List[idh].oad[1];
-            oad[3] = Display_List[idh].oad[0];
-            *(oad+4) = Display_List[idh].Sequ;
-            return len;
+            oad[0] = pg->oad[3];
+            oad[1] = pg->oad[2];
+            oad[2] = pg->oad[1];
+            oad[3] = pg->oad[0];
+            oad[4] = (unsigned char)(pg->flags >> 4);
+            return 5;
         }
     }
-    oad1 = 0x50050200;//组合电能
-    idh = id & 0xF800;
-    idmid = (unsigned char)((id & 0x07F0) >> 4);
-    idl = (unsigned char)(id & 0x000F);
+    unsigned char idmid = (unsigned char)((id & 0x07F0) >> 4);
+    unsigned char idl = (unsigned char)(id & 0x000F);
     if(idl > 0x0D)  return 1;
     if(idmid > 0x18)    return 1;
-    int base = display_energy_id_index(idh);
+    int base = display_energy_id_index((unsigned short)(id & 0xF800));
     if (base < 0) return 1;
-    oad1 = oad1 + idmid;
-    oad2 = k_display_energy_bases[base] + idl;
+    uint32_t oad2 = k_display_energy_bases[base] + idl;
     if(idmid == 0)
     {
-        memcpy(oad, (unsigned char*)&oad2, 4);
-        *(oad+4) = 0;
+        display_wr32(oad, oad2);
+        oad[4] = 0;
         len = 5;
     }
     else
     {
-        memcpy(oad, (unsigned char*)&oad1, 4);
-        memcpy(oad+4, (unsigned char*)&oad2, 4);
-        *(oad+8) = 0;
+        display_wr32(oad, 0x50050200u + idmid);
+        display_wr32(oad+4, oad2);
+        oad[8] = 0;
         len = 9;
     }
     return len;
 }
 
-unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son, unsigned char Sequ, unsigned char len)
+unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son,
+                                 unsigned char Sequ, unsigned char len)
 {
-    unsigned char idmid;
     unsigned short id = 0;
-    unsigned long oad1,oad2;
-    
+    uint32_t oad1, oad2;
+    unsigned char need_dot;
+
     if(len == 4)
     {
+        oad1 = display_rd32(oad);
         for(unsigned char i=0; i<displaytablenum; i++)
         {
-            const unsigned char *o = Display_List[i].oad;
-            if((oad[0] == o[3]) && (oad[1] == o[2]) && (oad[2] == o[1])
-               && (oad[3] == o[0]) && (Sequ == Display_List[i].Sequ))
+            const DISPLAYPAGE *pg = &DisplayPages[i];
+            if((oad1 == buf_to_uint32_msb((uint8_t *)pg->oad))
+               && (Sequ == (unsigned char)(pg->flags >> 4)))
             {
-                return Display_List[i].Id;
+                return pg->id;
             }
         }
-        if(Sequ > 0)    return 0;
-        memcpy((unsigned char*)&oad2, (unsigned char*)oad, 4);
-        if (!display_energy_id_from_oad(oad2, &id, 1)) return 0;
+        if(Sequ > 0) return 0;
+        oad2 = oad1;
+        need_dot = 1;
     }
     else if(len == 8)
     {
-        memcpy((unsigned char*)&oad1, (unsigned char*)oad, 4);
-        if(Sequ > 0)    return 0;
-        if((oad1 & 0xffffff00) == 0x50050200)//月结算
-        {
-            idmid = (unsigned char)(oad1 & 0x000000ff);
-            if((idmid > 0x18) || (idmid == 0))    return 0;
-            id |= (((unsigned short)(idmid)) << 4);
-            memcpy((unsigned char*)&oad2, (unsigned char*)oad_son, 4);
-            if (!display_energy_id_from_oad(oad2, &id, 0)) return 0;
-        }
+        if(Sequ > 0) return 0;
+        oad1 = display_rd32(oad);
+        if((oad1 & 0xFFFFFF00ul) != 0x50050200ul) return 0;
+        unsigned char idmid = (unsigned char)(oad1 & 0xFFul);
+        if((idmid > 0x18) || (idmid == 0)) return 0;
+        id = (unsigned short)((unsigned short)idmid << 4);
+        oad2 = display_rd32(oad_son);
+        need_dot = 0;
     }
+    else
+    {
+        return 0;
+    }
+    if(!display_energy_id_from_oad(oad2, &id, need_dot)) return 0;
     return id;
 }
-
 //0-F显示表格
 const unsigned char  NumSeg[16] = 
 {
@@ -498,7 +450,7 @@ const unsigned char  NumSeg[16] =
 	DS_Chr_C, DS_Chr_D, DS_Chr_E, DS_Chr_F
 };
 
-void ClearLCD(void)
+static void ClearLCD(void)
 {
 	memset(Lcdcon, 0x00, MaxLcd);
 }
@@ -516,22 +468,6 @@ static void display_bit(uint8_t *reg, uint8_t mask, int on)
 {
     if (on) *reg |= mask;
     else *reg &= (uint8_t)~mask;
-}
-
-static const void *display_ram_field(struct mbase_control_block_t *m,
-                                     unsigned short id)
-{
-    switch (id)
-    {
-        case 0xA003: return &nd_mbase_voltage_ac(m);
-        case 0xA006: return &nd_mbase_current_l(m);
-        case 0xA009: return &nd_mbase_current_n(m);
-        case 0xA00A:
-        case 0xA00B: return &nd_mbase_active_power(m);
-        case 0xA012:
-        case 0xA013: return &nd_mbase_power_factor(m);
-        default: return NULL;
-    }
 }
 
 static __attribute__((noinline)) uint8_t *display_lcd(void)
@@ -574,28 +510,29 @@ static const lcd_map_group_t k_lcd_groups[11] = {
     { 18u, 131u, 12u, 0x10u },
 };
 
-void Send_DisplayData(void *instance, void *pipeline)
+static void Send_DisplayData(void *instance, void *pipeline, uint8_t *lcd,
+                             uint16_t pageid)
 {
-    uint8_t *lcd = display_lcd();
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if(nd_mbase_Page_ID(m) == 0xFFFF)
+    (void)instance; (void)pipeline;
+    if(pageid == 0xFFFF)
     {
-        memset(Lcdcon, 0xFF, MaxLcd);
+        memset(lcd, 0xFF, MaxLcd);
     }
-    for (uint8_t g = 0; g < sizeof(k_lcd_groups) / sizeof(k_lcd_groups[0]); g++) {
-        const lcd_map_group_t *group = &k_lcd_groups[g];
+    const lcd_map_group_t *group = k_lcd_groups;
+    for (uint8_t g = 0; g < 11u; g++, group++) {
         uint32_t word = 0;
+        const uint8_t *src = k_lcd_src + group->start;
         uint8_t dst = group->dst;
-        for (uint8_t i = 0; i < group->count; i++) {
-            uint8_t src = k_lcd_src[group->start + i];
-            if (lcd[src >> 3] & (1u << (src & 7u))) {
-                word |= (uint32_t)1u << dst;
-            }
+        uint8_t count = group->count;
+        while (count--) {
+            uint8_t bit = *src++;
+            word |= (uint32_t)(((lcd[bit >> 3] >> (bit & 7u)) & 1u)) << dst;
             dst += ((dst & 7u) == 5u) ? 3u : 1u;
         }
         LCD->FB[group->word] = word;
     }
-}	
+}
+
 /***********************************************************************/
 /*  函数名称：AllDisplayLCD                                            */
 /*  函数功能：液晶全屏显示                                             */
@@ -614,8 +551,14 @@ void AllDisplayLCD(void *instance, void *pipeline)
     nd_mbase_KeyInv(m) = 0;
     nd_mbase_Key(m) = 0;
     
-    Send_DisplayData(instance, pipeline);
-    
+    Send_DisplayData(instance, pipeline, display_lcd(), nd_mbase_Page_ID(m));
+}
+
+static uint8_t display_list_step(uint8_t ptr, uint8_t num)
+{
+    if (num == 0 || ptr >= (uint8_t)(num - 1))
+        return 0;
+    return (uint8_t)(ptr + 1);
 }
 
 /***********************************************************************/
@@ -627,11 +570,12 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
     uint8_t *dispflag = display_disp_flag();
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    int power_on = (*display_power_state(instance) == AC_POWER_ON);
     
     if(ctr == MSG_PAGE_KEY_UP)    //按键
     {
-        Flag.Run |= F_Disp;
-        if( *display_power_state(instance) == AC_POWER_ON )
+        dispflag[2] |= F_Disp;
+        if( power_on )
         {
             nd_mbase_BackLightTmr(m) = nd_mbase_backlight_key_time(m);//按键时,背光点亮
             nd_backlight_set(stategrid_backlight_port(instance), 1);
@@ -663,23 +607,13 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
             nd_mbase_KeyPtr(m) = 0xFF;
         }
 
-        uint8_t num = nd_mbase_lcd_keydis_list_num(m);
-        if(num > 0)
-        {
-            if( nd_mbase_KeyPtr(m) >= (num-1) )
-                nd_mbase_KeyPtr(m) = 0;
-            else
-                nd_mbase_KeyPtr(m)++;
-        }
-        else
-        {
-            nd_mbase_KeyPtr(m) = 0;
-        }
+        nd_mbase_KeyPtr(m) = display_list_step(nd_mbase_KeyPtr(m),
+            nd_mbase_lcd_keydis_list_num(m));
         
         nd_mbase_Page_ID(m) = display_page_read(port,
             KeyDisplayList + nd_mbase_KeyPtr(m));
         
-        if( *display_power_state(instance) == AC_POWER_ON )
+        if( power_on )
         {
             uint16_t keep = nd_mbase_lcd_keydis_keep_sec(m);
             nd_mbase_KeyInv(m) = (keep == 0) ? 5 : keep;
@@ -692,7 +626,7 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 	{
 		nd_mbase_Key(m) &= ~F_KeyDispay;
 		nd_mbase_AutoPtr(m) = 0xFF;
-		if( *display_power_state(instance) != AC_POWER_ON )//按键显示结束后,进入掉电暂显
+		if( !power_on )//按键显示结束后,进入掉电暂显
 		{
 			(*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
             nd_mbase_Key(m) &= ~F_KeyAwake;
@@ -704,75 +638,58 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 /*  函数名称：Get_DisplayPage                                          */
 /*  函数功能：获取轮显的显示项ID                                       */
 /***********************************************************************/
-void Get_DisplayPage(void *instance, void *pipeline)
+static void Get_DisplayPage(void *instance, void *pipeline,
+                            struct mbase_control_block_t *m, uint8_t *dispflag)
 {
-    uint8_t *dispflag = display_disp_flag();
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-      
-	if( (nd_mbase_Key(m) & F_KeyDispay) == 0 )//轮显
+    (void)pipeline;
+	if( (nd_mbase_Key(m) & F_KeyDispay) == 0 )
 	{
 		if( nd_mbase_AutoInv(m) == 0 )
 		{
             uint8_t num = nd_mbase_lcd_autodis_list_num(m);
-            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mbase_AutoPtr(m) == (num-1))) )//自动循环显示一遍后，进入掉电暂显
+            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mbase_AutoPtr(m) == (num-1))) )
 			{
                 memset((uint8_t *)&nd_mbase_AutoPtr(m), 0x00, 10);
                 nd_mbase_Key(m) &= ~F_KeyAwake;
 				(*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
 				return;
 			}
-			//获取轮显显示时间
             uint16_t keep = nd_mbase_lcd_autodis_keep_sec(m);
 			if( (keep < 0x05) || (keep > 0x20) )
 				keep = 5;
             nd_mbase_AutoInv(m) = keep;
-            
-			//获取轮显显示屏数
-            uint8_t ptr = nd_mbase_AutoPtr(m);
-			if( num > 0 )
-            {            
-                if( ptr >= (num-1) )
-                    ptr = 0;
-                else
-                    ptr++;
-            }
-            else
-            {
-                ptr = 0;
-            }
+            uint8_t ptr = display_list_step(nd_mbase_AutoPtr(m), num);
             nd_mbase_AutoPtr(m) = ptr;
-            
             nd_mbase_Page_ID(m) = display_page_read(port,
                 AutoDisplayList + ptr);
 		}
 	}
 }
+
 /***********************************************************************/
 /*  函数名称：DispNum                                                  */
 /*  函数功能：显示BCD数字                                              */
 /*  输入参数：Addr：显示数据地址                                       */
 /*            Lenth：数据长度                                          */
 /***********************************************************************/
-void DispNum( unsigned char* Addr, unsigned char Lenth )
+static void DispNum( unsigned char* Addr, unsigned char Lenth )
 {
-	unsigned char i=7;
     uint8_t *lcd = display_lcd();
+    uint8_t i = 7;
 
-	if( Lenth >= 5 ) return;
-	while( Lenth > 0 )
-	{
-		lcd[i] = NumSeg[*Addr & 0x0F];
-		if(i>0) i--;
-		lcd[i] = NumSeg[((*Addr)>>4) & 0x0F];
-		if(i>0) i--;
-		Addr++;
-		Lenth--;
-	}
+    if( Lenth >= 5 ) return;
+    while( Lenth-- )
+    {
+        lcd[i] = NumSeg[*Addr & 0x0F];
+        lcd[i - 1] = NumSeg[((*Addr)>>4) & 0x0F];
+        i -= 2;
+        Addr++;
+    }
 }
 
 //电能小数尾数及借位处理
-void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t id)
+static void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t id)
 {
     static const uint16_t k_energy_div[4] = { 10000u, 1000u, 100u, 10u };
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
@@ -822,7 +739,7 @@ void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t i
 /*            Info：数据信息                                           */
 /*  输出参数：0为ID存在，1为ID不存在                                   */
 /***********************************************************************/
-unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID, unsigned char* data, unsigned long Info, unsigned char* SignBuf )
+static unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID, unsigned char* data, unsigned long Info, unsigned char* SignBuf )
 {
 	unsigned char D1,D2,D3,len=0;
     unsigned long temp=0;
@@ -838,40 +755,37 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
     temp = DispData_BCD + 4;
     if(D2 == 0x00)    //当前
     {
-        *SignBuf = Sign_dangqian;//当前
-        *(SignBuf+1) = Sign_Null;
+        SignBuf[0] = Sign_dangqian;//当前
+        SignBuf[1] = Sign_Null;
     }
     else
     {
-        *SignBuf = D2;
-        *(SignBuf+1) = Sign_shangyue;
+        SignBuf[0] = D2;
+        SignBuf[1] = Sign_shangyue;
     }
-    *(SignBuf+2) = Sign_kWh;//注意：Sign_dot2一定要在Sign_kWh之后的寄存器
-    *(SignBuf+3) = Sign_dot2;
-    *(SignBuf+4) = Sign_dianliang;
-    *(SignBuf+5) = Sign_Null;
-    *(SignBuf+6) = Sign_Null;
-    *(SignBuf+7) = Sign_Null;
+    SignBuf[2] = Sign_kWh;//注意：Sign_dot2一定要在Sign_kWh之后的寄存器
+    SignBuf[3] = Sign_dot2;
+    SignBuf[4] = Sign_dianliang;
+    SignBuf[7] = Sign_Null;
     switch( D1 )
     {
         case 0xC0://正向
             temp |= DispData_HEX;
-            *(SignBuf+5) = Sign_Zhengxiang;//正向
+            SignBuf[5] = Sign_Zhengxiang;//正向
             direction = ND_DISPLAY_ENERGY_FORWARD;
             break;
         case 0xD0://反向
             temp |= DispData_HEX;
-            *(SignBuf+5) = Sign_Fanxiang;//反向
+            SignBuf[5] = Sign_Fanxiang;//反向
             direction = ND_DISPLAY_ENERGY_REVERSE;
             break;
         case 0xE0://组合
             temp |= DispData_Sign+DispData_HEX;//组合有功电量最高位是符号位
-            *(SignBuf+5) = Sign_Zuhe;//组合
+            SignBuf[5] = Sign_Zuhe;//组合
             direction = ND_DISPLAY_ENERGY_COMBINED;
             break;
         default:
             return 1;
-            break;
     }
     if(D2 == 0x00)//当前
     {
@@ -902,110 +816,79 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
 /*  函数名称：Display_Meter                                            */
 /*  函数功能：显示电表相关指示信息                                     */
 /***********************************************************************/
-void Display_Meter(void *instance, void *pipeline)
+static void Display_Meter(void *instance, struct mbase_control_block_t *m,
+                          uint8_t *lcd, uint8_t *dispflag, uint16_t pageid)
 {
-    uint8_t *dispflag = display_disp_flag();
-    uint8_t *lcd = display_lcd();
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint16_t pageid = nd_mbase_Page_ID(m);
-	if( pageid == 0xFFFF ) return;//当前全屏显，则返回
-	
-    if( nd_mbase_key_state(m) == true )   //秘钥状态，小房子显示	
-        lcd[18] |= DS_Chr_Lab;  
-    if(( nd_mbase_mac_suspend_state(m) == true ) || (nd_mbase_password_err_cnt(m) >= 3))   //MAC锁
+    uint8_t v18 = lcd[18];
+	if( pageid == 0xFFFF ) return;
+    if( nd_mbase_key_state(m) == true )
+        v18 |= DS_Chr_Lab;  
+    if(( nd_mbase_mac_suspend_state(m) == true ) || (nd_mbase_password_err_cnt(m) >= 3))
         lcd[17] |= DS_Chr_Lock;      
-	
 	if( *display_power_state(instance) == AC_POWER_ON )
 	{
-		if( nd_mbase_infrared_auth_timeout(m) > 0 )//红外认证有效
+		if( nd_mbase_infrared_auth_timeout(m) > 0 )
             lcd[17] |= DS_Chr_KeyProgram;
-		//通讯指示
-		if( nd_mbase_commdisp_ir485(m) > 0 ) 
-		{
-			lcd[18] |= DS_Chr_Comm;
-		}
-		
-		if( nd_mbase_commdisp_plc(m) > 0 ) 
-		{
+		if( nd_mbase_commdisp_ir485(m) > 0 )
+			v18 |= DS_Chr_Comm;
+		if( nd_mbase_commdisp_plc(m) > 0 )
 			lcd[19] |= DS_Chr_CommPLC;
-		}
-
-        if( nd_mbase_power_dir(m) == true )  //电流反向
+        int phase_fan = 0;
+        if( nd_mbase_power_dir(m) == true )
         {
-            lcd[18] |= DS_Chr_Reverse;
-            if((pageid == 0xA006) || (pageid == 0xA00A) || (pageid == 0xA00B) 
-              || (pageid == 0xA012) || (pageid == 0xA013)) 
-            {
-                lcd[12] |= DS_Chr_Xiang;
-				lcd[16] |= DS_Chr_Fan;
-            }
+            v18 |= DS_Chr_Reverse;
+            phase_fan = ((pageid & 0xFFE0u) == 0xA000u) &&
+                        ((0x000C0C40u >> (pageid & 0x1Fu)) & 1u);
         }
-        if(nd_mbase_current_n(m) < 0)
+        if((nd_mbase_current_n(m) < 0) && (pageid == 0xA009))
+            phase_fan = 1;
+        if(phase_fan)
         {
-            if(pageid == 0xA009)
-            {
-                lcd[12] |= DS_Chr_Xiang;
-				lcd[16] |= DS_Chr_Fan;
-            }
+            lcd[12] |= DS_Chr_Xiang;
+            lcd[16] |= DS_Chr_Fan;
         }
-                
-		if(nd_mbase_RtcBat_UnderV_state(m) == true)//电池欠压指示
-            lcd[18] |= DS_Chr_Bat;
-
-        int secondary;
-        if( nd_mbase_lcd_12_mean(m) == true )
-            secondary = (nd_mbase_TouPriceTable(m) == true);
-        else
-            secondary = (nd_mbase_Disp12(m) == 1);
+		if(nd_mbase_RtcBat_UnderV_state(m) == true)
+            v18 |= DS_Chr_Bat;
+        int secondary = (nd_mbase_lcd_12_mean(m) == true)
+                            ? (nd_mbase_TouPriceTable(m) == true)
+                            : (nd_mbase_Disp12(m) == 1);
         lcd[15] |= DS_Chr_TouTable1;
-        if (secondary) lcd[14] |= DS_Chr_TouTable2;
-
-		//分时费率指示
-        lcd[14] |= DS_Chr_T;
+        uint8_t l14 = (uint8_t)(lcd[14] | DS_Chr_T);
+        if (secondary) l14 |= DS_Chr_TouTable2;
+        lcd[14] = l14;
         uint8_t tou = nd_mbase_TOUNo(m);
-        if(tou < 10)    lcd[11] |= NumSeg[tou];
-        else
+        if(tou >= 10)
         {
             lcd[13] |= DS_Chr_L18;
-            lcd[11] |= NumSeg[tou-10];
+            tou -= 10;
         }
-                    
-		//闪烁
+        lcd[11] |= NumSeg[tou];
         uint8_t sta = nd_mbase_sta(m);
         int alarm = (nd_mbase_alarmmin(m) > 0) || (nd_mbase_imaxmin(m) > 0);
         int on = ((*dispflag) & F_DispFlash) == 0;
         if (sta & F_RemoteAlarm)
             display_bit(&lcd[12], DS_Chr_GouDian, on);
-        if (alarm)
-            display_bit(&lcd[13], DS_Chr_LaZha, on);
         if (nd_mbase_factor_mode(m) == true)
             display_bit(&lcd[17], DS_Chr_KeyProgram, on);
         (*dispflag) ^= F_DispFlash;
-
-		if(((sta & F_RemoteRelayOff) || (sta & F_RemoteGaoJing0) || (sta & F_RemoteGaoJing1))
-           && ((sta & F_RemoteRelayOn) != F_RemoteRelayOn))    //拉闸
-        {
-            if(!alarm) lcd[13] |= DS_Chr_LaZha;
-        }
+		if(((sta & REMOTE_CMD_REALAY_OFF_STA)
+            && ((sta & F_RemoteRelayOn) != F_RemoteRelayOn)) && !alarm)
+            lcd[13] |= DS_Chr_LaZha;
         else
-        {
             lcd[13] &= ~DS_Chr_LaZha;
-        }
 	}
-} 
-
+    lcd[18] = v18;
+}
 /***********************************************************************/
 /*  函数名称：Disp_Value                                               */
 /*  函数功能：显示数值                                                 */
 /*  输入参数：Addr：数据地址                                           */
 /*            Info：数据信息                                           */
 /***********************************************************************/
-void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
+static __attribute__((noinline)) void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info, uint8_t *lcd )
 {
-    uint8_t *lcd = display_lcd();
 	unsigned char Len,i;
-	unsigned long long Tmp=0;  long long sign_Tmp64=0; int32_t tmp32 = 0;
-	unsigned char Sign = 0;
+	uint32_t Tmp=0;
 	Len = (unsigned char)(Info & DispDataLen);
 //	MemType = (unsigned char)((Info>>6) & MEMVALUE);
 	
@@ -1050,8 +933,7 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
         {
             //if(data[0]&0x80)
             {
-                sign_Tmp64 = (int64_t)buf_to_uint32_msb(data);
-                HEX_BCD_Signed((int32_t)sign_Tmp64 , Buffer , 4);
+                HEX_BCD_Signed((int32_t)buf_to_uint32_msb(data), Buffer, 4);
                 Buffer[3] &=~ 0x80;
             }
             if(data[0]&0x80)
@@ -1076,18 +958,6 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 		}*/
 	}
  	DispNum( Buffer, Len );
-	if( 0x5A == Sign )
-	{
-		for(Sign=0;Sign<5;Sign++)
-		{
-			if(lcd[Sign] != NumSeg[0])
-				break;
-		}
-		if(Sign == 0)
-			lcd[19] |= DS_Chr_Fu;
-		else
-			lcd[Sign-1] = DS_Chr__;
-	}
 }
 
 /***********************************************************************/
@@ -1095,7 +965,7 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 /*  函数功能：高位0不显示                                              */
 /*  输入参数：i：最多不显示的个数                                      */
 /***********************************************************************/
-void ZeroDark( unsigned char i )
+static void ZeroDark( unsigned char i )
 {
     uint8_t *lcd = display_lcd();
 	unsigned char j;
@@ -1108,142 +978,106 @@ void ZeroDark( unsigned char i )
 			break;
 	}
 } 
+static const uint8_t k_sign_actions[94] = {
+    0xAFu, 0x00u, 0x0Fu, 0x00u, 0x90u, 0x00u, 0x6Cu, 0x00u, 0xF0u, 0x4Cu, 0x0Fu, 0x6Cu,
+    0x52u, 0x00u, 0x31u, 0x00u, 0xB2u, 0x31u, 0xCDu, 0x2Eu, 0x00u, 0x00u, 0x00u, 0x00u,
+    0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x0Eu, 0x00u, 0x51u, 0x00u,
+    0x00u, 0x00u, 0xF1u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x8Du, 0x00u,
+    0x70u, 0x00u, 0xD0u, 0x00u, 0x00u, 0x00u, 0xCFu, 0x2Eu, 0x00u, 0x00u, 0x00u, 0x00u,
+    0x00u, 0x00u, 0x8Eu, 0x00u, 0xD3u, 0x6Eu, 0x00u, 0x00u, 0x4Eu, 0x00u, 0x12u, 0x6Eu,
+    0x00u, 0x00u, 0xECu, 0xD1u, 0xECu, 0x10u, 0x00u, 0x00u, 0xF0u, 0x4Cu, 0x00u, 0x00u,
+    0x0Fu, 0x00u, 0x30u, 0xCCu, 0x52u, 0x31u, 0x12u, 0x00u, 0xD3u, 0x00u,
+};
+
 /***********************************************************************/
 /*  函数名称：Disp_Char                                                */
 /*  函数功能：显示字符和单位                                           */
 /*  输入参数：i：显示项在显示表格里对应的位置                          */
 /***********************************************************************/
-void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
+static void display_dot(unsigned char *sb, unsigned char dot, unsigned char limit)
 {
-    uint8_t *lcd = display_lcd();
-	unsigned char j,EnergyDot = 2, PowerDot = 4,i=0;
-	unsigned char ID1L;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    
+    if (dot > limit) return;
+    if (dot == 0)
+    {
+        sb[1] = 0;
+        ZeroDark(7);
+    }
+    else
+        sb[1] = (unsigned char)(Sign_dot1 + (dot - 1));
+}
+
+static void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf,
+                       struct mbase_control_block_t *m, uint8_t *lcd,
+                       uint16_t pageid )
+{
+	unsigned char EnergyDot = 2, PowerDot = 4;
+    (void)pipeline;
     EnergyDot = nd_mbase_energy_point(m);
     PowerDot = nd_mbase_power_point(m);
-    
     uint8_t borrow = nd_mbase_disp_borrow(m);
-    if(borrow != 0)   //借位
-    {
-        if(EnergyDot >= borrow)
-            EnergyDot = EnergyDot - borrow;
-    }
-    
-	ID1L = (unsigned char)(nd_mbase_Page_ID(m) & 0x000F);
-    if(ID1L >= 1)    ID1L = ID1L - 1;
-    
-    for( j=0;j<9;j++ )
+    if(borrow != 0 && EnergyDot >= borrow)
+        EnergyDot = EnergyDot - borrow;
+    for( unsigned char j=0;j<8;j++ )
     {
         unsigned char sign = *SignBuf;
+        if ((sign >= Sign_1) && (sign <= Sign_18))
+        {
+            if (sign >= Sign_10)
+            {
+                lcd[18] |= DS_Chr_P0;
+                sign -= 10;
+            }
+            lcd[8] |= NumSeg[sign];
+            SignBuf++;
+            continue;
+        }
         switch( sign )
         {
         case Sign_kWh:
             lcd[14] |= DS_Chr_kW;
             lcd[13] |= DS_Chr_h;
-            if( EnergyDot <= 4 )
-            {
-                if( EnergyDot == 0 )
-                {
-                    *(SignBuf+1) = 0;
-                    ZeroDark(7);
-                }
-                else
-                    *(SignBuf+1) = Sign_dot1 + (EnergyDot-1);
-            }
+            display_dot(SignBuf, EnergyDot, 4);
             break;
         case Sign_kW:
             lcd[14] |= DS_Chr_kW;
             if( PowerDot <= 3 )
             {
-                memset( Buffer, NumSeg[0], 8 );
-                memcpy( (unsigned char*)&Buffer[6-PowerDot], (unsigned char*)&lcd[2], 2+PowerDot );
-                memcpy( lcd, Buffer, 8 );
-                if( PowerDot == 0 )
-                {
-                    *(SignBuf+1) = 0;
-                    ZeroDark(7);
-                }
-                else
-                    *(SignBuf+1) = Sign_dot1 + (PowerDot-1);
+                for (int8_t k = 7; k >= 0; k--)
+                    lcd[k] = (k < (int8_t)(6u - PowerDot))
+                                 ? NumSeg[0] : lcd[(uint8_t)k - 4u + PowerDot];
+                display_dot(SignBuf, PowerDot, 3);
             }
             break;
-        case Sign_time:
-            lcd[16] |= DS_Chr_Dot22;
-            lcd[12] |= DS_Chr_Dot42;
-            /* fall through */
-        case Sign_date:
-            lcd[15] |= DS_Chr_Dot2;
-            lcd[12] |= DS_Chr_Dot4;
-            break;
-        case Sign_FeiLvNum:
+        case Sign_FeiLvNum: {
+            unsigned char ID1L = (unsigned char)(pageid & 0x000F);
+            if(ID1L >= 1)    ID1L = ID1L - 1;
+            if(ID1L == 0)
+            {
+                lcd[12] |= DS_Chr_Zong;
+                break;
+            }
             if(ID1L >= 10)
             {
                 ID1L = ID1L - 10;
                 lcd[13] |= DS_Chr_P2;
-                lcd[9] |= NumSeg[ID1L&0x0F];
-                lcd[13] |= DS_Chr_FeiLv;
             }
-            else if(ID1L == 0)
-                lcd[12] |= DS_Chr_Zong;
-            else
-            {
-                lcd[9] |= NumSeg[ID1L];
-                lcd[13] |= DS_Chr_FeiLv;
-            }
+            lcd[9] |= NumSeg[ID1L];
+            lcd[13] |= DS_Chr_FeiLv;
             break;
-        case Sign_10: case Sign_11: case Sign_12: case Sign_13:
-        case Sign_14: case Sign_15: case Sign_16: case Sign_17:
-        case Sign_18:
-            lcd[18] |= DS_Chr_P0;
-            sign -= 10;
-            *SignBuf = sign;
-            /* fall through */
-        case Sign_1: case Sign_2: case Sign_3: case Sign_4:
-        case Sign_5: case Sign_6: case Sign_7: case Sign_8:
-        case Sign_9:
-            lcd[8] |= NumSeg[sign];
-            break;
+        }
         default: {
-            static const struct { uint8_t sign; uint8_t i1; uint8_t m1; uint8_t i2; uint8_t m2; } k_simple[] = {
-                { Sign_dot1, 15, DS_Chr_Dot1, 0, 0 },
-                { Sign_dot2, 15, DS_Chr_Dot2, 0, 0 },
-                { Sign_dot3, 16, DS_Chr_Dot3, 0, 0 },
-                { Sign_dot4, 12, DS_Chr_Dot4, 0, 0 },
-                { Sign_dangqian, 18, DS_Chr_DangQian, 0, 0 },
-                { Sign_shangyue, 18, DS_Chr_Shang, 17, DS_Chr_Yue },
-                { Sign_dangqianyue, 18, DS_Chr_DangQian, 17, DS_Chr_Yue },
-                { Sign_yue, 17, DS_Chr_Yue, 0, 0 },
-                { Sign_changshu, 14, DS_Chr_ChangShu, 0, 0 },
-                { Sign_yong, 17, DS_Chr_Yong, 0, 0 },
-                { Sign_shi, 13, DS_Chr_Shi, 0, 0 },
-                { Sign_jian2, 16, DS_Chr_Jian, 0, 0 },
-                { Sign_duan, 16, DS_Chr_Duan, 0, 0 },
-                { Sign_biaohao, 15, DS_Chr_Biao, 14, DS_Chr_Hao },
-                { Sign_huhao, 13, DS_Chr_Hu, 14, DS_Chr_Hao },
-                { Sign_Dianya, 14, DS_Chr_UV, 0, 0 },
-                { Sign_Dianliu, 19, DS_Chr_Lline, 14, DS_Chr_IA },
-                { Sign_Gonglvyinsu, 14, DS_Chr_COS, 0, 0 },
-                { Sign_Linxiandianliu, 18, DS_Chr_Nline, 14, DS_Chr_IA },
-                { Sign_Linxian, 18, DS_Chr_Nline, 0, 0 },
-                { Sign_HuoXian, 19, DS_Chr_Lline, 0, 0 },
-                { Sign_Zhengxiang, 12, DS_Chr_Xiang, 17, DS_Chr_Zheng },
-                { Sign_Fanxiang, 12, DS_Chr_Xiang, 16, DS_Chr_Fan },
-                { Sign_doubledot, 16, DS_Chr_Dot22, 12, DS_Chr_Dot42 },
-                { Sign_Jiesuanri, 15, DS_Chr_Dot2, 0, 0 },
-                { Sign_dianliang, 16, DS_Chr_Dian, 12, DS_Chr_Liang },
-                { Sign_jieti, 17, DS_Chr_JieTi, 0, 0 },
-            };
             if(sign >= Sign_dot1 && sign <= Sign_dot4)
                 ZeroDark((unsigned char)(Sign_dot4 - sign + 3));
             else if(sign == Sign_changshu) ZeroDark(4);
-            for (unsigned char k = 0; k < sizeof(k_simple)/sizeof(k_simple[0]); k++)
+            unsigned char off = (unsigned char)(sign - Sign_dot1);
+            if (off < 47u)
             {
-                if (k_simple[k].sign != sign) continue;
-                lcd[k_simple[k].i1] |= k_simple[k].m1;
-                if (k_simple[k].i2 != 0)
-                    lcd[k_simple[k].i2] |= k_simple[k].m2;
-                break;
+                for (uint8_t k = 0; k < 2u; k++)
+                {
+                    uint8_t a = k_sign_actions[off * 2u + k];
+                    if (a != 0u)
+                        lcd[a & 0x1Fu] |= (uint8_t)(1u << (a >> 5));
+                }
             }
             break;
         }
@@ -1252,33 +1086,32 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
     }
 }
 /***********************************************************************/
-void Display_Page(void *instance, void *pipeline)
+static void Display_Page(void *instance, void *pipeline,
+                         struct mbase_control_block_t *m, uint8_t *lcd,
+                         uint16_t pageid)
 {
-    unsigned char i,buf[40]={0,},Len=0,temp[7];
+    unsigned char i,buf[40]={0},Len=0,temp[7];
 	unsigned char source;
 	unsigned long Info1;
 	unsigned char SignBuf[9];
     signed long value=0;
-    uint16_t year = 0;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint16_t pageid = nd_mbase_Page_ID(m);
     SignBuf[8] = Sign_Null;
-    
-    //nd_mbase_Page_ID(nd_mb_mbase(instance)) = 0xA002;
-    
-	if( pageid == 0xFFFF ) return;//当前全屏显,则返回
+	if( pageid == 0xFFFF ) return;
     Info1 = GetDispAddrInfo( instance, pipeline, pageid, buf, 0, SignBuf);
     if(Info1 == 1)
     {
         for( i=0;i<DisplayTabNum;i++ )
         {
-            if(pageid == DisplayTab[i].Id) 
+            if(pageid == DisplayPages[i].id) 
                 break;
         }
-        if( i >= DisplayTabNum )//如果显示项在表格里不存在,则显示第一项内容
+        if( i >= DisplayTabNum )
             i = 0;
-        source = DisplayTab[i].Source;
-        Info1 = DisplayTab[i].Info;
+        const DISPLAYPAGE *pg = &DisplayPages[i];
+        source = ((pg->id & 0xF000u) == 0xB000u)
+                     ? (unsigned char)(((pg->id - 0xB001u) >> 1) + 1u) : 0;
+        unsigned char ip = pg->info;
+        Info1 = k_page_info[ip & 7u];
         Len = (unsigned char)(Info1 & DispDataLen);
         if((Info1 & DispData_E2PROM) == DispData_E2PROM)
         {
@@ -1288,48 +1121,46 @@ void Display_Page(void *instance, void *pipeline)
         }   
         else if((Info1 & DispData_RAM) == DispData_RAM)
         {
-            if((DisplayTab[i].Id == 0xA001) || (DisplayTab[i].Id == 0xA002))
+            if((pg->id == 0xA001) || (pg->id == 0xA002))
             {
                 rtc_get_from_tm(instance, temp);
-                if(DisplayTab[i].Id == 0xA001)
+                if(pg->id == 0xA001)
                 {
-                    ((unsigned char *)&year)[0] = temp[5];
-                    ((unsigned char *)&year)[1] = temp[6];
-                    buf[0] = (temp[3]);
-                    buf[1] = (temp[4]);
-                    buf[2] = (year-2000);
+                    uint16_t year = (uint16_t)(temp[5] | ((uint16_t)temp[6] << 8));
+                    buf[0] = temp[3];
+                    buf[1] = temp[4];
+                    buf[2] = (unsigned char)(year - 2000u);
                 }
                 else
                 {
-                    buf[0] = (temp[0]);
-                    buf[1] = (temp[1]);
-                    buf[2] = (temp[2]);
+                    buf[0] = temp[0];
+                    buf[1] = temp[1];
+                    buf[2] = temp[2];
                 }
             }
             else
             {
-                const void *addr = display_ram_field(m, DisplayTab[i].Id);
-                if((Info1 & DispData_Sign) == DispData_Sign)
-                {
-                    memcpy((unsigned char*)&value, addr, 4);
-                    if(value<0)
-                    {
-                        value = ~value + 1;
-                    }
-                    memcpy(buf, (unsigned char*)&value, Len);
-                }
-                else
-                    memcpy(buf, addr, Len);
+                const uint32_t *words = &nd_mbase_voltage_ac(m);
+                value = (signed long)words[ip >> 5];
+                if(((Info1 & DispData_Sign) == DispData_Sign) && (value < 0))
+                    value = ~value + 1;
+                memcpy(buf, (unsigned char*)&value, Len);
             }
         }
-        memcpy( SignBuf, (unsigned char*)DisplayTab[i].Sign, 9 );
+        const unsigned char *sp = k_signs[pg->flags & 0x0F];
+        SignBuf[0] = sp[0];
+        SignBuf[1] = sp[1];
+        SignBuf[2] = sp[2];
+        SignBuf[3] = sp[3];
+        SignBuf[4] = Sign_Null;
+        SignBuf[5] = Sign_Null;
+        SignBuf[6] = Sign_Null;
+        SignBuf[7] = Sign_Null;
+        SignBuf[8] = Sign_Null;
     }
-	//清屏
-	ClearLCD();
-	//显示数据
-	Disp_Value( pageid, buf, Info1 );
-	//显示字符和单位
-	Disp_Char( instance, pipeline, SignBuf );
+	memset(lcd, 0x00, MaxLcd);
+	Disp_Value( pageid, buf, Info1, lcd );
+	Disp_Char( instance, pipeline, SignBuf, m, lcd, pageid );
 }
 
 /***********************************************************************/
@@ -1339,7 +1170,6 @@ void Display_Page(void *instance, void *pipeline)
 void Display(void *instance, void *pipeline)
 {
     uint8_t *dispflag = display_disp_flag();
-    
     if(*display_power_state(instance) != AC_POWER_ON)
     {
         if(ANA_GetStatus(ANA_STATUS_COMP1)==0)
@@ -1351,21 +1181,14 @@ void Display(void *instance, void *pipeline)
             return;
         }
     }
-	//获取显示项ID
-    //if(*display_power_state(instance) == AC_POWER_ON)
-    {
-        Get_DisplayPage(instance,  pipeline);
-    }
-	//获取显示项内容
-	Display_Page( instance,  pipeline);
-	//显示电表指示信息
-	Display_Meter(instance,  pipeline);
-	//送显示内容
-	Send_DisplayData(instance,  pipeline);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *lcd = display_lcd();
+    Get_DisplayPage(instance, pipeline, m, dispflag);
+    uint16_t pageid = nd_mbase_Page_ID(m);
+	Display_Page( instance, pipeline, m, lcd, pageid );
+	Display_Meter( instance, m, lcd, dispflag, pageid );
+	Send_DisplayData( instance, pipeline, lcd, pageid );
 #ifdef ND_FIRMWARE_SIM
 	nd_sim_lcd_snapshot();
 #endif
 }
-
-
-

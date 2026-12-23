@@ -53,7 +53,6 @@ nd_tariff_error_t nd_tariff_validate_seasons(
     for (uint8_t index = 0; index < count; index++) {
         const nd_tariff_interval_t *current = &seasons[index];
         const nd_tariff_interval_t *next = &seasons[(index + 1) % count];
-        uint16_t gap;
 
         if (next->start == current->start) {
             if (next->value != current->value) {
@@ -66,10 +65,6 @@ nd_tariff_error_t nd_tariff_validate_seasons(
                 return ND_TARIFF_ERR_ORDER;
             }
             wrapped = 1;
-            gap = (uint16_t)(SEASON_PERIOD - current->start + next->start);
-            if (gap < 1) {
-                return ND_TARIFF_ERR_ORDER;
-            }
             continue;
         }
     }

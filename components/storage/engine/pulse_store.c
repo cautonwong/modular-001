@@ -155,6 +155,15 @@ static int write_base(nd_pulse_journal_t *journal, uint32_t slot,
     return 0;
 }
 
+static int base_header_valid(const nd_pulse_journal_t *journal,
+                             const nd_pulse_base_header_t *header)
+{
+    return header->magic == ND_PULSE_BASE_MAGIC
+           && header->version == ND_PULSE_FORMAT_VERSION && header->bytes != 0u
+           && (uint32_t)header->bytes
+                  <= journal->base_capacity - ND_PULSE_BASE_OVERHEAD;
+}
+
 /* 1 valid, 0 invalid, -1 device error. A header left erased is reported
  * through *blank so a torn slot can be told apart from a first boot. */
 static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
@@ -176,10 +185,7 @@ static int read_base_record(nd_pulse_journal_t *journal, uint32_t slot,
     if (*blank != 0u) {
         return 0;
     }
-    if (header.magic != ND_PULSE_BASE_MAGIC
-        || header.version != ND_PULSE_FORMAT_VERSION || header.bytes == 0u
-        || (uint32_t)header.bytes
-               > journal->base_capacity - ND_PULSE_BASE_OVERHEAD) {
+    if (!base_header_valid(journal, &header)) {
         return 0;
     }
     crc = nd_crc32_update(crc, (const uint8_t *)&header, sizeof(header));
@@ -400,18 +406,8 @@ static int scan_markers(nd_pulse_journal_t *journal)
     return 0;
 }
 
-static int ensure_journal(nd_pulse_journal_t *journal)
+static __attribute__((noinline)) void reset_lanes(nd_pulse_journal_t *journal)
 {
-    if (nd_block_erase(journal->block, journal->journal_offset,
-                       journal->journal_bytes) != 0) {
-        journal->state = ND_JOURNAL_INVALID;
-        return -1;
-    }
-    if (write_journal_header(journal, 0) != 0
-        || write_journal_header(journal, 1) != 0) {
-        journal->state = ND_JOURNAL_INVALID;
-        return -1;
-    }
     journal->cursor[0] = 0;
     journal->cursor[1] = 0;
     journal->pending[0] = 0;
@@ -421,6 +417,22 @@ static int ensure_journal(nd_pulse_journal_t *journal)
     journal->marker_count = 0;
     journal->tariff = 0;
     journal->marker_pending = 0;
+}
+
+static int ensure_journal(nd_pulse_journal_t *journal)
+{
+    if (nd_block_erase(journal->block, journal->journal_offset,
+                       journal->journal_bytes) != 0) {
+        journal->state = ND_JOURNAL_INVALID;
+        return -1;
+    }
+    for (uint32_t lane = 0; lane < 2u; lane++) {
+        if (write_journal_header(journal, lane) != 0) {
+            journal->state = ND_JOURNAL_INVALID;
+            return -1;
+        }
+    }
+    reset_lanes(journal);
     journal->state = ND_JOURNAL_ACTIVE;
     return 0;
 }
@@ -429,8 +441,6 @@ static int ensure_journal(nd_pulse_journal_t *journal)
 static int attach(nd_pulse_journal_t *journal)
 {
     int found;
-    int first;
-    int second;
 
     if (journal->attached != 0u) {
         return journal->state == ND_JOURNAL_FAULT ? -1 : 0;
@@ -447,17 +457,30 @@ static int attach(nd_pulse_journal_t *journal)
         return 0;
     }
     journal->has_base = 1;
-    first = journal_header_valid(journal, 0);
-    second = journal_header_valid(journal, 1);
-    if (first < 0 || second < 0) {
+    int status = 1;
+    for (uint32_t lane = 0; lane < 2u; lane++) {
+        int valid = journal_header_valid(journal, lane);
+
+        if (valid < 0) {
+            status = -1;
+        } else if (valid != 1 && status > 0) {
+            status = 0;
+        }
+    }
+    if (status < 0) {
         journal->state = ND_JOURNAL_FAULT;
         return -1;
     }
-    if (first != 1 || second != 1) {
+    if (status != 1) {
         return 0;
     }
-    if (scan_bits(journal, 0) != 0 || scan_bits(journal, 1) != 0
-        || scan_markers(journal) != 0) {
+    for (uint32_t lane = 0; lane < 2u; lane++) {
+        if (scan_bits(journal, lane) != 0) {
+            journal->state = ND_JOURNAL_FAULT;
+            return -1;
+        }
+    }
+    if (scan_markers(journal) != 0) {
         journal->state = ND_JOURNAL_FAULT;
         return -1;
     }
@@ -469,14 +492,14 @@ static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction,
                       uint8_t value, uint32_t count)
 {
     uint8_t check;
+    uint32_t cursor = journal->cursor[direction];
     uint32_t offset;
 
     if (count == 0u) {
         return 0;
     }
     offset = journal->journal_offset + ND_PULSE_METADATA_BYTES
-           + direction * journal->lane_bytes
-           + journal->cursor[direction] / 8u;
+           + direction * journal->lane_bytes + cursor / 8u;
     if (nd_block_program(journal->block, offset, &value, 1u) != 0) {
         return -1;
     }
@@ -489,23 +512,19 @@ static int flush_lane(nd_pulse_journal_t *journal, uint32_t direction,
          * media already holds). Adopt the media's cleared-bit count once, so
          * a transient verify error cannot wedge every later tariff; a media
          * that lost pulses stays an error and is retried. */
-        uint32_t in_byte = journal->cursor[direction] & 7u;
         uint32_t media = (check == 0x00u) ? 8u : cleared_prefix(check);
 
-        if (media <= in_byte + count) {
+        if (media <= (cursor & 7u) + count) {
             return -1;
         }
-        journal->cursor[direction] =
-            (journal->cursor[direction] & ~7u) + media;
-        journal->pending[direction] = 0;
-        journal->shadow[direction] =
-            (journal->cursor[direction] & 7u) != 0u ? check : 0xFFu;
-        return 0;
+        cursor = (cursor & ~7u) + media;
+        value = check;
+    } else {
+        cursor += count;
     }
-    journal->cursor[direction] += count;
+    journal->cursor[direction] = cursor;
     journal->pending[direction] = 0;
-    journal->shadow[direction] =
-        (journal->cursor[direction] & 7u) != 0u ? value : 0xFFu;
+    journal->shadow[direction] = (cursor & 7u) != 0u ? value : 0xFFu;
     return 0;
 }
 
@@ -669,10 +688,7 @@ static nd_pulse_status_t journal_base(void *ctx, uint8_t *buffer,
                       (uint8_t *)&header, sizeof(header)) != 0) {
         return ND_PULSE_IO_ERROR;
     }
-    if (header.magic != ND_PULSE_BASE_MAGIC
-        || header.version != ND_PULSE_FORMAT_VERSION || header.bytes == 0u
-        || (uint32_t)header.bytes
-               > journal->base_capacity - ND_PULSE_BASE_OVERHEAD) {
+    if (!base_header_valid(journal, &header)) {
         return ND_PULSE_IO_ERROR;
     }
     if ((uint32_t)header.bytes > capacity) {
@@ -731,30 +747,13 @@ static nd_pulse_status_t journal_commit(void *ctx, const uint8_t *blob,
      * next. */
     journal->generation = next;
     journal->has_base = 1;
-    journal->cursor[0] = 0;
-    journal->cursor[1] = 0;
-    journal->pending[0] = 0;
-    journal->pending[1] = 0;
-    journal->shadow[0] = 0xFFu;
-    journal->shadow[1] = 0xFFu;
-    journal->marker_count = 0;
-    journal->tariff = 0;
-    journal->marker_pending = 0;
     if (valid <= 0) {
+        reset_lanes(journal);
         journal->state = ND_JOURNAL_INVALID;
         return ND_PULSE_ERROR;
     }
-    if (nd_block_erase(journal->block, journal->journal_offset,
-                       journal->journal_bytes) != 0) {
-        journal->state = ND_JOURNAL_INVALID;
-        return ND_PULSE_OK;
-    }
-    if (write_journal_header(journal, 0) != 0
-        || write_journal_header(journal, 1) != 0) {
-        journal->state = ND_JOURNAL_INVALID;
-        return ND_PULSE_OK;
-    }
-    journal->state = ND_JOURNAL_ACTIVE;
+    reset_lanes(journal);
+    (void)ensure_journal(journal);
     return ND_PULSE_OK;
 }
 

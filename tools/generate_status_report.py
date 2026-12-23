@@ -36,10 +36,10 @@ DEFAULT_ELF_BUDGETS = {
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 154164,
+        "rom_span": 141800,
         "static_ram": 24176,
-        "worst_stack": 1296,
-        "total_ram": 25472,
+        "worst_stack": 1288,
+        "total_ram": 25464,
         "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
@@ -183,8 +183,8 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,567 + profile object 3,879 = "
-                                  "9,446 total (3 generated files verified) "
+                                  "LOC 5,494 + profile object 3,740 = "
+                                  "9,234 total (3 generated files verified) "
                                   "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "

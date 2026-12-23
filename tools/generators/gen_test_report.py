@@ -45,7 +45,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core0_freertos": {"rom_span": 6024, "static_ram": 3992, "worst_stack": 224, "total_ram": 4216, "ram_percent": 0.8},
     "rnc406_ref_core0_threadx": {"rom_span": 6592, "static_ram": 2544, "worst_stack": 224, "total_ram": 2768, "ram_percent": 0.5},
     "rnc406_ref_core1_baremetal": {"rom_span": 2128, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
-    "stategrid_gnu_linkcheck": {"rom_span": 154164, "static_ram": 24176, "worst_stack": 1296, "total_ram": 25472, "ram_percent": 77.7},
+    "stategrid_gnu_linkcheck": {"rom_span": 141800, "static_ram": 24176, "worst_stack": 1288, "total_ram": 25464, "ram_percent": 77.7},
 }
 
 FALLBACK_INDIRECT_CALLS = {
@@ -66,7 +66,7 @@ FALLBACK_INDIRECT_CALLS = {
     "rnc406_ref_core0_freertos": 0,
     "rnc406_ref_core0_threadx": 0,
     "rnc406_ref_core1_baremetal": 0,
-    "stategrid_gnu_linkcheck": 101,
+    "stategrid_gnu_linkcheck": 95,
 }
 
 TREES = (

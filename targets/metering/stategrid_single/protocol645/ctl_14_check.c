@@ -22,9 +22,11 @@ unsigned char Comm485Baut_Check(unsigned char Baut)
 
 unsigned int GetTotalDay645(unsigned char *Addr)
 {
-    unsigned int Year = BCD_BYTE(*(Addr + 2));
-    unsigned int Mon = BCD_BYTE(*(Addr + 1));
-    unsigned int Day = BCD_BYTE(*Addr);
+    uint8_t t[3];
+    bcd_to_hex_array(t, Addr, 3);
+    unsigned int Year = t[2];
+    unsigned int Mon = t[1];
+    unsigned int Day = t[0];
 
     Day = Day + DayTab[Mon] + Year * 365 + (Year >> 2) + 1;
     if (((Year & 0x03) == 0) && (Mon <= 2)) Day--;
@@ -42,14 +44,18 @@ unsigned char GetMonMaxDay645(unsigned char *Addr)
     return BYTE_BCD(MonTab[BCD_BYTE(*Addr)]);
 }
 
+static unsigned char date_part_check(unsigned char *p)
+{
+    if ((*p < 0x01) || (*p > 0x31)) return RS_ERR_OTHERS;
+    if ((p[1] < 0x01) || (p[1] > 0x12)) return RS_ERR_OTHERS;
+    if (*p > GetMonMaxDay645(p + 1)) return RS_ERR_OTHERS;
+    return 0;
+}
+
 unsigned char Date_645Format_Check(unsigned char *Addr)
 {
-    if ((*Addr > 0x06) || (*(Addr + 1) < 0x01) || (*(Addr + 1) > 0x31)
-        || (*(Addr + 2) < 0x01) || (*(Addr + 2) > 0x12)) {
-        return RS_ERR_OTHERS;
-    }
-    if (*(Addr + 1) > GetMonMaxDay645(Addr + 2)) return RS_ERR_OTHERS;
-    return 0;
+    if (*Addr > 0x06) return RS_ERR_OTHERS;
+    return date_part_check(Addr + 1);
 }
 
 unsigned char Time_645Format_Check(unsigned char *Addr)
@@ -67,30 +73,24 @@ static unsigned char tariff_table_check(void *instance, unsigned char *Addr,
     nd_tariff_interval_t rows[ND_TARIFF_MAX_PERIODS];
     uint8_t num = (uint8_t)(*Len / 3);
     uint32_t base = PARAM_BASE + SeasonDay_Para;
+    uint8_t slot = is_day ? 1 : 3;
+    uint8_t cap = is_day ? ND_TARIFF_MAX_DAY_TABLES : ND_TARIFF_MAX_FEES;
+    uint8_t max = is_day ? ND_TARIFF_MAX_SEASONS : ND_TARIFF_MAX_PERIODS;
 
     nd_get_index_port(port, base, buf, 5);
-    if (is_day) {
-        if (buf[1] > ND_TARIFF_MAX_DAY_TABLES) buf[1] = ND_TARIFF_MAX_DAY_TABLES;
-        if (num > ND_TARIFF_MAX_SEASONS) return RS_ERR_OTHERS;
-    } else {
-        if (buf[3] > ND_TARIFF_MAX_FEES) buf[3] = ND_TARIFF_MAX_FEES;
-        if (num > ND_TARIFF_MAX_PERIODS) return RS_ERR_OTHERS;
-    }
+    if (buf[slot] > cap) buf[slot] = cap;
+    if (num > max) return RS_ERR_OTHERS;
     for (uint8_t i = 0; i < num; i++) {
         if (!is_day && *(Addr + 3 * i) == 0) return RS_ERR_OTHERS;
         rows[i].value = *(Addr + 3 * i);
         rows[i].start = (uint16_t)(((uint16_t)BCD_BYTE(*(Addr + 3 * i + 2)) << 8)
                                    | BCD_BYTE(*(Addr + 3 * i + 1)));
     }
-    if (is_day) {
-        if (nd_tariff_validate_seasons(rows, num, buf[1]) != ND_TARIFF_VALID)
-            return RS_ERR_OTHERS;
-    } else {
-        nd_tariff_error_t err = nd_tariff_validate_periods(rows, num, buf[3]);
-        if (err == ND_TARIFF_ERR_VALUE) return RS_ERR_FEEOV;
-        if (err != ND_TARIFF_VALID) return RS_ERR_OTHERS;
-    }
-    uint8_t max = is_day ? ND_TARIFF_MAX_SEASONS : ND_TARIFF_MAX_PERIODS;
+    nd_tariff_error_t err = is_day
+        ? nd_tariff_validate_seasons(rows, num, buf[1])
+        : nd_tariff_validate_periods(rows, num, buf[3]);
+    if (!is_day && err == ND_TARIFF_ERR_VALUE) return RS_ERR_FEEOV;
+    if (err != ND_TARIFF_VALID) return RS_ERR_OTHERS;
     for (uint8_t i = num; i < max; i++) {
         memcpy(Addr + 3 * i, Addr + 3 * num - 3, 3);
     }
@@ -114,8 +114,5 @@ unsigned char ChangeTime_Format_Check(unsigned char *Addr)
 {
     if (1 == BCD_Check(Addr, 5)) return RS_ERR_OTHERS;
     if ((*Addr > 0x59) || (*(Addr + 1) > 0x23)) return RS_ERR_OTHERS;
-    if ((*(Addr + 2) < 0x01) || (*(Addr + 2) > 0x31)
-        || (*(Addr + 3) < 0x01) || (*(Addr + 3) > 0x12)) return RS_ERR_OTHERS;
-    if (*(Addr + 2) > GetMonMaxDay645(Addr + 3)) return RS_ERR_OTHERS;
-    return 0;
+    return date_part_check(Addr + 2);
 }

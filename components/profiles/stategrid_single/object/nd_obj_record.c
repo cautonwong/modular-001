@@ -1,21 +1,25 @@
+#include <time.h>
 #include "components/profiles/stategrid_single/object/nd_obj_record.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "domains/telemetry/events/event_id.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-
 /* Record heads moved from mapper_698.c: the first element is the OAD count,
  * the rest are the captured OADs. */
 #include "nd_obj_record_heads.inc"
-
 #include "components/profiles/stategrid_single/object/generated/nd_obj_record_table.inc"
-
+void nd_obj_put_tm(uint8_t *p, const struct tm *t)
+{
+    uint32_t year = (uint32_t)(t->tm_year + 1900);
+    p[0] = TYPE_date_time_s; p[1] = (uint8_t)(year >> 8); p[2] = (uint8_t)year;
+    p[3] = (uint8_t)(t->tm_mon + 1); p[4] = (uint8_t)t->tm_mday;
+    p[5] = (uint8_t)t->tm_hour; p[6] = (uint8_t)t->tm_min; p[7] = (uint8_t)t->tm_sec;
+}
 const nd_obj_record_t *nd_obj_record_find(uint32_t oad)
 {
     return nd_obj_record_lookup((uint16_t)(oad >> 16));
 }
-
 typedef struct {
     const uint8_t *p;
     uint8_t left;
@@ -72,20 +76,14 @@ static uint16_t record_id_at(const nd_obj_record_t *record, uint8_t column)
     return (uint16_t)value;
 }
 
-static __attribute__((noinline)) uint32_t record_id_addr(
-    uint32_t base, const nd_obj_record_t *record, uint8_t column)
-{
-    uint16_t id = record_id_at(record, column);
-
-    return id ? base + id : 0;
-}
-
 int nd_obj_record_resolve(uint32_t oad, nd_obj_record_addr_t *out)
 {
     const nd_obj_record_t *record = nd_obj_record_find(oad);
     uint32_t parameter_base;
+    uint32_t ids[7];
     uint16_t save;
     uint16_t seq;
+    unsigned int col;
 
     if (record == NULL) {
         return -1;
@@ -93,24 +91,26 @@ int nd_obj_record_resolve(uint32_t oad, nd_obj_record_addr_t *out)
     uint16_t flags = record->flags;
     uint8_t save_device = (uint8_t)((flags >> 2) & 0x03u);
     uint8_t save_block = (uint8_t)((flags >> 4) & 0x1Fu);
-    save = record_id_at(record, 0);
-    seq = record_id_at(record, 2);
+    for (col = 0; col < 7; col++) {
+        ids[col] = record_id_at(record, (uint8_t)col);
+    }
+    save = (uint16_t)ids[0];
+    seq = (uint16_t)ids[2];
     if ((flags >> 9) & 1u) {
-        save = (uint16_t)(save + get_OAD_Schem(oad));
-        seq = (uint16_t)(seq + get_OAD_Schem(oad));
+        uint16_t scheme = get_OAD_Schem(oad);
+        save = (uint16_t)(save + scheme);
+        seq = (uint16_t)(seq + scheme);
     }
     out->save = ((uint32_t)save_device << 24) |
                 ((uint32_t)save_block << 16) | save;
     parameter_base = ((uint32_t)DEV_EEPROM << 24) |
                      ((uint32_t)mbase_block_parameter << 16);
-    /* Capture and sequence are unconditional in get_record_id_info; the
-     * other ids only produce an address when they are non-zero. */
-    out->capture = parameter_base + record_id_at(record, 1);
+    out->capture = parameter_base + ids[1];
     out->seq = parameter_base + seq;
-    out->period = record_id_addr(parameter_base, record, 3);
-    out->depth = record_id_addr(parameter_base, record, 4);
-    out->report_flag = record_id_addr(parameter_base, record, 5);
-    out->report_mode = record_id_addr(parameter_base, record, 6);
+    out->period = ids[3] ? parameter_base + ids[3] : 0;
+    out->depth = ids[4] ? parameter_base + ids[4] : 0;
+    out->report_flag = ids[5] ? parameter_base + ids[5] : 0;
+    out->report_mode = ids[6] ? parameter_base + ids[6] : 0;
     return 0;
 }
 

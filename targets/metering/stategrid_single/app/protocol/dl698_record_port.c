@@ -7,6 +7,8 @@
 
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/protocol/dl698/nd698_types.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "components/core/utils/utils.h"
 
 
 typedef struct record_pkg_extra {
@@ -29,7 +31,7 @@ typedef struct record_pkg_extra {
 #define ND_RECORD_MAX_UNIT_SIZE 2048u
 
 /* OAD field extraction; the OAD stays the wire key in the request. */
-static __attribute__((noinline)) uint8_t record_oad_class(uint32_t oad)
+static uint8_t record_oad_class(uint32_t oad)
 {
     return (uint8_t)((oad & 0xF0000000u) >> 28);
 }
@@ -54,40 +56,6 @@ static uint8_t record_oad_schem(uint32_t oad)
     return (uint8_t)(0x07u & (uint8_t)(oad >> 13));
 }
 
-static uint32_t record_u32_msb(const uint8_t *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
-           | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
-}
-
-/* A-XDR length form for the package count; same bytes as the protocol codec. */
-static __attribute__((noinline)) uint8_t record_len_encode(uint8_t *buf, uint16_t len)
-{
-    if (len < 128)
-    {
-        buf[0] = (uint8_t)len;
-        return 1;
-    }
-    if (len < 256)
-    {
-        buf[0] = 0x81;
-        buf[1] = (uint8_t)len;
-        return 2;
-    }
-    buf[0] = 0x82;
-    buf[1] = (uint8_t)(len >> 8);
-    buf[2] = (uint8_t)len;
-    return 3;
-}
-
-/* Forward copy used when the count header is shorter than its reserve. */
-static void record_move(uint8_t *dst, const uint8_t *src, uint16_t len)
-{
-    while (len-- > 0)
-    {
-        *dst++ = *src++;
-    }
-}
 
 static uint8_t frz_non_period_type_judge(uint16_t oi)
 {
@@ -141,74 +109,77 @@ uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
     return (index_req == index_src) || (index_src == 0);
 }
 
-static __attribute__((noinline)) int record_package_fill(uint8_t *des, int mode, uint8_t value, uint16_t len)
-{
-    if (mode) memset(des, value, len);
-    return len;
-}
+typedef struct record_pkg_call {
+    void *instance;
+    nd_dl698_record_ctx_t *ctx;
+    uint8_t *src;
+    uint32_t *rcsd_req;
+    uint32_t *rcsd_src;
+    const uint16_t *caplen;
+    uint8_t d645;
+} record_pkg_call_t;
 
-static int record_change(void *instance, nd_dl698_record_ctx_t *ctx,
-                         uint8_t *tmpbuf, uint8_t *src, uint32_t req,
-                         uint32_t src_oad, int mode, uint8_t d645)
+static int record_value_len(record_pkg_call_t *a, uint8_t *tmpbuf,
+                            uint8_t *src, uint32_t req)
 {
-    if (d645) {
-        return record_change_format_645(instance, tmpbuf, src, req, src_oad,
-                                        (enum format_conversion_mode)mode);
+    int len;
+    if (a->d645) {
+        len = record_change_format_645(a->instance, tmpbuf, src, req, 0,
+                                       ND_RECORD_GET_STORE_LEN);
+    } else {
+        len = nd_record_storage_change_format(a->ctx->record_storage, tmpbuf,
+                                              src, req, 0,
+                                              ND_RECORD_GET_STORE_LEN);
     }
-    return nd_record_storage_change_format(ctx->record_storage, tmpbuf, src,
-                                           req, src_oad, mode);
-}
-
-static int record_value_len(void *instance, nd_dl698_record_ctx_t *ctx,
-                            uint8_t *tmpbuf, uint8_t *src, uint32_t req,
-                            uint8_t d645)
-{
-    int len = record_change(instance, ctx, tmpbuf, src, req, 0,
-                            ND_RECORD_GET_STORE_LEN, d645);
     if (len < 0) {
-        len = d645 ? nd_size(instance, tmpbuf, req)
-                   : ctx->object_size(instance, tmpbuf, req);
+        len = a->d645 ? nd_size(a->instance, tmpbuf, req)
+                      : a->ctx->object_size(a->instance, tmpbuf, req);
     }
     return len;
 }
 
 //协议列选打包    rcsd_req:列选oad，   rcsd_src：原关联对象oad，
 //mode：0，不拷贝数据，只计算长度   1，  解析数据，并返回长度
-static int _record_data_package_01(void *instance, uint8_t *des, uint8_t *src,
-                                   uint32_t *rcsd_req, uint32_t *rcsd_src,
-                                   uint8_t mode, nd_dl698_record_ctx_t *ctx,
-                                   const record_pkg_extra_t *ex)
+static int record_data_package_01(record_pkg_call_t *a, uint8_t *des,
+                                  uint8_t mode)
 {
-    uint8_t *p_des = des, *p_src = src;
+    uint8_t *p_des = des, *p_src = a->src;
     uint8_t tmpbuf[200];
-    uint8_t d645 = ex ? ex->dialect : 0;
-
-    uint32_t req_count = rcsd_req[0];
-    uint32_t src_count = rcsd_src[0];
+    uint8_t d645 = a->d645;
+    uint32_t req_count = a->rcsd_req[0];
+    uint32_t src_count = a->rcsd_src[0];
     for (uint32_t i = 1; i <= req_count; i++) {
-        p_src = src;
+        p_src = a->src;
         uint32_t k;
         int single_len;
         for (k = 1; k <= src_count; k++) {
-            if (check_capture_exist(rcsd_req[i], rcsd_src[k])) {
-                single_len = record_value_len(instance, ctx, tmpbuf, p_src,
-                                              rcsd_req[i], d645);
+            if (check_capture_exist(a->rcsd_req[i], a->rcsd_src[k])) {
+                single_len = record_value_len(a, tmpbuf, p_src, a->rcsd_req[i]);
                 if (single_len > 0) {
                     uint32_t n = 0;
                     while (n < (uint32_t)single_len && p_src[n] == 0xff) n++;
                     if (n >= (uint32_t)single_len) {
                         if (d645) {
-                            uint16_t flen = ex->caplen ? ex->caplen[i] : 0;
-                            p_des += record_package_fill(p_des, mode, 0xFF, flen);
+                            uint16_t flen = a->caplen ? a->caplen[i] : 0;
+                            if (mode) memset(p_des, 0xFF, flen);
+                            p_des += flen;
                         } else {
-                            p_des += record_package_fill(p_des, mode, ND_RECORD_TAG_NULL, 1);
+                            if (mode) p_des[0] = ND_RECORD_TAG_NULL;
+                            p_des++;
                         }
                         p_src += single_len;
                     } else {
                         const uint8_t *srcbuf = tmpbuf;
-                        int orig_len = record_change(instance, ctx, tmpbuf, p_src,
-                                                     rcsd_req[i], rcsd_src[k],
-                                                     ND_RECORD_READ, d645);
+                        int orig_len;
+                        if (d645) {
+                            orig_len = record_change_format_645(a->instance,
+                                tmpbuf, p_src, a->rcsd_req[i], a->rcsd_src[k],
+                                ND_RECORD_READ);
+                        } else {
+                            orig_len = nd_record_storage_change_format(
+                                a->ctx->record_storage, tmpbuf, p_src,
+                                a->rcsd_req[i], a->rcsd_src[k], ND_RECORD_READ);
+                        }
                         if (orig_len < 0) {
                             orig_len = single_len;
                             srcbuf = p_src;
@@ -218,24 +189,25 @@ static int _record_data_package_01(void *instance, uint8_t *des, uint8_t *src,
                         p_src += single_len;
                     }
                 } else {
-                    p_des += record_package_fill(p_des, mode, ND_RECORD_TAG_NULL, 1);
+                    if (mode) p_des[0] = ND_RECORD_TAG_NULL;
+                    p_des++;
                     p_src++;
                 }
                 break;
             }
-            int single_len2 = record_value_len(instance, ctx, tmpbuf, p_src,
-                                               rcsd_src[k], d645);
+            int single_len2 = record_value_len(a, tmpbuf, p_src, a->rcsd_src[k]);
             p_src += (single_len2 > 0) ? single_len2 : 1;
         }
         if (k > src_count) {
             if (d645) {
-                int orig_len = record_change(instance, ctx, tmpbuf, p_src,
-                                             rcsd_req[i], 0,
-                                             ND_RECORD_GET_ORIGINAL_LEN, 1);
-                if (orig_len < 0) orig_len = ex->caplen ? ex->caplen[i] : 0;
-                p_des += record_package_fill(p_des, mode, 0xFF, (uint16_t)orig_len);
+                int orig_len = record_change_format_645(a->instance, tmpbuf,
+                    p_src, a->rcsd_req[i], 0, ND_RECORD_GET_ORIGINAL_LEN);
+                if (orig_len < 0) orig_len = a->caplen ? a->caplen[i] : 0;
+                if (mode) memset(p_des, 0xFF, (uint16_t)orig_len);
+                p_des += orig_len;
             } else {
-                p_des += record_package_fill(p_des, mode, ND_RECORD_TAG_NULL, 1);
+                if (mode) p_des[0] = ND_RECORD_TAG_NULL;
+                p_des++;
             }
         }
     }
@@ -246,25 +218,8 @@ int nd_record_package_01_dialect(void *instance, uint8_t *des, uint8_t *src,
                                  uint32_t *req, uint32_t *rsrc,
                                  uint16_t *caplen, uint8_t mode, uint8_t dialect)
 {
-    record_pkg_extra_t ex = { dialect, caplen };
-    return _record_data_package_01(instance, des, src, req, rsrc, mode, NULL, &ex);
-}
-
-//获取协议列选打包长度   rcsd_req:列选oad，   rcsd_src：原关联对象oad，   mode：0，不拷贝数据，只计算长度。  1，  解析数据，并返回长度
-static int get_package_01_len(void *instance, uint8_t *des, uint8_t *src,
-                              uint32_t *rcsd_req, uint32_t *rcsd_src,
-                              nd_dl698_record_ctx_t *ctx,
-                              const record_pkg_extra_t *ex)
-{
-    return _record_data_package_01(instance, des, src, rcsd_req, rcsd_src, 0, ctx, ex);
-}
-
-static int record_package_01(void *instance, uint8_t *des, uint8_t *src,
-                             uint32_t *rcsd_req, uint32_t *rcsd_src,
-                             nd_dl698_record_ctx_t *ctx,
-                             const record_pkg_extra_t *ex)
-{
-    return _record_data_package_01(instance, des, src, rcsd_req, rcsd_src, 1, ctx, ex);
+    record_pkg_call_t a = { instance, NULL, src, req, rsrc, caplen, dialect };
+    return record_data_package_01(&a, des, mode);
 }
 
 static int record_response_null(uint8_t *resbuf)
@@ -282,39 +237,24 @@ static int record_empty_result(uint8_t *buf, uint8_t d645)
 static __attribute__((noinline)) uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
 {
     uint8_t i, schemNo = 0;
-    //方案号
-    if((oad&0xFFFF0000) == 0x50020000)
+    if((oad&0xFFFF0000) != 0x50020000)
+        return 0;
+    uint8_t idx = 1;
+    for(i = 2; i <= *(rcsd_req); i++ )
     {
-        for(i = 1; i <= *(rcsd_req); i++ )
+        uint16_t oi = record_oad_oi(*(rcsd_req + i));
+        if((0x2021 != oi) && (0x2023 != oi))
         {
-            uint16_t oi = record_oad_oi(*(rcsd_req + i));
-            if((0x2021 != oi)  && (0x2023 != oi))
-            {
-                break;
-            }
+            idx = i;
+            break;
         }
-
-        if (i > *(rcsd_req))
-        {
-            i = 1;      //找不到取第一个
-        }
-
-        schemNo = record_oad_schem((*(rcsd_req + i)));
-
-        if (schemNo > 7)
-        {
-            schemNo = 0;
-        }
-
-        //修改 请求的方案号
-        for(i = 1; i <= *(rcsd_req); i++ )
-        {
-            uint16_t oi = record_oad_oi(*(rcsd_req + i));
-            if((0x2021 == oi) || (0x2023 == oi))
-            {
-                *(rcsd_req + i) |=  (schemNo<<13);  // 分钟冻结 记录头 先加方案号
-            }
-        }
+    }
+    schemNo = record_oad_schem(*(rcsd_req + idx));
+    for(i = 1; i <= *(rcsd_req); i++ )
+    {
+        uint16_t oi = record_oad_oi(*(rcsd_req + i));
+        if((0x2021 == oi) || (0x2023 == oi))
+            *(rcsd_req + i) |= (schemNo << 13);
     }
     return schemNo;
 }
@@ -333,7 +273,7 @@ static uint8_t record_select_time_check(uint8_t *src, uint8_t non_period,
     }
 
     uint8_t *p = src + ((req->mode == 2) ? 6 : 11);
-    uint32_t cur_data = record_u32_msb(p);
+    uint32_t cur_data = buf_to_uint32_msb((uint8_t *)p);
     uint32_t row_start = req->start_mark;
     uint32_t row_end = req->end_mark;
 
@@ -361,14 +301,14 @@ static uint32_t record_interval_basic_value(uint8_t *src,
                             : ((src[11] == 0xff) ? 6 : 10));
         if ((*p == ND_RECORD_TAG_DATE_TIME_S) && (interval_special == 0))
         {
-            value = record_u32_msb(p + 1);
+            value = buf_to_uint32_msb((uint8_t *)(p + 1));
         }
     }
     else if (req->mode == 0x01)
     {
         if (*src == ND_RECORD_TAG_DOUBLE_LONG_UNSIGNED)
         {
-            value = record_u32_msb(src + 1);
+            value = buf_to_uint32_msb(src + 1);
         }
     }
 
@@ -381,14 +321,17 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
                                uint32_t *rcsd_req,
                                const record_pkg_extra_t *ex)
 {
-    void *port = ctx->resource;
-    void *instance = ctx->instance;
-    void *platform = ctx->platform;
     uint8_t *buf = req->out;
     uint16_t buf_size = req->capacity;
     uint32_t record_save_index = 0;
-    struct circular_info_t circular_info = {0};
-    uint8_t *ptr_tmp = ctx->apdu_cache;
+    struct circular_info_t circular_info;
+    circular_info.unit_size = 0;
+    circular_info.read_ptr = 0;
+    circular_info.curr_num = 0;
+    circular_info.valid_num = 0;
+    circular_info.start_mark = 0;
+    circular_info.end_mark = 0;
+    circular_info.mode = 0;
     uint32_t rcsd_src[ND_DL698_RECORD_MAX_RCSD];
     uint16_t i, read_num, number = 0;
     uint16_t judge_size, one_len = 0, len = 0;
@@ -397,13 +340,17 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
     uint32_t interval = req->interval;
     uint32_t interval_special = req->interval_special;
     uint8_t d645 = ex ? ex->dialect : 0;
+    record_pkg_call_t call = {
+        ctx->instance, ctx, ctx->apdu_cache, rcsd_req, rcsd_src,
+        ex ? ex->caplen : NULL, d645
+    };
     uint8_t *p = d645 ? buf : buf + 3;
     uint8_t attr = record_oad_attribute(req->oad);
     uint16_t oi = record_oad_oi(req->oad);
     int ret;
 
     if (!d645) {
-        ret = check_record_table_oad__support(instance, req->oad);
+        ret = check_record_table_oad__support(ctx->instance, req->oad);
         if (ret < 0) return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
         if ((0x3005 == oi) && (attr != 7)) return record_response_null(buf);
         rcsd_schem = rcsd_req_schem_pro(req->oad, rcsd_req);
@@ -422,35 +369,31 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
     circular_info.end_mark = req->end_mark;
     circular_info.mode = req->mode;
 
-    switch (req->selector) {
-    case 1:
-    case 2:
-        if ((1 == non_period) && ((req->mode == 2) || (req->mode == 3))) {
+    if (req->selector == 1 || req->selector == 2 || req->selector == 9) {
+        int timed = (req->mode == 2) || (req->mode == 3);
+        if ((req->selector != 9) && (1 == non_period) && timed) {
             interval = 0;
             circular_info.mode = 0;
         }
-        (void)nd_log_output_port(port, record_save_index, ptr_tmp, 1, &circular_info);
-        circular_info.mode = req->mode;
-        if ((0 == non_period) && (req->selector == 1)
-            && ((req->mode == 2) || (req->mode == 3))
-            && circular_info.valid_num > 1) {
-            circular_info.valid_num = 1;
+        (void)nd_log_output_port(ctx->resource, record_save_index,
+                                 ctx->apdu_cache, 1, &circular_info);
+        if (req->selector != 9) {
+            circular_info.mode = req->mode;
+            if ((0 == non_period) && (req->selector == 1) && timed
+                && circular_info.valid_num > 1) {
+                circular_info.valid_num = 1;
+            }
+        } else {
+            if (req->last_no == 0) {
+                return d645 ? -ND_RECORD_645_EMPTY
+                            : -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+            }
+            if (req->last_no > circular_info.valid_num) {
+                return record_empty_result(buf, d645);
+            }
+            circular_info.curr_num = (uint16_t)(circular_info.valid_num - req->last_no);
+            circular_info.valid_num = (uint16_t)(circular_info.curr_num + 1);
         }
-        break;
-    case 9:
-        (void)nd_log_output_port(port, record_save_index, ptr_tmp, 1, &circular_info);
-        if (req->last_no == 0) {
-            return d645 ? -ND_RECORD_645_EMPTY
-                        : -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
-        }
-        if (req->last_no > circular_info.valid_num) {
-            return record_empty_result(buf, d645);
-        }
-        circular_info.curr_num = (uint16_t)(circular_info.valid_num - req->last_no);
-        circular_info.valid_num = (uint16_t)(circular_info.curr_num + 1);
-        break;
-    default:
-        break;
     }
 
     if ((circular_info.unit_size >
@@ -459,39 +402,34 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         return record_empty_result(buf, d645);
     }
 
-    get_capture_list(instance, oad_schem, rcsd_src, 3);
+    get_capture_list(ctx->instance, oad_schem, rcsd_src, 3);
     check_result = 0;
     read_num = circular_info.valid_num;
     if (interval_special) interval = interval_special;
     for (i = circular_info.curr_num; i < read_num; i++) {
-        nd_platform_watchdog_kick(platform);
-        ret = nd_log_output_port(port, record_save_index, ptr_tmp,
-                                 circular_info.unit_size, &circular_info);
+        nd_platform_watchdog_kick(ctx->platform);
+        ret = nd_log_output_port(ctx->resource, record_save_index,
+                                 ctx->apdu_cache, circular_info.unit_size,
+                                 &circular_info);
         if (ret < 0) return -ND_DL698_RECORD_DAR_OTHERS_ERROR;
         if (one_len == 0)
-            one_len = (uint16_t)get_package_01_len(instance, p + len, ptr_tmp,
-                                                   rcsd_req, rcsd_src, ctx, ex);
+            one_len = (uint16_t)record_data_package_01(&call, p + len, 0);
         judge_size = (uint16_t)((p - buf) + (check_result == 1 ? one_len
                                                                : len + one_len));
         if (judge_size > buf_size) break;
         int emit = 0;
         if (interval > 0) {
-            value = record_interval_basic_value(ptr_tmp, req, interval_special);
+            value = record_interval_basic_value(ctx->apdu_cache, req, interval_special);
             if (number == 0) circular_info.start_mark = value;
-            if (value == circular_info.start_mark) {
-                circular_info.start_mark += interval;
-                emit = 1;
-            } else if (value > circular_info.start_mark) {
+            if (value >= circular_info.start_mark) {
                 uint32_t delta = value - circular_info.start_mark;
-                if ((delta % interval) == 0) {
-                    circular_info.start_mark = value + interval;
-                    emit = 1;
-                } else {
-                    circular_info.start_mark += ((delta / interval) + 1) * interval;
-                }
+                uint32_t q = delta / interval;
+                uint32_t rem = delta - q * interval;
+                circular_info.start_mark = value + (interval - rem);
+                if (rem == 0) emit = 1;
             }
         } else {
-            check_result = record_select_time_check(ptr_tmp, non_period, req);
+            check_result = record_select_time_check(ctx->apdu_cache, non_period, req);
             if (check_result > 0) {
                 if ((check_result == 1) && (number >= 1)) {
                     len = (uint16_t)(len - one_len);
@@ -501,16 +439,15 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
             }
         }
         if (emit) {
-            one_len = (uint16_t)record_package_01(instance, p + len, ptr_tmp,
-                                                  rcsd_req, rcsd_src, ctx, ex);
+            one_len = (uint16_t)record_data_package_01(&call, p + len, 1);
             len = (uint16_t)(len + one_len);
             number++;
         }
     }
 
     if (d645) return (int)len;
-    count = record_len_encode(buf, number);
-    if (count < 3) record_move(buf + count, p, len);
+    count = axdr_len_encode(buf, number);
+    if (count < 3) ndv_move_buffer(p, buf + count, len);
     len = (uint16_t)(len + count);
     return (int)len;
 }
@@ -525,18 +462,21 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
     record_pkg_extra_t ex = { 1, caplen };
 
     if (rcsd_n > 50) return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
-    memset(&ctx, 0, sizeof(ctx));
     ctx.instance = instance;
     ctx.record_storage = instance;
     ctx.resource = instance;
     ctx.platform = instance;
     ctx.apdu_cache = scratch;
-    memset(&req, 0, sizeof(req));
+    ctx.channel = 0;
+    ctx.object_size = NULL;
     req.oad = oad;
     req.selector = 9;
     req.mode = 0;
     req.last_no = last_no;
+    req.start_mark = 0;
     req.end_mark = 0xFFFFFFFFu;
+    req.interval = 0;
+    req.interval_special = 0;
     req.rcsd = columns;
     req.rcsd_n = rcsd_n;
     req.out = out;

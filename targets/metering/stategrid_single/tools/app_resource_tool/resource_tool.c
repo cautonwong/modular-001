@@ -101,8 +101,11 @@ static const resource_block_desc_t k_blocks[] = {
       FL_SIZE_PUBLIC, NULL },
 };
 
-static const resource_table_t k_resource_table = { k_devices, (uint8_t)eleof(k_devices), k_blocks, (uint8_t)eleof(k_blocks) };
-_Static_assert(eleof(k_blocks) <= eleof(((stategrid_context_t *)0)->resource_used), "k_blocks exceeds resource_used tracking array");
+static const resource_table_t k_resource_table = {
+    k_devices, (uint8_t)eleof(k_devices), k_blocks, (uint8_t)eleof(k_blocks)
+};
+_Static_assert(eleof(k_blocks) <= eleof(((stategrid_context_t *)0)->resource_used),
+               "k_blocks exceeds stategrid_context_t.resource_used slots");
 
 #endif
 
@@ -111,8 +114,9 @@ static const resource_device_desc_t *find_device(const stategrid_context_t *in,
 {
     const resource_table_t *table = in == NULL ? NULL : in->resource_table;
     if (table == NULL) return NULL;
-    for (uint8_t i = 0; i < table->device_count; i++) {
-        if (table->devices[i].dev == dev) return &table->devices[i];
+    const resource_device_desc_t *d = table->devices;
+    for (uint8_t i = 0; i < table->device_count; i++, d++) {
+        if (d->dev == dev) return d;
     }
     return NULL;
 }
@@ -123,10 +127,11 @@ static const resource_block_desc_t *find_block(const stategrid_context_t *in,
 {
     const resource_table_t *table = in == NULL ? NULL : in->resource_table;
     if (table == NULL) return NULL;
-    for (uint8_t i = 0; i < table->block_count; i++) {
-        if (table->blocks[i].dev == dev && table->blocks[i].name == name) {
+    const resource_block_desc_t *b = table->blocks;
+    for (uint8_t i = 0; i < table->block_count; i++, b++) {
+        if (b->dev == dev && b->name == name) {
             if (index != NULL) *index = i;
-            return &table->blocks[i];
+            return b;
         }
     }
     return NULL;
@@ -152,7 +157,8 @@ static int sim_alloc_check(void)
 int stategrid_res_init(stategrid_context_t *instance,
                        const resource_table_t *table)
 {
-    if (instance == NULL || table == NULL || table->block_count > eleof(instance->resource_used)) return -1;
+    if (instance == NULL || table == NULL) return -1;
+    if (table->block_count > eleof(instance->resource_used)) return -1;
     instance->resource_table = table;
     memset(instance->resource_used, 0, sizeof(instance->resource_used));
     for (uint8_t i = 0; i < table->device_count; i++) {
@@ -184,7 +190,7 @@ stategrid_context_t *stategrid_context_create(uint8_t device_name,
 
 void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
-    uint8_t idx = 0;
+    uint8_t idx;
     const resource_block_desc_t *b = find_block(instance, RES_DEV_RAM,
                                                 block_name, &idx);
     if (b == NULL || sim_alloc_check() < 0) return NULL;
@@ -198,7 +204,7 @@ void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
     return p;
 }
 
-int do_sum(uint8_t *buff, uint16_t length)
+static int do_sum(uint8_t *buff, uint16_t length)
 {
     uint16_t result = 0;
     while (length--) result += *buff++;
@@ -210,7 +216,7 @@ static int16_t verify_data_common(stategrid_context_t *instance,
                                   uint16_t offset, uint8_t *buf, uint16_t size,
                                   uint16_t len, int update)
 {
-    uint16_t checksum = 0xA5A5, rchecksum = 0;
+    uint32_t checksum = 0xA5A5, rchecksum = 0;
     uint16_t i, u_len, s, m, n, k, cnt;
     uint8_t *s_buf;
 
@@ -226,9 +232,8 @@ static int16_t verify_data_common(stategrid_context_t *instance,
                 memcpy(s_buf + offset, buf, copy);
             }
         } else {
-            if (offset < len && offset < sizeof(instance->work.verify)) {
-                copy = (uint16_t)(sizeof(instance->work.verify) - offset);
-                if (copy > len - offset) copy = (uint16_t)(len - offset);
+            if (offset < len) {
+                copy = (uint16_t)(len - offset);
                 if (copy > size) copy = size;
                 memcpy(buf, s_buf + offset, copy);
             }
@@ -242,15 +247,15 @@ static int16_t verify_data_common(stategrid_context_t *instance,
         }
         rchecksum = ((uint16_t)s_buf[len - 0x02] << 8);
         rchecksum += s_buf[len - 0x01];
-        return checksum != rchecksum ? -1 : 1;
+        return (uint16_t)checksum != rchecksum ? -1 : 1;
     }
 
     cnt = len / 128;
-    s = 0; i = 0; n = 0; m = (uint16_t)(offset & 0x7Fu);
+    s = 0; n = 0; m = (uint16_t)(offset & 0x7Fu);
     uint16_t k0 = (uint16_t)(offset >> 7);
     uint16_t k1 = (uint16_t)((offset + size) >> 7);
     for (k = 0; k < cnt + 1; k++) {
-        u_len = (k == cnt) ? (len % 128) : 128;
+        u_len = (k == cnt) ? (uint16_t)(len % 128) : 128;
         if (0x00 > nd_storage_read(instance, device_name, addr + k * 128, s_buf, u_len)) return -1;
         if ((k >= k0) && (k <= k1)) {
             while (s < size) {
@@ -259,21 +264,16 @@ static int16_t verify_data_common(stategrid_context_t *instance,
                 if (m == u_len) { m = 0; break; }
             }
         }
-        for (n = 0; (n < u_len) && (i < len); n++, i++) {
-            if (i < len - 0x02) checksum += s_buf[n];
-            if (i == len - 0x02) {
-                if (update) s_buf[n] = (uint8_t)(checksum >> 8);
-                else rchecksum = ((uint16_t)s_buf[n] << 8);
-            }
-            if (i == len - 0x01) {
-                if (update) s_buf[n] = (uint8_t)checksum;
-                else rchecksum += s_buf[n];
-            }
+        uint16_t pos = (uint16_t)(k * 128);
+        for (n = 0; n < u_len; n++, pos++) {
+            if (pos < len - 0x02) checksum += s_buf[n];
+            else if (update) s_buf[n] = (uint8_t)(pos == len - 0x02 ? checksum >> 8 : checksum);
+            else rchecksum += (uint16_t)s_buf[n] << (pos == len - 0x02 ? 8 : 0);
         }
         if (update && 0x00 > nd_storage_write(instance, device_name, addr + k * 128, s_buf, u_len)) return -1;
     }
     if (update) return 1;
-    return checksum == rchecksum ? 1 : -1;
+    return (uint16_t)checksum == rchecksum ? 1 : -1;
 }
 
 static int16_t verify_data(stategrid_context_t *instance, uint8_t device_name,
@@ -344,7 +344,7 @@ int16_t nd_size(void *instance, uint8_t *buf, uint32_t id)
 }
 #endif
 
-uint32_t get_curr_mark(stategrid_context_t *instance, uint8_t device_name, uint32_t addr)
+static uint32_t get_curr_mark(stategrid_context_t *instance, uint8_t device_name, uint32_t addr)
 {
     uint8_t buf[4] = { 0 };
     (void)nd_storage_read(instance, device_name, addr, buf, 0x04);
@@ -443,11 +443,7 @@ static int16_t __search_circular(stategrid_context_t *instance, struct circular_
         }
         cnt = 0x02;
     }
-    if (0x00 > __search_smoke(instance, info, tempinfo, ptr, cnt)) {
-        info->read_ptr = 0x00;
-        info->valid_num = 0x00;
-        return 0x00;
-    }
+    if (0x00 > __search_smoke(instance, info, tempinfo, ptr, cnt)) goto zero;
     start_ptr = fun(instance, info->start_mark, ptr[0], ptr[1], tempinfo, 0x00);
     if ((start_ptr == 0xFFFF) && (cnt == 0x02)) {
         start_ptr = fun(instance, info->start_mark, ptr[2], ptr[3], tempinfo, 0x00);
@@ -458,17 +454,23 @@ static int16_t __search_circular(stategrid_context_t *instance, struct circular_
         end_ptr = fun(instance, info->end_mark, ptr[2], ptr[3], tempinfo, 0x01);
         end_mark = 1;
     }
-    if ((start_ptr != 0xFFFF) && (end_ptr != 0xFFFF)) {
+    if (start_ptr != 0xFFFF && end_ptr != 0xFFFF) {
         info->read_ptr = start_ptr;
-        if (end_ptr >= start_ptr) info->valid_num = end_ptr - start_ptr + 0x01;
-        else if ((cnt == 0x02) && (start_mark == 1) && (end_mark == 0))
+        if (end_ptr >= start_ptr) {
+            info->valid_num = end_ptr - start_ptr + 0x01;
+            return 0x00;
+        }
+        if ((cnt == 0x02) && (start_mark == 1) && (end_mark == 0)) {
             info->valid_num = end_ptr + tempinfo->max_num - start_ptr + 0x01;
-        else { info->read_ptr = 0; info->valid_num = 0; }
-    } else { info->read_ptr = 0; info->valid_num = 0; }
+            return 0x00;
+        }
+    }
+zero:
+    info->read_ptr = 0; info->valid_num = 0;
     return 0x00;
 }
 
-int16_t search_circular(stategrid_context_t *instance, uint8_t device_name, uint32_t addr, struct circular_info_t *info, struct log_manager_t *manager, uint32_t max_num)
+static int16_t search_circular(stategrid_context_t *instance, uint8_t device_name, uint32_t addr, struct circular_info_t *info, struct log_manager_t *manager, uint32_t max_num)
 {
     struct search_tempinfo_t tempinfo = {
         .device_name = device_name, .addr = addr, .max_num = max_num,
@@ -503,12 +505,15 @@ static int application_norflash_erase(stategrid_context_t *instance, uint8_t dev
 #endif
 
 typedef struct {
+    struct log_manager_t manager;
     const resource_block_desc_t *b1;
     const resource_block_desc_t *b2;
     uint32_t base1;
     uint32_t base2;
     uint32_t len1;
     uint32_t depth;
+    uint32_t over_num;
+    int verified;
 } log_pair_t;
 
 static int log_resolve(stategrid_context_t *instance, uint32_t index, log_pair_t *out)
@@ -516,127 +521,123 @@ static int log_resolve(stategrid_context_t *instance, uint32_t index, log_pair_t
     const resource_block_desc_t *b1 = find_block(instance, (uint8_t)(index >> 24),
                                                  (uint8_t)(index >> 16), NULL);
     if (b1 == NULL || b1->hook == NULL) return -1;
-    uint32_t addr01 = 0, len01 = 0, depth = 0;
-    (void)b1->hook(instance, (uint16_t)index, &addr01, &len01, &depth);
+    out->base1 = 0; out->len1 = 0; out->depth = 0;
+    (void)b1->hook(instance, (uint16_t)index, &out->base1, &out->len1, &out->depth);
     const resource_block_desc_t *b2 = find_block(instance, b1->rel_dev, b1->rel_name, NULL);
     if (b2 == NULL || b2->hook == NULL) return -1;
-    uint32_t addr02 = 0, len02 = 0;
-    (void)b2->hook(instance, (uint16_t)index, &addr02, &len02, NULL);
+    out->base2 = 0;
+    uint32_t len02 = 0;
+    (void)b2->hook(instance, (uint16_t)index, &out->base2, &len02, NULL);
     if (len02 != sizeof(struct log_manager_t) + 2) return -1;
     out->b1 = b1; out->b2 = b2;
-    out->base1 = block_base(instance, b1) + addr01;
-    out->base2 = block_base(instance, b2) + addr02;
-    out->len1 = len01; out->depth = depth;
+    out->base1 += block_base(instance, b1);
+    out->base2 += block_base(instance, b2);
     return 0;
 }
 
 static int log_manager_read(stategrid_context_t *instance, uint32_t index,
-                            log_pair_t *pair, struct log_manager_t *manager,
-                            int *verified)
+                            log_pair_t *pair)
 {
-    memset((uint8_t *)manager, 0x00, sizeof(*manager));
     if (log_resolve(instance, index, pair) < 0) return -1;
-    *verified = 0x00 > verify_data(instance, pair->b2->dev, pair->base2, 0x00,
-                                   (uint8_t *)manager, sizeof(*manager),
-                                   sizeof(*manager) + 0x02) ? 0 : 1;
+    memset((uint8_t *)&pair->manager, 0x00, sizeof(pair->manager));
+    pair->verified = 0x00 > verify_data(instance, pair->b2->dev, pair->base2, 0x00,
+                                   (uint8_t *)&pair->manager, sizeof(pair->manager),
+                                   sizeof(pair->manager) + 0x02) ? 0 : 1;
     return 0;
 }
 
 static __attribute__((noinline)) int log_prepare(stategrid_context_t *instance, uint32_t index,
-                       log_pair_t *pair, struct log_manager_t *manager,
-                       uint16_t unit_size, uint32_t *over_num)
+                       log_pair_t *pair,
+                       uint16_t unit_size)
 {
-    int verified;
-    if (log_manager_read(instance, index, pair, manager, &verified) < 0) return -1;
-    if (!verified) {
+    if (log_manager_read(instance, index, pair) < 0) return -1;
+    struct log_manager_t *manager = &pair->manager;
+    if (!pair->verified) {
         manager->max_num = (uint16_t)pair->depth;
         manager->unit_size = unit_size;
         manager->num = 0; manager->r_ptr = 0; manager->w_ptr = 0;
     }
-    *over_num = manager->unit_size != 0 ? pair->len1 / manager->unit_size : 0;
+    pair->over_num = manager->unit_size != 0 ? pair->len1 / manager->unit_size : 0;
     return 0;
 }
 
 static int16_t log_append_engine(stategrid_context_t *instance, uint32_t index, uint8_t *buf, uint16_t unit_size)
 {
-    struct log_manager_t manager;
     log_pair_t pair;
-    uint32_t over_num;
-    if (log_prepare(instance, index, &pair, &manager, unit_size, &over_num) < 0) return -1;
-    uint32_t addr = pair.base1 + manager.w_ptr * manager.unit_size;
+    if (log_prepare(instance, index, &pair, unit_size) < 0) return -1;
+    struct log_manager_t *manager = &pair.manager;
+    uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size;
 #ifndef WIN32
     if (pair.b1->dev == RES_DEV_FLASH) {
         if (0x00 > application_norflash_erase(instance, pair.b1->dev, addr, unit_size)) return -1;
     }
 #endif
     if (0x00 > nd_storage_write(instance, pair.b1->dev, addr, buf, unit_size)) return -1;
-    if (manager.num >= manager.max_num) {
-        manager.num = manager.max_num;
-        manager.r_ptr++;
-    } else manager.num++;
-    if (manager.r_ptr >= over_num) manager.r_ptr = 0;
-    manager.w_ptr++;
-    if (manager.w_ptr >= over_num) manager.w_ptr = 0;
+    if (manager->num >= manager->max_num) {
+        manager->num = manager->max_num;
+        manager->r_ptr++;
+    } else manager->num++;
+    if (manager->r_ptr >= pair.over_num) manager->r_ptr = 0;
+    manager->w_ptr++;
+    if (manager->w_ptr >= pair.over_num) manager->w_ptr = 0;
     if (0x00 > update_verify(instance, pair.b2->dev, pair.base2, 0x00,
-                             (uint8_t *)&manager, sizeof(manager),
-                             sizeof(manager) + 0x02)) return -1;
+                             (uint8_t *)manager, sizeof(*manager),
+                             sizeof(*manager) + 0x02)) return -1;
     return (int16_t)unit_size;
 }
 
 static int16_t log_append_revise_engine(stategrid_context_t *instance, uint32_t index, uint8_t *buf, uint16_t offset, uint16_t unit_size)
 {
-    struct log_manager_t manager;
     log_pair_t pair;
-    uint32_t over_num;
-    if (log_prepare(instance, index, &pair, &manager, unit_size, &over_num) < 0) return -1;
-    if ((manager.num >= manager.max_num) && (manager.w_ptr == 0x00)) {
-        manager.w_ptr = (uint16_t)(over_num - 0x01);
+    if (log_prepare(instance, index, &pair, unit_size) < 0) return -1;
+    struct log_manager_t *manager = &pair.manager;
+    if ((manager->num >= manager->max_num) && (manager->w_ptr == 0x00)) {
+        manager->w_ptr = (uint16_t)(pair.over_num - 0x01);
     } else {
-        if (manager.w_ptr == 0x00) return -1;
-        manager.w_ptr--;
+        if (manager->w_ptr == 0x00) return -1;
+        manager->w_ptr--;
     }
-    uint32_t addr = pair.base1 + manager.w_ptr * manager.unit_size + offset;
+    uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size + offset;
     if (0x00 > nd_storage_write(instance, pair.b1->dev, addr, buf, unit_size)) return -1;
     return (int16_t)unit_size;
 }
 
 static int16_t log_output_engine(stategrid_context_t *instance, uint32_t index, uint8_t *buf, uint16_t buf_size, struct circular_info_t *info)
 {
-    struct log_manager_t manager;
     log_pair_t pair;
-    int verified;
-    if (info == NULL || log_manager_read(instance, index, &pair, &manager, &verified) < 0) return -1;
+    if (info == NULL || log_manager_read(instance, index, &pair) < 0) return -1;
+    struct log_manager_t *manager = &pair.manager;
     if (info->valid_num == 0x00) {
-        if (!verified) return -1;
-        info->unit_size = manager.unit_size;
-        info->valid_num = manager.num;
-        info->read_ptr = manager.r_ptr;
-        if ((info->valid_num == 0x00) || (manager.unit_size == 0x00)) return 0x00;
-        search_circular(instance, pair.b1->dev, pair.base1, info, &manager,
-                        pair.len1 / manager.unit_size);
+        if (!pair.verified) return -1;
+        info->unit_size = manager->unit_size;
+        info->valid_num = manager->num;
+        info->read_ptr = manager->r_ptr;
+        if ((info->valid_num == 0x00) || (manager->unit_size == 0x00)) return 0x00;
+        search_circular(instance, pair.b1->dev, pair.base1, info, manager,
+                        pair.len1 / manager->unit_size);
     }
+    uint16_t unit = info->unit_size;
     if (info->curr_num >= info->valid_num) return 0;
-    if (info->unit_size > buf_size) return 0;
-    if (info->unit_size == 0x00) return -1;
-    uint32_t over_num = pair.len1 / info->unit_size;
+    if (unit > buf_size) return 0;
+    if (unit == 0x00) return -1;
+    uint32_t over_num = pair.len1 / unit;
     uint32_t pos = (uint32_t)info->read_ptr + info->curr_num;
     uint16_t ut_ptr = (uint16_t)(pos >= over_num ? pos - over_num : pos);
     if (0x00 > nd_storage_read(instance, pair.b1->dev,
-                               pair.base1 + ut_ptr * info->unit_size, buf,
-                               info->unit_size)) return -1;
+                               pair.base1 + ut_ptr * unit, buf,
+                               unit)) return -1;
     info->curr_num++;
-    return (int16_t)info->unit_size;
+    return (int16_t)unit;
 }
 
 static int copy_span(stategrid_context_t *instance, uint8_t dev,
                      uint32_t src, uint32_t dst, int32_t len, uint8_t *buf)
 {
-    int32_t offset = 0, s_len = len;
-    while (s_len > 0) {
-        uint16_t size = s_len > 256 ? 256 : (uint16_t)s_len;
-        if (0x00 > nd_storage_read(instance, dev, src + offset, buf, size)) return -1;
-        if (0x00 > nd_storage_write(instance, dev, dst + offset, buf, size)) return -1;
-        offset += size; s_len -= size;
+    while (len > 0) {
+        uint16_t size = len > 256 ? 256 : (uint16_t)len;
+        if (0x00 > nd_storage_read(instance, dev, src, buf, size)) return -1;
+        if (0x00 > nd_storage_write(instance, dev, dst, buf, size)) return -1;
+        src += size; dst += size; len -= size;
     }
     return 0;
 }
@@ -652,48 +653,44 @@ static int write_step(stategrid_context_t *instance, uint8_t dev,
 static uint8_t step_level(const uint8_t step[8])
 {
     uint8_t value = step[0];
-    if (value != 0xFF && value != 0xFC && value != 0xF8 &&
-        value != 0xF0 && value != 0xE0) return 0;
-    for (uint8_t i = 1; i < 8; i++) {
-        if (step[i] != value) return 0;
+    uint8_t stage;
+    switch (value) {
+    case 0xFF: stage = 0; break;
+    case 0xFC: stage = 1; break;
+    case 0xF8: stage = 2; break;
+    case 0xF0: stage = 3; break;
+    case 0xE0: stage = 4; break;
+    default: return 0xFF;
     }
-    return value;
+    for (uint8_t i = 1; i < 8; i++) {
+        if (step[i] != value) return 0xFF;
+    }
+    return stage;
 }
 
 static int16_t data_handling(stategrid_context_t *instance, uint32_t addr_a, uint32_t addr_b, int32_t len, uint8_t dev)
 {
+    static const uint8_t next_level[5] = { 0xFC, 0xF8, 0xF0, 0xE0, 0x00 };
     if (instance == NULL) return -1;
     uint8_t *buf = instance->work.work.record.data;
     uint32_t flag_addr = addr_b + 4096;
     uint8_t step[8];
     if (0x00 > nd_storage_read(instance, dev, flag_addr, step, 8)) return -1;
-    uint8_t level = step_level(step);
-    if (level == 0) {
+    uint8_t stage = step_level(step);
+    if (stage > 4) {
         if (0x00 > nd_storage_erase(instance, dev, flag_addr)) return -1;
-        if (write_step(instance, dev, flag_addr, 0xFC) < 0) return -1;
-        level = 0xFC;
+        stage = 0;
     }
-    switch (level) {
-    case 0xFF:
-        if (write_step(instance, dev, flag_addr, 0xFC) < 0) return -1;
-        /* fall through */
-    case 0xFC:
-        if (0x00 > nd_storage_erase(instance, dev, addr_b)) return -1;
-        if (write_step(instance, dev, flag_addr, 0xF8) < 0) return -1;
-        /* fall through */
-    case 0xF8:
-        if (copy_span(instance, dev, addr_a, addr_b, len, buf) < 0) return -1;
-        if (write_step(instance, dev, flag_addr, 0xF0) < 0) return -1;
-        /* fall through */
-    case 0xF0:
-        if (0x00 > nd_storage_erase(instance, dev, addr_a)) return -1;
-        if (write_step(instance, dev, flag_addr, 0xE0) < 0) return -1;
-        /* fall through */
-    case 0xE0:
-        if (copy_span(instance, dev, addr_b, addr_a, len, buf) < 0) return -1;
-        if (write_step(instance, dev, flag_addr, 0x00) < 0) return -1;
-        break;
-    default: break;
+    for (; stage < 5; stage++) {
+        if (stage >= 1) {
+            uint32_t lo = (stage & 4) ? addr_b : addr_a;
+            uint32_t hi = (stage & 4) ? addr_a : addr_b;
+            int16_t rc = (stage & 1)
+                ? (0x00 > nd_storage_erase(instance, dev, hi) ? -1 : 0)
+                : copy_span(instance, dev, lo, hi, len, buf);
+            if (rc < 0) return -1;
+        }
+        if (write_step(instance, dev, flag_addr, next_level[stage]) < 0) return -1;
     }
     return 1;
 }
@@ -701,36 +698,38 @@ static int16_t data_handling(stategrid_context_t *instance, uint32_t addr_a, uin
 uint16_t nd_log_append_rollback(void *ctx, uint32_t index, uint8_t public_flash_name, uint32_t last_time, uint32_t curr_time)
 {
     stategrid_context_t *instance = ctx;
-    struct log_manager_t manager;
     log_pair_t pair;
-    int verified;
-    if (log_manager_read(instance, index, &pair, &manager, &verified) < 0 ||
-        !verified) return 0;
-    if ((manager.num == 0x00) || (manager.unit_size == 0x00)) return 0x00;
-    uint32_t over_num = pair.len1 / manager.unit_size;
-    struct circular_info_t info = {
-        .mode = 0x02, .unit_size = manager.unit_size, .start_mark = 0,
-        .end_mark = last_time, .read_ptr = manager.r_ptr,
-        .curr_num = 0, .valid_num = manager.num,
-    };
-    search_circular(instance, pair.b1->dev, pair.base1, &info, &manager, over_num);
+    if (log_manager_read(instance, index, &pair) < 0 ||
+        !pair.verified) return 0;
+    struct log_manager_t *manager = &pair.manager;
+    if ((manager->num == 0x00) || (manager->unit_size == 0x00)) return 0x00;
+    uint32_t over_num = pair.len1 / manager->unit_size;
+    struct circular_info_t info;
+    info.mode = 0x02;
+    info.unit_size = manager->unit_size;
+    info.start_mark = 0;
+    info.end_mark = last_time;
+    info.read_ptr = manager->r_ptr;
+    info.curr_num = 0;
+    info.valid_num = manager->num;
+    search_circular(instance, pair.b1->dev, pair.base1, &info, manager, over_num);
     uint16_t last_num = info.valid_num;
     info.end_mark = curr_time;
-    search_circular(instance, pair.b1->dev, pair.base1, &info, &manager, over_num);
+    search_circular(instance, pair.b1->dev, pair.base1, &info, manager, over_num);
     uint16_t curr_num = info.valid_num;
     if (last_num <= curr_num) return 0;
     uint32_t w_ptr = info.read_ptr + curr_num;
     if (w_ptr >= over_num) w_ptr -= over_num;
-    manager.w_ptr = (uint16_t)w_ptr;
-    manager.num = curr_num;
-    if (manager.num == 0) { manager.r_ptr = 0; manager.w_ptr = 0; }
+    manager->w_ptr = (uint16_t)w_ptr;
+    manager->num = curr_num;
+    if (manager->num == 0) { manager->r_ptr = 0; manager->w_ptr = 0; }
     if (0x00 > update_verify(instance, pair.b2->dev, pair.base2, 0x00,
-                             (uint8_t *)&manager, sizeof(manager),
-                             sizeof(manager) + 0x02)) return 0;
+                             (uint8_t *)manager, sizeof(*manager),
+                             sizeof(*manager) + 0x02)) return 0;
     const resource_block_desc_t *b3 = find_block(instance, pair.b1->dev,
                                                  public_flash_name, NULL);
     if (b3 == NULL) return 0;
-    uint32_t addr01 = pair.base1 + manager.w_ptr * manager.unit_size;
+    uint32_t addr01 = pair.base1 + manager->w_ptr * manager->unit_size;
     int32_t s_len = (int32_t)(addr01 % 4096);
     addr01 -= (uint32_t)s_len;
     if (s_len > 0) {
@@ -781,22 +780,24 @@ static int16_t index_transfer(stategrid_context_t *instance, uint32_t index,
     return 0x00 > rc ? -1 : (int16_t)size;
 }
 
+static int16_t index_port(stategrid_context_t *instance, uint32_t index,
+                          uint8_t *buf, uint16_t size, int write)
+{
+    int16_t ret = index_transfer(instance, index, buf, size, write);
+    if (((uint8_t)(index >> 16)) == mbase_block_parameter_1
+        && (write ? ret >= 0 : ret < 0))
+        ret = index_transfer(instance, index + (1 << 16), buf, size, write);
+    return ret;
+}
+
 int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size)
 {
-    stategrid_context_t *instance = ctx;
-    int16_t ret = index_transfer(instance, index, buf, size, 0);
-    if (((uint8_t)(index >> 16)) == mbase_block_parameter_1 && ret < 0)
-        ret = index_transfer(instance, index + (1 << 16), buf, size, 0);
-    return ret;
+    return index_port((stategrid_context_t *)ctx, index, buf, size, 0);
 }
 
 int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size)
 {
-    stategrid_context_t *instance = ctx;
-    int16_t ret = index_transfer(instance, index, buf, size, 1);
-    if (((uint8_t)(index >> 16)) == mbase_block_parameter_1 && ret >= 0)
-        ret = index_transfer(instance, index + (1 << 16), buf, size, 1);
-    return ret;
+    return index_port((stategrid_context_t *)ctx, index, buf, size, 1);
 }
 
 static int16_t offset_transfer(stategrid_context_t *instance, uint32_t offset,

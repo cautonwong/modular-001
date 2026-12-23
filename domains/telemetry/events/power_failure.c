@@ -55,7 +55,7 @@ int nd_power_failure_off(nd_power_failure_state_t *state,
 
 /* Wall-clock seconds in 64 bits: the uint32 minute count overflows across a
  * century/day boundary and the int32 subtraction then wraps. */
-static uint64_t wall_seconds(const nd_datetime_t *datetime)
+static __attribute__((noinline)) uint64_t wall_seconds(const nd_datetime_t *datetime)
 {
     return (uint64_t)nd_calendar_total_day(datetime->day, datetime->month,
                                            datetime->year) * 86400u

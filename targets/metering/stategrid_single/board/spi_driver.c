@@ -57,7 +57,7 @@ static int spi_bus_init(void)
 }
 
 
-static int spi_send_byte_mode3(uint8_t byte)
+static void spi_send_byte_mode3(uint8_t byte)
 {
     uint32_t send_byte = byte;
     nd_spi_sck_set(0);
@@ -67,11 +67,10 @@ static int spi_send_byte_mode3(uint8_t byte)
         nd_spi_sck_set(0);
         send_byte <<= 1;
     }
-    return true;
 }
 
 
-static int spi_recive_byte_mode3(uint8_t *byte)
+static void spi_recive_byte_mode3(uint8_t *byte)
 {
     uint32_t rcv_byte = 0;
     for (uint8_t bit = 0; bit < 8; bit++) {
@@ -80,7 +79,6 @@ static int spi_recive_byte_mode3(uint8_t *byte)
         nd_spi_sck_set(0);
     }
     *byte = (uint8_t)(rcv_byte & 0x000000ff);
-    return true;
 }
 
 
@@ -187,18 +185,14 @@ int nd_board_spi_transfer(stategrid_board_state_t *state, nd_board_spi_t bus,
     if (bus == ND_BOARD_SPI_FLASH) {
         if (tx != NULL) {
             while (len > 0) {
-                if (!spi_send_byte_mode3(*tx)) {
-                    return -1;
-                }
+                spi_send_byte_mode3(*tx);
                 tx++;
                 len--;
             }
             return 0;
         }
         while (rx != NULL && len > 0) {
-            if (!spi_recive_byte_mode3(rx)) {
-                return -1;
-            }
+            spi_recive_byte_mode3(rx);
             rx++;
             len--;
         }

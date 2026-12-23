@@ -15,6 +15,7 @@
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_layout.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_store.h"
 
 _Static_assert(sizeof(legacy_energy_record_t) == STG_ENERGY_SNAPSHOT_BLOB_BYTES,
@@ -81,19 +82,24 @@ static void note_fault(nd_energy_ledger_t *handle)
 
 static metering_state_t *energy_state(nd_energy_ledger_t *handle);
 
+static __attribute__((noinline)) void load_config(
+    struct mbase_control_block_t *mbase_cb, metering_config_t *config)
+{
+    config->meter_const = nd_mbase_meter_const(mbase_cb);
+    config->cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
+    config->save_step = nd_mbase_EC_SaveDiff(mbase_cb);
+}
+
 static void configure(metering_state_t *state,
                       struct mbase_control_block_t *mbase_cb)
 {
     metering_config_t config;
 
-    config.meter_const = nd_mbase_meter_const(mbase_cb);
-    config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
-    config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
+    load_config(mbase_cb, &config);
     metering_configure(state, &config);
 }
 
 static metering_state_t *energy_ready(nd_energy_ledger_t *handle,
-                                      struct mbase_control_block_t **mbase_out,
                                       int require_ready)
 {
     struct mbase_control_block_t *mbase_cb =
@@ -106,24 +112,20 @@ static metering_state_t *energy_ready(nd_energy_ledger_t *handle,
         return NULL;
     }
     configure(state, mbase_cb);
-    *mbase_out = mbase_cb;
     return state;
+}
+
+static legacy_energy_record_t *legacy_record(struct mbase_control_block_t *mbase_cb)
+{
+    return (legacy_energy_record_t *)(void *)nd_mbase_active_p(mbase_cb);
 }
 
 static void import_arrays(metering_state_t *state,
                           struct mbase_control_block_t *mbase_cb)
 {
     nd_metering_snapshot_t snapshot;
-    uint8_t slot;
 
-    for (slot = 0; slot < ND_TARIFF_SLOTS; slot++) {
-        snapshot.forward.slots[slot].integer = nd_mbase_active_p(mbase_cb)[slot];
-        snapshot.forward.slots[slot].fraction = nd_mbase_active_p_dec(mbase_cb)[slot];
-        snapshot.reverse.slots[slot].integer = nd_mbase_active_n(mbase_cb)[slot];
-        snapshot.reverse.slots[slot].fraction = nd_mbase_active_n_dec(mbase_cb)[slot];
-    }
-    snapshot.month.integer = nd_mbase_MonthEnegery(mbase_cb);
-    snapshot.month.fraction = nd_mbase_MonthEnegery_dec(mbase_cb);
+    legacy_energy_decode(legacy_record(mbase_cb), &snapshot);
     metering_import(state, &snapshot);
 }
 
@@ -131,17 +133,9 @@ static void export_arrays(metering_state_t *state,
                           struct mbase_control_block_t *mbase_cb)
 {
     nd_metering_snapshot_t snapshot;
-    uint8_t slot;
 
     metering_export(state, &snapshot);
-    for (slot = 0; slot < ND_TARIFF_SLOTS; slot++) {
-        nd_mbase_active_p(mbase_cb)[slot] = snapshot.forward.slots[slot].integer;
-        nd_mbase_active_p_dec(mbase_cb)[slot] = snapshot.forward.slots[slot].fraction;
-        nd_mbase_active_n(mbase_cb)[slot] = snapshot.reverse.slots[slot].integer;
-        nd_mbase_active_n_dec(mbase_cb)[slot] = snapshot.reverse.slots[slot].fraction;
-    }
-    nd_mbase_MonthEnegery(mbase_cb) = snapshot.month.integer;
-    nd_mbase_MonthEnegery_dec(mbase_cb) = snapshot.month.fraction;
+    legacy_energy_encode(&snapshot, legacy_record(mbase_cb));
 }
 
 /* Keep the legacy RAM view and its checksums consistent with the book so the
@@ -192,25 +186,31 @@ static int persist(nd_energy_ledger_t *handle, metering_state_t *state);
 
 /* Pulses counted while the base was not restored go on top of the recovered
  * book, never on top of the pre-recovery RAM book. */
+static __attribute__((noinline)) uint8_t apply_pending_side(
+    nd_energy_ledger_t *handle, metering_state_t *state, uint8_t side)
+{
+    uint8_t applied = 0;
+    nd_energy_direction_t direction =
+        side != 0 ? ND_ENERGY_REVERSE : ND_ENERGY_FORWARD;
+
+    for (uint8_t tariff = 1; tariff < ND_TARIFF_SLOTS; tariff++) {
+        uint32_t pulses = handle->pending[side][tariff];
+
+        if (pulses == 0u) {
+            continue;
+        }
+        metering_add_pulses(state, direction, tariff, pulses);
+        handle->pending[side][tariff] = 0u;
+        applied = 1;
+    }
+    return applied;
+}
+
 static int apply_pending(nd_energy_ledger_t *handle, metering_state_t *state)
 {
-    int applied = 0;
+    uint8_t applied = apply_pending_side(handle, state, 0);
 
-    for (uint8_t side = 0; side < 2; side++) {
-        for (uint8_t tariff = 1; tariff < ND_TARIFF_SLOTS; tariff++) {
-            uint32_t pulses = handle->pending[side][tariff];
-
-            if (pulses == 0u) {
-                continue;
-            }
-            metering_add_pulses(state,
-                                side != 0 ? ND_ENERGY_REVERSE
-                                          : ND_ENERGY_FORWARD,
-                                tariff, pulses);
-            handle->pending[side][tariff] = 0u;
-            applied = 1;
-        }
-    }
+    applied |= apply_pending_side(handle, state, 1);
     return applied;
 }
 
@@ -228,9 +228,7 @@ static metering_state_t *energy_state(nd_energy_ledger_t *handle)
     if (handle->instance->energy == NULL) {
         metering_config_t config;
 
-        config.meter_const = nd_mbase_meter_const(mbase_cb);
-        config.cal_word = nd_mbase_active_energy_cal_word(mbase_cb);
-        config.save_step = nd_mbase_EC_SaveDiff(mbase_cb);
+        load_config(mbase_cb, &config);
         handle->instance->energy = metering_init(
             &handle->instance->energy_storage, &config);
     }
@@ -253,9 +251,6 @@ metering_energy_service(stategrid_context_t *instance)
         return -1;
     }
     handle = metering_energy_ledger_from_instance(instance);
-    if ((handle == NULL) || (handle->mbase_cb == NULL)) {
-        return -1;
-    }
     state = energy_state(handle);
     if (state == NULL) {
         return -1;
@@ -277,15 +272,14 @@ metering_energy_service(stategrid_context_t *instance)
         note_fault(handle);
     }
     handle->restore_pending = 0;
-    if (apply_pending(handle, state)) {
+    int applied = apply_pending(handle, state);
+    sync_legacy_view(state, handle->mbase_cb);
+    if (applied) {
         /* The window crossed at least one save threshold; commit the merged
          * book so those pulses are durable before the next window. */
-        sync_legacy_view(state, handle->mbase_cb);
         if (persist(handle, state) != 0) {
             note_fault(handle);
         }
-    } else {
-        sync_legacy_view(state, handle->mbase_cb);
     }
     return 0;
 }
@@ -321,16 +315,16 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
         return update;
     }
 
+    uint8_t tariff = nd_mbase_TOUNo(mbase_cb);
+
     if (ledger_handle->restore_pending) {
         /* The book is unknown, so it must not reach the legacy view or a
          * save threshold. Keep the pulses for the recovered book. */
-        record_pending(ledger_handle, direction, nd_mbase_TOUNo(mbase_cb),
-                       pulses);
+        record_pending(ledger_handle, direction, tariff, pulses);
         return update;
     }
     configure(state, mbase_cb);
-    update = metering_add_pulses(state, direction, nd_mbase_TOUNo(mbase_cb),
-                                 pulses);
+    update = metering_add_pulses(state, direction, tariff, pulses);
     if (update.energy_changed || update.month_changed) {
         export_arrays(state, mbase_cb);
     }
@@ -342,10 +336,9 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
     return update;
 }
 
-static int energy_finish(nd_energy_ledger_t *handle, metering_state_t *state,
-                         struct mbase_control_block_t *mbase_cb)
+static int energy_finish(nd_energy_ledger_t *handle, metering_state_t *state)
 {
-    sync_legacy_view(state, mbase_cb);
+    sync_legacy_view(state, handle->mbase_cb);
     if (persist(handle, state) != 0) {
         note_fault(handle);
         return -1;
@@ -353,50 +346,46 @@ static int energy_finish(nd_energy_ledger_t *handle, metering_state_t *state,
     return 0;
 }
 
-int metering_energy_clear(nd_energy_ledger_t *ledger_handle)
+static int energy_finish_op(nd_energy_ledger_t *ledger_handle, uint8_t op,
+                            nd_energy_direction_t direction, uint32_t integer)
 {
-    struct mbase_control_block_t *mbase_cb;
-    metering_state_t *state = energy_ready(ledger_handle, &mbase_cb, 1);
+    metering_state_t *state = energy_ready(ledger_handle, 1);
 
     if (state == NULL) {
         return -1;
     }
-    metering_clear(state);
-    return energy_finish(ledger_handle, state, mbase_cb);
+    if (op == 0) {
+        metering_clear(state);
+    } else if (op == 1) {
+        metering_clear_month(state);
+    } else {
+        metering_set_total(state, direction, integer);
+    }
+    return energy_finish(ledger_handle, state);
+}
+
+int metering_energy_clear(nd_energy_ledger_t *ledger_handle)
+{
+    return energy_finish_op(ledger_handle, 0, ND_ENERGY_FORWARD, 0);
 }
 
 int metering_energy_clear_month(nd_energy_ledger_t *ledger_handle)
 {
-    struct mbase_control_block_t *mbase_cb;
-    metering_state_t *state = energy_ready(ledger_handle, &mbase_cb, 1);
-
-    if (state == NULL) {
-        return -1;
-    }
-    metering_clear_month(state);
-    return energy_finish(ledger_handle, state, mbase_cb);
+    return energy_finish_op(ledger_handle, 1, ND_ENERGY_FORWARD, 0);
 }
 
 int metering_energy_set_total(nd_energy_ledger_t *ledger_handle,
                               nd_energy_direction_t direction,
                               uint32_t integer)
 {
-    struct mbase_control_block_t *mbase_cb;
-    metering_state_t *state = energy_ready(ledger_handle, &mbase_cb, 1);
-
-    if (state == NULL) {
-        return -1;
-    }
-    metering_set_total(state, direction, integer);
-    return energy_finish(ledger_handle, state, mbase_cb);
+    return energy_finish_op(ledger_handle, 2, direction, integer);
 }
 
 int64_t metering_energy_read(nd_energy_ledger_t *ledger_handle,
                              nd_energy_direction_t direction, uint8_t tariff,
                              nd_energy_resolution_t resolution)
 {
-    struct mbase_control_block_t *mbase_cb;
-    metering_state_t *state = energy_ready(ledger_handle, &mbase_cb, 0);
+    metering_state_t *state = energy_ready(ledger_handle, 0);
 
     if (state == NULL) {
         return 0;
@@ -408,8 +397,7 @@ int64_t metering_energy_read_combined(nd_energy_ledger_t *ledger_handle,
                                       uint8_t tariff,
                                       nd_energy_resolution_t resolution)
 {
-    struct mbase_control_block_t *mbase_cb;
-    metering_state_t *state = energy_ready(ledger_handle, &mbase_cb, 0);
+    metering_state_t *state = energy_ready(ledger_handle, 0);
 
     if (state == NULL) {
         return 0;
@@ -420,18 +408,17 @@ int64_t metering_energy_read_combined(nd_energy_ledger_t *ledger_handle,
 int metering_energy_commit(stategrid_context_t *instance)
 {
     nd_energy_ledger_t *handle;
-    struct mbase_control_block_t *mbase_cb;
     metering_state_t *state;
 
     if (instance == NULL) {
         return -1;
     }
     handle = metering_energy_ledger_from_instance(instance);
-    state = energy_ready(handle, &mbase_cb, 1);
+    state = energy_ready(handle, 1);
     if (state == NULL) {
         return -1;
     }
-    return energy_finish(handle, state, mbase_cb);
+    return energy_finish(handle, state);
 }
 
 int metering_energy_restore_pending(stategrid_context_t *instance)

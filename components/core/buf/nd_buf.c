@@ -117,18 +117,15 @@ void nd_block_cursor(const nd_block_t *block, nd_cursor_t *cursor)
     cursor->remaining = block->total_len;
 }
 
-size_t nd_cursor_read(nd_cursor_t *cursor, uint8_t *dst, size_t len)
+static __attribute__((noinline)) size_t cursor_take(nd_cursor_t *cursor,
+                                                     uint8_t *dst, size_t len)
 {
-    size_t copied = 0;
+    size_t done = 0;
 
-    if ((cursor == NULL) || (dst == NULL)) {
-        return 0;
-    }
-
-    while ((copied < len) && (cursor->frame != NULL)
+    while ((done < len) && (cursor->frame != NULL)
            && (cursor->remaining > 0)) {
         size_t available = cursor->frame->len - cursor->offset;
-        size_t count = len - copied;
+        size_t count = len - done;
 
         if (count > available) {
             count = available;
@@ -136,8 +133,10 @@ size_t nd_cursor_read(nd_cursor_t *cursor, uint8_t *dst, size_t len)
         if (count > cursor->remaining) {
             count = cursor->remaining;
         }
-        memcpy(dst + copied, cursor->frame->data + cursor->offset, count);
-        copied += count;
+        if (dst != NULL) {
+            memcpy(dst + done, cursor->frame->data + cursor->offset, count);
+        }
+        done += count;
         cursor->offset += count;
         cursor->remaining -= count;
 
@@ -146,38 +145,23 @@ size_t nd_cursor_read(nd_cursor_t *cursor, uint8_t *dst, size_t len)
             cursor->offset = 0;
         }
     }
-    return copied;
+    return done;
+}
+
+size_t nd_cursor_read(nd_cursor_t *cursor, uint8_t *dst, size_t len)
+{
+    if ((cursor == NULL) || (dst == NULL)) {
+        return 0;
+    }
+    return cursor_take(cursor, dst, len);
 }
 
 size_t nd_cursor_skip(nd_cursor_t *cursor, size_t len)
 {
-    size_t skipped = 0;
-
     if (cursor == NULL) {
         return 0;
     }
-
-    while ((skipped < len) && (cursor->frame != NULL)
-           && (cursor->remaining > 0)) {
-        size_t available = cursor->frame->len - cursor->offset;
-        size_t count = len - skipped;
-
-        if (count > available) {
-            count = available;
-        }
-        if (count > cursor->remaining) {
-            count = cursor->remaining;
-        }
-        skipped += count;
-        cursor->offset += count;
-        cursor->remaining -= count;
-
-        if (cursor->offset == cursor->frame->len) {
-            cursor->frame = cursor->frame->next;
-            cursor->offset = 0;
-        }
-    }
-    return skipped;
+    return cursor_take(cursor, NULL, len);
 }
 
 size_t nd_cursor_remaining(const nd_cursor_t *cursor)

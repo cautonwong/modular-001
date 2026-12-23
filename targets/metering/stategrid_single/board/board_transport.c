@@ -204,47 +204,49 @@ int nd_board_spi_dma_start(nd_board_spi_dma_t *dma, const uint8_t *tx,
     return ND_BOARD_OK;
 }
 
-void nd_board_spi_dma_tx_done(nd_board_spi_dma_t *dma)
+static __attribute__((noinline)) void spi_dma_done(nd_board_spi_dma_t *dma,
+                                                   volatile uint8_t *active,
+                                                   volatile uint8_t *other)
 {
-    if (dma->tx_active == 0) {
+    if (*active == 0) {
         return;
     }
-    dma->tx_active = 0;
-    if (dma->rx_active == 0) {
+    *active = 0;
+    if (*other == 0) {
         dma->busy = 0;
         nd_board_op_complete(&dma->op, ND_BOARD_OK);
     }
 }
 
+void nd_board_spi_dma_tx_done(nd_board_spi_dma_t *dma)
+{
+    spi_dma_done(dma, &dma->tx_active, &dma->rx_active);
+}
+
 void nd_board_spi_dma_rx_done(nd_board_spi_dma_t *dma)
 {
-    if (dma->rx_active == 0) {
-        return;
-    }
-    dma->rx_active = 0;
-    if (dma->tx_active == 0) {
-        dma->busy = 0;
-        nd_board_op_complete(&dma->op, ND_BOARD_OK);
-    }
+    spi_dma_done(dma, &dma->rx_active, &dma->tx_active);
 }
 
 int nd_board_spi_dma_transfer(nd_board_spi_dma_t *dma, const uint8_t *tx,
                               uint8_t *rx, uint16_t len, uint32_t timeout_us)
 {
-    uint16_t offset = 0;
+    uint32_t offset = 0;
 
     if (dma == NULL || len == 0 || (tx == NULL && rx == NULL) || dma->busy) {
         return ND_BOARD_INVALID;
     }
     while (offset < len) {
-        uint16_t chunk = (uint16_t)(len - offset);
+        uint32_t chunk = (uint32_t)len - offset;
         int result;
 
         if (chunk > ND_BOARD_SPI_DMA_CHUNK) {
             chunk = ND_BOARD_SPI_DMA_CHUNK;
         }
-        result = nd_board_spi_dma_start(dma, tx != NULL ? tx + offset : NULL,
-                                        rx != NULL ? rx + offset : NULL, chunk);
+        result = nd_board_spi_dma_start(dma,
+                                        tx != NULL ? tx + offset : NULL,
+                                        rx != NULL ? rx + offset : NULL,
+                                        (uint16_t)chunk);
         if (result != ND_BOARD_OK) {
             return result;
         }
@@ -256,7 +258,7 @@ int nd_board_spi_dma_transfer(nd_board_spi_dma_t *dma, const uint8_t *tx,
             dma->busy = 0;
             return result;
         }
-        offset = (uint16_t)(offset + chunk);
+        offset += chunk;
     }
     nd_board_spi_dma_hw_wait_idle(dma->hw_ctx);
     return ND_BOARD_OK;

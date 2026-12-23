@@ -6,16 +6,16 @@
 int nd_metering_input_read(void *ctx, nd_metering_input_t input,
                            int32_t *value)
 {
+    static const uint8_t channels[] = {
+        ND_ADC_CHANNEL_TEMPERATURE, ND_ADC_CHANNEL_BATTERY
+    };
     uint8_t channel;
 
     (void)ctx;
-    if (input == ND_METERING_INPUT_TEMPERATURE) {
-        channel = ND_ADC_CHANNEL_TEMPERATURE;
-    } else if (input == ND_METERING_INPUT_BATTERY) {
-        channel = ND_ADC_CHANNEL_BATTERY;
-    } else {
+    if ((unsigned int)input > ND_METERING_INPUT_BATTERY) {
         return 0;
     }
+    channel = channels[input];
     if (!mcu_adc_start_once(channel))
     {
         return 0;

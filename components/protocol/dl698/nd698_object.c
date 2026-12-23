@@ -1,5 +1,6 @@
 #include "components/protocol/dl698/nd698_object.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
@@ -54,36 +55,50 @@ enum {
     ND698_CALL_DENY = -2
 };
 
+/* Read the item OAD from the request body and echo it on the wire. */
+static int item_oad(nd698_walk_t *walk, uint32_t *oad)
+{
+    if ((walk->cursor > walk->body_len)
+        || ((uint16_t)(walk->body_len - walk->cursor) < 4)) {
+        return -1;
+    }
+    *oad = nd698_read_u32_be(walk->body + walk->cursor);
+    walk->cursor = (uint16_t)(walk->cursor + 4);
+    nd_w_u32_be(walk->w, *oad);
+    return 0;
+}
+
 /* Object OI class to port method; GET alone may read energy and demand. */
 static nd_dl698_object_fn object_method(const nd_dl698_object_port_t *port,
                                         uint8_t access, uint8_t oia1)
 {
-    if (port == NULL) {
+    static const uint8_t offset[16] = {
+        (uint8_t)offsetof(nd_dl698_object_port_t, energy),
+        (uint8_t)offsetof(nd_dl698_object_port_t, demand),
+        (uint8_t)offsetof(nd_dl698_object_port_t, parameter),
+        (uint8_t)offsetof(nd_dl698_object_port_t, event),
+        (uint8_t)offsetof(nd_dl698_object_port_t, parameter),
+        (uint8_t)offsetof(nd_dl698_object_port_t, freeze),
+        (uint8_t)offsetof(nd_dl698_object_port_t, monitor),
+        (uint8_t)offsetof(nd_dl698_object_port_t, other),
+        (uint8_t)offsetof(nd_dl698_object_port_t, control),
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        (uint8_t)offsetof(nd_dl698_object_port_t, monitor),
+        (uint8_t)offsetof(nd_dl698_object_port_t, other)
+    };
+    nd_dl698_object_fn method;
+    uint8_t off;
+    if ((port == NULL) || (oia1 >= 16u)) {
         return NULL;
     }
-    switch (oia1) {
-    case 0x0:
-        return (access == ND_DL698_ACCESS_GET) ? port->energy : NULL;
-    case 0x1:
-        return (access == ND_DL698_ACCESS_GET) ? port->demand : NULL;
-    case 0x2:
-    case 0x4:
-        return port->parameter;
-    case 0x3:
-        return port->event;
-    case 0x5:
-        return port->freeze;
-    case 0x6:
-    case 0xE:
-        return port->monitor;
-    case 0x7:
-    case 0xF:
-        return port->other;
-    case 0x8:
-        return port->control;
-    default:
+    off = offset[oia1];
+    if ((off >= sizeof(nd_dl698_object_port_t))
+        || ((off < (uint8_t)offsetof(nd_dl698_object_port_t, event))
+            && (access != ND_DL698_ACCESS_GET))) {
         return NULL;
     }
+    memcpy(&method, (const uint8_t *)port + off, sizeof(method));
+    return method;
 }
 
 static void fill_object_request(nd_dl698_object_req_t *dst,
@@ -192,7 +207,7 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
     uint16_t *cursor = &walk->cursor;
     uint16_t *deny_offset = &walk->deny_offset;
     uint8_t *zero_service = walk->zero_service;
-    nd698_obj_call_t call = { 0 };
+    nd698_obj_call_t call;
     uint32_t oad;
     uint16_t flag;
     uint16_t room;
@@ -200,16 +215,14 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
     int status;
     int r;
     int err_rc = (next != 0u) ? -2 : -1;
+    int ret;
     room = (uint16_t)(w->cap - w->len);
     if ((next == 0u) ? (room <= ND698_GET_ITEM_MIN_FREE) : (room < 4u)) {
         return (next != 0u) ? -2 : 0;
     }
-    if ((*cursor > body_len) || ((uint16_t)(body_len - *cursor) < 4)) {
+    if (item_oad(walk, &oad) != 0) {
         return -1;
     }
-    oad = nd698_read_u32_be(body + *cursor);
-    *cursor = (uint16_t)(*cursor + 4);
-    nd_w_u32_be(w, oad);
     if (next != 0u) {
         if (*cursor >= body_len) {
             return -1;
@@ -238,12 +251,12 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
             } else if (*deny_offset < w->cap) {
                 w->ptr[*deny_offset] = 0;
             }
-            nd_w_u8(w, call.dar);
-            return (w->err != 0u) ? -2 : 1;
+        } else {
+            nd_w_u8(w, 0);
         }
-        nd_w_u8(w, 0);
         nd_w_u8(w, call.dar);
-        return (w->err != 0u) ? -1 : 0;
+        ret = (next != 0u) ? 1 : 0;
+        goto done;
     }
     flag = w->len;
     nd_w_u8(w, 1);
@@ -251,47 +264,45 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
         *deny_offset = flag;
     }
     if (status == ND698_CALL_FAIL) {
-        if (w->err == 0u) {
-            w->ptr[flag] = 0;
-        }
-        nd_w_u8(w, call.dar);
-        return (w->err != 0u) ? err_rc : 0;
-    }
-    room = (uint16_t)(w->cap - w->len);
-    if (next == 0u) {
-        if (bind->scratch.ptr == NULL) {
-            room = 0;
-        } else if (room > bind->scratch.cap) {
-            room = bind->scratch.cap;
-        }
-        data = bind->scratch.ptr;
+        r = -1;
     } else {
-        data = w->ptr + w->len;
+        room = (uint16_t)(w->cap - w->len);
+        if (next == 0u) {
+            if (bind->scratch.ptr == NULL) {
+                room = 0;
+            } else if (room > bind->scratch.cap) {
+                room = bind->scratch.cap;
+            }
+            data = bind->scratch.ptr;
+        } else {
+            data = w->ptr + w->len;
+        }
+        call.out = data;
+        call.capacity = room;
+        r = object_run(bind, req, &call);
     }
-    call.out = data;
-    call.capacity = room;
-    r = object_run(bind, req, &call);
     if (r < 0) {
         if (w->err == 0u) {
             w->ptr[flag] = 0;
         }
         nd_w_u8(w, call.dar);
-        return (w->err != 0u) ? err_rc : 0;
-    }
-    if (next == 0u) {
+        ret = 0;
+    } else if (next == 0u) {
         if (r > 0) {
             nd_w_bytes(w, bind->scratch.ptr, (uint16_t)r);
         }
-        return (w->err != 0u) ? -1 : 0;
+        ret = 0;
+    } else {
+        if (r > 0) {
+            w->len = (uint16_t)(w->len + (uint16_t)r);
+        }
+        ret = 0;
     }
-    if (r > 0) {
-        w->len = (uint16_t)(w->len + (uint16_t)r);
-    }
-    return (w->err != 0u) ? -2 : 0;
+done:
+    return (w->err != 0u) ? err_rc : ret;
 }
 
 /* Encode one SET/ACTION item result: DAR, plus the ACTION result byte. */
-__attribute__((noinline))
 static void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
 {
     nd_w_u8(w, dar);
@@ -324,23 +335,21 @@ static int set_action_item(nd698_walk_t *walk, uint8_t access,
     const uint8_t *body = walk->body;
     uint16_t body_len = walk->body_len;
     uint16_t *cursor = &walk->cursor;
-    nd698_obj_call_t call = { 0 };
+    nd698_obj_call_t call;
     uint32_t oad;
     uint16_t item_offset;
     uint16_t item_next;
     uint8_t is_action;
     int status;
     int r;
+    int ret;
     is_action = (uint8_t)((access == ND_DL698_ACCESS_ACTION) ? 1 : 0);
     if ((uint16_t)(w->cap - w->len) < 4u) {
         return -2;
     }
-    if ((*cursor > body_len) || ((uint16_t)(body_len - *cursor) < 4)) {
+    if (item_oad(walk, &oad) != 0) {
         return -1;
     }
-    oad = nd698_read_u32_be(body + *cursor);
-    *cursor = (uint16_t)(*cursor + 4);
-    nd_w_u32_be(w, oad);
     if (ND698_SA_TYPE(req->header.sa) == ND698_SA_BROADCAST) {
         /* The legacy whitelist only admits ACTION, and only three OADs. */
         if ((is_action == 0u) || (broadcast_action_allowed(oad) == 0u)) {
@@ -385,66 +394,23 @@ static int set_action_item(nd698_walk_t *walk, uint8_t access,
     if (choice == ND698_SET_THEN_GET_LIST) {
         return get_item(walk, 1);
     }
-    return (w->err != 0u) ? -2 : 0;
+    ret = 0;
+    return (w->err != 0u) ? -2 : ret;
 }
 
-nd698_result_t nd698_object_get(const nd698_engine_bind_t *bind,
-                                const nd698_request_t *req,
-                                nd_mut_span_t out, uint16_t *out_len)
+static __attribute__((noinline))
+nd698_result_t object_walk(const nd698_engine_bind_t *bind,
+                           const nd698_request_t *req, nd_mut_span_t out,
+                           uint16_t *out_len, uint8_t access,
+                           uint8_t *no_reply, uint8_t *zero_service)
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     nd698_walk_t walk;
     nd_wire_w_t w;
     uint8_t count = 1;
     uint8_t ok = 0;
-    *out_len = 0;
-    if ((out.ptr == NULL) && (out.cap != 0)) {
-        return result;
-    }
-    nd_w_init(&w, out);
-    w.len = 0;
-    walk.bind = bind;
-    walk.req = req;
-    walk.w = &w;
-    walk.body = req->oads.ptr;
-    walk.body_len = req->oads.len;
-    walk.cursor = 0;
-    walk.deny_offset = 0;
-    walk.zero_service = NULL;
-    if (req->choice == ND698_GET_NORMAL) {
-        ok = 1;
-    } else if (req->choice == ND698_GET_NORMAL_LIST) {
-        ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len, &walk.cursor,
-                                        &count);
-    } else if (req->choice == ND698_GET_NEXT) {
-        /* The legacy handler wrote nothing; the engine turns the empty body
-         * into ERROR-S-Response/DAR_OTHERS_ERROR. */
-        ok = 1;
-        count = 0;
-    }
-    while ((count-- > 0u) && (ok != 0u)) {
-        ok = (uint8_t)(get_item(&walk, 0) >= 0);
-    }
-    *out_len = w.len;
-    if (ok != 0u) {
-        result.status = ND698_STATUS_OK;
-        result.dar = DAR_SUCCESS;
-    }
-    return result;
-}
+    uint8_t is_get = (uint8_t)(access == ND_DL698_ACCESS_GET);
 
-nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
-                                       const nd698_request_t *req,
-                                       nd_mut_span_t out, uint16_t *out_len,
-                                       uint8_t access, uint8_t *no_reply,
-                                       uint8_t *zero_service)
-{
-    nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
-    nd698_walk_t walk;
-    nd_wire_w_t w;
-    uint8_t count = 1;
-    uint8_t ok = 0;
-    int r;
     *out_len = 0;
     if (no_reply != NULL) {
         *no_reply = 0;
@@ -455,13 +421,14 @@ nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
     if ((out.ptr == NULL) && (out.cap != 0)) {
         return result;
     }
-    nd_w_init(&w, out);
-    w.len = 0;
-    if ((access != ND_DL698_ACCESS_SET)
+    if ((access != ND_DL698_ACCESS_GET)
+        && (access != ND_DL698_ACCESS_SET)
         && (access != ND_DL698_ACCESS_ACTION)) {
         result.dar = DAR_RW_REJECT;
         return result;
     }
+    nd_w_init(&w, out);
+    w.len = 0;
     walk.bind = bind;
     walk.req = req;
     walk.w = &w;
@@ -470,25 +437,36 @@ nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
     walk.cursor = 0;
     walk.deny_offset = 0;
     walk.zero_service = zero_service;
-    switch (req->choice) {
-    case ND698_SET_NORMAL:
-        ok = 1;
-        break;
-    case ND698_SET_NORMAL_LIST:
-    case ND698_SET_THEN_GET_LIST:
-        ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
-                                        &walk.cursor, &count);
-        break;
-    default:
-        break;
+    if (is_get != 0u) {
+        if (req->choice == 1u) {
+            ok = 1;
+        } else if (req->choice == 2u) {
+            ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
+                                            &walk.cursor, &count);
+        } else if (req->choice == 5u) {
+            ok = 1;
+            count = 0;
+        }
+    } else {
+        if (req->choice == 1u) {
+            ok = 1;
+        } else if ((req->choice == 2u) || (req->choice == 3u)) {
+            ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
+                                            &walk.cursor, &count);
+        }
     }
     while ((ok != 0u) && (count-- > 0u)) {
-        r = set_action_item(&walk, access, req->choice, no_reply);
-        if (r < 0) {
-            result.dar = (r == -2) ? DAR_BUFFER_OVERFLOW : DAR_OTHERS_ERROR;
-            ok = 0;
-        } else if (r > 0) {
-            break;
+        if (is_get != 0u) {
+            ok = (uint8_t)(get_item(&walk, 0) >= 0);
+        } else {
+            int r = set_action_item(&walk, access, req->choice, no_reply);
+            if (r < 0) {
+                result.dar = (r == -2) ? DAR_BUFFER_OVERFLOW
+                                       : DAR_OTHERS_ERROR;
+                ok = 0;
+            } else if (r > 0) {
+                break;
+            }
         }
     }
     *out_len = w.len;
@@ -497,4 +475,22 @@ nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
         result.dar = DAR_SUCCESS;
     }
     return result;
+}
+
+nd698_result_t nd698_object_get(const nd698_engine_bind_t *bind,
+                                const nd698_request_t *req,
+                                nd_mut_span_t out, uint16_t *out_len)
+{
+    return object_walk(bind, req, out, out_len, ND_DL698_ACCESS_GET,
+                       NULL, NULL);
+}
+
+nd698_result_t nd698_object_set_action(const nd698_engine_bind_t *bind,
+                                       const nd698_request_t *req,
+                                       nd_mut_span_t out, uint16_t *out_len,
+                                       uint8_t access, uint8_t *no_reply,
+                                       uint8_t *zero_service)
+{
+    return object_walk(bind, req, out, out_len, access, no_reply,
+                       zero_service);
 }

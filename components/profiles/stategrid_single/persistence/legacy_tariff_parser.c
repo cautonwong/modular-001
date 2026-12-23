@@ -3,7 +3,7 @@
 #include "domains/common/calendar.h"
 #include "components/profiles/stategrid_single/persistence/legacy_tariff_ids.h"
 
-static uint8_t cap(uint8_t value, uint8_t maximum)
+static __attribute__((noinline)) uint8_t cap(uint8_t value, uint8_t maximum)
 {
     return value > maximum ? maximum : value;
 }
@@ -54,8 +54,7 @@ int legacy_tariff_load(const nd_parameter_store_t *store, nd_tariff_table_t *tab
         table->holidays[index].day_table = entry[5];
     }
 
-    for (uint8_t number = 1; number <= table->day_table_count; number++) {
-        uint8_t slot = (uint8_t)(number - 1);
+    for (uint8_t slot = 0; slot < table->day_table_count; slot++) {
         table->period_count[slot] = periods;
         if (periods == 0) {
             continue;
@@ -69,11 +68,12 @@ int legacy_tariff_load(const nd_parameter_store_t *store, nd_tariff_table_t *tab
             continue;
         }
 
-        for (uint8_t period = 0; period < periods; period++) {
+        const uint8_t *entry = entries;
+        for (uint8_t period = 0; period < periods; period++, entry += 3) {
             table->periods[slot][period].start =
-                (uint16_t)((entries[period * 3] << 8) | entries[period * 3 + 1]);
+                (uint16_t)((entry[0] << 8) | entry[1]);
             table->periods[slot][period].value =
-                nd_calendar_from_bcd(entries[period * 3 + 2]);
+                nd_calendar_from_bcd(entry[2]);
         }
     }
 
