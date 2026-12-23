@@ -1,6 +1,6 @@
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
-
 #include "target.h"
 #include "core_cm0.h"
 #include "lib_cortex.h"
@@ -397,7 +397,7 @@ static void rtc_write_seq(const uint8_t *offsets, const uint8_t *buf,
 
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
 {
-    static const uint8_t offsets[] = {0x10, 0x18, 0x14, 0x0C};
+    static const uint8_t offsets[] = { offsetof(RTC_TypeDef, WEEK), offsetof(RTC_TypeDef, YEAR), offsetof(RTC_TypeDef, MON), offsetof(RTC_TypeDef, DAY) };
     uint8_t time_data[4];
 
     memcpy(time_data, buf, 4);
@@ -407,7 +407,7 @@ uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
 
 uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len)
 {
-    static const uint8_t offsets[] = {0x08, 0x04, 0x00};
+    static const uint8_t offsets[] = { offsetof(RTC_TypeDef, HOUR), offsetof(RTC_TypeDef, MIN), offsetof(RTC_TypeDef, SEC) };
     uint8_t time_data[3];
 
     memcpy(time_data, buf, 3);
@@ -417,7 +417,7 @@ uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len)
 
 uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len)
 {
-    static const uint8_t offsets[] = {0x10, 0x18, 0x14, 0x0C, 0x08, 0x04, 0x00};
+    static const uint8_t offsets[] = { offsetof(RTC_TypeDef, WEEK), offsetof(RTC_TypeDef, YEAR), offsetof(RTC_TypeDef, MON), offsetof(RTC_TypeDef, DAY), offsetof(RTC_TypeDef, HOUR), offsetof(RTC_TypeDef, MIN), offsetof(RTC_TypeDef, SEC) };
     uint8_t time_data[7];
 
     memcpy(time_data, buf, 7);
@@ -1303,3 +1303,7 @@ void assert_errhandler(uint8_t *file, uint32_t line)
     }
 }
 #endif
+
+_Static_assert(offsetof(GPIOA_TypeDef, OEN) == offsetof(GPIO_TypeDef, OEN), "GPIOA/GPIO OEN offset mismatch");
+_Static_assert(offsetof(GPIOA_TypeDef, IE) == offsetof(GPIO_TypeDef, IE), "GPIOA/GPIO IE offset mismatch");
+_Static_assert(offsetof(GPIOA_TypeDef, DAT) == offsetof(GPIO_TypeDef, DAT), "GPIOA/GPIO DAT offset mismatch");

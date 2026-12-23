@@ -101,9 +101,8 @@ static const resource_block_desc_t k_blocks[] = {
       FL_SIZE_PUBLIC, NULL },
 };
 
-static const resource_table_t k_resource_table = {
-    k_devices, (uint8_t)eleof(k_devices), k_blocks, (uint8_t)eleof(k_blocks)
-};
+static const resource_table_t k_resource_table = { k_devices, (uint8_t)eleof(k_devices), k_blocks, (uint8_t)eleof(k_blocks) };
+_Static_assert(eleof(k_blocks) <= eleof(((stategrid_context_t *)0)->resource_used), "k_blocks exceeds resource_used tracking array");
 
 #endif
 
@@ -153,7 +152,7 @@ static int sim_alloc_check(void)
 int stategrid_res_init(stategrid_context_t *instance,
                        const resource_table_t *table)
 {
-    if (instance == NULL || table == NULL) return -1;
+    if (instance == NULL || table == NULL || table->block_count > eleof(instance->resource_used)) return -1;
     instance->resource_table = table;
     memset(instance->resource_used, 0, sizeof(instance->resource_used));
     for (uint8_t i = 0; i < table->device_count; i++) {

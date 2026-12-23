@@ -487,7 +487,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         if (index > 2) {
             return -DAR_OTHERS_ERROR;
         }
-        if (!other_fits(rsp, (index == 0) ? 10u : 5u)) {
+        if (!other_fits(rsp, (index == 0) ? 12u : 5u)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         if (index == 2) {

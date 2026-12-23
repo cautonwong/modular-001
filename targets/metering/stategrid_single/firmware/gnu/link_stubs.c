@@ -119,7 +119,9 @@ float __aeabi_fmul(float a, float b)
     nd_softfloat_bits_t x = {.f = a}, y = {.f = b}, z;
     uint32_t sa = x.u >> 31, sb = y.u >> 31;
     uint32_t ea = (x.u >> 23) & 0xFFu, eb = (y.u >> 23) & 0xFFu;
-    if (ea == 0u || eb == 0u) {
+    if ((ea == 0u && eb == 255u) || (eb == 0u && ea == 255u)) {
+        z.u = 0x7FC00000u;
+    } else if (ea == 0u || eb == 0u) {
         z.u = (sa ^ sb) << 31;
     } else if (ea == 255u || eb == 255u) {
         z.u = 0x7FC00000u;
@@ -138,26 +140,31 @@ float __aeabi_fdiv(float a, float b)
     nd_softfloat_bits_t x = {.f = a}, y = {.f = b}, z;
     uint32_t sa = x.u >> 31, sb = y.u >> 31;
     uint32_t ea = (x.u >> 23) & 0xFFu, eb = (y.u >> 23) & 0xFFu;
-    if (ea == 0u) {
+    if (ea == 0u && eb == 0u) {
+        z.u = 0x7FC00000u;
+    } else if (ea == 0u) {
         z.u = (sa ^ sb) << 31;
     } else if (eb == 0u) {
         z.u = ((sa ^ sb) << 31) | 0x7F800000u;
     } else if (ea == 255u || eb == 255u) {
         z.u = 0x7FC00000u;
     } else {
-        uint64_t ma = (uint64_t)((x.u & 0x7FFFFFu) | 0x800000u);
-        uint64_t mb = (uint64_t)((y.u & 0x7FFFFFu) | 0x800000u);
-        uint64_t rem = ma;
+        uint32_t rem = (x.u & 0x7FFFFFu) | 0x800000u;
+        uint32_t divisor = (y.u & 0x7FFFFFu) | 0x800000u;
         uint32_t q = 0;
-        for (int i = 0; i < 26; i++) {
+        for (int i = 0; i < 27; i++) {
             q <<= 1;
-            if (rem >= mb) {
-                rem -= mb;
+            if (rem >= divisor) {
+                rem -= divisor;
                 q |= 1u;
             }
             rem <<= 1;
         }
-        z.u = nd_softfloat_pack(sa ^ sb, (int32_t)ea - (int32_t)eb - 25, q);
+        if (rem != 0u) {
+            q |= 1u;
+        }
+        z.u = nd_softfloat_pack(sa ^ sb, (int32_t)ea - (int32_t)eb - 26,
+                                (uint64_t)q);
     }
     return z.f;
 }
