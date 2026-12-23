@@ -4,12 +4,11 @@
 # and `total` the sum of both.
 # Refresh with tools/checks/check_protocol_size.py --update; ceilings
 # only go down.
-# --allow-raise: D1b record-id RLE and 645 backend table compaction reduce ROM; aggregate object_total drops 4,052 -> 4,028 and total 9,743 -> 9,719
 components/profiles/stategrid_single/object/nd_obj_capture.c 2
 components/profiles/stategrid_single/object/nd_obj_control.c 141
 components/profiles/stategrid_single/object/nd_obj_demand.c 91
 components/profiles/stategrid_single/object/nd_obj_energy.c 139
-components/profiles/stategrid_single/object/nd_obj_event.c 831
+components/profiles/stategrid_single/object/nd_obj_event.c 830
 components/profiles/stategrid_single/object/nd_obj_freeze.c 451
 components/profiles/stategrid_single/object/nd_obj_freeze_key.c 2
 components/profiles/stategrid_single/object/nd_obj_meter_type.c 26
@@ -39,5 +38,5 @@ components/protocol/dl698/nd698_session.c 478
 components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
 protocol_total 5691
-object_total 4028
-total 9719
+object_total 4027
+total 9718

@@ -150,15 +150,14 @@ int nd_calendar_add_seconds(const nd_datetime_t *datetime, int32_t seconds,
 
 uint64_t nd_div_u64_u32(uint64_t value, uint32_t divisor)
 {
-    uint32_t high = (uint32_t)(value >> 32);
-    uint32_t low = (uint32_t)value;
-    uint32_t qhi = divisor != 0 ? high / divisor : 0u;
-    uint64_t rem = divisor != 0 ? high % divisor : 0u;
-    uint32_t qlo = 0u;
-
     if (divisor == 0u) {
         return 0u;
     }
+    uint32_t high = (uint32_t)(value >> 32);
+    uint32_t low = (uint32_t)value;
+    uint64_t rem = high % divisor;
+    uint32_t qlo = 0u;
+
     for (uint8_t i = 0; i < 32u; i++) {
         rem = (rem << 1) | ((low >> 31) & 1u);
         low <<= 1;
@@ -168,16 +167,16 @@ uint64_t nd_div_u64_u32(uint64_t value, uint32_t divisor)
             qlo |= 1u;
         }
     }
-    return ((uint64_t)qhi << 32) | qlo;
+    return ((uint64_t)(high / divisor) << 32) | qlo;
 }
 
 int64_t nd_div_s64_u32(int64_t value, uint32_t divisor)
 {
-    uint64_t magnitude = value < 0
-                             ? (uint64_t)(-(value + 1)) + 1u
-                             : (uint64_t)value;
-    uint64_t quotient = nd_div_u64_u32(magnitude, divisor);
-    return value < 0 ? -(int64_t)quotient : (int64_t)quotient;
+    if (value < 0) {
+        return -(int64_t)nd_div_u64_u32((uint64_t)0 - (uint64_t)value,
+                                        divisor);
+    }
+    return (int64_t)nd_div_u64_u32((uint64_t)value, divisor);
 }
 
 uint8_t nd_calendar_weekday(uint8_t day, uint8_t month, uint16_t year)

@@ -205,13 +205,13 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
         uint8_t tag;
     } lcd_field_t;
     static const lcd_field_t fields[7] = {
-        { offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time), 1, TYPE_unsigned },
-        { offsetof(struct mbase_control_block_t, backlight_key_time), 2, TYPE_long_unsigned },
-        { offsetof(struct mbase_control_block_t, lcd_checkdis_keep_sec), 2, TYPE_long_unsigned },
-        { offsetof(struct mbase_control_block_t, lcd_nopower_key_keep_sec), 2, TYPE_long_unsigned },
-        { offsetof(struct mbase_control_block_t, energy_point), 1, TYPE_unsigned },
-        { offsetof(struct mbase_control_block_t, power_point), 1, TYPE_unsigned },
-        { offsetof(struct mbase_control_block_t, lcd_12_mean), 1, TYPE_unsigned },
+        { (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(), 1, TYPE_unsigned },
+        { (uint16_t)nd_mbase_offset_backlight_key_time(), 2, TYPE_long_unsigned },
+        { (uint16_t)nd_mbase_offset_lcd_checkdis_keep_sec(), 2, TYPE_long_unsigned },
+        { (uint16_t)nd_mbase_offset_lcd_nopower_key_keep_sec(), 2, TYPE_long_unsigned },
+        { (uint16_t)nd_mbase_offset_energy_point(), 1, TYPE_unsigned },
+        { (uint16_t)nd_mbase_offset_power_point(), 1, TYPE_unsigned },
+        { (uint16_t)nd_mbase_offset_lcd_12_mean(), 1, TYPE_unsigned },
     };
     struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t *p = rsp->data;

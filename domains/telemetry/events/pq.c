@@ -269,16 +269,23 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
         if (average < 0) {
             average = -average;
         }
-        uint8_t unbalance =
-            average != 0
-            && deviation * 1000
-                   > (int64_t)state->config.unbalance_permille * average;
+        uint8_t unbalance = average > 0
+            && (uint64_t)deviation * 1000u
+                   > (uint64_t)state->config.unbalance_permille
+                         * (uint64_t)average;
         if (debounce(&state->unbalance_count, &state->unbalance_active,
                      other_time, unbalance)) {
-            int64_t permille = average == 0
-                                   ? 0
-                                   : ND_DIV_S64_U32(deviation * 1000,
-                                                    (uint32_t)average);
+            int64_t permille = 0;
+            if (average > 0) {
+                uint64_t numerator = (uint64_t)deviation * 1000u;
+                uint64_t denominator = (uint64_t)average;
+                while (denominator > UINT32_MAX) {
+                    denominator >>= 1;
+                    numerator >>= 1;
+                }
+                permille = (int64_t)ND_DIV_U64_U32(
+                    numerator, (uint32_t)denominator);
+            }
             count = emit(events, max_events, count,
                          ND_EVENT_VOLTAGE_UNBALANCE, now, 0,
                          permille > INT32_MAX ? INT32_MAX : (int32_t)permille,

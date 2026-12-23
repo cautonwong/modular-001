@@ -35,8 +35,8 @@ static int64_t amount_in_0_0001(const nd_energy_book_t *book,
 {
     int64_t value = (int64_t)amount->integer * 100;
     if (book->meter_const != 0) {
-        value += (int64_t)(((uint32_t)amount->fraction * 10000u)
-                           / book->meter_const);
+        value += (int64_t)ND_DIV_U64_U32(
+            (uint64_t)amount->fraction * 10000u, book->meter_const);
     }
     return value;
 }
@@ -207,9 +207,11 @@ int64_t nd_energy_read_combined(const nd_energy_book_t *book, uint8_t tariff,
 
     value = integer * 100;
     if (book->meter_const != 0) {
-        uint32_t magnitude = fraction < 0 ? (uint32_t)(-fraction)
-                                          : (uint32_t)fraction;
-        uint32_t scaled = (magnitude * 10000u) / book->meter_const;
+        uint64_t magnitude = fraction < 0
+                                 ? (uint64_t)0 - (uint64_t)fraction
+                                 : (uint64_t)fraction;
+        uint64_t scaled = ND_DIV_U64_U32(magnitude * 10000u,
+                                         book->meter_const);
         value += (fraction < 0) ? -(int64_t)scaled : (int64_t)scaled;
     }
     if (resolution == ND_ENERGY_RES_0_01_KWH) {
@@ -244,8 +246,8 @@ int64_t nd_energy_channel_read_raw(const nd_energy_channel_t *channel,
         return 0;
     }
     int64_t value = (int64_t)channel->slots[tariff].integer * 100;
-    value += (int64_t)(((uint32_t)channel->slots[tariff].fraction * 10000u)
-                       / meter_const);
+    value += (int64_t)ND_DIV_U64_U32(
+        (uint64_t)channel->slots[tariff].fraction * 10000u, meter_const);
     return value;
 }
 

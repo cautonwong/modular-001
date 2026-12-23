@@ -3,8 +3,8 @@
 # The current legacy set must be a subset of `legacy` and totals must
 # not exceed the recorded counts; deletion and rewrite slimming pass.
 # Tighten with tools/checks/check_domain_target_drift.py --ratchet-down; it never raises.
-legacy_files 79
-legacy_lines 20051
+legacy_files 78
+legacy_lines 14798
 legacy targets/metering/stategrid_single/app/adapters/fr_645_report.c
 legacy targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
 legacy targets/metering/stategrid_single/app/events/event_engine.c
@@ -62,7 +62,6 @@ legacy targets/metering/stategrid_single/protocol645/dl645_policy.c
 legacy targets/metering/stategrid_single/protocol645/dl645_policy.h
 legacy targets/metering/stategrid_single/protocol645/dl645_read.c
 legacy targets/metering/stategrid_single/protocol645/dl645_read.h
-legacy targets/metering/stategrid_single/protocol645/generated/nd_sg645_record_table.inc
 legacy targets/metering/stategrid_single/protocol645/upgrade_645_97.c
 legacy targets/metering/stategrid_single/protocol645/upgrade_645_97.h
 legacy targets/metering/stategrid_single/protocol698/event_oad_view.c

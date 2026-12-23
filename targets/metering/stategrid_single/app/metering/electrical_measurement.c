@@ -65,12 +65,14 @@ static uint32_t nd_f2u(float x)
 static int32_t nd_f2i(float x)
 {
     union { float f; uint32_t u; } v;
+    uint32_t mag;
 
     v.f = x;
+    mag = nd_fbits2u(v.u & 0x7FFFFFFFu);
     if ((v.u & 0x80000000u) != 0u) {
-        return -(int32_t)nd_fbits2u(v.u & 0x7FFFFFFFu);
+        return mag >= 0x80000000u ? INT32_MIN : -(int32_t)mag;
     }
-    return (int32_t)nd_fbits2u(v.u);
+    return (int32_t)mag;
 }
 
 static uint32_t nd_fkey(float f)

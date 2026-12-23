@@ -12,7 +12,6 @@
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 
 /* Event family, GET side: legacy GET_3_Event. The generated switch picks the
  * row by OI/attribute/index; this file reproduces the legacy class split
@@ -265,16 +264,16 @@ int nd_obj_event_para_pack(void *ctx, uint32_t oad,
     } event_para_row_t;
     static const event_para_row_t rows[] = {
         { 0x3005u, 2u, {
-            { offsetof(struct mbase_control_block_t, OverCurrent_threshold), TYPE_double_long, 4u },
-            { offsetof(struct mbase_control_block_t, OverCurrent_duration_para), TYPE_unsigned, 1u } } },
+            { (uint16_t)nd_mbase_offset_OverCurrent_threshold(), TYPE_double_long, 4u },
+            { (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), TYPE_unsigned, 1u } } },
         { 0x3011u, 1u, {
-            { offsetof(struct mbase_control_block_t, PowerOffS_duration_para), TYPE_unsigned, 1u } } },
+            { (uint16_t)nd_mbase_offset_PowerOffS_duration_para(), TYPE_unsigned, 1u } } },
         { 0x302Fu, 1u, {
-            { offsetof(struct mbase_control_block_t, EmuErrS_duration_para), TYPE_unsigned, 1u } } },
+            { (uint16_t)nd_mbase_offset_EmuErrS_duration_para(), TYPE_unsigned, 1u } } },
         { 0x3040u, 3u, {
-            { offsetof(struct mbase_control_block_t, ZeroLineErrS_Current_threshold), TYPE_double_long, 4u },
-            { offsetof(struct mbase_control_block_t, ZeroLineErrS_rate_threshold), TYPE_long_unsigned, 2u },
-            { offsetof(struct mbase_control_block_t, ZeroLineErrS_duration_para), TYPE_unsigned, 1u } } },
+            { (uint16_t)nd_mbase_offset_ZeroLineErrS_Current_threshold(), TYPE_double_long, 4u },
+            { (uint16_t)nd_mbase_offset_ZeroLineErrS_rate_threshold(), TYPE_long_unsigned, 2u },
+            { (uint16_t)nd_mbase_offset_ZeroLineErrS_duration_para(), TYPE_unsigned, 1u } } },
     };
     uint16_t oi = get_OAD_OI(oad);
     uint8_t *base = (uint8_t *)nd_mb_mbase(ctx);

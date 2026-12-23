@@ -24,7 +24,6 @@
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/include/tariff_applications.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
-#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/services/time_format/time_format.h"
@@ -311,26 +310,26 @@ static uint32_t (*const k_static_offsets[])(void) = {
 };
 
 static const ram_rw_t k_ram_rw[] = {
-    { 0x04000301u, offsetof(struct mbase_control_block_t, lcd_autodis_list_num), 0x01, 0x01 },
-    { 0x04000302u, offsetof(struct mbase_control_block_t, lcd_autodis_keep_sec), 0x11, 0x12 },
-    { 0x04000303u, offsetof(struct mbase_control_block_t, energy_point), 0x01, 0x21 },
-    { 0x04000304u, offsetof(struct mbase_control_block_t, power_point), 0x01, 0x31 },
-    { 0x04000305u, offsetof(struct mbase_control_block_t, lcd_keydis_list_num), 0x01, 0x41 },
-    { 0x04000308u, offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time), 0x01, 0x51 },
+    { 0x04000301u, (uint16_t)nd_mbase_offset_lcd_autodis_list_num(), 0x01, 0x01 },
+    { 0x04000302u, (uint16_t)nd_mbase_offset_lcd_autodis_keep_sec(), 0x11, 0x12 },
+    { 0x04000303u, (uint16_t)nd_mbase_offset_energy_point(), 0x01, 0x21 },
+    { 0x04000304u, (uint16_t)nd_mbase_offset_power_point(), 0x01, 0x31 },
+    { 0x04000305u, (uint16_t)nd_mbase_offset_lcd_keydis_list_num(), 0x01, 0x41 },
+    { 0x04000308u, (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(), 0x01, 0x51 },
     { 0x04000701u, 0, 0xFC, 0x01 },
-    { 0x04000703u, offsetof(struct mbase_control_block_t, Baut_rs485), 0x46, 0x71 },
-    { 0x04000705u, offsetof(struct mbase_control_block_t, Baut_plc), 0x37, 0x61 },
-    { 0x04001104u, offsetof(struct mbase_control_block_t, report_mode_645), 0x53, 0x88 },
-    { 0x04090801u, offsetof(struct mbase_control_block_t, OverCurrent_threshold), 0x64, 0x94 },
-    { 0x04090802u, offsetof(struct mbase_control_block_t, OverCurrent_duration_para), 0x01, 0xA1 },
-    { 0x04100901u, offsetof(struct mbase_control_block_t, lcd_keydis_keep_sec), 0x11, 0xB2 },
+    { 0x04000703u, (uint16_t)nd_mbase_offset_Baut_rs485(), 0x46, 0x71 },
+    { 0x04000705u, (uint16_t)nd_mbase_offset_Baut_plc(), 0x37, 0x61 },
+    { 0x04001104u, (uint16_t)nd_mbase_offset_report_mode_645(), 0x53, 0x88 },
+    { 0x04090801u, (uint16_t)nd_mbase_offset_OverCurrent_threshold(), 0x64, 0x94 },
+    { 0x04090802u, (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), 0x01, 0xA1 },
+    { 0x04100901u, (uint16_t)nd_mbase_offset_lcd_keydis_keep_sec(), 0x11, 0xB2 },
     { 0xA601100Fu, 0, 0xFB, 0x04 },
-    { 0xA8000100u, offsetof(struct mbase_control_block_t, factor_mode), 0xF8, 0x01 },
-    { 0xA8F00002u, offsetof(struct mbase_control_block_t, blt_alarm), 0x7A, 0x04 },
-    { 0xA8F00003u, offsetof(struct mbase_control_block_t, metertype), 0x89, 0x02 },
-    { 0xA8F00051u, offsetof(struct mbase_control_block_t, active_report_sec_limit), 0x23, 0xC2 },
-    { 0xA8F00052u, offsetof(struct mbase_control_block_t, no_filt), 0x23, 0xD1 },
-    { 0xA8F00055u, offsetof(struct mbase_control_block_t, EC_SaveDiff), 0x83, 0x02 },
+    { 0xA8000100u, (uint16_t)nd_mbase_offset_factor_mode(), 0xF8, 0x01 },
+    { 0xA8F00002u, (uint16_t)nd_mbase_offset_blt_alarm(), 0x7A, 0x04 },
+    { 0xA8F00003u, (uint16_t)nd_mbase_offset_metertype(), 0x89, 0x02 },
+    { 0xA8F00051u, (uint16_t)nd_mbase_offset_active_report_sec_limit(), 0x23, 0xC2 },
+    { 0xA8F00052u, (uint16_t)nd_mbase_offset_no_filt(), 0x23, 0xD1 },
+    { 0xA8F00055u, (uint16_t)nd_mbase_offset_EC_SaveDiff(), 0x83, 0x02 },
 };
 
 static const ram_rw_t *ram_find(uint32_t id)
@@ -764,23 +763,23 @@ static int rd_measure(void *instance, unsigned long ID, uint8_t *p_tx)
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     typedef struct { uint32_t di; uint16_t off; uint8_t kind; uint8_t len; } meas_t;
     static const meas_t k_measure[] = {
-        { 0x02010100u, offsetof(struct mbase_control_block_t, voltage_ac), 0, 2 },
-        { 0x0201FF00u, offsetof(struct mbase_control_block_t, voltage_ac), 1, 6 },
-        { 0x02020100u, offsetof(struct mbase_control_block_t, current_l), 2, 3 },
-        { 0x0202FF00u, offsetof(struct mbase_control_block_t, current_l), 3, 9 },
-        { 0x02030000u, offsetof(struct mbase_control_block_t, active_power), 2, 3 },
-        { 0x02030100u, offsetof(struct mbase_control_block_t, active_power), 2, 3 },
-        { 0x0203FF00u, offsetof(struct mbase_control_block_t, active_power), 4, 12 },
-        { 0x02050000u, offsetof(struct mbase_control_block_t, apparent_power), 8, 3 },
-        { 0x02050100u, offsetof(struct mbase_control_block_t, apparent_power), 8, 3 },
-        { 0x0205FF00u, offsetof(struct mbase_control_block_t, apparent_power), 9, 12 },
-        { 0x02060000u, offsetof(struct mbase_control_block_t, power_factor), 5, 2 },
-        { 0x02060100u, offsetof(struct mbase_control_block_t, power_factor), 5, 2 },
-        { 0x0206FF00u, offsetof(struct mbase_control_block_t, power_factor), 6, 8 },
-        { 0x02800001u, offsetof(struct mbase_control_block_t, current_n), 2, 3 },
-        { 0x02800002u, offsetof(struct mbase_control_block_t, frequency), 8, 2 },
-        { 0x02800007u, offsetof(struct mbase_control_block_t, temperature), 7, 2 },
-        { 0x02800008u, offsetof(struct mbase_control_block_t, voltage_battery), 8, 2 },
+        { 0x02010100u, (uint16_t)nd_mbase_offset_voltage_ac(), 0, 2 },
+        { 0x0201FF00u, (uint16_t)nd_mbase_offset_voltage_ac(), 1, 6 },
+        { 0x02020100u, (uint16_t)nd_mbase_offset_current_l(), 2, 3 },
+        { 0x0202FF00u, (uint16_t)nd_mbase_offset_current_l(), 3, 9 },
+        { 0x02030000u, (uint16_t)nd_mbase_offset_active_power(), 2, 3 },
+        { 0x02030100u, (uint16_t)nd_mbase_offset_active_power(), 2, 3 },
+        { 0x0203FF00u, (uint16_t)nd_mbase_offset_active_power(), 4, 12 },
+        { 0x02050000u, (uint16_t)nd_mbase_offset_apparent_power(), 8, 3 },
+        { 0x02050100u, (uint16_t)nd_mbase_offset_apparent_power(), 8, 3 },
+        { 0x0205FF00u, (uint16_t)nd_mbase_offset_apparent_power(), 9, 12 },
+        { 0x02060000u, (uint16_t)nd_mbase_offset_power_factor(), 5, 2 },
+        { 0x02060100u, (uint16_t)nd_mbase_offset_power_factor(), 5, 2 },
+        { 0x0206FF00u, (uint16_t)nd_mbase_offset_power_factor(), 6, 8 },
+        { 0x02800001u, (uint16_t)nd_mbase_offset_current_n(), 2, 3 },
+        { 0x02800002u, (uint16_t)nd_mbase_offset_frequency(), 8, 2 },
+        { 0x02800007u, (uint16_t)nd_mbase_offset_temperature(), 7, 2 },
+        { 0x02800008u, (uint16_t)nd_mbase_offset_voltage_battery(), 8, 2 },
         { 0x0280000Bu, 0, 10, 4 },
         { 0x02800020u, 0, 10, 4 },
         { 0x02800021u, 0, 10, 4 },

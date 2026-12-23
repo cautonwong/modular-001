@@ -1084,13 +1084,13 @@ static int set_4007_lcd(void *instance, uint32_t id, uint8_t *buf)
         uint8_t skip;
     } lcd_field_t;
     static const lcd_field_t fields[7] = {
-        { offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time), 1, 0 },
-        { offsetof(struct mbase_control_block_t, backlight_key_time), 2, 1 },
-        { offsetof(struct mbase_control_block_t, lcd_checkdis_keep_sec), 2, 3 },
-        { offsetof(struct mbase_control_block_t, lcd_nopower_key_keep_sec), 2, 5 },
-        { offsetof(struct mbase_control_block_t, energy_point), 1, 7 },
-        { offsetof(struct mbase_control_block_t, power_point), 1, 8 },
-        { offsetof(struct mbase_control_block_t, lcd_12_mean), 1, 9 },
+        { (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(), 1, 0 },
+        { (uint16_t)nd_mbase_offset_backlight_key_time(), 2, 1 },
+        { (uint16_t)nd_mbase_offset_lcd_checkdis_keep_sec(), 2, 3 },
+        { (uint16_t)nd_mbase_offset_lcd_nopower_key_keep_sec(), 2, 5 },
+        { (uint16_t)nd_mbase_offset_energy_point(), 1, 7 },
+        { (uint16_t)nd_mbase_offset_power_point(), 1, 8 },
+        { (uint16_t)nd_mbase_offset_lcd_12_mean(), 1, 9 },
     };
     uint32_t s_index;
     uint8_t i;

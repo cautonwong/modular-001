@@ -83,6 +83,24 @@ static const uint8_t k_sg645_lenmem[SG645_TABLE_COUNT] = {
     0x04u,    0x04u,
 };
 
+static uint32_t di_at(uint16_t index)
+{
+    uint16_t block = (uint16_t)(index >> 4);
+    uint32_t val = k_sg645_block_first[block];
+    const uint8_t *p = k_sg645_di_stream + k_sg645_block_off[block];
+    for (uint16_t i = (uint16_t)((block << 4) + 1u); i <= index; i++) {
+        uint32_t delta = 0;
+        uint8_t shift = 0, c;
+        do {
+            c = *p++;
+            delta |= (uint32_t)(c & 0x7Fu) << shift;
+            shift = (uint8_t)(shift + 7u);
+        } while (c & 0x80u);
+        val += delta;
+    }
+    return val;
+}
+
 int nd_sg645_lookup(uint32_t di, uintptr_t *addr, uint16_t *format,
                     uint32_t *info)
 {
@@ -95,37 +113,10 @@ int nd_sg645_lookup(uint32_t di, uintptr_t *addr, uint16_t *format,
     }
     while (low < high) {
         uint16_t mid = (uint16_t)((low + high) / 2);
-        uint16_t block = (uint16_t)(mid >> 4);
-        uint32_t val = k_sg645_block_first[block];
-        const uint8_t *p = k_sg645_di_stream + k_sg645_block_off[block];
-        for (uint16_t i = (uint16_t)((block << 4) + 1u); i <= mid; i++) {
-            uint32_t delta = 0;
-            uint8_t shift = 0, c;
-            do {
-                c = *p++;
-                delta |= (uint32_t)(c & 0x7Fu) << shift;
-                shift = (uint8_t)(shift + 7u);
-            } while (c & 0x80u);
-            val += delta;
-        }
-        if (val < di) low = (uint16_t)(mid + 1);
+        if (di_at(mid) < di) low = (uint16_t)(mid + 1);
         else high = mid;
     }
-    if (low >= SG645_TABLE_COUNT) return 0;
-    uint16_t mid = low, block = (uint16_t)(mid >> 4);
-    uint32_t val = k_sg645_block_first[block];
-    const uint8_t *p = k_sg645_di_stream + k_sg645_block_off[block];
-    for (uint16_t i = (uint16_t)((block << 4) + 1u); i <= mid; i++) {
-        uint32_t delta = 0;
-        uint8_t shift = 0, c;
-        do {
-            c = *p++;
-            delta |= (uint32_t)(c & 0x7Fu) << shift;
-            shift = (uint8_t)(shift + 7u);
-        } while (c & 0x80u);
-        val += delta;
-    }
-    if (val != di) return 0;
+    if (low >= SG645_TABLE_COUNT || di_at(low) != di) return 0;
     uint8_t ff = k_sg645_fmtflags[low];
     *addr = (uintptr_t)k_sg645_addr[low];
     *format = (uint16_t)(ff & 0x1Fu);
