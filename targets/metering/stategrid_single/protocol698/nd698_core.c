@@ -1036,6 +1036,11 @@ static int rec_conv_dt(void *instance, uint32_t oad_req, uint32_t oad_src,
     return (int)(p - des);
 }
 
+static const uint8_t rec_s_orig645[5] = {0, 6, 9, 12, 8};
+static const uint8_t rec_s_orig645_nz[5] = {0, 2, 3, 3, 2};
+static const uint8_t rec_s_orig698[5] = {0, 5, 7, 12, 8};
+static const uint8_t rec_s_orig698_nz[5] = {0, 3, 5, 5, 3};
+
 static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
                            uint8_t *des, uint8_t *src,
                            enum format_conversion_mode mode,
@@ -1046,13 +1051,13 @@ static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
     uint8_t *p = des;
     uint8_t width = row->store; /* 2 or 4 */
 
+    if (mode == RFC_GET_ORIGINAL_LEN) {
+        const uint8_t *t = (dialect == 2)
+            ? (idx ? rec_s_orig645_nz : rec_s_orig645)
+            : (idx ? rec_s_orig698_nz : rec_s_orig698);
+        return t[row->kind];
+    }
     if (dialect == 2) {
-        if (mode == RFC_GET_ORIGINAL_LEN) {
-            if (row->kind == RC_VOLT) return idx == 0 ? 6 : 2;
-            if (row->kind == RC_CURR) return idx == 0 ? 9 : 3;
-            if (row->kind == RC_POWER) return idx == 0 ? 12 : 3;
-            return idx == 0 ? 8 : 2;
-        }
         if (mode == RFC_GET_STORE_LEN) return width;
         if (mode != RFC_READ) return 0;
         if (row->kind == RC_VOLT) {
@@ -1082,42 +1087,20 @@ static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
             if (row->kind == RC_POWER) {
                 HEX_BCD_Signed(v, p, 3);
                 p += 3;
-                memset(p, 0xFF, 6);
-                p += 6;
-            } else {
-                memset(p, 0xFF, 6);
-                p += 6;
             }
+            memset(p, 0xFF, 6);
+            p += 6;
         }
         return (int)(p - des);
     }
 
     /* 698 dialect */
-    if (mode == RFC_GET_ORIGINAL_LEN) {
-        if (row->kind == RC_VOLT) return idx == 0 ? 5 : 3;
-        if (row->kind == RC_CURR) return idx == 0 ? 7 : 5;
-        if (row->kind == RC_POWER) return idx == 0 ? 12 : 5;
-        return idx == 0 ? 8 : 3;
-    }
     if (mode == RFC_WRITE) {
-        if (row->kind == RC_VOLT) {
-            if (idx == 0) { src += 3; ndv_memcopy(des, src, 2); return 2; }
-            if (idx == 1) { src++; ndv_memcopy(des, src, 2); return 2; }
-            return 0;
-        }
-        if (row->kind == RC_CURR) {
-            if (idx == 0) { src += 3; ndv_memcopy(des, src, 4); return 4; }
-            if (idx == 1) { src++; ndv_memcopy(des, src, 4); return 4; }
-            return 0;
-        }
-        if (row->kind == RC_POWER) {
-            if (idx == 0) { src += 3; ndv_memcopy(des, src, 4); return 4; }
-            if (idx == 1 || idx == 2) { src++; ndv_memcopy(des, src, 4); return 4; }
-            return 0;
-        }
-        if (idx == 0) { src += 3; ndv_memcopy(des, src, 2); return 2; }
-        if (idx == 1 || idx == 2) { src++; ndv_memcopy(des, src, 2); return 2; }
-        return 0;
+        if (idx == 0) src += 3;
+        else if (idx == 1 || (idx == 2 && (row->kind == RC_POWER || row->kind == RC_PF))) src++;
+        else return 0;
+        ndv_memcopy(des, src, width);
+        return width;
     }
     if (mode != RFC_READ) return 0;
     uint8_t tag = TYPE_long_unsigned;
@@ -1127,20 +1110,16 @@ static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
     else if (row->kind == RC_PF) { tag = TYPE_long; reps = 2; }
     uint8_t max_idx = (row->kind == RC_VOLT || row->kind == RC_CURR) ? 1 : 2;
     if (idx != 0 && idx > max_idx) return 0;
+    uint8_t n = 1;
     if (idx == 0) {
         *p++ = TYPE_array;
         *p++ = reps;
-        for (uint8_t i = 0; i < reps; i++) {
-            *p++ = tag;
-            ndv_memcopy(p, src, width);
-            p += width;
-        }
-        src += width;
-    } else {
+        n = reps;
+    }
+    for (uint8_t i = 0; i < n; i++) {
         *p++ = tag;
         ndv_memcopy(p, src, width);
         p += width;
-        src += width;
     }
     return (int)(p - des);
 }
@@ -1292,104 +1271,38 @@ static uint8_t rec_energy_block_num(void *instance, uint8_t clamp)
     return block_num;
 }
 
-static int rec_energy_698(void *instance, uint32_t oad_req, uint32_t oad_src,
-                          uint8_t *des, uint8_t *src,
-                          enum format_conversion_mode mode)
+static uint8_t rec_energy_sign(uint16_t oi)
 {
-    uint8_t attr = get_OAD_Attribute(oad_req);
-    uint8_t index = get_OAD_Index(oad_req);
-    uint8_t index_src = get_OAD_Index(oad_src);
-    uint16_t oi = get_OAD_OI(oad_req);
-    if (oi != 0x0000 && oi != 0x0010 && oi != 0x0020) return -1;
-    uint8_t block_num = rec_energy_block_num(instance, 0);
-    if (mode == RFC_GET_ORIGINAL_LEN) {
-        if (attr == 2) return index ? 5 : (uint16_t)(5 * block_num + 2);
-        if (attr == 4) return index ? 9 : (uint16_t)(9 * block_num + 2);
-        return 0;
-    }
-    if (mode == RFC_GET_STORE_LEN) {
-        if (attr == 2 || attr == 4) return index ? 5 : 65;
-        return 0;
-    }
-    if (block_num > 13) block_num = 13;
-    uint8_t *p = des;
-    if (mode == RFC_WRITE) {
-        if (attr != 2 && attr != 4) return 0;
-        uint8_t width = (attr == 4) ? 5 : 4;
-        if (index) {
-            if (attr == 2) src++;
-            else src += 4;
-            ndv_memcopy(des, src, width);
-            return width;
-        }
-        if (attr == 2) {
-            src += 2;
-            for (uint8_t i = 0; i < 13; i++) {
-                src++;
-                if (i < block_num) ndv_memcopy(p, src, 4);
-                else memset(p, 0, 4);
-                src += 4; p += 4;
-            }
-            return 52;
-        }
-        src += 2;
-        for (uint8_t i = 0; i < 13; i++) {
-            src += 4;
-            if (i < block_num) ndv_memcopy(p, src, 5);
-            else memset(p, 0, 5);
-            src += 5; p += 5;
-        }
-        return 65;
-    }
-    if (mode != RFC_READ) return 0;
-    if (attr != 2 && attr != 4) return 0;
-    uint8_t sign_flag = ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
-                        || ((oi & 0x0FF0) == 0x0040);
-    uint8_t tag;
-    if (attr == 2) tag = sign_flag ? TYPE_double_long : TYPE_double_long_unsigned;
-    else tag = sign_flag ? TYPE_long64 : TYPE_long64_unsigned;
-    if (index && index_src == 0) src += (index - 1) * 5;
-    uint8_t count = index ? 1 : block_num;
-    if (!index) {
-        *p++ = TYPE_array;
-        *p++ = block_num;
-    }
-    for (uint8_t i = 0; i < count; i++) {
-        int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
-                    + (src[2] << 16) + (src[3] << 8) + src[4];
-        if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
-        *p++ = tag;
-        if (attr == 2) {
-            v = nd_div_s64_u32(v, 100u);
-            uint32_t u = (uint32_t)v;
-            p[0] = (uint8_t)(u >> 24);
-            p[1] = (uint8_t)(u >> 16);
-            p[2] = (uint8_t)(u >> 8);
-            p[3] = (uint8_t)u;
-            p += 4;
-        } else {
-            uint64_t u = (uint64_t)v;
-            for (uint8_t b = 0; b < 8; b++)
-                p[b] = (uint8_t)(u >> ((7 - b) * 8));
-            p += 8;
-        }
-        src += 5;
-    }
-    return (int)(p - des);
+    return ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
+        || ((oi & 0x0FF0) == 0x0040);
 }
 
-static int rec_energy_645(void *instance, uint32_t oad_req, uint32_t oad_src,
-                          uint8_t *des, uint8_t *src,
-                          enum format_conversion_mode mode)
+static int64_t rec_energy_value(const uint8_t *src, uint8_t sign_flag)
+{
+    int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
+                + (src[2] << 16) + (src[3] << 8) + src[4];
+    if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
+    return v;
+}
+
+static int rec_energy_convert(uint8_t dialect, void *instance,
+                              uint32_t oad_req, uint32_t oad_src,
+                              uint8_t *des, uint8_t *src,
+                              enum format_conversion_mode mode)
 {
     uint8_t attr = get_OAD_Attribute(oad_req);
     uint8_t index = get_OAD_Index(oad_req);
     uint8_t index_src = get_OAD_Index(oad_src);
     uint16_t oi = get_OAD_OI(oad_req);
-    uint8_t block_num = rec_energy_block_num(instance, 1);
-    uint8_t *p = des;
 
+    if (dialect == 1 && oi != 0x0000 && oi != 0x0010 && oi != 0x0020) return -1;
+    uint8_t block_num = rec_energy_block_num(instance, dialect == 2);
     if (mode == RFC_GET_ORIGINAL_LEN) {
+        if (dialect == 1) {
+            if (attr == 2) return index ? 5 : (uint16_t)(5 * block_num + 2);
+            if (attr == 4) return index ? 9 : (uint16_t)(9 * block_num + 2);
+            return 0;
+        }
         if (attr == 2 || attr == 4)
             return (attr == 2 ? 4 : 5) * (index ? 1 : block_num);
         return 0;
@@ -1398,16 +1311,78 @@ static int rec_energy_645(void *instance, uint32_t oad_req, uint32_t oad_src,
         if (attr == 2 || attr == 4) return index ? 5 : 65;
         return 0;
     }
+    if (dialect == 1) {
+        if (block_num > 13) block_num = 13;
+        uint8_t *p = des;
+        if (mode == RFC_WRITE) {
+            if (attr != 2 && attr != 4) return 0;
+            uint8_t width = (attr == 4) ? 5 : 4;
+            if (index) {
+                if (attr == 2) src++;
+                else src += 4;
+                ndv_memcopy(des, src, width);
+                return width;
+            }
+            if (attr == 2) {
+                src += 2;
+                for (uint8_t i = 0; i < 13; i++) {
+                    src++;
+                    if (i < block_num) ndv_memcopy(p, src, 4);
+                    else memset(p, 0, 4);
+                    src += 4; p += 4;
+                }
+                return 52;
+            }
+            src += 2;
+            for (uint8_t i = 0; i < 13; i++) {
+                src += 4;
+                if (i < block_num) ndv_memcopy(p, src, 5);
+                else memset(p, 0, 5);
+                src += 5; p += 5;
+            }
+            return 65;
+        }
+        if (mode != RFC_READ) return 0;
+        if (attr != 2 && attr != 4) return 0;
+        uint8_t sign_flag = rec_energy_sign(oi);
+        uint8_t tag;
+        if (attr == 2) tag = sign_flag ? TYPE_double_long : TYPE_double_long_unsigned;
+        else tag = sign_flag ? TYPE_long64 : TYPE_long64_unsigned;
+        if (index && index_src == 0) src += (index - 1) * 5;
+        uint8_t count = index ? 1 : block_num;
+        if (!index) {
+            *p++ = TYPE_array;
+            *p++ = block_num;
+        }
+        for (uint8_t i = 0; i < count; i++) {
+            int64_t v = rec_energy_value(src, sign_flag);
+            *p++ = tag;
+            if (attr == 2) {
+                v = nd_div_s64_u32(v, 100u);
+                uint32_t u = (uint32_t)v;
+                p[0] = (uint8_t)(u >> 24);
+                p[1] = (uint8_t)(u >> 16);
+                p[2] = (uint8_t)(u >> 8);
+                p[3] = (uint8_t)u;
+                p += 4;
+            } else {
+                uint64_t u = (uint64_t)v;
+                for (uint8_t b = 0; b < 8; b++)
+                    p[b] = (uint8_t)(u >> ((7 - b) * 8));
+                p += 8;
+            }
+            src += 5;
+        }
+        return (int)(p - des);
+    }
+    uint8_t *p = des;
     if (mode != RFC_READ) return 0;
-    uint8_t sign_flag = ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
-                        || ((oi & 0x0FF0) == 0x0040);
+    uint8_t sign_flag = rec_energy_sign(oi);
     if (attr != 2) return 0;
     uint8_t count = index ? 1 : block_num;
     if (index && index_src == 0) src += (index - 1) * 5;
     for (uint8_t i = 0; i < count; i++) {
-        int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
-                    + (src[2] << 16) + (src[3] << 8) + src[4];
-        if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
+        int64_t v = rec_energy_value(src, sign_flag);
         v = nd_div_s64_u32(v, 100u);
         if (sign_flag) HEX_BCD(p, (uint32_t)v);
         else HEX_BCD_Signed((int32_t)v, p, 4);
@@ -1455,8 +1430,7 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
                               enum format_conversion_mode mode, uint8_t dialect)
 {
     if (get_OAD_Class(oad_req) == 0) {
-        if (dialect == 1) return rec_energy_698(instance, oad_req, oad_src, des, src, mode);
-        return rec_energy_645(instance, oad_req, oad_src, des, src, mode);
+        return rec_energy_convert(dialect, instance, oad_req, oad_src, des, src, mode);
     }
     for (uint16_t i = 0; i < sizeof(k_rec_conv) / sizeof(k_rec_conv[0]); i++) {
         const struct rec_conv_row *row = &k_rec_conv[i];
@@ -1513,6 +1487,7 @@ static int param_init_direct(uint16_t id)
 int para_init(void *instance )
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint16_t i,s_len;
     uint32_t s_index=0;
     int ret;
@@ -1524,77 +1499,77 @@ int para_init(void *instance )
     
     //RAM部分更新
 
-    //if (nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En)
+    //if (nd_mbase_metertype(m) & F_Password_En)
     //{
-        //memset((nd_mbase_meterNo(nd_mb_mbase(instance))), 0x00, 6);//表号 //由esam恢复
+        //memset((nd_mbase_meterNo(m)), 0x00, 6);//表号 //由esam恢复
     //}
 
     
-    nd_mbase_meter_const(nd_mb_mbase(instance)) = 2000;
-    nd_mbase_active_energy_cal_word(nd_mb_mbase(instance)) = 0xA0;
+    nd_mbase_meter_const(m) = 2000;
+    nd_mbase_active_energy_cal_word(m) = 0xA0;
     
-    nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) = 5;            //上电全显时间
-    nd_mbase_backlight_key_time(nd_mb_mbase(instance)) = 60;                  //背光点亮时间
-    nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(instance)) = 10;               //显示查看背光点亮时间
-    nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(instance)) = 30;            //无电按键驻留时间
-    nd_mbase_energy_point(nd_mb_mbase(instance)) = 2;                        //电能小数显示位
-    nd_mbase_power_point(nd_mb_mbase(instance)) = 4;                         //功率小数显示位
-    nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) = 0;                         //液晶12字样意义
-    nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) = 5;                           //轮显屏数
-    nd_mbase_lcd_autodis_list_maxnum(nd_mb_mbase(instance)) = 99;                       //最大轮显屏数
-    nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) = 23;                           //键显屏数
-    nd_mbase_lcd_keydis_list_maxnum(nd_mb_mbase(instance)) = 99;      //键显最大屏数
-    nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance)) = 5;                           /*轮显持续时间 */
-    nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)) = 60;                           /*按键轮显持续时间 */
-    nd_mbase_Baut_rs485(nd_mb_mbase(instance)) = 10;//6;
-    nd_mbase_Baut_plc(nd_mb_mbase(instance)) = DEF_BAUT_PLC;//6;
-    nd_mbase_SafeEn(nd_mb_mbase(instance)) = 1;       //安全模式启用
-    nd_mbase_relay_ctl_mode(nd_mb_mbase(instance)) = 0; //脉冲式控制方式
-    nd_mbase_Limit_T_Max(nd_mb_mbase(instance)) = 300;  //广播校时最大允许时间
-    nd_mbase_Limit_T_Min(nd_mb_mbase(instance)) = 60;   //广播校时最小允许时间
+    nd_mbase_lcd_poweron_all_dis_time(m) = 5;            //上电全显时间
+    nd_mbase_backlight_key_time(m) = 60;                  //背光点亮时间
+    nd_mbase_lcd_checkdis_keep_sec(m) = 10;               //显示查看背光点亮时间
+    nd_mbase_lcd_nopower_key_keep_sec(m) = 30;            //无电按键驻留时间
+    nd_mbase_energy_point(m) = 2;                        //电能小数显示位
+    nd_mbase_power_point(m) = 4;                         //功率小数显示位
+    nd_mbase_lcd_12_mean(m) = 0;                         //液晶12字样意义
+    nd_mbase_lcd_autodis_list_num(m) = 5;                           //轮显屏数
+    nd_mbase_lcd_autodis_list_maxnum(m) = 99;                       //最大轮显屏数
+    nd_mbase_lcd_keydis_list_num(m) = 23;                           //键显屏数
+    nd_mbase_lcd_keydis_list_maxnum(m) = 99;      //键显最大屏数
+    nd_mbase_lcd_autodis_keep_sec(m) = 5;                           /*轮显持续时间 */
+    nd_mbase_lcd_keydis_keep_sec(m) = 60;                           /*按键轮显持续时间 */
+    nd_mbase_Baut_rs485(m) = 10;//6;
+    nd_mbase_Baut_plc(m) = DEF_BAUT_PLC;//6;
+    nd_mbase_SafeEn(m) = 1;       //安全模式启用
+    nd_mbase_relay_ctl_mode(m) = 0; //脉冲式控制方式
+    nd_mbase_Limit_T_Max(m) = 300;  //广播校时最大允许时间
+    nd_mbase_Limit_T_Min(m) = 60;   //广播校时最小允许时间
     
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_meter_no());
     s_len = nd_mb_offset_over_current_threshold() - nd_mb_offset_meter_no();
-    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_meterNo(nd_mb_mbase(instance))), s_len);
+    nd_set_offset_port(port, s_index, (uint8_t*)(nd_mbase_meterNo(m)), s_len);
     
-    memset((nd_mbase_tsa(nd_mb_mbase(instance))), 0x11, 6);//表地址
+    memset((nd_mbase_tsa(m)), 0x11, 6);//表地址
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_tsa());
-    nd_set_offset_port(port, s_index, (nd_mbase_tsa(nd_mb_mbase(instance))), 6);
+    nd_set_offset_port(port, s_index, (nd_mbase_tsa(m)), 6);
     
 
-    nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)) = 720000;         //参数 电能表过流事件-电流触发下限 
-    nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(instance)) = 5000;   // 电能表零线电流异常事件 限值
-    nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(instance)) = 10000;// 电能表零线电流异常事件-电流触发下限
-    nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)) = 60;  //参数 判定延时时间  
-    nd_mbase_PowerOffS_duration_para(nd_mb_mbase(instance)) = 0;    //参数 判定延时时间  
-    nd_mbase_CoverOpenS_duration_para(nd_mb_mbase(instance)) = 3;   //参数 判定延时时间  
-    nd_mbase_SwitchErrS_duration_para(nd_mb_mbase(instance)) = 5;   //参数 判定延时时间  
-    nd_mbase_EmuErrS_duration_para(nd_mb_mbase(instance)) = 60;      //参数 判定延时时间  
-    nd_mbase_RTCErrS_duration_para(nd_mb_mbase(instance)) = 1;      //参数 判定延时时间  
-    nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(instance)) = 60; //参数 判定延时时间      
+    nd_mbase_OverCurrent_threshold(m) = 720000;         //参数 电能表过流事件-电流触发下限 
+    nd_mbase_ZeroLineErrS_rate_threshold(m) = 5000;   // 电能表零线电流异常事件 限值
+    nd_mbase_ZeroLineErrS_Current_threshold(m) = 10000;// 电能表零线电流异常事件-电流触发下限
+    nd_mbase_OverCurrent_duration_para(m) = 60;  //参数 判定延时时间  
+    nd_mbase_PowerOffS_duration_para(m) = 0;    //参数 判定延时时间  
+    nd_mbase_CoverOpenS_duration_para(m) = 3;   //参数 判定延时时间  
+    nd_mbase_SwitchErrS_duration_para(m) = 5;   //参数 判定延时时间  
+    nd_mbase_EmuErrS_duration_para(m) = 60;      //参数 判定延时时间  
+    nd_mbase_RTCErrS_duration_para(m) = 1;      //参数 判定延时时间  
+    nd_mbase_ZeroLineErrS_duration_para(m) = 60; //参数 判定延时时间      
 
-    nd_mbase_report_2015mode(nd_mb_mbase(instance)) = 0;
+    nd_mbase_report_2015mode(m) = 0;
 
-    nd_mbase_active_report_sec_limit(nd_mb_mbase(instance)) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
-    memset((nd_mbase_report_mode_645(nd_mb_mbase(instance))), 0x00, 8);//645主动上报模式 待调整
+    nd_mbase_active_report_sec_limit(m) = 3600; //掉电 主动上报 上电时间阈值 默认3600 
+    memset((nd_mbase_report_mode_645(m)), 0x00, 8);//645主动上报模式 待调整
 
-    nd_mbase_factor_mode(nd_mb_mbase(instance)) = true; //用于 自动初始化时  进入厂内
+    nd_mbase_factor_mode(m) = true; //用于 自动初始化时  进入厂内
 
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
     nd_mb_offset_over_current_threshold());
-    s_len = nd_mb_offset_factor_mode() - nd_mb_offset_over_current_threshold() + sizeof(nd_mbase_factor_mode(nd_mb_mbase(instance)));
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)), s_len);  
+    s_len = nd_mb_offset_factor_mode() - nd_mb_offset_over_current_threshold() + sizeof(nd_mbase_factor_mode(m));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_OverCurrent_threshold(m), s_len);  
 
     // 波特率更新标志
-    nd_mbase_baud_chg(nd_mb_mbase(instance)) = 0xFF;
+    nd_mbase_baud_chg(m) = 0xFF;
 
     //掉电保存区
-    nd_mbase_sta(nd_mb_mbase(instance)) = 0; //继电器命令状态
+    nd_mbase_sta(m) = 0; //继电器命令状态
     s_index = ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_persistent_eprom << 16) + \
         nd_mb_offset_sta()) -  nd_mb_offset_persistent_section_start();
-    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_sta(nd_mb_mbase(instance)), sizeof(nd_mbase_sta(nd_mb_mbase(instance))));
+    nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_sta(m), sizeof(nd_mbase_sta(m)));
 
     //双备份区初始化
     for(i=0; i<ND_SG_PARAMETER_1_PARAM_DEFAULT_COUNT; i++)
@@ -1714,11 +1689,12 @@ int auto_parameter_inital(void *instance)
 void fr_dl645_sec_task(void *instance,  void *pipeline)
 {
     uint8_t i,cilent_index, channel;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
-    if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) > 0)    
+    if (nd_mbase_auth_timeout_645(m) > 0)    
     {
-        nd_mbase_auth_timeout_645(nd_mb_mbase(instance))--;
-        if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)    
+        nd_mbase_auth_timeout_645(m)--;
+        if (nd_mbase_auth_timeout_645(m) == 0)    
         {
             MeterWr645_obj_list_clear(instance, NULL, NULL);
         }
@@ -1733,18 +1709,19 @@ void fr_dl645_sec_task(void *instance,  void *pipeline)
 void fr_dl698_sec_task(void *instance,  void *pipeline)
 {
     uint8_t i,cilent_index, channel;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
 
-    if (nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) > 0)    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance))--;
-    if (nd_mbase_term_auth_timeout(nd_mb_mbase(instance)) > 0)        nd_mbase_term_auth_timeout(nd_mb_mbase(instance))--;
-    if (nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance)) < 10)     nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance))++;
+    if (nd_mbase_infrared_auth_timeout(m) > 0)    nd_mbase_infrared_auth_timeout(m)--;
+    if (nd_mbase_term_auth_timeout(m) > 0)        nd_mbase_term_auth_timeout(m)--;
+    if (nd_mbase_poweron_active_report_dly(m) < 10)     nd_mbase_poweron_active_report_dly(m)++;
 
 
     for(i = 0; i < 4; i++)
     {
-        if((nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[i] > 0)
+        if((nd_mbase_active_report_retry_dly(m))[i] > 0)
         {
-            (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[i]--;  //R_3011_END
+            (nd_mbase_active_report_retry_dly(m))[i]--;  //R_3011_END
         }
     }
 
@@ -1754,16 +1731,16 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
         //待调整  块抄读 超时复位
         for(channel=0; channel<4; channel++)
         {
-            if ((nd_mbase_connect_status(nd_mb_mbase(instance)))[channel][cilent_index])
+            if ((nd_mbase_connect_status(m))[channel][cilent_index])
             {
-                if ((nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index] > 0)
+                if ((nd_mbase_esam_connect_timeout(m))[channel][cilent_index] > 0)
                 {
-                    (nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index]--;
+                    (nd_mbase_esam_connect_timeout(m))[channel][cilent_index]--;
                 }
 
-                (nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance)))[channel][cilent_index]++;
+                (nd_mbase_connect_timeout_cnt(m))[channel][cilent_index]++;
 
-                if (((nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance)))[channel][cilent_index] >  (nd_mbase_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index]) || ((nd_mbase_esam_connect_timeout(nd_mb_mbase(instance)))[channel][cilent_index] == 0))
+                if (((nd_mbase_connect_timeout_cnt(m))[channel][cilent_index] >  (nd_mbase_connect_timeout(m))[channel][cilent_index]) || ((nd_mbase_esam_connect_timeout(m))[channel][cilent_index] == 0))
                 {
                     //待调整    释放链接通知
                     //return release_notification(channel, s,cilent_index);
@@ -1781,9 +1758,10 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
 
 void fr_dl645_power_on(void *instance,  void *pipeline)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
-    memset(&(nd_mbase_rand8_645(nd_mb_mbase(instance)))[0], 0, 8);
+    nd_mbase_auth_timeout_645(m) = 0;
+    memset(&(nd_mbase_rand8_645(m))[0], 0, 8);
     report_645stat_recover(instance);
 
 }
@@ -1793,23 +1771,24 @@ void fr_dl645_power_on(void *instance,  void *pipeline)
 // 698协议相关的认证、上报等数据上电初始化
 void fr_dl698_power_on(void *instance,  void *pipeline)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
 
-    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
-    nd_mbase_term_auth_timeout(nd_mb_mbase(instance)) = 0;
-    nd_mbase_poweron_active_report_dly(nd_mb_mbase(instance)) = 0;   
-    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3320] = 0;  //R_3011_END
-    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_2015] = 0;
-    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3011_END] = 0;
-    (nd_mbase_active_report_retry_dly(nd_mb_mbase(instance)))[R_3011_START] = 0;
+    nd_mbase_infrared_auth_timeout(m) = 0;
+    nd_mbase_term_auth_timeout(m) = 0;
+    nd_mbase_poweron_active_report_dly(m) = 0;   
+    (nd_mbase_active_report_retry_dly(m))[R_3320] = 0;  //R_3011_END
+    (nd_mbase_active_report_retry_dly(m))[R_2015] = 0;
+    (nd_mbase_active_report_retry_dly(m))[R_3011_END] = 0;
+    (nd_mbase_active_report_retry_dly(m))[R_3011_START] = 0;
 
-    (nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3011_END] = 0;
-    (nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3011_START] = 0;
+    (nd_mbase_active_report_retry_cnt(m))[R_3011_END] = 0;
+    (nd_mbase_active_report_retry_cnt(m))[R_3011_START] = 0;
 
-    //(nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_3320] = 0; //从 e2p中获取
-    //(nd_mbase_active_report_retry_cnt(nd_mb_mbase(instance)))[R_2015] = 0;
+    //(nd_mbase_active_report_retry_cnt(m))[R_3320] = 0; //从 e2p中获取
+    //(nd_mbase_active_report_retry_cnt(m))[R_2015] = 0;
 
-    nd_mbase_report_piid(nd_mb_mbase(instance)) = 0;
+    nd_mbase_report_piid(m) = 0;
     
 
     stategrid_dl698_disconnect_all_channel(instance, 0);
@@ -1981,70 +1960,50 @@ const uint8_t  init_ZeroLineErrS_oad[]  = { 0x02, U32toBufMSB(0x20012201), U32to
 // 获取事件参数配置表
 int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *para_pack)
 {
-
     uint16_t OI = ((uint16_t)((oad & 0xFFFF0000) >> 16));
     if (!nd_mb_valid(instance))
     {
         return -1;
     }
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct para_698_tag_t *ep = para_pack->event_para;
 
     switch (OI) //
     {
         case 0x3005:// 过流
-        {
-            struct para_698_tag_t OverCurrentAS_para[2] =
-            {
-                {TYPE_double_long,      (uint8_t*)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(instance)),      4},
-                {TYPE_unsigned,         (uint8_t*)&nd_mbase_OverCurrent_duration_para(nd_mb_mbase(instance)),  1},
-            };
-            
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)OverCurrentAS_para , sizeof(OverCurrentAS_para));
-            para_pack->para_num = sizeof(OverCurrentAS_para)/ sizeof(OverCurrentAS_para[0]);
+            ep[0].tag = TYPE_double_long;
+            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_OverCurrent_threshold(m);
+            ep[0].datalen = 4;
+            ep[1].tag = TYPE_unsigned;
+            ep[1].ctrlblock_para = (uint8_t*)&nd_mbase_OverCurrent_duration_para(m);
+            ep[1].datalen = 1;
+            para_pack->para_num = 2;
             return 1;
-        }
-        break;
         case 0x3011:// 掉电事件
-        {
-            struct para_698_tag_t PowerOffS_para[1] =
-            {
-                {TYPE_unsigned,         (uint8_t*)&nd_mbase_PowerOffS_duration_para(nd_mb_mbase(instance)),        1},
-            };
-          
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)PowerOffS_para, sizeof(PowerOffS_para));
-            para_pack->para_num = sizeof(PowerOffS_para) / sizeof(PowerOffS_para[0]);
-            return 1;
-        }
-        break;   
+            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_PowerOffS_duration_para(m);
+            break;
         case 0x302F:// 计量芯片故障
-        {
-            struct para_698_tag_t EmuErrS__para[1] =
-            {
-                {TYPE_unsigned,         (uint8_t*)&nd_mbase_EmuErrS_duration_para(nd_mb_mbase(instance)),        1},
-            };
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)EmuErrS__para, sizeof(EmuErrS__para));
-            para_pack->para_num = sizeof(EmuErrS__para) / sizeof(EmuErrS__para[0]);
-            return 1;
-        }
-        break;         
+            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_EmuErrS_duration_para(m);
+            break;
         case 0x3040:// 零线电流异常
-        {
-            struct para_698_tag_t ZeroLineErrS_para[3] =
-            {
-                {TYPE_double_long,      (uint8_t*)&nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(instance)),    4},
-                {TYPE_long_unsigned,    (uint8_t*)&nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(instance)),       2},
-                {TYPE_unsigned,         (uint8_t*)&nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(instance)),        1},
-            };
-
-            memcpy((uint8_t*)para_pack->event_para, (uint8_t*)ZeroLineErrS_para, sizeof(ZeroLineErrS_para));
-            para_pack->para_num = sizeof(ZeroLineErrS_para) / sizeof(ZeroLineErrS_para[0]);
+            ep[0].tag = TYPE_double_long;
+            ep[0].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_Current_threshold(m);
+            ep[0].datalen = 4;
+            ep[1].tag = TYPE_long_unsigned;
+            ep[1].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_rate_threshold(m);
+            ep[1].datalen = 2;
+            ep[2].tag = TYPE_unsigned;
+            ep[2].ctrlblock_para = (uint8_t*)&nd_mbase_ZeroLineErrS_duration_para(m);
+            ep[2].datalen = 1;
+            para_pack->para_num = 3;
             return 1;
-        }
-        break;
-
-    default:
-        return -1;
-        break;
+        default:
+            return -1;
     }
+    ep[0].tag = TYPE_unsigned;
+    ep[0].datalen = 1;
+    para_pack->para_num = 1;
+    return 1;
 }
 
 

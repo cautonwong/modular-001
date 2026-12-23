@@ -112,26 +112,7 @@
       "stategrid": {
         "explicit_clk_config": true,
         "functions": {
-          "mcu_main_frequency_mode": {
-            "assignments": {
-              "AHBSource": "CLK_AHBSEL_LSPLL",
-              "ClockType": "CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK | CLK_TYPE_RTCCLK",
-              "HCLK.Divider": "1",
-              "PCLK.Divider": "1",
-              "PLLL.Frequency": "CLK_PLLL_26_2144MHz",
-              "PLLL.Source": "CLK_PLLLSRC_XTALL",
-              "PLLL.State": "CLK_PLLL_ON",
-              "Periphral": "CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5 | CLK_APBPERIPHRAL_UART0",
-              "RTCCLK.Divider": "0",
-              "RTCCLK.Source": "0"
-            },
-            "calls": [
-              "CLK_ClockConfig(&CLK_Struct)",
-              "CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE)",
-              "CLK_APBPeriphralCmd(Periphral, ENABLE)"
-            ]
-          },
-          "report_port_open": {
+          "clock_pll_config": {
             "assignments": {
               "AHBSource": "CLK_AHBSEL_LSPLL",
               "ClockType": "CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK",
@@ -140,14 +121,11 @@
               "PLLL.Frequency": "CLK_PLLL_26_2144MHz",
               "PLLL.Source": "CLK_PLLLSRC_XTALL",
               "PLLL.State": "CLK_PLLL_ON",
-              "Periphral": "CLK_APBPERIPHRAL_UART4"
+              "RTCCLK.Divider": "0",
+              "RTCCLK.Source": "0"
             },
             "calls": [
-              "CLK_ClockConfig(&CLK_Struct)",
-              "CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE)",
-              "CLK_APBPeriphralCmd(Periphral, ENABLE)",
-              "cm0_systick_init(1)",
-              "uart_chl_open(instance->board, UART_MODULE_CHL)"
+              "CLK_ClockConfig(&CLK_Struct)"
             ]
           }
         }
@@ -474,84 +452,7 @@
       "reason": "IDIS layout is the wiring_state.h EEPROM/FLASH enum plus resolved registry/energy-base constants; stategrid layout is the wiring_storage.c resource allocator registration list with snapshot/blob/legacy offsets.",
       "stategrid": {
         "kind": "stategrid_resource_regions",
-        "registrations": [
-          {
-            "block": "control_block_cache",
-            "device": "RES_DEV_RAM",
-            "op": "add_block",
-            "size": "STG_RAM_CACHE_BLOCK_SIZE"
-          },
-          {
-            "device": "RES_DEV_EEPROM",
-            "op": "add_device",
-            "sector": "0x00"
-          },
-          {
-            "device": "RES_DEV_FLASH",
-            "op": "add_device",
-            "sector": "BOARD_FLASH_SECTOR"
-          },
-          {
-            "block": "mbase_block_parameter_1",
-            "device": "RES_DEV_EEPROM",
-            "op": "register_parameter",
-            "size": "1 * 1024"
-          },
-          {
-            "block": "mbase_block_parameter_1_bp",
-            "device": "RES_DEV_EEPROM",
-            "op": "register_parameter",
-            "size": "1 * 1024"
-          },
-          {
-            "block": "mbase_block_parameter",
-            "device": "RES_DEV_EEPROM",
-            "op": "register_parameter",
-            "size": "15 * 1024"
-          },
-          {
-            "block": "mbase_block_static_eprom",
-            "device": "RES_DEV_EEPROM",
-            "op": "add_block",
-            "size": "STG_RAM_MBASE_STATIC_SIZE"
-          },
-          {
-            "block": "mbase_block_static_eprom_bp",
-            "device": "RES_DEV_EEPROM",
-            "op": "add_block",
-            "size": "STG_RAM_MBASE_STATIC_SIZE"
-          },
-          {
-            "block": "mbase_block_persistent_eprom",
-            "device": "RES_DEV_EEPROM",
-            "op": "add_block",
-            "size": "STG_RAM_MBASE_PERSISTENT_SIZE"
-          },
-          {
-            "block": "mbase_block_event",
-            "device": "RES_DEV_EEPROM",
-            "op": "register_log",
-            "size": "26 * 1024"
-          },
-          {
-            "block": "mbase_block_event_flash1",
-            "device": "RES_DEV_FLASH",
-            "op": "register_log",
-            "size": "(MinuteFreeze_SECTION_SIZE) * 4 * 1024"
-          },
-          {
-            "block": "mbase_block_event_flash2",
-            "device": "RES_DEV_FLASH",
-            "op": "register_log",
-            "size": "(HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024"
-          },
-          {
-            "block": "public_block_flash",
-            "device": "RES_DEV_FLASH",
-            "op": "add_block",
-            "size": "4096*2"
-          }
-        ],
+        "registrations": [],
         "values": {
           "STG_ENERGY_LEGACY_BLOCK_OFFSET": 17674,
           "STG_ENERGY_LEGACY_RECORD_OFFSET": 17677,

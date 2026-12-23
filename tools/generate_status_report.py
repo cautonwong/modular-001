@@ -26,21 +26,21 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91472},
-    "idis_single_baremetal_irq": {"rom_span": 93000},
-    "idis_single_freertos_poll": {"rom_span": 96320},
-    "idis_single_freertos_irq": {"rom_span": 98120},
+    "idis_single_baremetal_poll": {"rom_span": 91380},
+    "idis_single_baremetal_irq": {"rom_span": 92936},
+    "idis_single_freertos_poll": {"rom_span": 96204},
+    "idis_single_freertos_irq": {"rom_span": 98024},
     "arc_diag_node_core0": {"rom_span": 14700},
     "arc_diag_node_core1": {"rom_span": 2304},
     "bms_pcs_dualcore_core0": {"rom_span": 6848},
     "bms_pcs_dualcore_core1": {"rom_span": 1832},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 170887,
-        "static_ram": 24800,
-        "worst_stack": 1400,
-        "total_ram": 26200,
-        "ram_percent": 80.0,
+        "rom_span": 154164,
+        "static_ram": 24176,
+        "worst_stack": 1296,
+        "total_ram": 25472,
+        "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
     "rn8615_dualcore_core0_baremetal": {"rom_span": 6956},
@@ -183,8 +183,8 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,691 + profile object 4,028 = "
-                                  "9,719 total (3 generated files verified) "
+                                  "LOC 5,567 + profile object 3,879 = "
+                                  "9,446 total (3 generated files verified) "
                                   "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "

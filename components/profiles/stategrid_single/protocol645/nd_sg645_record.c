@@ -61,9 +61,7 @@ static int guard_check(void *instance, uint32_t ID,
                        const nd_sg645_record_row_t *row)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    union dl645_DI_t d;
-    d.di = ID;
-    uint8_t d0 = d.elem.di0, d1 = d.elem.di1, d2 = d.elem.di2;
+    uint8_t d0 = (uint8_t)ID, d1 = (uint8_t)(ID >> 8), d2 = (uint8_t)(ID >> 16);
     switch ((row->mark_guard >> 3) & 0x0Fu) {
     case ND_SG645_GUARD_SETTLEMENT: {
         uint8_t temp = 12;
@@ -73,12 +71,12 @@ static int guard_check(void *instance, uint32_t ID,
         if (temp > 12) temp = 4;
         if (d0 == 0 || (d0 > 12 && d0 != 0xFF)) return -1;
         if (d1 != 0xFF && d1 > temp) return -1;
-        if ((d2 == 0x0B || d2 == 0x0C) && d1 != 0) return -1;
-        return (d2 >= 3 && d2 != 0x0B && d2 != 0x0C) ? -1 : 0;
+        if (d2 == 0x0B || d2 == 0x0C) return d1 != 0 ? -1 : 0;
+        return d2 >= 3 ? -1 : 0;
     }
     case ND_SG645_GUARD_OVER_CURRENT:
         if (d2 == 0 || d2 > 1) return -1;
-        if (d1 == 0 && (d0 > 2 || d0 == 0)) return -1;
+        if (d1 == 0 && (uint8_t)(d0 - 1) > 1) return -1;
         if (d1 == 4 || d1 == 5 || d1 == 8 || d1 == 9 || d1 == 0x0D
             || d1 == 0x24 || d1 == 0x25 || d1 == 0x28 || d1 == 0x29
             || (d1 >= 0x0F && d1 <= 0x20)
@@ -104,11 +102,11 @@ static int guard_check(void *instance, uint32_t ID,
     case ND_SG645_GUARD_TARIFF_BIT3:
         if (!(nd_mbase_metertype(nd_mb_mbase(instance)) & BIT3)) return -1;
         return (d1 >= 0x03 && d1 <= 0x0A) ? -1 : 0;
-    case ND_SG645_GUARD_LOAD_COLUMN:
-        if (d0 == 0xFF) return -1;
-        if ((row_di1(row) == 0x01 || row_di1(row) == 0x02 || row_di1(row) == 0x06)
-            && d0 == 0) return -1;
-        return d0 > 1 ? -1 : 0;
+    case ND_SG645_GUARD_LOAD_COLUMN: {
+        if (d0 > 1) return -1;
+        uint8_t di1 = row_di1(row);
+        return (d0 == 0 && (di1 == 0x01 || di1 == 0x02 || di1 == 0x06)) ? -1 : 0;
+    }
     default:
         return 0;
     }
@@ -118,11 +116,10 @@ static int get_record_645_id_info(void *instance, uint32_t ID,
                                   struct record_storage_645_id_info_t *info)
 {
     const nd_sg645_record_row_t *row = NULL;
-    union dl645_DI_t d;
+    uint8_t di0 = (uint8_t)ID, di1 = (uint8_t)(ID >> 8);
     uint16_t rows = (uint16_t)(sizeof(nd_sg645_record_rows)
                                / sizeof(nd_sg645_record_rows[0]));
     if (!nd_mb_valid(instance)) return -1;
-    d.di = ID;
     memset(info, 0, sizeof(*info));
     info->package_num = 1;
     info->mark_para = 0xFF;
@@ -142,14 +139,14 @@ static int get_record_645_id_info(void *instance, uint32_t ID,
         ? NULL : k_sg645_lens_stream + cs->lens_off;
     info->rd_645obj_package_len = (cs->pkg_off == 0xFFFFu)
         ? NULL : k_sg645_lens_stream + cs->pkg_off;
-    info->package_type = (package == PACKAGE645_FREEZE && d.elem.di1 != 0xFF)
+    info->package_type = (package == PACKAGE645_FREEZE && di1 != 0xFF)
                          ? PACKAGE645_NORMAL : package;
     info->package_num = k_row_pkgnum[(row->di1_pkgnum >> 3) & 7u];
     uint8_t mark = row->mark_guard & 7u;
     info->mark_bit = (mark == 7u) ? 0xFF : mark;
     if (info->package_type == PACKAGE645_NORMAL && info->package_num == 1
-        && ((d.elem.di1 > info->rd_645obj[0] && d.elem.di1 != 0xFF)
-            || (d.elem.di0 > 10 && d.elem.di0 != 0xFF))) return -1;
+        && ((di1 > info->rd_645obj[0] && di1 != 0xFF)
+            || (di0 > 10 && di0 != 0xFF))) return -1;
     return get_record_id_info(instance, info->oad698, &info->id_info) < 0 ? -1 : 1;
 }
 
@@ -194,15 +191,12 @@ static int event_acc_number_times_DI_check(unsigned long ID)
 
 static uint8_t get_freeze_mode(void *instance, uint8_t di2)
 {
-    static const uint16_t mode_offsets[] = {
-        TimeFroze_Mode, InsFroze_Mode, AppointFroze_Mode, HourFroze_Mode, DayFroze_Mode
-    };
     static const uint8_t mode_map[] = { 0, 1, 2, 2, 3, 2, 4, 2, 4, 2, 2 };
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t mode;
     if (di2 >= sizeof(mode_map)) return 0xFF;
     if (nd_get_index_e2p_port(port, &mode, mbase_block_parameter,
-                              mode_offsets[mode_map[di2]], 1) < 0) mode = 0xFF;
+                              TimeFroze_Mode + mode_map[di2], 1) < 0) mode = 0xFF;
     return mode;
 }
 
@@ -216,11 +210,10 @@ static uint8_t get_freeze_shift_value(uint8_t index)
 
 static int freeze_mode_check_single_item(void *instance, uint32_t ID)
 {
-    union dl645_DI_t d;
-    d.di = ID;
-    uint8_t mode = get_freeze_mode(instance, d.elem.di2);
-    uint8_t index = d.elem.di1;
-    if (d.elem.di2 == 8) { if (index == 2) index = 0x0C; }
+    uint8_t di1 = (uint8_t)(ID >> 8), di2 = (uint8_t)(ID >> 16);
+    uint8_t mode = get_freeze_mode(instance, di2);
+    uint8_t index = di1;
+    if (di2 == 8) { if (index == 2) index = 0x0C; }
     else if (index == 0x10) index = 0x0B;
     return (mode & get_freeze_shift_value(index)) ? 1 : -1;
 }
@@ -249,13 +242,12 @@ static int record_response_null_645(void *instance, uint8_t *des, uint8_t *src,
                                     uint32_t *req, uint32_t *rsrc,
                                     uint16_t *caplen, uint32_t ID)
 {
-    union dl645_DI_t d;
-    d.di = ID;
+    uint8_t di1 = (uint8_t)(ID >> 8), di2 = (uint8_t)(ID >> 16), di3 = (uint8_t)(ID >> 24);
     int len = get_package_01_len_645(instance, des, src, req, rsrc, caplen);
     if (len < 0 || len > 544) return -1;
     memset(des, RECORED_FILL_NO_DATA_645, (size_t)len);
-    if (d.elem.di3 == 0x05 && d.elem.di2 <= 7 && d.elem.di2 != 4
-        && (d.elem.di1 == 0x10 || d.elem.di1 == 0xFF) && len > 18)
+    if (di3 == 0x05 && di2 <= 7 && di2 != 4
+        && (di1 == 0x10 || di1 == 0xFF) && len > 18)
         memset(des + len - 18, 0xFF, 18);
     return len;
 }
@@ -265,18 +257,15 @@ static int record_data_package645_packageAA(void *instance, uint8_t *dest,
                                      uint32_t ID,
                                      struct record_storage_645_id_info_t *info)
 {
-    union dl645_DI_t d;
-    d.di = ID;
     uint8_t *p = dest, *ps = src;
     if (info->package_num == 0 || info->package_num > 50
         || info->rd_645obj_package_len == NULL) return -1;
-    uint8_t mode = get_freeze_mode(instance, d.elem.di2);
+    uint8_t mode = get_freeze_mode(instance, (uint8_t)(ID >> 16));
     for (uint8_t i = 0; i < info->package_num; i++) {
-        uint16_t slen = get_645record_rate_obj_len(instance,
-            nd_sg645_lens_at(info->rd_645obj_package_len, i));
+        uint16_t raw = nd_sg645_lens_at(info->rd_645obj_package_len, i);
+        uint16_t slen = get_645record_rate_obj_len(instance, raw);
         uint16_t dlen = slen;
-        if (!(mode & get_freeze_shift_value(i))
-            || (nd_sg645_lens_at(info->rd_645obj_package_len, i) & BIT14)) dlen = 0;
+        if (!(mode & get_freeze_shift_value(i)) || (raw & BIT14)) dlen = 0;
         ndv_memcopy(p, ps, dlen);
         p += dlen; ps += slen; *p++ = 0xAA;
         if (datalen < slen) return -1;
@@ -328,38 +317,40 @@ static int record_package_common(void *instance, uint32_t ID, uint8_t *buf,
                                                        req, rsrc, caplen);
         if ((uint16_t)(len + one_len) > (cache_max - 500)) return -DAR_BUFFER_OVERFLOW;
         if (rsd->interval_special) rsd->interval = rsd->interval_special;
-        if (rsd->interval > 0) {
+        bool has_interval = rsd->interval > 0;
+        bool ok = false, emit = false;
+        if (has_interval) {
+            ok = true;
             if (interval_basic(ptr, rsd) == ci.start_mark) {
-                one_len = (uint16_t)record_package_01_645(instance, buf + len, ptr,
-                                                           req, rsrc, caplen);
+                emit = true;
             } else {
                 one_len = (uint16_t)load_response_fill_645(instance, buf + len, ptr,
                                                             req, rsrc, caplen, ID, ci);
             }
-            len = (uint16_t)(len + one_len); number++;
-            ci.start_mark += rsd->interval;
         } else {
             uint8_t check_result = select_record_time_check(ptr, 0, rsd);
             if (check_result > 0) {
                 if (check_result == 1 && number >= 1) len = (uint16_t)(len - one_len);
+                ok = true; emit = true;
+            }
+        }
+        if (ok) {
+            if (emit)
                 one_len = (uint16_t)record_package_01_645(instance, buf + len, ptr,
                                                            req, rsrc, caplen);
-                len = (uint16_t)(len + one_len); number++;
-            }
+            len = (uint16_t)(len + one_len); number++;
+            if (has_interval) ci.start_mark += rsd->interval;
         }
         ci.curr_num = 0; ci.valid_num = 0;
     }
     if (ctx && number) {
-        ctx->first_segment_MaxLen = (uint8_t)(((MAX_READ_DATAFILED_LEN - 9) / one_len)
-                                              * one_len + 9);
-        ctx->follow_segment_MaxLen = (uint8_t)(((MAX_READ_DATAFILED_LEN - 5) / one_len)
-                                               * one_len + 5);
-        if (ctx->first_segment_MaxLen < 100 || ctx->follow_segment_MaxLen < 100
-            || ctx->first_segment_MaxLen > MAX_READ_DATAFILED_LEN
-            || ctx->follow_segment_MaxLen > MAX_READ_DATAFILED_LEN) {
-            ctx->first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
-            ctx->follow_segment_MaxLen = MAX_READ_DATAFILED_LEN;
-        }
+        uint8_t first = (uint8_t)(((MAX_READ_DATAFILED_LEN - 9) / one_len) * one_len + 9);
+        uint8_t follow = (uint8_t)(((MAX_READ_DATAFILED_LEN - 5) / one_len) * one_len + 5);
+        if (first < 100 || follow < 100
+            || first > MAX_READ_DATAFILED_LEN || follow > MAX_READ_DATAFILED_LEN)
+            first = follow = MAX_READ_DATAFILED_LEN;
+        ctx->first_segment_MaxLen = first;
+        ctx->follow_segment_MaxLen = follow;
     }
     return (int)len;
 }
@@ -428,13 +419,12 @@ static int load_response_fill_645(void *instance, uint8_t *des, uint8_t *src_buf
                                   uint32_t *req, uint32_t *rsrc, uint16_t *caplen,
                                   uint32_t ID, struct circular_info_t fill)
 {
-    union dl645_DI_t d;
+    uint8_t *p = des;
     struct record_storage_645_id_info_t info;
     struct circular_info_t ci = { 0 };
-    uint8_t *p = des;
-    d.di = ID;
+    uint8_t di1 = (uint8_t)(ID >> 8);
     if (get_record_645_id_info(instance, ID, &info) < 0) return 0;
-    if (d.elem.di1 == 0x06 || d.elem.di1 == 0x07) {
+    if (di1 == 0x06 || di1 == 0x07) {
         void *port = stategrid_resource_port((stategrid_context_t *)instance);
         ci.end_mark = fill.start_mark;
         ci.mode = 2;
@@ -498,21 +488,22 @@ int nd_sg645_read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
             uint8_t *tx_len)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    union dl645_DI_t d;
     struct record_storage_645_id_info_t info;
     uint32_t req[51] = { 0 };
     uint16_t caplen[51] = { 0 };
     struct rsd_info_t rsd;
     uint8_t *ptr = nd_sg_profile_scratch(instance);
     uint8_t *p_err = p_tx - 4;
-    uint8_t last_no, cycles = 1, temp = 12;
+    uint8_t last_no, cycles = 1, temp = 12, err_code;
     uint32_t seq = 0;
+    uint8_t di0 = (uint8_t)ID, di1 = (uint8_t)(ID >> 8);
+    uint8_t di2 = (uint8_t)(ID >> 16), di3 = (uint8_t)(ID >> 24);
 
     (void)p_rx;
-    d.di = ID;
-    if (get_record_645_id_info(instance, ID, &info) <= 0)
-        return response_x_byte_err_645(p_err, RS_ERR_ID, 1, tx_len);
-    if (d.elem.di3 != 0x05 && d.elem.di3 != 0x00) {
+    if (get_record_645_id_info(instance, ID, &info) <= 0) {
+        err_code = RS_ERR_ID; goto err_ret;
+    }
+    if (di3 != 0x05 && di3 != 0x00) {
         int ret = event_acc_number_times_DI_check(ID);
         if (ret == 1 || ret == 2) {
             if (ret == 1) nd_get_index_port(port, info.id_info.sequence_index, (uint8_t *)&seq, 4);
@@ -523,50 +514,49 @@ int nd_sg645_read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
             return 0;
         }
     }
-    last_no = d.elem.di0;
-    if (d.elem.di3 == 0) {
+    last_no = di0;
+    if (di3 == 0) {
         nd_get_index_port(port,
             ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16)
              + SeasonDay_Para + 3), &temp, 1);
         if (temp > 12) temp = 4;
         uint32_t oad;
-        if (d.elem.di2 == 0x0B || d.elem.di2 == 0x0C) {
+        if (di2 == 0x0B || di2 == 0x0C) {
             oad = 0x20310200u; req[0] = 1; caplen[1] = 4;
         } else {
-            oad = 0x00000200u + ((uint32_t)(d.elem.di2 << 4) << 16);
+            oad = 0x00000200u + ((uint32_t)(di2 << 4) << 16);
             req[0] = 1;
-            if (d.elem.di1 == 0xFF) caplen[1] = (uint16_t)((temp + 1) * 4);
-            else { oad += ((uint32_t)d.elem.di1 + 1); caplen[1] = 4; }
+            if (di1 == 0xFF) caplen[1] = (uint16_t)((temp + 1) * 4);
+            else { oad += ((uint32_t)di1 + 1); caplen[1] = 4; }
         }
         req[1] = oad;
-        if (d.elem.di0 == 0xFF) { cycles = 12; last_no = 1; }
+        if (di0 == 0xFF) { cycles = 12; last_no = 1; }
     } else {
-        if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50)
-            return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
-        if (d.elem.di1 == 0xFF) all_columns(&info, req, caplen);
-        else if (d.elem.di3 == 0x05) {
-            uint8_t idx = d.elem.di1;
-            if (d.elem.di1 == 0x10) {
+        if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50) {
+            err_code = RS_ERR_OTHERS; goto err_ret;
+        }
+        if (di1 == 0xFF) all_columns(&info, req, caplen);
+        else if (di3 == 0x05) {
+            if (di1 == 0x10) {
                 req[0] = 2;
                 req[1] = nd_sg645_col_oad(info.rd_645obj, 12);
                 req[2] = nd_sg645_col_oad(info.rd_645obj, 13);
                 caplen[1] = nd_sg645_lens_at(info.rd_645obj_len, 12);
                 caplen[2] = nd_sg645_lens_at(info.rd_645obj_len, 13);
-            } else one_column(&info, (uint8_t)(idx + 1), req, caplen);
+            } else one_column(&info, (uint8_t)(di1 + 1), req, caplen);
         } else if (info.package_num == 1) {
-            one_column(&info, d.elem.di1, req, caplen);
-            if (d.elem.di0 == 0xFF) { cycles = 10; last_no = 1; }
+            one_column(&info, di1, req, caplen);
+            if (di0 == 0xFF) { cycles = 10; last_no = 1; }
         } else if (info.package_num == 0) all_columns(&info, req, caplen);
     }
     memset(&rsd, 0, sizeof(rsd));
     rsd.select = 9; rsd.last_no = last_no; rsd.end_mark = 0xFFFFFFFFu;
     int total = 0;
     if (cycles == 0 || cycles > 12) cycles = 1;
-    else if (cycles == 12 && d.elem.di3 == 0) {
+    else if (cycles == 12 && di3 == 0) {
         nd_sg698_read_oad(instance, req[1], ptr, 9);
-        uint32_t tmp;
-        mem_swap_cpy((uint8_t *)&tmp, ptr + 1, 4);
-        if (d.elem.di2 == 0 || d.elem.di2 == 3 || d.elem.di2 == 4)
+        uint32_t tmp = buf_to_uint32_msb(ptr + 1);
+        if (di2 == 0 || di2 == 3 || di2 == 4)
             HEX_BCD_Signed((int32_t)tmp, p_tx, 4);
         else HEX_BCD(p_tx, tmp);
         total += 4; p_tx += 4;
@@ -574,28 +564,28 @@ int nd_sg645_read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     for (uint8_t i = 0; i < cycles; i++) {
         int data_len = record_data_package645(instance, ID, ptr, &rsd, req,
                                               caplen, info.package_type, NULL);
-        if (data_len < 0)
-            return response_x_byte_err_645(p_err, (uint8_t)(-data_len), 1, tx_len);
+        if (data_len < 0) { err_code = (uint8_t)(-data_len); goto err_ret; }
         if (info.package_type == PACKAGE645_FREEZE) {
             data_len = record_data_package645_packageAA(instance, p_tx, ptr,
                                                         (uint16_t)data_len, ID, &info);
-            if (data_len < 0)
-                return response_x_byte_err_645(p_err, (uint8_t)(-data_len), 1, tx_len);
+            if (data_len < 0) { err_code = (uint8_t)(-data_len); goto err_ret; }
         } else {
-            if (d.elem.di3 == 0x05 && freeze_mode_check_single_item(instance, ID) < 0)
-                return response_x_byte_err_645(p_err, RS_ERR_ID, 1, tx_len);
+            if (di3 == 0x05 && freeze_mode_check_single_item(instance, ID) < 0) {
+                err_code = RS_ERR_ID; goto err_ret;
+            }
             ndv_memcopy(p_tx, ptr, (uint16_t)data_len);
         }
         total += data_len; p_tx += data_len; rsd.last_no++;
     }
     *tx_len = (uint8_t)(total + 4);
     return 0;
+err_ret:
+    return response_x_byte_err_645(p_err, err_code, 1, tx_len);
 }
 
 int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx,
             uint8_t *tx_len, struct context_645_t *ctx)
 {
-    union dl645_DI_t d;
     struct record_storage_645_id_info_t info;
     uint32_t req[51] = { 0 };
     uint16_t caplen[51] = { 0 };
@@ -604,17 +594,19 @@ int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     uint8_t *p_err = p_tx - 4;
     uint8_t scheme = 0;
     uint32_t period = 900;
+    uint8_t di0 = (uint8_t)ID, err_code;
 
-    d.di = ID;
     memset(&lrsd, 0, sizeof(lrsd));
-    if (get_record_645_id_info(instance, ID, &info) <= 0)
-        return response_x_byte_err_645(p_err, RS_ERR_ID, 1, tx_len);
-    if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50)
-        return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
-    if (d.elem.di0 == 0xFF) all_columns(&info, req, caplen);
-    else if (info.package_num == 1) one_column(&info, d.elem.di0, req, caplen);
-    else if (info.package_num == 0xFF) one_column(&info, (uint8_t)(d.elem.di0 + 1), req, caplen);
-    else return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
+    if (get_record_645_id_info(instance, ID, &info) <= 0) {
+        err_code = RS_ERR_ID; goto err_ret;
+    }
+    if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50) {
+        err_code = RS_ERR_OTHERS; goto err_ret;
+    }
+    if (di0 == 0xFF) all_columns(&info, req, caplen);
+    else if (info.package_num == 1) one_column(&info, di0, req, caplen);
+    else if (info.package_num == 0xFF) one_column(&info, (uint8_t)(di0 + 1), req, caplen);
+    else { err_code = RS_ERR_OTHERS; goto err_ret; }
     load_scheme(instance, req[1], &scheme, &period, &info);
     info.oad698 |= ((uint32_t)scheme << 13);
     get_record_id_info(instance, info.oad698, &info.id_info);
@@ -628,8 +620,9 @@ int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     tm_search.tm_mday = BCD_BYTE(*pr++);
     tm_search.tm_mon = BCD_BYTE(*pr++) - 1;
     tm_search.tm_year = BCD_BYTE(*pr++) + 100;
-    if (!rtc_tm_valid(&tm_search))
-        return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
+    if (!rtc_tm_valid(&tm_search)) {
+        err_code = RS_ERR_OTHERS; goto err_ret;
+    }
     uint32_t start = rtc_mktime(&tm_search);
     lrsd.rsd_info.select = 2;
     lrsd.rsd_info.start_mark = start;
@@ -642,9 +635,10 @@ int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     }
     int data_len = record_package_common(instance, ID, ptr, &lrsd.rsd_info, &info,
                                          req, caplen, &lrsd, ctx);
-    if (data_len < 0)
-        return response_x_byte_err_645(p_err, (uint8_t)(-data_len), 1, tx_len);
+    if (data_len < 0) { err_code = (uint8_t)(-data_len); goto err_ret; }
     ndv_memcopy(p_tx, ptr, (uint16_t)data_len);
     *tx_len = (uint8_t)(data_len + 4);
     return 0;
+err_ret:
+    return response_x_byte_err_645(p_err, err_code, 1, tx_len);
 }

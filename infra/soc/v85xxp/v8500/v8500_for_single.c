@@ -94,28 +94,31 @@ void cm0_systick_init(uint8_t cmd)
     }
 }
 
+static void sys_clock_config(uint32_t frequency)
+{
+    CLK_InitTypeDef CLK_Struct;
+
+    CLK_Struct.ClockType = CLK_TYPE_AHBSRC \
+                          |CLK_TYPE_PLLL   \
+                          |CLK_TYPE_HCLK   \
+                          |CLK_TYPE_PCLK  \
+                          |CLK_TYPE_RTCCLK;
+    CLK_Struct.AHBSource      = CLK_AHBSEL_LSPLL;
+    CLK_Struct.PLLL.Frequency = frequency;
+    CLK_Struct.PLLL.Source    = CLK_PLLLSRC_XTALL;
+    CLK_Struct.PLLL.State     = CLK_PLLL_ON;
+    CLK_Struct.HCLK.Divider   = 1;
+    CLK_Struct.PCLK.Divider   = 1;
+    CLK_Struct.RTCCLK.Source = 0;
+    CLK_Struct.RTCCLK.Divider = 0;
+    CLK_ClockConfig(&CLK_Struct);
+}
+
 static void sysclk_at_3m2768(uint16_t flag)
 {
-
-    
-    CLK_InitTypeDef CLK_Struct;
     if (0x5aa5 == flag)
     {
-      CLK_Struct.ClockType = CLK_TYPE_AHBSRC \
-                            |CLK_TYPE_PLLL   \
-                            |CLK_TYPE_HCLK   \
-                            |CLK_TYPE_PCLK  \
-                            |CLK_TYPE_RTCCLK;
-      CLK_Struct.AHBSource      = CLK_AHBSEL_LSPLL;
-      CLK_Struct.PLLL.Frequency = CLK_PLLL_3_2768MHz;
-      CLK_Struct.PLLL.Source    = CLK_PLLLSRC_XTALL;
-      CLK_Struct.PLLL.State     = CLK_PLLL_ON;
-      CLK_Struct.HCLK.Divider   = 1;
-      CLK_Struct.PCLK.Divider   = 1;
-      CLK_Struct.RTCCLK.Source = 0;
-      CLK_Struct.RTCCLK.Divider = 0;
-      CLK_ClockConfig(&CLK_Struct);
-      
+      sys_clock_config(CLK_PLLL_3_2768MHz);
     }
 }
 
@@ -151,23 +154,9 @@ void MComp1Init(void)
 /*鍏ㄩ�熻繍琛�26M */
 void sys_clock_normal(void) 
 {
-    CLK_InitTypeDef CLK_Struct;
     uint32_t Periphral=0;
 
-    CLK_Struct.ClockType = CLK_TYPE_AHBSRC \
-                        |CLK_TYPE_PLLL   \
-                        |CLK_TYPE_HCLK   \
-                        |CLK_TYPE_PCLK  \
-                        |CLK_TYPE_RTCCLK;
-    CLK_Struct.AHBSource      = CLK_AHBSEL_LSPLL;
-    CLK_Struct.PLLL.Frequency = CLK_PLLL_26_2144MHz;
-    CLK_Struct.PLLL.Source    = CLK_PLLLSRC_XTALL;
-    CLK_Struct.PLLL.State     = CLK_PLLL_ON;
-    CLK_Struct.HCLK.Divider   = 1;
-    CLK_Struct.PCLK.Divider   = 1;
-    CLK_Struct.RTCCLK.Source = 0;
-    CLK_Struct.RTCCLK.Divider = 0;
-    CLK_ClockConfig(&CLK_Struct);
+    sys_clock_config(CLK_PLLL_26_2144MHz);
     
     Periphral = CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA \
                 | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 \
@@ -318,18 +307,19 @@ void opreate_second_pluse(uint8_t mode) // 1：秒脉冲，2：多功能口导�
          GPIOA->IE &= ~BIT3;         
          break;
     case 2:
-         RTC->CTL &= ~RTC_CTL_RTCPLLOE;
-         PMU->IOASEL &= ~BIT3;
-         GPIOA->OEN &= ~BIT3;
-         GPIOA->IE &= ~BIT3; 
-         GPIOA->DAT &= ~BIT3;
-         break;
     case 3:
          RTC->CTL &= ~RTC_CTL_RTCPLLOE;
          PMU->IOASEL &= ~BIT3;
          GPIOA->OEN &= ~BIT3;
          GPIOA->IE &= ~BIT3;
-         GPIOA->DAT |= BIT3;
+         if (mode == 2)
+         {
+             GPIOA->DAT &= ~BIT3;
+         }
+         else
+         {
+             GPIOA->DAT |= BIT3;
+         }
          break;
     default:
          break;
@@ -339,6 +329,17 @@ void opreate_second_pluse(uint8_t mode) // 1：秒脉冲，2：多功能口导�
 }
 
 
+
+static __attribute__((noinline)) void rtc_read_fields(uint8_t *out)
+{
+    out[0] = RTC->SEC;
+    out[1] = RTC->MIN;
+    out[2] = RTC->HOUR;
+    out[3] = RTC->DAY;
+    out[4] = RTC->MON;
+    out[5] = RTC->YEAR;
+    out[6] = RTC->WEEK;
+}
 
 uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
 {
@@ -358,23 +359,9 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     
     for (uint32_t attempt = 0u; attempt < V85XXP_RTC_READ_LOOPS; attempt++)
     {
-        time_data[0] = RTC->SEC;
-        time_data[1] = RTC->MIN;
-        time_data[2] = RTC->HOUR;
-        time_data[3] = RTC->DAY;
-        time_data[4] = RTC->MON;
-        time_data[5] = RTC->YEAR;
-        time_data[6] = RTC->WEEK;
-        
+        rtc_read_fields(time_data);
         mcu_delay_us(10);
-        
-        time_check[0] = RTC->SEC;
-        time_check[1] = RTC->MIN;
-        time_check[2] = RTC->HOUR;
-        time_check[3] = RTC->DAY;
-        time_check[4] = RTC->MON;
-        time_check[5] = RTC->YEAR;
-        time_check[6] = RTC->WEEK;
+        rtc_read_fields(time_check);
 
         if (0u == mem_compare(time_data, time_check, 7))
         {
@@ -395,70 +382,46 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     return false;
 }
 
+static void rtc_write_seq(const uint8_t *offsets, const uint8_t *buf,
+                          uint8_t count)
+{
+    RTCWriteEnable();
+    for (uint8_t i = 0; i < count; i++)
+    {
+        *(volatile uint32_t *)((uintptr_t)RTC + offsets[i]) =
+            buf[count - 1u - i];
+        mcu_delay_us(1000);
+    }
+    RTCWriteDisable();
+}
+
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len)
 {
+    static const uint8_t offsets[] = {0x10, 0x18, 0x14, 0x0C};
     uint8_t time_data[4];
-    
-    RTCWriteEnable();
-    
-    memcpy(time_data , buf , 4);
 
-    RTC->WEEK = time_data[3];
-    mcu_delay_us(1000);
-    RTC->YEAR = time_data[2];
-    mcu_delay_us(1000);
-    RTC->MON = time_data[1];
-    mcu_delay_us(1000);
-    RTC->DAY = time_data[0];
-    mcu_delay_us(1000);
-    
-    RTCWriteDisable();
+    memcpy(time_data, buf, 4);
+    rtc_write_seq(offsets, time_data, 4);
     return true;
 }
 
 uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len)
 {
+    static const uint8_t offsets[] = {0x08, 0x04, 0x00};
     uint8_t time_data[3];
-    
-    RTCWriteEnable();
-    
-    memcpy(time_data , buf , 3);
 
-    RTC->HOUR = time_data[2];
-    mcu_delay_us(1000);
-    RTC->MIN = time_data[1];
-    mcu_delay_us(1000);
-    RTC->SEC = time_data[0];
-    mcu_delay_us(1000);
-    
-    RTCWriteDisable();
+    memcpy(time_data, buf, 3);
+    rtc_write_seq(offsets, time_data, 3);
     return true;
 }
 
 uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len)
 {
+    static const uint8_t offsets[] = {0x10, 0x18, 0x14, 0x0C, 0x08, 0x04, 0x00};
     uint8_t time_data[7];
-    
-    RTCWriteEnable();
-    
-    memcpy(time_data , buf , 7);
 
-    RTC->WEEK = time_data[6];
-    mcu_delay_us(1000);
-    RTC->YEAR = time_data[5];
-    mcu_delay_us(1000);
-    RTC->MON = time_data[4];
-    mcu_delay_us(1000);
-    RTC->DAY = time_data[3];
-    mcu_delay_us(1000);
-    RTC->HOUR = time_data[2];
-    mcu_delay_us(1000);
-    RTC->MIN = time_data[1];
-    mcu_delay_us(1000);
-    RTC->SEC = time_data[0];
-    mcu_delay_us(1000);
-    
-    RTCWriteDisable();
+    memcpy(time_data, buf, 7);
+    rtc_write_seq(offsets, time_data, 7);
     return true;
 }
 /***********************************************************
@@ -543,26 +506,25 @@ const uint32_t CODE clock_en[] =
     MISC2_PCLKEN_UART5_Msk,
 };
 
+static __attribute__((noinline)) UART_TypeDef *uart_get(size_t uart_index)
+{
+    return uart_index < 6 ? UART_list[uart_index] : NULL;
+}
+
 uint8_t mcu_uart_init(void* init_config, uint8_t uart_index, uint8_t infrared_enable)
 {
     UART_TypeDef* UARTx;
     UART_InitType* InitType = (UART_InitType*)init_config;
-
-    if (uart_index < 6)
-    {
-
-        MISC2->PCLKEN |= clock_en[uart_index];
-
-        __NOP();
-        __NOP();
-
-        UARTx = UART_list[uart_index];
-
-    }
-    else
+    UARTx = uart_get(uart_index);
+    if (UARTx == NULL)
     {
         return false;
     }
+
+    MISC2->PCLKEN |= clock_en[uart_index];
+
+    __NOP();
+    __NOP();
 
     UART_DeInit(UARTx);
 
@@ -585,13 +547,9 @@ uint8_t mcu_uart_init(void* init_config, uint8_t uart_index, uint8_t infrared_en
 
 uint8_t mcu_uart_close(uint8_t uart_index)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
 
-    if (uart_index < 6)
-    {
-        UARTx = UART_list[uart_index];
-    }
-    else
+    if (UARTx == NULL)
     {
         return false;
     }
@@ -605,12 +563,11 @@ uint8_t mcu_uart_close(uint8_t uart_index)
 
 void mcu_uart_recive_enable(uint8_t ops_enable, size_t uart_index)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
     uint8_t tmp = 0;
 
-    if (uart_index < 6)
+    if (UARTx != NULL)
     {
-        UARTx = UART_list[uart_index];
         UARTx->INTSTS = UART_INTSTS_RXIF | UART_INTSTS_RXOVIF | UART_INTSTS_RXPEIF;
         if (ops_enable == 1)
         {
@@ -633,14 +590,11 @@ void mcu_uart_recive_enable(uint8_t ops_enable, size_t uart_index)
 
 int mcu_uart_send_byte(uint8_t send_data, size_t uart_index)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
 
-    if (uart_index < 6)
+    if (UARTx != NULL)
     {
-        UARTx = UART_list[uart_index];
-
         UARTx->DATA = send_data;
-        
         return true;
     }
     
@@ -649,12 +603,10 @@ int mcu_uart_send_byte(uint8_t send_data, size_t uart_index)
 
 int mcu_uart_recive_byte(uint8_t* byte , size_t uart_index)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
 
-
-    if (uart_index < 6)
+    if (UARTx != NULL)
     {
-        UARTx = UART_list[uart_index];
         *byte = UARTx->DATA;
         uint32_t state = UARTx->STATE;
         uint32_t flags = state & 0x0000001Au;
@@ -670,11 +622,10 @@ int mcu_uart_recive_byte(uint8_t* byte , size_t uart_index)
 
 void mcu_uart_send_enable(uint8_t ops_enable, size_t uart_index)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
 
-    if (uart_index < 6)
+    if (UARTx != NULL)
     {
-        UARTx = UART_list[uart_index];
         UARTx->INTSTS = UART_INTSTS_TXDONEIF;
         if (ops_enable == 1)
         {
@@ -695,14 +646,9 @@ void mcu_uart_send_enable(uint8_t ops_enable, size_t uart_index)
 uint8_t mcu_uart_set_baud(uint32_t baud, uint8_t uart_index)
 {
     uint32_t	ClkDiv, pclk;
-    UART_TypeDef* UARTx;
+    UART_TypeDef* UARTx = uart_get(uart_index);
 
-    
-    if (uart_index < 6)
-    {
-        UARTx = UART_list[uart_index];
-    }
-    else
+    if (UARTx == NULL)
     {
         return false;
     }
@@ -721,34 +667,26 @@ uint8_t mcu_uart_set_baud(uint32_t baud, uint8_t uart_index)
     return true;
 }
 
-int mcu_uart_get_tx_status(size_t uart_index)
+static __attribute__((noinline)) int mcu_uart_status(size_t uart_index, uint32_t mask)
 {
-    UART_TypeDef* UARTx;
+    UART_TypeDef *UARTx = UART_list[uart_index];
 
-    UARTx = UART_list[uart_index];
-
-    if (UARTx->STATE & 0x00000020)
+    if (UARTx->STATE & mask)
     {
-        //UARTx->STATE = 0x00000020;
-        UARTx->INTSTS = 0x00000020;
+        UARTx->INTSTS = mask;
         return true;
     }
     return false;
 }
 
+int mcu_uart_get_tx_status(size_t uart_index)
+{
+    return mcu_uart_status(uart_index, 0x00000020);
+}
+
 int mcu_uart_get_rx_status(size_t uart_index)
 {
-    UART_TypeDef* UARTx;
-
-    UARTx = UART_list[uart_index];
-
-    if(UARTx->STATE & 0x00000002)
-    {
-            //UARTx->STATE = 0x00000002;
-            UARTx->INTSTS = 0x00000002;
-            return true;
-    }
-    return false;
+    return mcu_uart_status(uart_index, 0x00000002);
 }
 
 uint8_t mcu_spi_bus_init(uint8_t spi_index, uint8_t mode)
@@ -775,74 +713,68 @@ uint8_t mcu_spi_bus_init(uint8_t spi_index, uint8_t mode)
 }
 
 
-uint8_t mcu_spi_send_byte(uint8_t byte, uint8_t spi_index)
+static __attribute__((noinline)) uint8_t spi_transfer_byte(uint8_t tx,
+                                                            uint8_t *rx,
+                                                            uint16_t rx_timeout,
+                                                            uint8_t read_always)
 {
-    uint16_t timeout = 50000; // 寰呰皟鏁�
-    uint8_t  rxd;
-
+    uint16_t timeout = 50000;
+    uint8_t rxd;
 
     while ((0 == (SPI2->MISC_ & SPI_MISC_TFE)) && (timeout > 0))
     {
         timeout--;
     }
-
-    SPI2->TXDAT = byte;
-    timeout = 60000;
-
+    SPI2->TXDAT = tx;
+    timeout = rx_timeout;
     while ((SPI2->MISC_ & SPI_MISC_BSY_Msk) && (timeout > 0))
     {
         timeout--;
     }
-    rxd = SPI2->RXDAT;
-    /////
     if (timeout > 0)
     {
+        rxd = SPI2->RXDAT;
+        if (rx != NULL)
+        {
+            *rx = rxd;
+        }
         return true;
     }
-    //////
-    rxd -= rxd;
-
+    if (read_always)
+    {
+        rxd = SPI2->RXDAT;
+        rxd -= rxd;
+    }
     return false;
+}
+
+uint8_t mcu_spi_send_byte(uint8_t byte, uint8_t spi_index)
+{
+    return spi_transfer_byte(byte, NULL, 60000, 1);
 }
 
 uint8_t mcu_spi_recive_byte(uint8_t* byte, uint8_t spi_index)
 {
-    uint16_t timeout = 50000;
-    uint8_t  rxd = 0;
-
-
-
-    while ((0 == (SPI2->MISC_ & SPI_MISC_TFE)) && (timeout > 0))
-    {
-        timeout--;
-    }
-
-    SPI2->TXDAT = 0x00;
-    timeout = 50000;
-
-    while ((SPI2->MISC_ & SPI_MISC_BSY_Msk) && (timeout > 0))
-    {
-        timeout--;
-    }
-
-    if (timeout > 0)
-    {
-        rxd = SPI2->RXDAT;
-        *byte = rxd;
-        return true;
-    }
-    return false;
-
+    return spi_transfer_byte(0x00, byte, 50000, 0);
 }
 
 
 
 
 
-void mcu_timer_ctrl(uint32_t period_ms, uint8_t index, uint8_t stop_or_start)
+static void tmr3_config_2ms(void)
 {
     TMR_InitType    TMR_InitStruct;
 
+    TMR_DeInit(TMR3);
+    TMR_InitStruct.ClockSource = TMR_CLKSRC_INTERNAL;
+    TMR_InitStruct.EXTGT = TMR_EXTGT_DISABLE;
+    TMR_InitStruct.Period = 52429;
+    TMR_Init(TMR3, &TMR_InitStruct);
+}
+
+void mcu_timer_ctrl(uint32_t period_ms, uint8_t index, uint8_t stop_or_start)
+{
     if (index == 0)
     {
         MISC2->PCLKEN |= (0x00000001 << 12);
@@ -871,11 +803,7 @@ void mcu_timer_ctrl(uint32_t period_ms, uint8_t index, uint8_t stop_or_start)
 
     if (index == 3)
     {
-        TMR_DeInit(TMR3);
-        TMR_InitStruct.ClockSource = TMR_CLKSRC_INTERNAL;
-        TMR_InitStruct.EXTGT = TMR_EXTGT_DISABLE;
-        TMR_InitStruct.Period = 52429;
-        TMR_Init(TMR3, &TMR_InitStruct);
+        tmr3_config_2ms();
 
         if (stop_or_start)
         {
@@ -975,13 +903,7 @@ uint8_t ac_power_on_monitor(void)
 
 void fnINTTC3_Init(uint8_t cmd)//2ms
 {
-        TMR_InitType    TMR_InitStruct;
-
-        TMR_DeInit(TMR3);
-        TMR_InitStruct.ClockSource = TMR_CLKSRC_INTERNAL;
-        TMR_InitStruct.EXTGT = TMR_EXTGT_DISABLE;
-        TMR_InitStruct.Period = 52429;
-        TMR_Init(TMR3, &TMR_InitStruct);
+        tmr3_config_2ms();
         
         TMR_INTConfig(TMR3, ENABLE);  //Enable Timer0 interrupt
         CORTEX_SetPriority_ClearPending_EnableIRQ(TMR3_IRQn, 2);
@@ -1002,21 +924,23 @@ void mcu_enter_lowpower_then_sleep(void)
 {
     GPIO_InitType GPIO_InitStruct;
     PMU_LowPWRTypeDef LowPower_InitStruct;
-    uint32_t lcd_tmp[20] = {0,};
 
     MISC_IRCmd(MISC_IREN_TX5, DISABLE);
     TMR_INTConfig(TMR0, DISABLE);
     TMR_INTConfig(TMR3, DISABLE);
     TMR_Cmd(TMR0, DISABLE);
     TMR_Cmd(TMR3, DISABLE);
-    UART_INTConfig(UART0, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART3, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART4, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-    UART_INTConfig(UART5, UART_INT_RX | UART_INT_TXDONE, DISABLE);
+    {
+        static UART_TypeDef *const uarts[4] = {UART0, UART3, UART4, UART5};
+        for (uint32_t i = 0; i < 4; i++)
+        {
+            UART_INTConfig(uarts[i], UART_INT_RX | UART_INT_TXDONE, DISABLE);
+        }
+    }
 
     LCD->CTRL |= LCD_CTRL_EN;
     MISC2->HCLKEN |= (uint32_t)BIT6;
-    memcpy((uint8_t*)(&LCD->FB[0]), (uint8_t*)&lcd_tmp[0], sizeof(lcd_tmp));
+    memset((uint8_t*)(&LCD->FB[0]), 0, 20 * sizeof(uint32_t));
     //lcd_init(__NULL, 0);
 
     /*------------------ Forbidden all GPIOs ------------------*/
@@ -1105,39 +1029,44 @@ void v85xxp_spi_ctrl(uint8_t ctrl , size_t index)
 uint8_t lcd_port_config(uint8_t mode)
 {
 #if 1
-    //MISC2->HCLKEN &= (~(uint32_t)BIT6);
+    static GPIO_TypeDef *const ports[4] = {
+        (GPIO_TypeDef *)GPIOD, (GPIO_TypeDef *)GPIOE,
+        (GPIO_TypeDef *)GPIOA, (GPIO_TypeDef *)GPIOB,
+    };
+    static const uint32_t oe_mask[4] = {
+        BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15,
+        BIT0| BIT1| BIT6| BIT7| BIT13| BIT14| BIT15,
+        BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11,
+        BIT13| BIT14| BIT15,
+    };
+    static const uint32_t dat_mask[4] = {
+        BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15,
+        BIT0| BIT1| BIT6| BIT13| BIT14| BIT15,
+        BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11,
+        BIT13| BIT14| BIT15,
+    };
+    uint32_t i;
+
     if(mode == AC_POWER_ON)
     {
-            GPIOD->OEN   |= (BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15);//使能输出
-
-            GPIOE->OEN   |= (BIT0| BIT1| BIT6| BIT7| BIT13| BIT14| BIT15);
-
-            GPIOA->OEN   |= (BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11);
-
-            GPIOB->OEN   |= (BIT13| BIT14| BIT15);
+        for (i = 0; i < 4; i++)
+        {
+            ports[i]->OEN |= oe_mask[i];
+        }
     }
     else if(mode == AC_POWER_OFF)//输出低电平
     {
-            GPIOD->OEN   &= ~(BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15);//使能输出
-
-            GPIOE->OEN   &= ~(BIT0| BIT1| BIT6| BIT7| BIT13| BIT14| BIT15);
-
-            GPIOA->OEN   &= ~(BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11);
-
-            GPIOB->OEN   &= ~(BIT13| BIT14| BIT15);
+        for (i = 0; i < 4; i++)
+        {
+            ports[i]->OEN &= ~oe_mask[i];
+        }
     }
     
-    GPIOD->IE    &= ~(BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15);//禁止输入
-    GPIOD->DAT   &= ~(BIT0| BIT1| BIT2| BIT3| BIT4| BIT5| BIT6| BIT7| BIT12| BIT13| BIT14| BIT15);
-
-    GPIOE->IE    &= ~(BIT0| BIT1| BIT6| BIT7| BIT13| BIT14| BIT15);
-    GPIOE->DAT   &= ~(BIT0| BIT1| BIT6| BIT6| BIT13| BIT14| BIT15);
-
-    GPIOA->IE    &= ~(BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11);
-    GPIOA->DAT   &= ~(BIT0| BIT1| BIT4| BIT5| BIT6| BIT9| BIT10| BIT11);
-
-    GPIOB->IE    &= ~(BIT13| BIT14| BIT15);
-    GPIOB->DAT   &= ~(BIT13| BIT14| BIT15);
+    for (i = 0; i < 4; i++)
+    {
+        ports[i]->IE  &= ~oe_mask[i];//禁止输入
+        ports[i]->DAT &= ~dat_mask[i];
+    }
 #endif
     return 0;
 }

@@ -103,6 +103,7 @@ build_target dlms \
 
 build_target esam \
     "$ROOT/components/protocol/dl698/nd698_esam.c" \
+    "$ROOT/components/protocol/dl698/nd698_wire.c" \
     "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
     "$ROOT/components/protocol/dl698/nd698_security.c" \
     "$ROOT/domains/common/security/security_mode.c" \

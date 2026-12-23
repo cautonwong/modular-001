@@ -1,5 +1,6 @@
 #include "components/protocol/dl698/nd698_time.h"
 
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "domains/common/calendar.h"
 
 #define EPOCH_MINUTES (24u * 60u)
@@ -14,49 +15,40 @@ static uint8_t field_ok(uint16_t value, uint16_t min, uint16_t max, uint8_t wild
 
 uint8_t nd698_data_time_check(const uint8_t *date_time, uint8_t type)
 {
+    static const uint8_t lo[5] = { 1, 1, 0, 0, 0 };
+    static const uint8_t hi[5] = { 12, 31, 23, 59, 59 };
     uint16_t year = ((uint16_t)date_time[0] << 8) | date_time[1];
     uint8_t month = date_time[2];
     uint8_t day = date_time[3];
     uint8_t wildcard = (uint8_t)((type & ND698_TIME_WILDCARD) != 0);
+    uint8_t i;
 
     if (!(wildcard && year == 0xFFFF) && (year < 2000 || year > 2099)) {
         return 0;
     }
-    if (!field_ok(month, 1, 12, wildcard)) {
-        return 0;
-    }
-    if (!field_ok(day, 1, 31, wildcard)) {
-        return 0;
+    for (i = 0; i < 5u; i++) {
+        if (!field_ok(date_time[i + 2u], lo[i], hi[i], wildcard)) {
+            return 0;
+        }
     }
     if (!(wildcard && day == 0xFF) && month != 0xFF && year != 0xFFFF
         && day > nd_calendar_days_in_month(month, year)) {
         return 0;
     }
-    if (!field_ok(date_time[4], 0, 23, wildcard)) {
-        return 0;
-    }
-    if (!field_ok(date_time[5], 0, 59, wildcard)) {
-        return 0;
-    }
-    return field_ok(date_time[6], 0, 59, wildcard);
+    return 1;
 }
 
 uint32_t nd698_time_tag_interval(const uint8_t *date, uint8_t type)
 {
-    static const uint32_t unit_seconds[6] = {
-        1, 60, 3600, 86400, 86400ul * 30, 86400ul * 365
-    };
     uint8_t unit = date[0];
     uint32_t interval = ((uint16_t)date[1] << 8) | date[2];
+    uint32_t per = nd_dl698_ti_to_second(unit, 1u);
     uint64_t product;
 
     (void)type;
-    if (unit >= sizeof(unit_seconds) / sizeof(unit_seconds[0])) {
-        return 0;
-    }
     /* A year-unit interval can exceed 32 bits; saturate instead of wrapping
      * the expiry back into the past. */
-    product = (uint64_t)interval * unit_seconds[unit];
+    product = (uint64_t)interval * per;
     return product > UINT32_MAX ? UINT32_MAX : (uint32_t)product;
 }
 

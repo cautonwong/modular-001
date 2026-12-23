@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `a10721302d0b50066fbcf25c7b0deaf96e653b2a0201353f820010396276a7d3`
+- `elf_budgets_sha256`: `1d77c04603ab32236a8b449a30ecc7c63167359ebc19d0b337496a44ecf754fc`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,11 +40,11 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,472 | 91,344 + 128 = 91,472 | 37,916 | 4,656 | 42,572 | 65.0% | 68 |
-| `idis_single_baremetal_irq` | 93,000 | 92,872 + 128 = 93,000 | 39,460 | 4,656 | 44,116 | 67.3% | 68 |
-| `idis_single_freertos_poll` | 96,320 | 96,192 + 128 = 96,320 | 44,344 | 4,296 | 48,640 | 74.2% | 68 |
-| `idis_single_freertos_irq` | 98,120 | 97,992 + 128 = 98,120 | 46,896 | 4,296 | 51,192 | 78.1% | 68 |
-| `stategrid_gnu_linkcheck` | 170,887 | 170,759 + 128 = 170,887 | 24,800 | 1,400 | 26,200 | 80.0% | 122 |
+| `idis_single_baremetal_poll` | 91,380 | 91,252 + 128 = 91,380 | 37,916 | 4,656 | 42,572 | 65.0% | 72 |
+| `idis_single_baremetal_irq` | 92,936 | 92,808 + 128 = 92,936 | 39,460 | 4,656 | 44,116 | 67.3% | 72 |
+| `idis_single_freertos_poll` | 96,204 | 96,076 + 128 = 96,204 | 44,344 | 4,296 | 48,640 | 74.2% | 72 |
+| `idis_single_freertos_irq` | 98,024 | 97,896 + 128 = 98,024 | 46,896 | 4,296 | 51,192 | 78.1% | 72 |
+| `stategrid_gnu_linkcheck` | 154,164 | 154,036 + 128 = 154,164 | 24,176 | 1,296 | 25,472 | 77.7% | 101 |
 | `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 1,832 | 2,088 + 0 = 2,088 | 0 | 440 | 440 | 0.3% | 0 |
@@ -63,7 +63,7 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,472 / 93,000 / 96,320 / 98,120 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,380 / 92,936 / 96,204 / 98,024 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,304 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,832 B within budget
@@ -92,13 +92,13 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 193 | 31,717 |
+| stategrid target | 193 | 30,833 |
 | IDIS target | 95 | 17,257 |
-| stategrid profile | 63 | 15,271 |
+| stategrid profile | 63 | 14,835 |
 | IDIS profile | 88 | 14,832 |
-| **合计** | **439** | **79,077** |
+| **合计** | **439** | **77,757** |
 
-- D2 冻结：**0 文件 / 0 逻辑行**；profiles **146 文件**。
+- D2 冻结：**78 文件 / 14,305 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
 
 ## 6. 状态门禁与诚实边界
@@ -113,7 +113,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 170,887 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,028 = 9,719 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,400 B = 26,200 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 154,164 B exceeds the 100 KiB budget and protocol LOC 5,567 + profile object 3,879 = 9,446 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,296 B = 25,472 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

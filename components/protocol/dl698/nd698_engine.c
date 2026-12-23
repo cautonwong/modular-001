@@ -36,27 +36,27 @@ enum {
  * the caller-owned shared nd698_apdu_work_t, so three links cost one work
  * area instead of three full engine buffers. */
 typedef struct {
+    uint16_t payload_len;
+    uint16_t apdu_len;
+    uint16_t response_len;
+    uint16_t tx_len;
+    uint16_t tx_offset;
+    uint16_t tx_segment_no;
+    nd698_lease_t lease;
+    uint8_t response_ctrl;
+    uint8_t tx_phase;
+    uint8_t effect_count;
     nd698_engine_bind_t bind;
+    uint32_t work_since;
+    uint32_t now;
+    uint32_t dropped;
+    uint8_t *apdu;
     nd698_rx_frame_t rx;
     nd698_segment_rx_t segment;
     nd698_session_t session;
     nd698_request_t request;
     nd698_esam_fields_t esam_fields;
-    uint8_t *apdu;
-    uint16_t payload_len;
-    uint16_t apdu_len;
-    nd698_lease_t lease;
-    uint32_t work_since;
-    uint8_t response_ctrl;
-    uint16_t response_len;
-    uint16_t tx_len;
-    uint16_t tx_offset;
-    uint8_t tx_phase;
-    uint16_t tx_segment_no;
     nd698_effect_t effects[8];
-    uint8_t effect_count;
-    uint32_t dropped;
-    uint32_t now;
 } nd698_engine_t;
 
 _Static_assert(sizeof(nd698_engine_t) <= ND698_ENGINE_STORAGE_MAX,
@@ -71,7 +71,6 @@ _Static_assert(sizeof(((nd698_engine_t *)0)->rx.addr)
 static int lease_enter(nd698_engine_t *engine, nd698_lease_t next)
 {
     nd698_apdu_work_t *work = engine->bind.work;
-
     if (next == ND698_LEASE_IDLE) {
         if ((work != NULL) && (work->owner == engine)) {
             work->owner = NULL;
@@ -93,9 +92,9 @@ static int lease_enter(nd698_engine_t *engine, nd698_lease_t next)
 /* A response is ready to take exactly in these three states. */
 static int lease_has_response(const nd698_engine_t *engine)
 {
-    return (engine->lease == ND698_LEASE_RX_SEG_CONFIRM)
-        || (engine->lease == ND698_LEASE_RSP_SINGLE)
-        || (engine->lease == ND698_LEASE_TX_SEG_READY);
+    return (uint8_t)(engine->lease - ND698_LEASE_RX_SEG_CONFIRM)
+           <= (uint8_t)(ND698_LEASE_TX_SEG_READY
+                        - ND698_LEASE_RX_SEG_CONFIRM);
 }
 
 static void sink_begin(nd698_engine_t *engine, nd698_effect_sink_t *sink)
@@ -119,10 +118,7 @@ void nd698_engine_init(void *storage, size_t size,
         return;
     }
     memset(engine, 0, sizeof(*engine));
-    engine->bind = *bind;
-    nd698_frame_rx_reset(&engine->rx);
-    nd698_segment_rx_init(&engine->segment);
-    nd698_session_init(&engine->session);
+    memcpy(&engine->bind, bind, sizeof(*bind));
     engine->session.cfg = nd698_session_default_config(engine->bind.channel);
 }
 
@@ -178,7 +174,6 @@ static void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
 {
     nd698_apdu_work_t *work = engine->bind.work;
     int follow_len;
-
     if ((service == ND698_SVC_SECURITY_RESPONSE)
         || (service == ND698_SVC_ERROR_RESPONSE)) {
         return;
@@ -204,15 +199,15 @@ static void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
 }
 
 /* Small fixed error answer: plain ERROR-Response or the 4-byte security one. */
+__attribute__((noinline))
 static void error_out(nd698_engine_t *engine, uint8_t dar, uint8_t service)
 {
-    nd698_apdu_work_t *work = engine->bind.work;
-
-    work->response[0] = service ? ND698_SVC_SECURITY_RESPONSE
-                                : ND698_SVC_ERROR_RESPONSE;
-    work->response[1] = service ? 0x02u : engine->request.piid;
-    work->response[2] = dar;
-    work->response[3] = 0x00;
+    uint8_t *resp = engine->bind.work->response;
+    resp[0] = service ? ND698_SVC_SECURITY_RESPONSE
+                      : ND698_SVC_ERROR_RESPONSE;
+    resp[1] = service ? 0x02u : engine->request.piid;
+    resp[2] = dar;
+    resp[3] = 0x00;
     engine->response_len = service ? 4 : 3;
     queue_response(engine);
 }
@@ -228,7 +223,6 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
     uint16_t header_len;
     uint8_t header[5]; /* service, choice, up to a 3-byte A-XDR length */
     int total;
-
     if ((fields->raw_security_choice != 0u)
         && (fields->raw_security_choice != 1u)) {
         return 0;
@@ -262,23 +256,33 @@ static void inner_error(nd698_engine_t *engine, uint8_t dar,
                         uint8_t security_wrapped,
                         const nd698_esam_fields_t *fields)
 {
-    nd698_apdu_work_t *work = engine->bind.work;
+    uint8_t *resp = engine->bind.work->response;
     uint16_t len = 3;
-
-    work->response[0] = ND698_SVC_ERROR_RESPONSE;
-    work->response[1] = engine->request.piid;
-    work->response[2] = dar;
+    resp[0] = ND698_SVC_ERROR_RESPONSE;
+    resp[1] = engine->request.piid;
+    resp[2] = dar;
     engine->response_len = 3;
-    if (security_wrapped == 0u) {
-        queue_response(engine);
-        return;
-    }
-    if (security_wrap(engine, &len, fields)) {
+    if (security_wrapped != 0u) {
+        if (security_wrap(engine, &len, fields) == 0) {
+            error_out(engine, DAR_OTHERS_ERROR, 1);
+            return;
+        }
         engine->response_len = len;
-        queue_response(engine);
+    }
+    queue_response(engine);
+}
+
+static void finish_reply(nd698_engine_t *engine, uint8_t service,
+                         uint8_t security_wrapped,
+                         const nd698_esam_fields_t *fields)
+{
+    append_tail(engine, &engine->response_len, service, &engine->request);
+    if ((security_wrapped != 0u)
+        && (security_wrap(engine, &engine->response_len, fields) == 0)) {
+        error_out(engine, DAR_OTHERS_ERROR, 1);
         return;
     }
-    error_out(engine, DAR_OTHERS_ERROR, 1);
+    queue_response(engine);
 }
 
 static void handle_inner(nd698_engine_t *engine, uint16_t offset,
@@ -286,6 +290,7 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
                          const nd698_esam_fields_t *esam_fields)
 {
     nd698_apdu_work_t *work = engine->bind.work;
+    uint8_t *resp = work->response;
     nd698_request_t *request = &engine->request;
     nd_mut_span_t out;
     uint16_t body_len = 0;
@@ -294,75 +299,71 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
     uint8_t access;
     uint8_t no_reply = 0, zero_service = 0;
     uint8_t service = request->service;
-
+    uint8_t choice;
+    uint8_t fail_dar;
     if (nd698_request_parse((nd_span_t){ work->apdu, engine->apdu_len },
                             offset, engine->now, request) != 0) {
-        if (service != ND698_SVC_REPORT_RESPONSE)
-            inner_error(engine, DAR_HARDWARE_INVALID, security_wrapped,
-                        esam_fields);
-        return;
+        if (service == ND698_SVC_REPORT_RESPONSE) {
+            return;
+        }
+        fail_dar = DAR_HARDWARE_INVALID;
+        goto fail;
     }
-    switch (service) {
-    case ND698_SVC_REPORT_RESPONSE:
+    if (service == ND698_SVC_REPORT_RESPONSE) {
         (void)nd698_report_response(&engine->bind, request);
         return;
-    case ND698_SVC_GET_REQUEST:
-        if ((request->choice == 2u) || (request->choice == 4u)) {
-            prefix++;
-        }
-        out = (nd_mut_span_t){ work->response + prefix,
-                               (uint16_t)(work->response_cap - prefix), 0 };
-        result = ((request->choice == 3u) || (request->choice == 4u))
-                     ? nd698_record_get(&engine->bind, request, out, &body_len)
-                     : nd698_object_get(&engine->bind, request, out,
-                                        &body_len);
-        break;
-    case ND698_SVC_SET_REQUEST:
-    case ND698_SVC_ACTION_REQUEST:
+    }
+    choice = request->choice;
+    if ((service == ND698_SVC_GET_REQUEST)
+        && ((choice == 2u) || (choice == 4u))) {
+        prefix++;
+    }
+    out = (nd_mut_span_t){ resp + prefix,
+                           (uint16_t)(work->response_cap - prefix), 0 };
+    if ((service == ND698_SVC_SET_REQUEST)
+        || (service == ND698_SVC_ACTION_REQUEST)) {
         access = (uint8_t)((service == ND698_SVC_SET_REQUEST)
                                ? ND_DL698_ACCESS_SET
                                : ND_DL698_ACCESS_ACTION);
-        out = (nd_mut_span_t){ work->response + prefix,
-                               (uint16_t)(work->response_cap - prefix), 0 };
         result = nd698_object_set_action(&engine->bind, request, out,
                                          &body_len, access, &no_reply,
                                          &zero_service);
-        break;
-    default:
-        inner_error(engine, DAR_TEMP_INVALID, security_wrapped, esam_fields);
-        return;
+    } else if (service == ND698_SVC_GET_REQUEST) {
+        result = ((choice == 3u) || (choice == 4u))
+                     ? nd698_record_get(&engine->bind, request, out, &body_len)
+                     : nd698_object_get(&engine->bind, request, out,
+                                        &body_len);
+    } else {
+        fail_dar = DAR_TEMP_INVALID;
+        goto fail;
     }
     if (result.status != ND698_STATUS_OK) {
-        inner_error(engine, (uint8_t)result.dar, security_wrapped,
-                    esam_fields);
-        return;
+        fail_dar = (uint8_t)result.dar;
+        goto fail;
     }
     if (body_len == 0u) {
-        inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, esam_fields);
-        return;
+        fail_dar = DAR_OTHERS_ERROR;
+        goto fail;
     }
     if ((service == ND698_SVC_GET_REQUEST)
-        && ((request->choice == 2u) || (request->choice == 4u))) {
-        work->response[prefix - 1u] = (uint8_t)request->oad_count;
+        && ((choice == 2u) || (choice == 4u))) {
+        resp[prefix - 1u] = (uint8_t)request->oad_count;
     }
-    work->response[0] = (uint8_t)(service | 0x80u);
-    work->response[1] = request->choice;
-    work->response[2] = request->piid;
+    resp[0] = (uint8_t)(service | 0x80u);
+    resp[1] = choice;
+    resp[2] = request->piid;
     if ((service != ND698_SVC_GET_REQUEST) && no_reply) {
         engine->response_len = 0;
         return;
     }
     if (zero_service) {
-        work->response[0] = 0x00;
+        resp[0] = 0x00;
     }
     engine->response_len = (uint16_t)(prefix + body_len);
-    append_tail(engine, &engine->response_len, service, request);
-    if (security_wrapped
-        && !security_wrap(engine, &engine->response_len, esam_fields)) {
-        error_out(engine, DAR_OTHERS_ERROR, 1);
-        return;
-    }
-    queue_response(engine);
+    finish_reply(engine, service, security_wrapped, esam_fields);
+    return;
+fail:
+    inner_error(engine, fail_dar, security_wrapped, esam_fields);
 }
 
 /* CONNECT and RELEASE share the framing: the PIID sits right after the (inner)
@@ -374,17 +375,16 @@ static void handle_session(nd698_engine_t *engine, uint16_t offset,
                            const nd698_esam_fields_t *fields)
 {
     nd698_apdu_work_t *work = engine->bind.work;
+    uint8_t *resp = work->response;
     nd698_request_t *request = &engine->request;
-    nd_mut_span_t out = { work->response + 2,
+    nd_mut_span_t out = { resp + 2,
                           (uint16_t)(work->response_cap - 2), 0 };
     nd698_effect_sink_t sink;
     uint16_t body_len = 0;
     uint8_t service = request->service;
     int rc;
-
     if ((offset >= engine->apdu_len) || (engine->apdu_len - offset < 2)) {
-        inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
-        return;
+        goto fail;
     }
     request->piid = work->apdu[offset];
     request->header.time_tag_valid = 0;
@@ -404,20 +404,16 @@ static void handle_session(nd698_engine_t *engine, uint16_t offset,
                                    out, &body_len, &sink);
     }
     if (rc < 0) {
-        inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
-        return;
+        goto fail;
     }
     engine->effect_count = sink.count;
-    work->response[0] = (uint8_t)(service | 0x80u);
-    work->response[1] = request->piid;
+    resp[0] = (uint8_t)(service | 0x80u);
+    resp[1] = request->piid;
     engine->response_len = (uint16_t)(2 + body_len);
-    append_tail(engine, &engine->response_len, service, request);
-    if ((security_wrapped != 0u)
-        && (security_wrap(engine, &engine->response_len, fields) == 0)) {
-        error_out(engine, DAR_OTHERS_ERROR, 1);
-        return;
-    }
-    queue_response(engine);
+    finish_reply(engine, service, security_wrapped, fields);
+    return;
+fail:
+    inner_error(engine, DAR_OTHERS_ERROR, security_wrapped, fields);
 }
 
 static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
@@ -431,11 +427,11 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     uint16_t mechanism_len = 0;
     uint16_t inner_len;
     uint8_t channel_is_ir;
+    uint8_t fail_dar;
     nd698_request_t *request = &engine->request;
-
     if (nd698_security_parse(apdu, 1, &wire) != 0) {
-        error_out(engine, DAR_HARDWARE_INVALID, 1);
-        return 0;
+        fail_dar = DAR_HARDWARE_INVALID;
+        goto fail;
     }
     request->security_choice = wire.raw_choice;
     request->verification_choice = wire.raw_verification;
@@ -450,18 +446,17 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         return 0;
     }
     if (checked.status == ND698_STATUS_ERROR) {
-        error_out(engine, (uint8_t)checked.dar, 1);
-        return 0;
+        fail_dar = (uint8_t)checked.dar;
+        goto fail;
     }
     if (nd698_esam_parse(
             apdu, (uint16_t)(1 + wire.encoded_len), wire.raw_choice,
             wire.raw_verification, request->client_index,
             (uint8_t)((request->service == ND698_SVC_SECURITY_RESPONSE)
-                      && (wire.data.len > 0u)
                       && (wire.data.ptr[0] == ND698_SVC_REPORT_RESPONSE)),
             &engine->esam_fields) != 0) {
-        error_out(engine, DAR_HARDWARE_INVALID, 1);
-        return 0;
+        fail_dar = DAR_HARDWARE_INVALID;
+        goto fail;
     }
     verified = nd698_esam_verify(
         engine->bind.esam_port, engine->bind.esam_ctx, &engine->esam_fields,
@@ -475,16 +470,16 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         return 0;
     }
     if (verified.status == ND698_STATUS_ERROR) {
-        error_out(engine, DAR_UNAUTHORIZED, 1);
-        return 0;
+        fail_dar = DAR_UNAUTHORIZED;
+        goto fail;
     }
     /* Only the mechanism bytes the port consumed follow the data unit. */
     if ((uint32_t)1u + (uint32_t)wire.encoded_len + (uint32_t)mechanism_len
         != apdu.len) {
         nd_secure_wipe(engine->session.rn, sizeof(engine->session.rn));
         engine->session.rn_len = 0;
-        error_out(engine, DAR_HARDWARE_INVALID, 1);
-        return 0;
+        fail_dar = DAR_HARDWARE_INVALID;
+        goto fail;
     }
     if ((engine->esam_fields.choice == ND_DL698_ESAM_RN)
         || (engine->esam_fields.choice == ND_DL698_ESAM_RN_MAC)) {
@@ -502,6 +497,9 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         engine->apdu_len = (uint16_t)(data_offset + inner_len);
     }
     return 1;
+fail:
+    error_out(engine, fail_dar, 1);
+    return 0;
 }
 
 static void handle_request(nd698_engine_t *engine)
@@ -510,7 +508,6 @@ static void handle_request(nd698_engine_t *engine)
     nd698_request_t *request = &engine->request;
     uint8_t security_wrapped = 0;
     uint16_t offset = 1;
-
     engine->response_len = 0;
     memset(request, 0, sizeof(*request));
     request->header.ctrl = engine->rx.ctrl;
@@ -561,7 +558,6 @@ static nd698_engine_rx_t process_frame(nd698_engine_t *engine)
     nd698_seg_result_t seg;
     uint8_t confirm[2] = { 0, 0 };
     uint16_t confirm_len = 0, field;
-
     if (!ND698_IS_SEGMENT(engine->rx.ctrl)) {
         if (engine->lease != ND698_LEASE_IDLE) {
             lease_abort(engine);
@@ -626,7 +622,6 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
 {
     nd698_engine_t *engine = storage;
     nd698_rx_event_t event;
-
     if ((engine == NULL) || (lease_has_response(engine) != 0)) {
         return ND698_RX_NEED_MORE;
     }
@@ -654,7 +649,6 @@ void nd698_engine_tick(void *storage, uint32_t now_seconds)
 {
     nd698_engine_t *engine = storage;
     nd698_effect_sink_t sink;
-
     if (engine == NULL) {
         return;
     }
@@ -675,12 +669,10 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
     nd698_apdu_work_t *work;
     uint16_t chunk, need;
     uint8_t ctrl, final;
-
-    if ((engine == NULL) || (engine->lease == ND698_LEASE_IDLE)) {
-        return 0;
-    }
-    if ((engine->lease == ND698_LEASE_RX_SEG)
-        || (engine->lease == ND698_LEASE_TX_SEG_WAIT)) {
+    if ((engine == NULL)
+        || ((uint8_t)(engine->lease - ND698_LEASE_RX_SEG_CONFIRM)
+            > (uint8_t)(ND698_LEASE_TX_SEG_READY
+                        - ND698_LEASE_RX_SEG_CONFIRM))) {
         return 0;
     }
     work = engine->bind.work;
@@ -690,24 +682,25 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
     if (engine->lease == ND698_LEASE_TX_SEG_READY) {
         nd698_tx_segment_t phase = (nd698_tx_segment_t)engine->tx_phase;
         uint16_t segment_no = engine->tx_segment_no;
-
+        uint8_t segmented;
+        uint8_t add;
         ctrl = engine->response_ctrl;
         chunk = nd698_segment_tx_step(&ctrl, &segment_no, &phase,
                                       (uint16_t)(engine->tx_len
                                                  - engine->tx_offset),
                                       tx_max_len(engine));
         final = (phase == ND698_TX_LAST) ? 1u : 0u;
-        need = ((ctrl & 0x20u) != 0u) ? (uint16_t)(chunk + 2u) : chunk;
+        segmented = (uint8_t)((ctrl & 0x20u) != 0u);
+        add = segmented != 0u ? 2u : 0u;
+        need = (uint16_t)(chunk + add);
         if (need > out.cap) {
             return -1;
         }
-        if ((ctrl & 0x20u) != 0u) {
+        if (segmented != 0u) {
             out.ptr[0] = (uint8_t)(segment_no & 0xffu);
             out.ptr[1] = (uint8_t)(segment_no >> 8);
-            memcpy(out.ptr + 2, work->response + engine->tx_offset, chunk);
-        } else {
-            memcpy(out.ptr, work->response + engine->tx_offset, chunk);
         }
+        memcpy(out.ptr + add, work->response + engine->tx_offset, chunk);
         engine->response_ctrl = ctrl;
         engine->tx_phase = (uint8_t)phase;
         engine->tx_segment_no = segment_no;
@@ -735,7 +728,6 @@ int nd698_engine_take_response(void *storage, nd_mut_span_t out)
 uint8_t nd698_engine_response_ctrl(void *storage)
 {
     const nd698_engine_t *engine = storage;
-
     return (engine == NULL) ? 0 : engine->response_ctrl;
 }
 
@@ -743,7 +735,6 @@ int nd698_engine_report_poll(void *storage, uint32_t now_seconds,
                              nd_mut_span_t out)
 {
     nd698_engine_t *engine = storage;
-
     if (engine == NULL) {
         return -1;
     }
@@ -755,7 +746,6 @@ int nd698_engine_disconnect(void *storage, uint8_t client, uint8_t channel)
 {
     nd698_engine_t *engine = storage;
     nd698_effect_sink_t sink;
-
     if ((engine == NULL) || (client > 1u) || (channel >= ND698_CHL_NUM)) {
         return -1;
     }
@@ -772,7 +762,6 @@ uint8_t nd698_engine_take_effects(void *storage, nd698_effect_t *effects,
 {
     nd698_engine_t *engine = storage;
     uint8_t count;
-
     if ((engine == NULL) || (effects == NULL) || (capacity == 0u)) {
         return 0;
     }
@@ -790,6 +779,5 @@ uint8_t nd698_engine_take_effects(void *storage, nd698_effect_t *effects,
 uint32_t nd698_engine_effects_dropped(void *storage)
 {
     const nd698_engine_t *engine = storage;
-
     return (engine == NULL) ? 0 : engine->dropped;
 }

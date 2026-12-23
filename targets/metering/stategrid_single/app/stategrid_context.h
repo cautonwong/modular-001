@@ -148,12 +148,12 @@ _Static_assert(sizeof(((stg_work_area_t *)0)->work.report)
 
 /* The stategrid_meter composition context: the resource lists, the protocol
  * channel state and the persistent cache pointers used by the product. */
+struct resource_table_t;
+
 typedef struct stategrid_context_t
 {
-    struct list_head dev_list;
-    struct list_head map_list;
-    uint8_t ram_device;
-    uint8_t resource_block;
+    const struct resource_table_t *resource_table;
+    uint16_t resource_used[18];
     uint8_t *apdu_cache;
     /* 698 engine scratch and one shared frame/TX buffer; both are allocated
      * from the 698 resource block once in the composition root. */

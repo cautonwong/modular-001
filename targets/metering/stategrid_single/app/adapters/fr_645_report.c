@@ -36,7 +36,6 @@ int report_645stat_recover(void *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *stat = nd_mbase_report_stat_645(nd_mb_mbase(instance));
-    memset(stat, 0, 108);
     int ret = nd_get_index_e2p_port(port, stat, mbase_block_parameter,
                                     report_stat_645_E, 108);
     if (ret < 0) memset(stat, 0, 108);
@@ -112,6 +111,10 @@ static void mode645_bit(struct mbase_control_block_t *m, uint8_t mode, uint8_t o
 void report_mode_set_from_645(void *instance, uint8_t *report_mode)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    uint32_t s_index = ((uint32_t)(RES_DEV_EEPROM << 24)
+                        + ((uint32_t)mbase_block_static_eprom << 16)
+                        + nd_mb_offset_report_2015mode());
     for (const struct double_protocol_report_map_t *e =
              double_protocol_report_map_table; e < REPORT_MAP_END; e++) {
         uint8_t bit = (uint8_t)(e->mode_index645 & 0x7Fu);
@@ -119,10 +122,6 @@ void report_mode_set_from_645(void *instance, uint8_t *report_mode)
         if (e->mode_index645 & REPORT_TYPE_2015) {
             if (value) nd_mbase_report_2015mode(m) |= e->OAD_State698;
             else nd_mbase_report_2015mode(m) &= ~e->OAD_State698;
-            void *port = stategrid_resource_port((stategrid_context_t *)instance);
-            uint32_t s_index = ((uint32_t)(RES_DEV_EEPROM << 24)
-                                + ((uint32_t)mbase_block_static_eprom << 16)
-                                + nd_mb_offset_report_2015mode());
             nd_set_offset_port(port, s_index,
                                (uint8_t *)&nd_mbase_report_2015mode(m), 4);
         } else {
@@ -140,8 +139,7 @@ void report_2015mode_set_from_698(void *instance)
              double_protocol_report_map_table; e < REPORT_MAP_END; e++) {
         if (e->mode_index645 & REPORT_TYPE_2015) {
             uint8_t value = (nd_mbase_report_2015mode(m) & e->OAD_State698) ? 1u : 0u;
-            if ((e->mode_index645 & 0x7Fu) < 64u)
-                mode645_bit(m, e->mode_index645, value);
+            mode645_bit(m, e->mode_index645, value);
         }
     }
     report_mode645_save(instance);
@@ -156,8 +154,7 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
              double_protocol_report_map_table; e < REPORT_MAP_END; e++) {
         if (e->mode_index645 & REPORT_TYPE_2015) continue;
         if (get_OAD_OI(e->OAD_State698) == get_OAD_OI(oad)) {
-            if (e->mode_index645 < 64u)
-                mode645_bit(m, e->mode_index645, value);
+            mode645_bit(m, e->mode_index645, value);
         }
     }
     report_mode645_save(instance);
@@ -169,17 +166,29 @@ static void stat_bit_set(uint8_t *stat, uint8_t stat_cnt645)
     stat[stat_cnt645 / 8] |= (uint8_t)(1u << (stat_cnt645 % 8));
 }
 
+static void stat_clear_entry(uint8_t *stat, uint8_t *cache,
+                             uint8_t state_cnt645)
+{
+    uint8_t mask = (uint8_t)~(1u << (state_cnt645 % 8));
+    stat[12 + state_cnt645] = 0;
+    stat[state_cnt645 / 8] &= mask;
+    cache[state_cnt645 / 8] &= mask;
+}
+
+static void stat_commit(void *instance, struct mbase_control_block_t *m)
+{
+    report_645stat_save(instance);
+    nd_mbase_report_stat_already_read645(m) = 0;
+    event_out_check(instance);
+}
+
 static void stat_clear_645(void *instance, uint8_t state_cnt645)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint8_t *stat = nd_mbase_report_stat_645(m);
     uint8_t *cache = nd_mbase_report_stat_read_cache645(m);
-    stat[12 + state_cnt645] = 0;
-    stat[state_cnt645 / 8] &= (uint8_t)~(1u << (state_cnt645 % 8));
-    cache[state_cnt645 / 8] &= (uint8_t)~(1u << (state_cnt645 % 8));
-    report_645stat_save(instance);
-    nd_mbase_report_stat_already_read645(m) = 0;
-    event_out_check(instance);
+    stat_clear_entry(stat, cache, state_cnt645);
+    stat_commit(instance, m);
 }
 
 void report_645state_judge(void *instance, uint32_t OAD_State698)
@@ -201,60 +210,51 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
     if (e == REPORT_MAP_END) return;
     uint8_t mod_cnt645 = (uint8_t)(e->mode_index645 & 0x7Fu);
     uint8_t stat_cnt645 = e->state_index645;
+    uint8_t *cell = &stat[12 + stat_cnt645];
+    int mode_on = (nd_mbase_report_mode_645(m)[mod_cnt645 / 8] &
+                   (1u << (mod_cnt645 % 8))) != 0;
 
-    if (nd_mbase_report_mode_645(m)[mod_cnt645 / 8] & (1u << (mod_cnt645 % 8))) {
-        switch (OAD_State698) {
-        case RPT_2015_ESAM_ERR:
-        case RPT_2015_RTC_BATTERY_LOW:
-        case RPT_2015_READ_BATTERY_LOW:
-        case RPT_2015_MEMORIZER_ERR:
-        case RPT_2015_OVERDRAFT:
-            stat[12 + stat_cnt645] = 0xFF;
+    if (stat_cnt645 == 81) {
+        memset(stat, 0, 108);
+        if (mode_on && !nd_mbase_key_state(m)) {
+            *cell = 0x01;
             stat_bit_set(stat, stat_cnt645);
-            break;
-        case 0x30130200u:
-            memset(stat, 0, 108);
-            if (!nd_mbase_key_state(m)) {
-                stat[12 + stat_cnt645] = 0x01;
-                stat_bit_set(stat, stat_cnt645);
-            }
-            break;
-        case 0x30150200u: {
-            if (nd_mbase_flag_event_clear(m) == 0) break;
-            nd_mbase_flag_event_clear(m) = 0;
-            uint8_t tmp = stat[12 + stat_cnt645];
-            memset(stat, 0, 108);
-            if (stat[10] & 0x02) {
-                stat[10] |= 0x02;
-                stat[12 + 81] = 0x01;
-            }
-            stat[12 + stat_cnt645] = tmp;
-            if (tmp != 0xff) stat[12 + stat_cnt645]++;
-            stat_bit_set(stat, stat_cnt645);
-            break;
-        }
-        default:
-            if (stat[12 + stat_cnt645] != 0xFF) stat[12 + stat_cnt645]++;
-            stat_bit_set(stat, stat_cnt645);
-            break;
         }
         report_645stat_save(instance);
         event_out_check(instance);
         return;
     }
-    if (OAD_State698 == 0x30130200u) {
-        memset(stat, 0, 108);
-        report_645stat_save(instance);
-    } else if (OAD_State698 == 0x30150200u) {
-        if (nd_mbase_flag_event_clear(m) == 0) return;
-        nd_mbase_flag_event_clear(m) = 0;
-        if (stat[10] & 0x02) {
-            memset(stat, 0, 108);
-            stat[10] |= 0x02;
-            stat[12 + 81] = 0x01;
+    if (stat_cnt645 == 83) {
+        if (nd_mbase_flag_event_clear(m) == 0) {
+            if (!mode_on) {
+                return;
+            }
         } else {
+            nd_mbase_flag_event_clear(m) = 0;
+            uint8_t tmp = mode_on ? *cell : 0;
+            uint8_t keep = mode_on ? 0 : (uint8_t)((stat[10] & 0x02) != 0);
             memset(stat, 0, 108);
+            if (mode_on) {
+                *cell = tmp;
+                if (tmp != 0xff) (*cell)++;
+                stat_bit_set(stat, stat_cnt645);
+            } else if (keep) {
+                stat[10] |= 0x02;
+                stat[12 + 81] = 0x01;
+            }
         }
+        report_645stat_save(instance);
+        event_out_check(instance);
+        return;
+    }
+    if (mode_on) {
+        if (stat_cnt645 == 1 || stat_cnt645 == 3 || stat_cnt645 == 5 ||
+            stat_cnt645 == 8 || stat_cnt645 == 9) {
+            *cell = 0xFF;
+        } else if (*cell != 0xFF) {
+            (*cell)++;
+        }
+        stat_bit_set(stat, stat_cnt645);
         report_645stat_save(instance);
     }
     event_out_check(instance);
@@ -292,13 +292,6 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
         if (event_oad != 0xFFFFFFFFu) {
             value = stategrid_report_3320_list_confirmed(instance, comm_chn[i],
                                                          event_oad, 0);
-            if (state_cnt645 == 14) {
-                nd_mbase_report_2015state(m)[i] &= (uint8_t)~RPT_2015_SWITCH_OFF_SUCCEES;
-                value = true;
-            } else if (state_cnt645 == 15) {
-                nd_mbase_report_2015state(m)[i] &= (uint8_t)~RPT_2015_SWITCH_ON_SUCCEES;
-                value = true;
-            }
         }
         if (mod_2015 != 0xFFFFFFFFu) {
             nd_mbase_report_2015state(m)[i] &= (uint8_t)~mod_2015;
@@ -311,21 +304,16 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
 uint8_t report_stat_reset_from_698(void *instance, uint32_t State2015_698)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *stat = nd_mbase_report_stat_645(m);
+    uint8_t *cache = nd_mbase_report_stat_read_cache645(m);
     for (const struct double_protocol_report_map_t *e =
              double_protocol_report_map_table; e < REPORT_MAP_END; e++) {
         if ((e->mode_index645 & REPORT_TYPE_2015)
             && (State2015_698 & e->OAD_State698)) {
-            uint8_t stat_cnt645 = e->state_index645;
-            uint8_t *stat = nd_mbase_report_stat_645(m);
-            uint8_t *cache = nd_mbase_report_stat_read_cache645(m);
-            stat[12 + stat_cnt645] = 0;
-            stat[stat_cnt645 / 8] &= (uint8_t)~(1u << (stat_cnt645 % 8));
-            cache[stat_cnt645 / 8] &= (uint8_t)~(1u << (stat_cnt645 % 8));
+            stat_clear_entry(stat, cache, e->state_index645);
         }
     }
-    report_645stat_save(instance);
-    nd_mbase_report_stat_already_read645(m) = 0;
-    event_out_check(instance);
+    stat_commit(instance, m);
     return true;
 }
 
@@ -337,13 +325,11 @@ void report_645state_reset_sec_judge(void *instance)
     if (nd_mbase_report_reset_sec_cnt_645(m) != 0) return;
     uint8_t *stat = nd_mbase_report_stat_645(m);
     uint8_t *cache = nd_mbase_report_stat_read_cache645(m);
-    for (uint8_t cnt = 0; cnt < 12; cnt++) {
-        for (uint8_t index = 0; index < 8; index++) {
-            if (cache[cnt] & (1u << index)) {
-                stat[cnt] &= (uint8_t)~(1u << index);
-                stat[12 + 8 * cnt + index] = 0;
-                report_645stat_reset_from_645(instance, (uint8_t)(8 * cnt + index));
-            }
+    for (uint8_t bit = 0; bit < 96; bit++) {
+        if (cache[bit / 8] & (1u << (bit % 8))) {
+            stat[bit / 8] &= (uint8_t)~(1u << (bit % 8));
+            stat[12 + bit] = 0;
+            report_645stat_reset_from_645(instance, bit);
         }
     }
     nd_mbase_report_stat_already_read645(m) = 0;
@@ -363,10 +349,8 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
     memcpy(nd_mbase_report_stat_read_cache645(m), stat, 12);
     memcpy(buff, stat, 12);
     buff[12] = 0xAA;
-    for (uint8_t cnt = 0; cnt < 12; cnt++) {
-        for (uint8_t index = 0; index < 8; index++) {
-            if (stat[cnt] & (1u << index)) buff[13 + num++] = stat[12 + 8 * cnt + index];
-        }
+    for (uint8_t bit = 0; bit < 96; bit++) {
+        if (stat[bit / 8] & (1u << (bit % 8))) buff[13 + num++] = stat[12 + bit];
     }
     buff[13 + num] = 0xAA;
     *length = (uint8_t)(14 + num);

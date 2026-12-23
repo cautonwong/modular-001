@@ -45,6 +45,51 @@ static signed char addr_result(uint8_t maddr_type, signed char status)
     return status;
 }
 
+static bool ir_no_auth(struct mbase_control_block_t *m, uint8_t chl)
+{
+    return chl == chl_ir_698 && (nd_mbase_metertype(m) & F_Password_En) == 0
+        && nd_mbase_infrared_auth_timeout(m) == 0 && nd_mbase_factor_mode(m) == false;
+}
+static uint8_t relay_imax_update(struct mbase_control_block_t *m)
+{
+    if (!((abs(nd_mbase_current_l(m)) > (nd_mbase_I_Prot(m) / 10)) && nd_mbase_I_Prot(m) != 0)) return 0;
+    nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60;
+    return 1;
+}
+static void relay_set_direct(struct mbase_control_block_t *m)
+{
+    nd_mbase_sta(m) |= F_RemoteRelayOnDirect; nd_mbase_sta(m) &= (uint8_t)~(F_RemoteRelayOnAllow);
+}
+static void tm_to_buf(uint8_t *buf, const struct tm *t)
+{
+    buf[0] = (uint8_t)t->tm_sec; buf[1] = (uint8_t)t->tm_min; buf[2] = (uint8_t)t->tm_hour;
+    buf[3] = (uint8_t)t->tm_mday; buf[4] = (uint8_t)(t->tm_mon + 1); buf[5] = (uint8_t)(t->tm_year + 1900 - 2000);
+}
+static void ctl_time_read(uint8_t pwd, uint8_t *dst, uint8_t *src)
+{
+    if (pwd == 0x98) memcpy(dst, src, 6);
+    else mem_swap_cpy(dst, src, 6);
+}
+static signed char meter_clr_action(void *instance, struct mbase_control_block_t *m)
+{
+    if (nd_mbase_factor_mode(m) == false) record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
+    if (meter_clr(instance) == 0) return RS_ERR_OTHERS;
+    return 0;
+}
+static signed char event_id_check(struct mbase_control_block_t *m, uint32_t id_645)
+{
+    if (id_645 != 0xFFFFFFFFu) { nd_mbase_flag_event_clear(m) = 0; return RS_ERR_OTHERS; }
+    nd_mbase_flag_event_clear(m) = 0x5a;
+    return 0;
+}
+static signed char event_clr_action(void *instance, uint32_t id_645)
+{
+    event_clear_omd_add(instance, id_645, 0);
+    event_clr(instance);
+    record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);
+    return 0;
+}
+
 signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -64,9 +109,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
         return -1;
 
     if (*(p_rx + 9) == 6) {
-        if ((nd_mbase_metertype(m) & F_Password_En) == 0 && chl == chl_ir_698
-            && nd_mbase_infrared_auth_timeout(m) == 0
-            && nd_mbase_factor_mode(m) == false) {
+        if (ir_no_auth(m, chl)) {
             return addr_result(maddr_type, RS_ERR_OTHERS);
         }
         lng1 = ((int32_t)ctx->time.tm_hour * 60 + ctx->time.tm_min) * 60
@@ -107,12 +150,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
         buf[5] = BCD_BYTE(*(p_rx + 15));
         buf[6] = GetWeek(&buf[3]);
         lng2 = (int32_t)GetTotalSec(buf);
-        buf[0] = (uint8_t)ctx->time.tm_sec;
-        buf[1] = (uint8_t)ctx->time.tm_min;
-        buf[2] = (uint8_t)ctx->time.tm_hour;
-        buf[3] = (uint8_t)ctx->time.tm_mday;
-        buf[4] = (uint8_t)(ctx->time.tm_mon + 1);
-        buf[5] = (uint8_t)(ctx->time.tm_year + 1900 - 2000);
+        tm_to_buf(buf, &ctx->time);
         lng1 = (int32_t)GetTotalSec(buf);
         lng2 -= lng1;
         if (lng2 & 0x80000000) lng2 = ~lng2 + 1;
@@ -158,9 +196,7 @@ signed char MulPort_set(void *instance, uint8_t chl, uint8_t *p_rx)
         && nd645_addr_all(p_rx + 1, 0x99) != 0) return -1;
     if (len != 1) return RS_ERR_LEN;
     if (*(p_rx + 10) != 0 && *(p_rx + 10) != 2) return RS_ERR_OTHERS;
-    if (chl == chl_ir_698 && (nd_mbase_metertype(m) & F_Password_En) == 0
-        && nd_mbase_infrared_auth_timeout(m) == 0
-        && nd_mbase_factor_mode(m) == false) {
+    if (ir_no_auth(m, chl)) {
         return RS_ERR_PASS;
     }
     nd_mbase_MulPortMode(m) = *(p_rx + 10);
@@ -204,17 +240,11 @@ signed char dl645_meter_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         memcpy(tmp, p_rx + 20, 6);
         if (BCD_Check(tmp, 6) != 0 || Cmp_RemoteCtlTime(instance, tmp))
             return RS_ERR_PASS;
-        if (nd_mbase_factor_mode(m) == false)
-            record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
-        if (meter_clr(instance) == 0) return RS_ERR_OTHERS;
-        return 0;
+        return meter_clr_action(instance, m);
     }
     if (ctx->password[0] != DL645_PA_PLAIN_02) return RS_ERR_LEN;
     if (ctx->apdu_rx_len != 8) return RS_ERR_LEN;
-    if (nd_mbase_factor_mode(m) == false)
-        record_event_no_mesg_pro(instance, NULL, MeterClrS, NULL, 1);
-    if (meter_clr(instance) == 0) return RS_ERR_OTHERS;
-    return 0;
+    return meter_clr_action(instance, m);
 }
 
 signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx,
@@ -234,30 +264,16 @@ signed char dl645_event_clear(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     if (ctx->password[0] == DL645_PA_SC_CIPHER) {
         if (ctx->apdu_rx_len != 20) return RS_ERR_LEN;
         id_645 = buf_to_uint32_lsb(p_rx + 20);
-        if (id_645 != 0xFFFFFFFFu) {
-            nd_mbase_flag_event_clear(m) = 0;
-            return RS_ERR_OTHERS;
-        }
-        nd_mbase_flag_event_clear(m) = 0x5a;
+        if (event_id_check(m, id_645) != 0) return RS_ERR_OTHERS;
         memcpy(tmp, p_rx + 24, 6);
         if (BCD_Check(tmp, 6) != 0 || Cmp_RemoteCtlTime(instance, tmp))
             return RS_ERR_PASS;
-        event_clear_omd_add(instance, id_645, 0);
-        event_clr(instance);
-        record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);
-        return 0;
+        return event_clr_action(instance, id_645);
     }
     if (ctx->apdu_rx_len != 12) return RS_ERR_LEN;
     id_645 = buf_to_uint32_lsb(p_rx + 18);
-    if (id_645 != 0xFFFFFFFFu) {
-        nd_mbase_flag_event_clear(m) = 0;
-        return RS_ERR_OTHERS;
-    }
-    nd_mbase_flag_event_clear(m) = 0x5a;
-    event_clear_omd_add(instance, id_645, 0);
-    event_clr(instance);
-    record_event_no_mesg_pro(instance, NULL, EventClrS, NULL, 1);
-    return 0;
+    if (event_id_check(m, id_645) != 0) return RS_ERR_OTHERS;
+    return event_clr_action(instance, id_645);
 }
 
 static unsigned char Cmp_RemoteCtlTime(void *instance, uint8_t *Addr)
@@ -266,12 +282,7 @@ static unsigned char Cmp_RemoteCtlTime(void *instance, uint8_t *Addr)
     unsigned long lng1, lng2;
     unsigned char buf[6] = { 0 }, buf1[6] = { 0 };
 
-    buf[0] = (uint8_t)ctx->time.tm_sec;
-    buf[1] = (uint8_t)ctx->time.tm_min;
-    buf[2] = (uint8_t)ctx->time.tm_hour;
-    buf[3] = (uint8_t)ctx->time.tm_mday;
-    buf[4] = (uint8_t)(ctx->time.tm_mon + 1);
-    buf[5] = (uint8_t)(ctx->time.tm_year + 1900 - 2000);
+    tm_to_buf(buf, &ctx->time);
     lng1 = GetTotalSec(buf);
     mem_swap_cpy(buf, Addr, 6);
     if (buf[0] > 0x59) return 1;
@@ -313,8 +324,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     }
     RemotCtrResult = 0;
     if (*(p_rx + 18) == 0x1B || *(p_rx + 18) == 0x1C) {
-        if (*(p_rx + 10) == 0x98) memcpy(tmp, p_rx + 20, 6);
-        else mem_swap_cpy(tmp, p_rx + 20, 6);
+        ctl_time_read(*(p_rx + 10), tmp, p_rx + 20);
         if (Cmp_RemoteCtlTime(instance, tmp)) return RS_ERR_PASS;
         cmd = *(p_rx + 18);
     } else {
@@ -326,12 +336,10 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         if (*(p_rx + 10) == 0x02) {
             if ((nd_mbase_metertype(m) & F_Password_En) == 0
                 && nd_mbase_factor_mode(m) == false) return RS_ERR_PASS;
-            mem_swap_cpy(tmp, p_rx + 20, 6);
-        } else if (*(p_rx + 10) == 0x98) {
-            memcpy(tmp, p_rx + 20, 6);
-        } else {
+        } else if (*(p_rx + 10) != 0x98) {
             return RS_ERR_PASS;
         }
+        ctl_time_read(*(p_rx + 10), tmp, p_rx + 20);
         cmd = *(p_rx + 18);
         if (BCD_Check(tmp, 6) != 0) return RS_ERR_PASS;
         if (Cmp_RemoteCtlTime(instance, tmp)) return RS_ERR_PASS;
@@ -345,9 +353,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         nd_get_index_port(port, PARAM_BASE + Remote_RelayOffTime, tmp, 2);
         mem_swap_cpy(&nd_mbase_alarmmin(m), tmp, 2);
         nd_mbase_alarmmin(m) = nd_mbase_alarmmin(m) * 60;
-        if ((abs(nd_mbase_current_l(m)) > (nd_mbase_I_Prot(m) / 10))
-            && nd_mbase_I_Prot(m) != 0) {
-            nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60;
+        if (relay_imax_update(m)) {
             RemotCtrResult = nd_mbase_alarmmin(m) > 0 ? CTRL_STATUE_RELAYOFF_DT
                                                        : CTRL_STATUE_RELAYOFF_IMAX;
         } else if (nd_mbase_alarmmin(m) > 0) {
@@ -363,8 +369,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         nd_mbase_alarmmin(m) = 0;
         RemotCtrResult = CTRL_STATUE_RELAYON_EN;
         if (nd_mbase_metertype(m) & (F_RelayonAuto_En + F_ExternRelay_En)) {
-            sta_set(m, F_RemoteRelayOnDirect);
-            sta_clr(m, F_RemoteRelayOnAllow);
+            relay_set_direct(m);
         } else {
             sta_set(m, F_RemoteRelayOnAllow);
         }
@@ -373,8 +378,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         sta_clr(m, F_RemoteGaoJing0 | F_RemoteGaoJing1 | F_RemoteRelayOff);
         if (nd_mbase_imaxmin(m) > 0) nd_mbase_imaxmin(m) = 0;
         if (nd_mbase_alarmmin(m) > 0) nd_mbase_alarmmin(m) = 0;
-        sta_set(m, F_RemoteRelayOnDirect);
-        sta_clr(m, F_RemoteRelayOnAllow);
+        relay_set_direct(m);
         RemotCtrResult = CTRL_STATUE_RELAYON;
         break;
     case 0x1D:
@@ -395,9 +399,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         }
         nd_mbase_limitmin(m) = *(p_rx + 19) * 60 * 5;
         nd_mbase_alarmmin(m) = 0;
-        if ((abs(nd_mbase_current_l(m)) > (nd_mbase_I_Prot(m) / 10))
-            && nd_mbase_I_Prot(m) != 0) {
-            nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60;
+        if (relay_imax_update(m)) {
             RemotCtrResult = CTRL_STATUE_RELAYOFF_IMAX;
         } else {
             RemotCtrResult = CTRL_STATUE_RELAYOFF_ALARM;
@@ -417,8 +419,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         nd_mbase_imaxmin(m) = 0;
         nd_mbase_limitmin(m) = 0;
         if (nd_mbase_metertype(m) & (F_RelayonAuto_En + F_ExternRelay_En)) {
-            sta_set(m, F_RemoteRelayOnDirect);
-            sta_clr(m, F_RemoteRelayOnAllow);
+            relay_set_direct(m);
         } else if (nd_mbase_sta(m)
                    & (F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0)) {
             sta_set(m, F_RemoteRelayOnAllow);
@@ -443,9 +444,7 @@ unsigned char FrozeCmd_Check(void *instance, uint8_t chl, uint8_t *p_rx)
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint8_t len = *(p_rx + 9);
 
-    if ((nd_mbase_metertype(m) & F_Password_En) == 0 && chl == chl_ir_698
-        && nd_mbase_infrared_auth_timeout(m) == 0
-        && nd_mbase_factor_mode(m) == false) {
+    if (ir_no_auth(m, chl)) {
         return RS_ERR_PASS;
     }
     if (len != 4) return RS_ERR_LEN;

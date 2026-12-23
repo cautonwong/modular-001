@@ -1,6 +1,7 @@
 #include "components/protocol/dl698/nd698_frame.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "components/protocol/dl698/nd698_wire.h"
 
@@ -184,6 +185,8 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     uint16_t len;
     uint16_t header_crc;
     uint8_t i;
+    uint8_t lo;
+    uint8_t hi;
 
     if ((tx == NULL) || (out.ptr == NULL) || (addr == NULL)
         || (addr_len == 0) || (addr_len > sizeof(tx->addr))) {
@@ -196,44 +199,32 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     tx->sa = sa;
     tx->ca = ca;
     tx->addr_len = addr_len;
-    for (i = 0; i < addr_len; i++) {
-        tx->addr[i] = addr[i];
-    }
+    memcpy(tx->addr, addr, addr_len);
     tx->ctrl = (uint8_t)(ctrl | 0x80); /* DIR=0: from the server */
     tx->segment = ND698_TX_SINGLE;
     tx->segment_no = 0;
 
     len = (uint16_t)(apdu_len + (uint16_t)(addr_len - 1) + 10);
-
-    /* Header CRC covers L, C, SA, address and CA; FCS starts at L. */
-    header_crc = 0xffff;
-    header_crc = nd698_crc16(header_crc, (uint8_t)(len & 0xff));
-    header_crc = nd698_crc16(header_crc, (uint8_t)(len >> 8));
-    header_crc = nd698_crc16(header_crc, tx->ctrl);
-    header_crc = nd698_crc16(header_crc, sa);
-    for (i = 0; i < addr_len; i++) {
-        header_crc = nd698_crc16(header_crc, tx->addr[i]);
-    }
-    header_crc = nd698_crc16(header_crc, ca);
-    header_crc = nd698_crc16_finish(header_crc);
-
+    lo = (uint8_t)(len & 0xff);
+    hi = (uint8_t)(len >> 8);
     nd_w_init(&w, out);
     for (i = 0; i < 4u; i++) {
         nd_w_u8(&w, 0xfe);
     }
     nd_w_u8(&w, 0x68);
-    tx_wire(tx, &w, (uint8_t)(len & 0xff));
-    tx_wire(tx, &w, (uint8_t)(len >> 8));
+
+    /* Header CRC covers L, C, SA, address and CA; FCS starts at L. */
+    tx_wire(tx, &w, lo);
+    tx_wire(tx, &w, hi);
     tx_wire(tx, &w, tx->ctrl);
     tx_wire(tx, &w, sa);
     for (i = 0; i < addr_len; i++) {
         tx_wire(tx, &w, tx->addr[i]);
     }
     tx_wire(tx, &w, ca);
-    nd_w_u8(&w, (uint8_t)(header_crc & 0xff));
-    tx->crc_f = nd698_crc16(tx->crc_f, (uint8_t)(header_crc & 0xff));
-    nd_w_u8(&w, (uint8_t)(header_crc >> 8));
-    tx->crc_f = nd698_crc16(tx->crc_f, (uint8_t)(header_crc >> 8));
+    header_crc = nd698_crc16_finish(tx->crc_f);
+    tx_wire(tx, &w, (uint8_t)(header_crc & 0xff));
+    tx_wire(tx, &w, (uint8_t)(header_crc >> 8));
     if (w.err != 0u) {
         return -1;
     }
@@ -250,7 +241,8 @@ int nd698_frame_tx_apdu(nd698_tx_frame_t *tx, nd_span_t apdu)
     if ((tx == NULL) || (apdu.ptr == NULL)) {
         return -1;
     }
-    nd_w_init(&w, (nd_mut_span_t){ tx->out.ptr, tx->out.cap, tx->length });
+    nd_w_init(&w, tx->out);
+    w.len = tx->length;
     for (i = 0; i < apdu.len; i++) {
         byte = apdu.ptr[i];
         if (ND698_IS_SCRAMBLER(tx->ctrl)) {
@@ -274,7 +266,8 @@ int nd698_frame_tx_finish(nd698_tx_frame_t *tx)
         return -1;
     }
     tx->crc_f = nd698_crc16_finish(tx->crc_f);
-    nd_w_init(&w, (nd_mut_span_t){ tx->out.ptr, tx->out.cap, tx->length });
+    nd_w_init(&w, tx->out);
+    w.len = tx->length;
     nd_w_u8(&w, (uint8_t)(tx->crc_f & 0xff));
     nd_w_u8(&w, (uint8_t)(tx->crc_f >> 8));
     nd_w_u8(&w, 0x16);

@@ -164,12 +164,7 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     input.MAC_data = (uint8_t *)req->rn + 1;
     input.MAC_len = ESAM_MAC_LEN;
     result = check_upreport_esam_rn_mac(esam->instance, &input, &output);
-    if (result < 0) {
-        rsp->result = 0;
-        nd_secure_wipe(rn_buf, sizeof(rn_buf));
-        return 0;
-    }
-    rsp->result = 1;
+    rsp->result = (result < 0) ? 0 : 1;
     nd_secure_wipe(rn_buf, sizeof(rn_buf));
     return 0;
 }

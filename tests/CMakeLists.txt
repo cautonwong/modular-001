@@ -669,6 +669,7 @@ target_sources(test_mbase_search_counts PRIVATE
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/core/utils/list.c
 )
+target_compile_definitions(test_mbase_search_counts PRIVATE ND_RESOURCE_TOOL_TEST=1)
 set_source_files_properties(
     ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
     ${BLADE_ROOT}/components/core/utils/utils.c

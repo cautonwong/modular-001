@@ -372,19 +372,15 @@ void HEX64_BCD( unsigned char* BCD, unsigned long long HEX )
 }
 
 static const uint32_t k_display_energy_bases[6] = {
-    0x00000200, 0x00000400, 0x00100200,
-    0x00100400, 0x00200200, 0x00200400,
-};
-static const uint16_t k_display_energy_ids[6] = {
-    0xE000, 0xE800, 0xC000, 0xC800, 0xD000, 0xD800,
+    0x00100200, 0x00100400, 0x00200200,
+    0x00200400, 0x00000200, 0x00000400,
 };
 
 static int display_energy_id_index(unsigned short idh)
 {
-    for (unsigned char i = 0; i < 6; i++) {
-        if (k_display_energy_ids[i] == idh) return i;
-    }
-    return -1;
+    uint16_t off = (uint16_t)(idh - 0xC000u);
+    if (((idh & 0x07FFu) != 0) || (off > 0x2800u)) return -1;
+    return (int)(off >> 11);
 }
 
 static int display_energy_base_index(unsigned long oad)
@@ -407,7 +403,7 @@ static unsigned char display_energy_id_from_oad(unsigned long oad,
     }
     unsigned char idl = (unsigned char)(oad & 0xFFul);
     if (idl > 0x0D) return 0;
-    *id |= (unsigned short)(k_display_energy_ids[base] | idl);
+    *id |= (unsigned short)((0xC000u + (unsigned short)(base << 11)) | idl);
     return 1;
 }
 
@@ -422,7 +418,10 @@ unsigned char display_id_to_oad(unsigned short id, unsigned char *oad)
         if(id == Display_List[idh].Id)
         {
             len = 5;
-            mem_swap_cpy(oad, (unsigned char *)&Display_List[idh].oad, 4);
+            oad[0] = Display_List[idh].oad[3];
+            oad[1] = Display_List[idh].oad[2];
+            oad[2] = Display_List[idh].oad[1];
+            oad[3] = Display_List[idh].oad[0];
             *(oad+4) = Display_List[idh].Sequ;
             return len;
         }
@@ -455,19 +454,19 @@ unsigned char display_id_to_oad(unsigned short id, unsigned char *oad)
 
 unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son, unsigned char Sequ, unsigned char len)
 {
-    unsigned char i,idmid;
+    unsigned char idmid;
     unsigned short id = 0;
-    unsigned long oad1,oad2,temp=0;
+    unsigned long oad1,oad2;
     
     if(len == 4)
     {
-        for(i=0; i<displaytablenum; i++)
+        for(unsigned char i=0; i<displaytablenum; i++)
         {
-            mem_swap_cpy((unsigned char*)&temp, (unsigned char*)&Display_List[i].oad[0], 4);
-            if(( mem_compare( (unsigned char*)&temp, (unsigned char*)oad, 4 ) == 0 ) && (Sequ == Display_List[i].Sequ))
+            const unsigned char *o = Display_List[i].oad;
+            if((oad[0] == o[3]) && (oad[1] == o[2]) && (oad[2] == o[1])
+               && (oad[3] == o[0]) && (Sequ == Display_List[i].Sequ))
             {
-                id = Display_List[i].Id;
-                return id;
+                return Display_List[i].Id;
             }
         }
         if(Sequ > 0)    return 0;
@@ -501,63 +500,98 @@ const unsigned char  NumSeg[16] =
 
 void ClearLCD(void)
 {
-	unsigned char i;
+	memset(Lcdcon, 0x00, MaxLcd);
+}
 
-	for( i=0;i<MaxLcd;i++ ) Lcdcon[i] = 0x00;
+static __attribute__((noinline)) uint16_t display_page_read(void *port, uint32_t offset)
+{
+    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
+                     + ((uint32_t)mbase_block_parameter << 16) + offset;
+    uint16_t pageid = 0;
+    nd_get_index_port(port, index, (uint8_t *)&pageid, 2);
+    return (pageid == 0xFFFF) ? 0xA001 : pageid;
+}
+
+static void display_bit(uint8_t *reg, uint8_t mask, int on)
+{
+    if (on) *reg |= mask;
+    else *reg &= (uint8_t)~mask;
+}
+
+static const void *display_ram_field(struct mbase_control_block_t *m,
+                                     unsigned short id)
+{
+    switch (id)
+    {
+        case 0xA003: return &nd_mbase_voltage_ac(m);
+        case 0xA006: return &nd_mbase_current_l(m);
+        case 0xA009: return &nd_mbase_current_n(m);
+        case 0xA00A:
+        case 0xA00B: return &nd_mbase_active_power(m);
+        case 0xA012:
+        case 0xA013: return &nd_mbase_power_factor(m);
+        default: return NULL;
+    }
+}
+
+static __attribute__((noinline)) uint8_t *display_lcd(void)
+{
+    return Lcdcon;
+}
+
+static __attribute__((noinline)) uint8_t *display_disp_flag(void)
+{
+    return &Flag.Disp;
 }
 
 //送显示数据
-static const uint16_t k_lcd_map[143] = {
-    0x1042u, 0x1146u, 0x1245u, 0x1341u, 0x1444u, 0x1540u, 0x1867u, 0x1966u, 0x1A18u, 0x1B19u,
-    0x1C1Au, 0x1D1Bu, 0x0060u, 0x0161u, 0x0262u, 0x0363u, 0x0464u, 0x0565u, 0x086Du, 0x096Eu,
-    0x0A24u, 0x0B25u, 0x0C26u, 0x0D6Fu, 0x106Bu, 0x116Cu, 0x1220u, 0x1321u, 0x1422u, 0x1523u,
-    0x184Au, 0x194Eu, 0x1A4Du, 0x1B49u, 0x1C4Cu, 0x1D48u, 0x019Du, 0x029Eu, 0x039Fu, 0x0490u,
-    0x0591u, 0x0892u, 0x0993u, 0x0A04u, 0x0B05u, 0x0C06u, 0x0D94u, 0x1095u, 0x1196u, 0x1200u,
-    0x1301u, 0x1402u, 0x1503u, 0x1897u, 0x1943u, 0x1A0Cu, 0x1B0Du, 0x1C0Eu, 0x1D88u, 0x0089u,
-    0x018Au, 0x0208u, 0x0309u, 0x040Au, 0x050Bu, 0x088Bu, 0x098Cu, 0x0A14u, 0x0B15u, 0x0C16u,
-    0x0D8Du, 0x088Eu, 0x098Fu, 0x0A10u, 0x0B11u, 0x0C12u, 0x0D13u, 0x1080u, 0x1181u, 0x121Cu,
-    0x131Du, 0x141Eu, 0x1582u, 0x184Bu, 0x1983u, 0x1A2Cu, 0x1B2Du, 0x1C2Eu, 0x1D84u, 0x0085u,
-    0x0186u, 0x0228u, 0x0329u, 0x042Au, 0x052Bu, 0x0834u, 0x0935u, 0x0A36u, 0x0B87u, 0x0C78u,
-    0x0D79u, 0x0030u, 0x0131u, 0x0232u, 0x0333u, 0x047Au, 0x057Bu, 0x087Cu, 0x093Cu, 0x0A3Eu,
-    0x0B7Du, 0x0C54u, 0x0D56u, 0x1038u, 0x113Du, 0x123Bu, 0x1350u, 0x1455u, 0x1553u, 0x187Eu,
-    0x1939u, 0x1A3Au, 0x1B7Fu, 0x1C51u, 0x1D52u, 0x0070u, 0x0171u, 0x0272u, 0x0373u, 0x0474u,
-    0x0575u, 0x1076u, 0x1177u, 0x1268u, 0x135Cu, 0x145Du, 0x155Eu, 0x1869u, 0x196Au, 0x1A58u,
-    0x1B59u, 0x1C5Au, 0x1D5Bu,
+static const uint8_t k_lcd_src[143] = {
+    0x42u, 0x46u, 0x45u, 0x41u, 0x44u, 0x40u, 0x67u, 0x66u, 0x18u, 0x19u, 0x1Au, 0x1Bu,
+    0x60u, 0x61u, 0x62u, 0x63u, 0x64u, 0x65u, 0x6Du, 0x6Eu, 0x24u, 0x25u, 0x26u, 0x6Fu,
+    0x6Bu, 0x6Cu, 0x20u, 0x21u, 0x22u, 0x23u, 0x4Au, 0x4Eu, 0x4Du, 0x49u, 0x4Cu, 0x48u,
+    0x9Du, 0x9Eu, 0x9Fu, 0x90u, 0x91u, 0x92u, 0x93u, 0x04u, 0x05u, 0x06u, 0x94u, 0x95u,
+    0x96u, 0x00u, 0x01u, 0x02u, 0x03u, 0x97u, 0x43u, 0x0Cu, 0x0Du, 0x0Eu, 0x88u, 0x89u,
+    0x8Au, 0x08u, 0x09u, 0x0Au, 0x0Bu, 0x8Bu, 0x8Cu, 0x14u, 0x15u, 0x16u, 0x8Du, 0x8Eu,
+    0x8Fu, 0x10u, 0x11u, 0x12u, 0x13u, 0x80u, 0x81u, 0x1Cu, 0x1Du, 0x1Eu, 0x82u, 0x4Bu,
+    0x83u, 0x2Cu, 0x2Du, 0x2Eu, 0x84u, 0x85u, 0x86u, 0x28u, 0x29u, 0x2Au, 0x2Bu, 0x34u,
+    0x35u, 0x36u, 0x87u, 0x78u, 0x79u, 0x30u, 0x31u, 0x32u, 0x33u, 0x7Au, 0x7Bu, 0x7Cu,
+    0x3Cu, 0x3Eu, 0x7Du, 0x54u, 0x56u, 0x38u, 0x3Du, 0x3Bu, 0x50u, 0x55u, 0x53u, 0x7Eu,
+    0x39u, 0x3Au, 0x7Fu, 0x51u, 0x52u, 0x70u, 0x71u, 0x72u, 0x73u, 0x74u, 0x75u, 0x76u,
+    0x77u, 0x68u, 0x5Cu, 0x5Du, 0x5Eu, 0x69u, 0x6Au, 0x58u, 0x59u, 0x5Au, 0x5Bu,
 };
-typedef struct { uint8_t word; uint8_t start; uint8_t count; } lcd_map_group_t;
+typedef struct { uint8_t word; uint8_t start; uint8_t count; uint8_t dst; } lcd_map_group_t;
 static const lcd_map_group_t k_lcd_groups[11] = {
-    { 0u, 0u, 12u },
-    { 2u, 12u, 24u },
-    { 10u, 36u, 17u },
-    { 11u, 53u, 6u },
-    { 12u, 59u, 12u },
-    { 13u, 71u, 18u },
-    { 14u, 89u, 12u },
-    { 15u, 101u, 12u },
-    { 16u, 113u, 12u },
-    { 17u, 125u, 6u },
-    { 18u, 131u, 12u },
+    {  0u,   0u, 12u, 0x10u },
+    {  2u,  12u, 24u, 0x00u },
+    { 10u,  36u, 17u, 0x01u },
+    { 11u,  53u,  6u, 0x18u },
+    { 12u,  59u, 12u, 0x00u },
+    { 13u,  71u, 18u, 0x08u },
+    { 14u,  89u, 12u, 0x00u },
+    { 15u, 101u, 12u, 0x00u },
+    { 16u, 113u, 12u, 0x10u },
+    { 17u, 125u,  6u, 0x00u },
+    { 18u, 131u, 12u, 0x10u },
 };
 
 void Send_DisplayData(void *instance, void *pipeline)
 {
-    if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF)
+    uint8_t *lcd = display_lcd();
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    if(nd_mbase_Page_ID(m) == 0xFFFF)
     {
-        for( uint8_t i=0;i<MaxLcd;i++ )
-        {
-            Lcdcon[i] = 0xFF;
-        }
+        memset(Lcdcon, 0xFF, MaxLcd);
     }
     for (uint8_t g = 0; g < sizeof(k_lcd_groups) / sizeof(k_lcd_groups[0]); g++) {
         const lcd_map_group_t *group = &k_lcd_groups[g];
         uint32_t word = 0;
+        uint8_t dst = group->dst;
         for (uint8_t i = 0; i < group->count; i++) {
-            uint16_t entry = k_lcd_map[group->start + i];
-            uint8_t src = (uint8_t)(entry & 0xFFu);
-            uint8_t dst = (uint8_t)(entry >> 8);
-            if (Lcdcon[src >> 3] & (1u << (src & 7u))) {
+            uint8_t src = k_lcd_src[group->start + i];
+            if (lcd[src >> 3] & (1u << (src & 7u))) {
                 word |= (uint32_t)1u << dst;
             }
+            dst += ((dst & 7u) == 5u) ? 3u : 1u;
         }
         LCD->FB[group->word] = word;
     }
@@ -568,19 +602,17 @@ void Send_DisplayData(void *instance, void *pipeline)
 /***********************************************************************/
 void AllDisplayLCD(void *instance, void *pipeline)
 {
-	
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+
     nd_backlight_set(stategrid_backlight_port(instance), 1);
-	if((nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) > 30) || (nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance)) == 0))
-		nd_mbase_AutoInv(nd_mb_mbase(instance)) = 5;
-    else
-        nd_mbase_AutoInv(nd_mb_mbase(instance)) = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(instance));
-   
-	nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
-	nd_mbase_Page_ID(nd_mb_mbase(instance)) = 0xFFFF;
+    uint8_t dis_time = nd_mbase_lcd_poweron_all_dis_time(m);
+    nd_mbase_AutoInv(m) = ((dis_time > 30) || (dis_time == 0)) ? 5 : dis_time;
+    nd_mbase_AutoPtr(m) = 0xFF;
+    nd_mbase_Page_ID(m) = 0xFFFF;
     
-    nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
-    nd_mbase_KeyInv(nd_mb_mbase(instance)) = 0;
-    nd_mbase_Key(nd_mb_mbase(instance)) = 0;
+    nd_mbase_KeyPtr(m) = 0;
+    nd_mbase_KeyInv(m) = 0;
+    nd_mbase_Key(m) = 0;
     
     Send_DisplayData(instance, pipeline);
     
@@ -592,82 +624,78 @@ void AllDisplayLCD(void *instance, void *pipeline)
 /***********************************************************************/
 void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 {
+    uint8_t *dispflag = display_disp_flag();
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-    uint16_t pageid=0;
-    uint32_t    s_index = 0;
     
     if(ctr == MSG_PAGE_KEY_UP)    //按键
     {
         Flag.Run |= F_Disp;
         if( *display_power_state(instance) == AC_POWER_ON )
         {
-            nd_mbase_BackLightTmr(nd_mb_mbase(instance)) = nd_mbase_backlight_key_time(nd_mb_mbase(instance));//按键时,背光点亮
+            nd_mbase_BackLightTmr(m) = nd_mbase_backlight_key_time(m);//按键时,背光点亮
             nd_backlight_set(stategrid_backlight_port(instance), 1);
         }
         else
         {
             if(ANA_GetStatus(ANA_STATUS_COMP1) == 0)
             {
-                nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
-                Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
+                nd_mbase_Key(m) &= ~F_KeyAwake;
+                (*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
                 return;
             }
-            Flag.Disp &= ~F_DispStop;
-            if( ((nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyAwake) == 0))// && (Flag.Disp & F_DispOff) )
+            (*dispflag) &= ~F_DispStop;
+            if( ((nd_mbase_Key(m) & F_KeyAwake) == 0))// && ((*dispflag) & F_DispOff) )
             {
-                Flag.Disp &= ~F_DispPause;
-                nd_mbase_Key(nd_mb_mbase(instance)) |= F_KeyAwake;
-                Flag.Disp &= ~F_DispOff;
-                nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
-                nd_mbase_AutoInv(nd_mb_mbase(instance)) = 0;
+                (*dispflag) &= ~F_DispPause;
+                nd_mbase_Key(m) |= F_KeyAwake;
+                (*dispflag) &= ~F_DispOff;
+                nd_mbase_AutoPtr(m) = 0xFF;
+                nd_mbase_AutoInv(m) = 0;
                 lcd_init(AC_POWER_ON);
                 return;
             }
         }
 
-        if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) == 0 )
+        if( (nd_mbase_Key(m) & F_KeyDispay) == 0 )
         {
-            nd_mbase_Key(nd_mb_mbase(instance)) |= F_KeyDispay;
-            nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0xFF;
+            nd_mbase_Key(m) |= F_KeyDispay;
+            nd_mbase_KeyPtr(m) = 0xFF;
         }
 
-        if(nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance)) > 0)
+        uint8_t num = nd_mbase_lcd_keydis_list_num(m);
+        if(num > 0)
         {
-            if( nd_mbase_KeyPtr(nd_mb_mbase(instance)) >= (nd_mbase_lcd_keydis_list_num(nd_mb_mbase(instance))-1) )
-                nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
+            if( nd_mbase_KeyPtr(m) >= (num-1) )
+                nd_mbase_KeyPtr(m) = 0;
             else
-                nd_mbase_KeyPtr(nd_mb_mbase(instance))++;
+                nd_mbase_KeyPtr(m)++;
         }
         else
         {
-            nd_mbase_KeyPtr(nd_mb_mbase(instance)) = 0;
+            nd_mbase_KeyPtr(m) = 0;
         }
         
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + KeyDisplayList + nd_mbase_KeyPtr(nd_mb_mbase(instance)));
-        nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
-        if(pageid ==  0xFFFF)    pageid = 0xA001;
-        nd_mbase_Page_ID(nd_mb_mbase(instance)) = pageid;
+        nd_mbase_Page_ID(m) = display_page_read(port,
+            KeyDisplayList + nd_mbase_KeyPtr(m));
         
         if( *display_power_state(instance) == AC_POWER_ON )
         {
-            if( nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance)) == 0 )
-                nd_mbase_KeyInv(nd_mb_mbase(instance)) = 5;
-            else
-                nd_mbase_KeyInv(nd_mb_mbase(instance)) = nd_mbase_lcd_keydis_keep_sec(nd_mb_mbase(instance));
+            uint16_t keep = nd_mbase_lcd_keydis_keep_sec(m);
+            nd_mbase_KeyInv(m) = (keep == 0) ? 5 : keep;
         }
         else
-            nd_mbase_KeyInv(nd_mb_mbase(instance)) = nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(instance)) + 1;
+            nd_mbase_KeyInv(m) = nd_mbase_lcd_nopower_key_keep_sec(m) + 1;
     }
     
-    if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) && (nd_mbase_KeyInv(nd_mb_mbase(instance)) == 0) )//退出键显
+    if( (nd_mbase_Key(m) & F_KeyDispay) && (nd_mbase_KeyInv(m) == 0) )//退出键显
 	{
-		nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyDispay;
-		nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0xFF;
+		nd_mbase_Key(m) &= ~F_KeyDispay;
+		nd_mbase_AutoPtr(m) = 0xFF;
 		if( *display_power_state(instance) != AC_POWER_ON )//按键显示结束后,进入掉电暂显
 		{
-			Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
-            nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
+			(*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
+            nd_mbase_Key(m) &= ~F_KeyAwake;
 		}
 	}
 }
@@ -678,44 +706,45 @@ void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 /***********************************************************************/
 void Get_DisplayPage(void *instance, void *pipeline)
 {
+    uint8_t *dispflag = display_disp_flag();
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-    uint16_t pageid;
-    uint32_t s_index = 0;
       
-	if( (nd_mbase_Key(nd_mb_mbase(instance)) & F_KeyDispay) == 0 )//轮显
+	if( (nd_mbase_Key(m) & F_KeyDispay) == 0 )//轮显
 	{
-		if( nd_mbase_AutoInv(nd_mb_mbase(instance)) == 0 )
+		if( nd_mbase_AutoInv(m) == 0 )
 		{
-            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mbase_AutoPtr(nd_mb_mbase(instance)) == (nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance))-1))) )//自动循环显示一遍后，进入掉电暂显
+            uint8_t num = nd_mbase_lcd_autodis_list_num(m);
+            if( (*display_power_state(instance) != AC_POWER_ON) && ((nd_mbase_AutoPtr(m) == (num-1))) )//自动循环显示一遍后，进入掉电暂显
 			{
-                memset((uint8_t *)&nd_mbase_AutoPtr(nd_mb_mbase(instance)), 0x00, 10);
-                nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
-				Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
+                memset((uint8_t *)&nd_mbase_AutoPtr(m), 0x00, 10);
+                nd_mbase_Key(m) &= ~F_KeyAwake;
+				(*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
 				return;
 			}
 			//获取轮显显示时间
-            nd_mbase_AutoInv(nd_mb_mbase(instance)) = nd_mbase_lcd_autodis_keep_sec(nd_mb_mbase(instance));
-			if( (nd_mbase_AutoInv(nd_mb_mbase(instance)) < 0x05) || (nd_mbase_AutoInv(nd_mb_mbase(instance)) > 0x20) )
-				nd_mbase_AutoInv(nd_mb_mbase(instance)) = 5;
+            uint16_t keep = nd_mbase_lcd_autodis_keep_sec(m);
+			if( (keep < 0x05) || (keep > 0x20) )
+				keep = 5;
+            nd_mbase_AutoInv(m) = keep;
             
 			//获取轮显显示屏数
-			if( nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance)) > 0 )
+            uint8_t ptr = nd_mbase_AutoPtr(m);
+			if( num > 0 )
             {            
-                if( nd_mbase_AutoPtr(nd_mb_mbase(instance)) >= (nd_mbase_lcd_autodis_list_num(nd_mb_mbase(instance))-1) )
-                    nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0;
+                if( ptr >= (num-1) )
+                    ptr = 0;
                 else
-                    nd_mbase_AutoPtr(nd_mb_mbase(instance))++;
+                    ptr++;
             }
             else
             {
-                nd_mbase_AutoPtr(nd_mb_mbase(instance)) = 0;
+                ptr = 0;
             }
+            nd_mbase_AutoPtr(m) = ptr;
             
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + AutoDisplayList + nd_mbase_AutoPtr(nd_mb_mbase(instance)));
-            nd_get_index_port(port, s_index, (uint8_t*)&pageid, 2);
-            if(pageid ==  0xFFFF)    pageid = 0xA001;
-            nd_mbase_Page_ID(nd_mb_mbase(instance)) = pageid;
+            nd_mbase_Page_ID(m) = display_page_read(port,
+                AutoDisplayList + ptr);
 		}
 	}
 }
@@ -728,13 +757,14 @@ void Get_DisplayPage(void *instance, void *pipeline)
 void DispNum( unsigned char* Addr, unsigned char Lenth )
 {
 	unsigned char i=7;
+    uint8_t *lcd = display_lcd();
 
 	if( Lenth >= 5 ) return;
 	while( Lenth > 0 )
 	{
-		Lcdcon[i] = NumSeg[*Addr & 0x0F];
+		lcd[i] = NumSeg[*Addr & 0x0F];
 		if(i>0) i--;
-		Lcdcon[i] = NumSeg[((*Addr)>>4) & 0x0F];
+		lcd[i] = NumSeg[((*Addr)>>4) & 0x0F];
 		if(i>0) i--;
 		Addr++;
 		Lenth--;
@@ -744,78 +774,41 @@ void DispNum( unsigned char* Addr, unsigned char Lenth )
 //电能小数尾数及借位处理
 void display_energy_pro(void *instance, void *pipeline, uint8_t *data, uint8_t id)
 {
-    uint8_t EnergyDot,i,borrownum=0;
-    long long energy_p=0,p_max=0;//正向，反向
+    static const uint16_t k_energy_div[4] = { 10000u, 1000u, 100u, 10u };
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t borrownum = 0;
+    long long energy_p;
     
-    nd_mbase_disp_borrow(nd_mb_mbase(instance)) = 0;
+    nd_mbase_disp_borrow(m) = 0;
     
-    EnergyDot = nd_mbase_energy_point(nd_mb_mbase(instance));
+    uint8_t EnergyDot = nd_mbase_energy_point(m);
     
     mem_swap_cpy((uint8_t*)&energy_p, data, 8);
 
-    switch(EnergyDot)
+    if (EnergyDot != 4)
     {
-        case 0:
-            energy_p = nd_div_s64_u32(energy_p, 10000u);
-            break;
-        case 1:
-            energy_p = nd_div_s64_u32(energy_p, 1000u);
-            break;
-        case 2:
-            energy_p = nd_div_s64_u32(energy_p, 100u);
-            break;
-        case 3:
-            energy_p = nd_div_s64_u32(energy_p, 10u);
-            break;
-        case 4:
-            break;
-        default:
-            energy_p = nd_div_s64_u32(energy_p, 100u);
-            break;
+        uint32_t div = (EnergyDot < 4) ? k_energy_div[EnergyDot] : 100u;
+        energy_p = nd_div_s64_u32(energy_p, div);
     }
-    /*
-    if(nd_mbase_disp_borrow(nd_mb_mbase(instance)) != 0)
-    {
-        for(i=0; i<nd_mbase_disp_borrow(nd_mb_mbase(instance)); i++)
-        {
-            energy_p = energy_p / 10;
-        }
-    }*/
     
-    p_max = 99999999;
+    const long long p_max = 99999999;
     
-    for(i=0; i<EnergyDot; i++)
+    for (uint8_t i=0; i<EnergyDot; i++)
     {
-        if(energy_p >= 0)
+        if ((energy_p > p_max) || (energy_p < -p_max))
         {
-            if(energy_p > p_max)
-            {
-                energy_p = nd_div_s64_u32(energy_p, 10u);
-                borrownum++;
-            }
-            else
-            {
-                break;
-            }
-
+            energy_p = nd_div_s64_u32(energy_p, 10u);
+            borrownum++;
         }
         else
         {
-            if(energy_p < (-p_max))
-            {
-                energy_p = nd_div_s64_u32(energy_p, 10u);
-                borrownum++;
-            }
-            else
-            {
-                break;
-            }
+            break;
         }
     }
     
-    if(borrownum > nd_mbase_disp_borrow(nd_mb_mbase(instance)))
+    if (borrownum > 0)
     {
-        nd_mbase_disp_borrow(nd_mb_mbase(instance)) = borrownum;
+        nd_mbase_disp_borrow(m) = borrownum;
     }
     
     mem_swap_cpy(data, (uint8_t*)&energy_p, 4);
@@ -842,11 +835,12 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
     if(D3 > 0x0D)   return 1;    
     
     D1 = (ID & 0xF000)>>8;
-	memcpy( SignBuf, SIGN_NULL, 8 );
-    
     temp = DispData_BCD + 4;
     if(D2 == 0x00)    //当前
+    {
         *SignBuf = Sign_dangqian;//当前
+        *(SignBuf+1) = Sign_Null;
+    }
     else
     {
         *SignBuf = D2;
@@ -855,6 +849,9 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
     *(SignBuf+2) = Sign_kWh;//注意：Sign_dot2一定要在Sign_kWh之后的寄存器
     *(SignBuf+3) = Sign_dot2;
     *(SignBuf+4) = Sign_dianliang;
+    *(SignBuf+5) = Sign_Null;
+    *(SignBuf+6) = Sign_Null;
+    *(SignBuf+7) = Sign_Null;
     switch( D1 )
     {
         case 0xC0://正向
@@ -898,8 +895,7 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
     display_energy_pro(instance, pipeline, data, D1); //电能小数尾数处理，借位处理
     
     *(SignBuf+6) = Sign_FeiLvNum;//T1~T12
-    Info = temp;
-	return Info;
+	return temp;
 }
 
 /***********************************************************************/
@@ -908,119 +904,92 @@ unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned short ID
 /***********************************************************************/
 void Display_Meter(void *instance, void *pipeline)
 {
-
-	if( nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF ) return;//当前全屏显，则返回
+    uint8_t *dispflag = display_disp_flag();
+    uint8_t *lcd = display_lcd();
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint16_t pageid = nd_mbase_Page_ID(m);
+	if( pageid == 0xFFFF ) return;//当前全屏显，则返回
 	
-    if( nd_mbase_key_state(nd_mb_mbase(instance)) == true )   //秘钥状态，小房子显示	
-        Lcdcon[18] |= DS_Chr_Lab;  
-    if(( nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true ) || (nd_mbase_password_err_cnt(nd_mb_mbase(instance)) >= 3))   //MAC锁
-        Lcdcon[17] |= DS_Chr_Lock;      
+    if( nd_mbase_key_state(m) == true )   //秘钥状态，小房子显示	
+        lcd[18] |= DS_Chr_Lab;  
+    if(( nd_mbase_mac_suspend_state(m) == true ) || (nd_mbase_password_err_cnt(m) >= 3))   //MAC锁
+        lcd[17] |= DS_Chr_Lock;      
 	
 	if( *display_power_state(instance) == AC_POWER_ON )
 	{
-		if( nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) > 0 )//红外认证有效
-            Lcdcon[17] |= DS_Chr_KeyProgram;
+		if( nd_mbase_infrared_auth_timeout(m) > 0 )//红外认证有效
+            lcd[17] |= DS_Chr_KeyProgram;
 		//通讯指示
-		if( nd_mbase_commdisp_ir485(nd_mb_mbase(instance)) > 0 ) 
+		if( nd_mbase_commdisp_ir485(m) > 0 ) 
 		{
-			Lcdcon[18] |= DS_Chr_Comm;
+			lcd[18] |= DS_Chr_Comm;
 		}
 		
-		if( nd_mbase_commdisp_plc(nd_mb_mbase(instance)) > 0 ) 
+		if( nd_mbase_commdisp_plc(m) > 0 ) 
 		{
-			Lcdcon[19] |= DS_Chr_CommPLC;
+			lcd[19] |= DS_Chr_CommPLC;
 		}
 
-        if( nd_mbase_power_dir(nd_mb_mbase(instance)) == true )  //电流反向
+        if( nd_mbase_power_dir(m) == true )  //电流反向
         {
-            Lcdcon[18] |= DS_Chr_Reverse;
-            if((nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA006) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA00A) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA00B) 
-              || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA012) || (nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA013)) 
+            lcd[18] |= DS_Chr_Reverse;
+            if((pageid == 0xA006) || (pageid == 0xA00A) || (pageid == 0xA00B) 
+              || (pageid == 0xA012) || (pageid == 0xA013)) 
             {
-                Lcdcon[12] |= DS_Chr_Xiang;
-				Lcdcon[16] |= DS_Chr_Fan;
+                lcd[12] |= DS_Chr_Xiang;
+				lcd[16] |= DS_Chr_Fan;
             }
         }
-        if(nd_mbase_current_n(nd_mb_mbase(instance)) < 0)
+        if(nd_mbase_current_n(m) < 0)
         {
-            if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xA009)
+            if(pageid == 0xA009)
             {
-                Lcdcon[12] |= DS_Chr_Xiang;
-				Lcdcon[16] |= DS_Chr_Fan;
+                lcd[12] |= DS_Chr_Xiang;
+				lcd[16] |= DS_Chr_Fan;
             }
         }
                 
-		if(nd_mbase_RtcBat_UnderV_state(nd_mb_mbase(instance)) == true)//电池欠压指示
-            Lcdcon[18] |= DS_Chr_Bat;
-		//密码验证闭锁指示
-		//Lcdcon[17] |= DS_Chr_Lock;
-		
-		if( nd_mbase_lcd_12_mean(nd_mb_mbase(instance)) == true )
-		{
-			//费率电价主、副表指示
-			if( nd_mbase_TouPriceTable(nd_mb_mbase(instance)) == true ) 
-			{
-				Lcdcon[15] |= DS_Chr_TouTable1;
-				Lcdcon[14] |= DS_Chr_TouTable2;
-			}
-			else  
-              Lcdcon[15] |= DS_Chr_TouTable1;
-		}
-		else
-		{
-			//日时段主、副表指示
-			//if( mbase_control_block->DayTable == 0 ) 
-              Lcdcon[15] |= DS_Chr_TouTable1;
-			//else 
-              //Lcdcon[14] |= DS_Chr_TouTable2;
-            if( nd_mbase_Disp12(nd_mb_mbase(instance)) == 1)
-            {
-                Lcdcon[15] |= DS_Chr_TouTable1;
-                Lcdcon[14] |= DS_Chr_TouTable2;
-            }
-		}
+		if(nd_mbase_RtcBat_UnderV_state(m) == true)//电池欠压指示
+            lcd[18] |= DS_Chr_Bat;
+
+        int secondary;
+        if( nd_mbase_lcd_12_mean(m) == true )
+            secondary = (nd_mbase_TouPriceTable(m) == true);
+        else
+            secondary = (nd_mbase_Disp12(m) == 1);
+        lcd[15] |= DS_Chr_TouTable1;
+        if (secondary) lcd[14] |= DS_Chr_TouTable2;
 
 		//分时费率指示
-        Lcdcon[14] |= DS_Chr_T;
-        if(nd_mbase_TOUNo(nd_mb_mbase(instance)) < 10)    Lcdcon[11] |= NumSeg[nd_mbase_TOUNo(nd_mb_mbase(instance))];
+        lcd[14] |= DS_Chr_T;
+        uint8_t tou = nd_mbase_TOUNo(m);
+        if(tou < 10)    lcd[11] |= NumSeg[tou];
         else
         {
-            Lcdcon[13] |= DS_Chr_L18;
-            Lcdcon[11] |= NumSeg[nd_mbase_TOUNo(nd_mb_mbase(instance))-10];
+            lcd[13] |= DS_Chr_L18;
+            lcd[11] |= NumSeg[tou-10];
         }
                     
 		//闪烁
-		if( (Flag.Disp & F_DispFlash) == 0 )
-		{
-			if( nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteAlarm )
-				Lcdcon[12] |=  (DS_Chr_GouDian);
-			if((nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0) || (nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0))//跳闸延时过程中指示(闪烁"拉闸)
-				Lcdcon[13] |= DS_Chr_LaZha;
-            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)//工厂模式
-                Lcdcon[17] |= DS_Chr_KeyProgram;
-            Flag.Disp |= F_DispFlash;
-		}
-		else
-		{
-			if( nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteAlarm )
-				Lcdcon[12] &= ~(DS_Chr_GouDian);
-			if((nd_mbase_alarmmin(nd_mb_mbase(instance)) > 0) || (nd_mbase_imaxmin(nd_mb_mbase(instance)) > 0))
-				Lcdcon[13] &= ~DS_Chr_LaZha;
-            if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true)
-                Lcdcon[17] &= ~DS_Chr_KeyProgram;
-            Flag.Disp &= ~F_DispFlash;
-		}
-		//继电器状态指示
-//		if( (Flag.Relay & F_StateOff) && (Flag.Relay & F_RelayOff) 
-//		&& (((Credit_Block.Credit.Amount+MeterPara_Block.MeterPara.OverdraftCredit) <= 0) || ( (Credit_Block.Credit.Amount <= MeterPara_Block.MeterPara.RelayOnCredit)&&(Flag.MeterState & F_RelayOffed) ) || (Flag.RemoteCmd & F_RemoteRelayOff))) 
-		if(((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOff) || (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteGaoJing0) || (nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteGaoJing1))
-           && ((nd_mbase_sta(nd_mb_mbase(instance)) & F_RemoteRelayOn) != F_RemoteRelayOn))    //拉闸
+        uint8_t sta = nd_mbase_sta(m);
+        int alarm = (nd_mbase_alarmmin(m) > 0) || (nd_mbase_imaxmin(m) > 0);
+        int on = ((*dispflag) & F_DispFlash) == 0;
+        if (sta & F_RemoteAlarm)
+            display_bit(&lcd[12], DS_Chr_GouDian, on);
+        if (alarm)
+            display_bit(&lcd[13], DS_Chr_LaZha, on);
+        if (nd_mbase_factor_mode(m) == true)
+            display_bit(&lcd[17], DS_Chr_KeyProgram, on);
+        (*dispflag) ^= F_DispFlash;
+
+		if(((sta & F_RemoteRelayOff) || (sta & F_RemoteGaoJing0) || (sta & F_RemoteGaoJing1))
+           && ((sta & F_RemoteRelayOn) != F_RemoteRelayOn))    //拉闸
         {
-            if((nd_mbase_alarmmin(nd_mb_mbase(instance)) == 0) && (nd_mbase_imaxmin(nd_mb_mbase(instance)) == 0))   Lcdcon[13] |= DS_Chr_LaZha;
+            if(!alarm) lcd[13] |= DS_Chr_LaZha;
         }
         else
         {
-            Lcdcon[13] &= ~DS_Chr_LaZha;
+            lcd[13] &= ~DS_Chr_LaZha;
         }
 	}
 } 
@@ -1033,17 +1002,16 @@ void Display_Meter(void *instance, void *pipeline)
 /***********************************************************************/
 void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 {
+    uint8_t *lcd = display_lcd();
 	unsigned char Len,i;
 	unsigned long long Tmp=0;  long long sign_Tmp64=0; int32_t tmp32 = 0;
 	unsigned char Sign = 0;
 	Len = (unsigned char)(Info & DispDataLen);
 //	MemType = (unsigned char)((Info>>6) & MEMVALUE);
 	
-	switch(id)
+    switch(id)
     {
         case 0xA001://日期
-            for(i=0;i<3;i++)    Buffer[i] = BYTE_BCD(*(data+i));
-            break;
         case 0xA002://时间
             for(i=0;i<3;i++)    Buffer[i] = BYTE_BCD(*(data+i));
             break;
@@ -1087,7 +1055,7 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
                 Buffer[3] &=~ 0x80;
             }
             if(data[0]&0x80)
-                Lcdcon[19] |= DS_Chr_Fu;
+                lcd[19] |= DS_Chr_Fu;
         } 
         else
         {
@@ -1103,7 +1071,7 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 		  	if( Buffer[Len-1] & 0x80 )
 			{
 				Buffer[Len-1] &= 0x7f;
-				Lcdcon[19] |= DS_Chr_Fu;
+				lcd[19] |= DS_Chr_Fu;
 			}	     		
 		}*/
 	}
@@ -1112,13 +1080,13 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 	{
 		for(Sign=0;Sign<5;Sign++)
 		{
-			if(Lcdcon[Sign] != NumSeg[0])
+			if(lcd[Sign] != NumSeg[0])
 				break;
 		}
 		if(Sign == 0)
-			Lcdcon[19] |= DS_Chr_Fu;
+			lcd[19] |= DS_Chr_Fu;
 		else
-			Lcdcon[Sign-1] = DS_Chr__;
+			lcd[Sign-1] = DS_Chr__;
 	}
 }
 
@@ -1129,12 +1097,13 @@ void Disp_Value( unsigned short id, unsigned char *data, unsigned int Info )
 /***********************************************************************/
 void ZeroDark( unsigned char i )
 {
+    uint8_t *lcd = display_lcd();
 	unsigned char j;
 
 	for( j=0;j<i;j++)
 	{
-		if( (Lcdcon[j] == NumSeg[0]) || (Lcdcon[j] == 0) )
-			Lcdcon[j] = 0;
+		if( (lcd[j] == NumSeg[0]) || (lcd[j] == 0) )
+			lcd[j] = 0;
 		else
 			break;
 	}
@@ -1146,19 +1115,22 @@ void ZeroDark( unsigned char i )
 /***********************************************************************/
 void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
 {
+    uint8_t *lcd = display_lcd();
 	unsigned char j,EnergyDot = 2, PowerDot = 4,i=0;
 	unsigned char ID1L;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     
-    EnergyDot = nd_mbase_energy_point(nd_mb_mbase(instance));
-    PowerDot = nd_mbase_power_point(nd_mb_mbase(instance));
+    EnergyDot = nd_mbase_energy_point(m);
+    PowerDot = nd_mbase_power_point(m);
     
-    if(nd_mbase_disp_borrow(nd_mb_mbase(instance)) != 0)   //借位
+    uint8_t borrow = nd_mbase_disp_borrow(m);
+    if(borrow != 0)   //借位
     {
-        if(EnergyDot >= nd_mbase_disp_borrow(nd_mb_mbase(instance)))
-            EnergyDot = EnergyDot - nd_mbase_disp_borrow(nd_mb_mbase(instance));
+        if(EnergyDot >= borrow)
+            EnergyDot = EnergyDot - borrow;
     }
     
-	ID1L = (unsigned char)(nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0x000F);
+	ID1L = (unsigned char)(nd_mbase_Page_ID(m) & 0x000F);
     if(ID1L >= 1)    ID1L = ID1L - 1;
     
     for( j=0;j<9;j++ )
@@ -1167,8 +1139,8 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
         switch( sign )
         {
         case Sign_kWh:
-            Lcdcon[14] |= DS_Chr_kW;
-            Lcdcon[13] |= DS_Chr_h;
+            lcd[14] |= DS_Chr_kW;
+            lcd[13] |= DS_Chr_h;
             if( EnergyDot <= 4 )
             {
                 if( EnergyDot == 0 )
@@ -1181,12 +1153,12 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
             }
             break;
         case Sign_kW:
-            Lcdcon[14] |= DS_Chr_kW;
+            lcd[14] |= DS_Chr_kW;
             if( PowerDot <= 3 )
             {
                 memset( Buffer, NumSeg[0], 8 );
-                memcpy( (unsigned char*)&Buffer[6-PowerDot], (unsigned char*)&Lcdcon[2], 2+PowerDot );
-                memcpy( Lcdcon, Buffer, 8 );
+                memcpy( (unsigned char*)&Buffer[6-PowerDot], (unsigned char*)&lcd[2], 2+PowerDot );
+                memcpy( lcd, Buffer, 8 );
                 if( PowerDot == 0 )
                 {
                     *(SignBuf+1) = 0;
@@ -1197,40 +1169,40 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
             }
             break;
         case Sign_time:
-            Lcdcon[16] |= DS_Chr_Dot22;
-            Lcdcon[12] |= DS_Chr_Dot42;
+            lcd[16] |= DS_Chr_Dot22;
+            lcd[12] |= DS_Chr_Dot42;
             /* fall through */
         case Sign_date:
-            Lcdcon[15] |= DS_Chr_Dot2;
-            Lcdcon[12] |= DS_Chr_Dot4;
+            lcd[15] |= DS_Chr_Dot2;
+            lcd[12] |= DS_Chr_Dot4;
             break;
         case Sign_FeiLvNum:
             if(ID1L >= 10)
             {
                 ID1L = ID1L - 10;
-                Lcdcon[13] |= DS_Chr_P2;
-                Lcdcon[9] |= NumSeg[ID1L&0x0F];
-                Lcdcon[13] |= DS_Chr_FeiLv;
+                lcd[13] |= DS_Chr_P2;
+                lcd[9] |= NumSeg[ID1L&0x0F];
+                lcd[13] |= DS_Chr_FeiLv;
             }
             else if(ID1L == 0)
-                Lcdcon[12] |= DS_Chr_Zong;
+                lcd[12] |= DS_Chr_Zong;
             else
             {
-                Lcdcon[9] |= NumSeg[ID1L];
-                Lcdcon[13] |= DS_Chr_FeiLv;
+                lcd[9] |= NumSeg[ID1L];
+                lcd[13] |= DS_Chr_FeiLv;
             }
             break;
         case Sign_10: case Sign_11: case Sign_12: case Sign_13:
         case Sign_14: case Sign_15: case Sign_16: case Sign_17:
         case Sign_18:
-            Lcdcon[18] |= DS_Chr_P0;
+            lcd[18] |= DS_Chr_P0;
             sign -= 10;
             *SignBuf = sign;
             /* fall through */
         case Sign_1: case Sign_2: case Sign_3: case Sign_4:
         case Sign_5: case Sign_6: case Sign_7: case Sign_8:
         case Sign_9:
-            Lcdcon[8] |= NumSeg[sign];
+            lcd[8] |= NumSeg[sign];
             break;
         default: {
             static const struct { uint8_t sign; uint8_t i1; uint8_t m1; uint8_t i2; uint8_t m2; } k_simple[] = {
@@ -1262,17 +1234,15 @@ void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf )
                 { Sign_dianliang, 16, DS_Chr_Dian, 12, DS_Chr_Liang },
                 { Sign_jieti, 17, DS_Chr_JieTi, 0, 0 },
             };
-            if(sign == Sign_dot1) ZeroDark(6);
-            else if(sign == Sign_dot2) ZeroDark(5);
-            else if(sign == Sign_dot3) ZeroDark(4);
-            else if(sign == Sign_dot4) ZeroDark(3);
+            if(sign >= Sign_dot1 && sign <= Sign_dot4)
+                ZeroDark((unsigned char)(Sign_dot4 - sign + 3));
             else if(sign == Sign_changshu) ZeroDark(4);
             for (unsigned char k = 0; k < sizeof(k_simple)/sizeof(k_simple[0]); k++)
             {
                 if (k_simple[k].sign != sign) continue;
-                Lcdcon[k_simple[k].i1] |= k_simple[k].m1;
+                lcd[k_simple[k].i1] |= k_simple[k].m1;
                 if (k_simple[k].i2 != 0)
-                    Lcdcon[k_simple[k].i2] |= k_simple[k].m2;
+                    lcd[k_simple[k].i2] |= k_simple[k].m2;
                 break;
             }
             break;
@@ -1286,37 +1256,23 @@ void Display_Page(void *instance, void *pipeline)
 {
     unsigned char i,buf[40]={0,},Len=0,temp[7];
 	unsigned char source;
-	unsigned long Info=0,Info1;
-	unsigned char SignBuf[9]={0,};
+	unsigned long Info1;
+	unsigned char SignBuf[9];
     signed long value=0;
-    uint16_t year;
-    struct idmatch
-    {
-        unsigned short id;
-        unsigned char* addr;
-    };
-    struct idmatch idbuf[] = 
-    {
-        0xA001, (unsigned char*)display_time(instance)->tm_mday, //日期
-        0xA002, (unsigned char*)display_time(instance)->tm_sec,  //时间
-        0xA003, (unsigned char*)&nd_mbase_voltage_ac(nd_mb_mbase(instance)), //电压
-        0xA006, (unsigned char*)&nd_mbase_current_l(nd_mb_mbase(instance)), //火线电流
-        0xA009, (unsigned char*)&nd_mbase_current_n(nd_mb_mbase(instance)), //零线电流
-        0xA00A, (unsigned char*)&nd_mbase_active_power(nd_mb_mbase(instance)), //A相功率
-        0xA00B, (unsigned char*)&nd_mbase_active_power(nd_mb_mbase(instance)), //A相功率
-        0xA012, (unsigned char*)&nd_mbase_power_factor(nd_mb_mbase(instance)), //A相功率因数
-        0xA013, (unsigned char*)&nd_mbase_power_factor(nd_mb_mbase(instance)), //A相功率因数
-    };
+    uint16_t year = 0;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint16_t pageid = nd_mbase_Page_ID(m);
+    SignBuf[8] = Sign_Null;
     
     //nd_mbase_Page_ID(nd_mb_mbase(instance)) = 0xA002;
     
-	if( nd_mbase_Page_ID(nd_mb_mbase(instance)) == 0xFFFF ) return;//当前全屏显,则返回
-    Info1 = GetDispAddrInfo( instance, pipeline, nd_mbase_Page_ID(nd_mb_mbase(instance)), buf, Info, SignBuf);
+	if( pageid == 0xFFFF ) return;//当前全屏显,则返回
+    Info1 = GetDispAddrInfo( instance, pipeline, pageid, buf, 0, SignBuf);
     if(Info1 == 1)
     {
         for( i=0;i<DisplayTabNum;i++ )
         {
-            if(nd_mbase_Page_ID(nd_mb_mbase(instance)) == DisplayTab[i].Id) 
+            if(pageid == DisplayTab[i].Id) 
                 break;
         }
         if( i >= DisplayTabNum )//如果显示项在表格里不存在,则显示第一项内容
@@ -1337,7 +1293,8 @@ void Display_Page(void *instance, void *pipeline)
                 rtc_get_from_tm(instance, temp);
                 if(DisplayTab[i].Id == 0xA001)
                 {
-                    memcpy((uint8_t*)&year, (uint8_t*)&temp[5],2);
+                    ((unsigned char *)&year)[0] = temp[5];
+                    ((unsigned char *)&year)[1] = temp[6];
                     buf[0] = (temp[3]);
                     buf[1] = (temp[4]);
                     buf[2] = (year-2000);
@@ -1351,9 +1308,10 @@ void Display_Page(void *instance, void *pipeline)
             }
             else
             {
+                const void *addr = display_ram_field(m, DisplayTab[i].Id);
                 if((Info1 & DispData_Sign) == DispData_Sign)
                 {
-                    memcpy((unsigned char*)&value, (unsigned char*)idbuf[i].addr, 4);
+                    memcpy((unsigned char*)&value, addr, 4);
                     if(value<0)
                     {
                         value = ~value + 1;
@@ -1361,7 +1319,7 @@ void Display_Page(void *instance, void *pipeline)
                     memcpy(buf, (unsigned char*)&value, Len);
                 }
                 else
-                    memcpy(buf, (unsigned char*)idbuf[i].addr, Len);
+                    memcpy(buf, addr, Len);
             }
         }
         memcpy( SignBuf, (unsigned char*)DisplayTab[i].Sign, 9 );
@@ -1369,7 +1327,7 @@ void Display_Page(void *instance, void *pipeline)
 	//清屏
 	ClearLCD();
 	//显示数据
-	Disp_Value( nd_mbase_Page_ID(nd_mb_mbase(instance)), buf, Info1 );
+	Disp_Value( pageid, buf, Info1 );
 	//显示字符和单位
 	Disp_Char( instance, pipeline, SignBuf );
 }
@@ -1380,14 +1338,16 @@ void Display_Page(void *instance, void *pipeline)
 /***********************************************************************/
 void Display(void *instance, void *pipeline)
 {
+    uint8_t *dispflag = display_disp_flag();
     
     if(*display_power_state(instance) != AC_POWER_ON)
     {
         if(ANA_GetStatus(ANA_STATUS_COMP1)==0)
         {
-            memset((uint8_t *)&nd_mbase_AutoPtr(nd_mb_mbase(instance)), 0x00, 10);
-            nd_mbase_Key(nd_mb_mbase(instance)) &= ~F_KeyAwake;
-            Flag.Disp |= (F_DispPause+F_DispStop+F_DispOff);
+            struct mbase_control_block_t *m = nd_mb_mbase(instance);
+            memset((uint8_t *)&nd_mbase_AutoPtr(m), 0x00, 10);
+            nd_mbase_Key(m) &= ~F_KeyAwake;
+            (*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
             return;
         }
     }

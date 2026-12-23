@@ -50,13 +50,6 @@ int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
 int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
-    (void)instance;
-    /////////////////////////////////////申请一个698应用的BLOCK = 03/////////////////////////////////////////////////
-    if (NULL == add_block(instance, RES_DEV_RAM, control_block_698_name,
-                          STG_698_BLOCK_SIZE))
-    {
-        return -1;
-    }
     /* One scratch, one frame buffer and one APDU work area serve all 698
      * links; the poll call is serial and the work-area owner serializes any
      * transaction that outlives one poll pass. */
@@ -89,13 +82,7 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
 
 int stategrid_wiring_comm_645_block(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
-    if (NULL == add_block(instance, RES_DEV_RAM, control_block_645,
-                          STG_645_BLOCK_SIZE))
-    {
-        return -1;
-    }
+    (void)ctx;
     return 0;
 }
 

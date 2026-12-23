@@ -29,19 +29,19 @@ static int rate_count(void *ctx)
 
 static int64_t energy_value(void *ctx, uint8_t src, uint8_t rate, uint8_t type)
 {
-    switch (src) {
-    case ND_OBJ_SRC_ACTIVE_ENERGY_SIGNED:
+    if (src == ND_OBJ_SRC_ACTIVE_ENERGY_SIGNED) {
         return nd_mb_cal_active_energy(ctx, rate, type);
-    case ND_OBJ_SRC_ACTIVE_ENERGY_UNSIGNED:
-        return nd_mb_active_energy_tabc(ctx, 0, rate, type, 0);
-    case ND_OBJ_SRC_REACTIVE_ENERGY_UNSIGNED:
-        return nd_mb_active_energy_tabc(ctx, 0, rate, type, 1);
-    default:
-        return 0;
     }
+    if (src == ND_OBJ_SRC_ACTIVE_ENERGY_UNSIGNED) {
+        return nd_mb_active_energy_tabc(ctx, 0, rate, type, 0);
+    }
+    if (src == ND_OBJ_SRC_REACTIVE_ENERGY_UNSIGNED) {
+        return nd_mb_active_energy_tabc(ctx, 0, rate, type, 1);
+    }
+    return 0;
 }
 
-static uint8_t *put_energy(uint8_t *p, int64_t value, uint8_t attr, int is_signed)
+static __attribute__((noinline)) uint8_t *put_energy(uint8_t *p, int64_t value, uint8_t attr, int is_signed)
 {
     if (attr == 0x02) {
         /* Legacy attr 2 carried the accessor's low 32 bits. */

@@ -45,6 +45,16 @@ const display_645_entry_t k_display_645_tab[DISPLAY_645_TAB_COUNT] = {
     { 0x0400040Eu, 0xB006u, 1u }, { 0x04000409u, 0xB007u, 0u },
 };
 
+static void bcd_rev(uint8_t *dst, const uint8_t *src, uint8_t n)
+{
+    while (n-- != 0) *dst++ = BYTE_BCD(*src--);
+}
+
+static void unbcd_rev(uint8_t *dst, const uint8_t *src, uint8_t n)
+{
+    while (n-- != 0) *dst++ = BCD_BYTE(*src--);
+}
+
 static unsigned long software_chk(void)
 {
     unsigned long sum = 0;
@@ -90,21 +100,14 @@ static int tariff_rows_read(void *instance, uint32_t count_addr, uint32_t base,
     nd_get_index_port(port, PARAM_BASE + count_addr, &num, 1);
     if (num > max) num = max;
     if (stride == 1) {
-        for (uint8_t i = 0; i < num; i++) {
-            nd_get_index_port(port, PARAM_BASE + base + i, temp, 3);
-            p_tx[0] = BYTE_BCD(temp[2]);
-            p_tx[1] = BYTE_BCD(temp[1]);
-            p_tx[2] = BYTE_BCD(temp[0]);
-            p_tx += 3;
-        }
+        for (uint8_t i = 0; i < num; i++)
+            nd_get_index_port(port, PARAM_BASE + base + i, temp + 3 * i, 3);
     } else {
         nd_get_index_port(port, PARAM_BASE + base, temp, 42);
-        for (uint8_t i = 0; i < num; i++) {
-            p_tx[0] = BYTE_BCD(temp[2 + 3 * i]);
-            p_tx[1] = BYTE_BCD(temp[1 + 3 * i]);
-            p_tx[2] = BYTE_BCD(temp[0 + 3 * i]);
-            p_tx += 3;
-        }
+    }
+    for (uint8_t i = 0; i < num; i++) {
+        bcd_rev(p_tx, &temp[2 + 3 * i], 3);
+        p_tx += 3;
     }
     return (int)(num * 3);
 }
@@ -134,7 +137,7 @@ static int holiday_645_table(void *instance, unsigned long id, uint8_t *p_tx)
     p_tx[0] = BYTE_BCD(temp[5]);
     p_tx[1] = BYTE_BCD(temp[3]);
     p_tx[2] = BYTE_BCD(temp[2]);
-    mem_swap_cpy((uint8_t *)&year, temp, 2);
+    year = (uint16_t)(((uint16_t)temp[0] << 8) | temp[1]);
     p_tx[3] = (year == 0xFFFF) ? 0 : BYTE_BCD((uint8_t)(year - 2000u));
     return 4;
 }
@@ -180,31 +183,30 @@ static void rtc_commit(void *instance, uint8_t *set, uint8_t len,
 static void rtc_set_from_wire(void *instance, uint8_t *prx, uint8_t format)
 {
     uint8_t set[7] = { 0 };
+    int8_t week_src, week_at;
+    uint8_t len, check_day;
     save_time_entry(instance, BeforSetT_Time);
     if (format == FORMAT_01) {
-        set[0] = prx[1]; set[1] = prx[2]; set[2] = prx[3];
-        rtc_commit(instance, set, 4, 0, 3, 1);
+        memcpy(set, prx + 1, 3);
+        len = 4; week_src = 0; week_at = 3; check_day = 1;
     } else if (format == FORMAT_02) {
-        set[0] = prx[0]; set[1] = prx[1]; set[2] = prx[2];
-        rtc_commit(instance, set, 3, -1, 0, 0);
+        memcpy(set, prx, 3);
+        len = 3; week_src = -1; week_at = 0; check_day = 0;
     } else {
-        set[0] = prx[0]; set[1] = prx[1]; set[2] = prx[2];
-        set[3] = prx[4]; set[4] = prx[5]; set[5] = prx[6];
-        rtc_commit(instance, set, 7, 3, 6, 1);
+        memcpy(set, prx, 3);
+        memcpy(set + 3, prx + 4, 3);
+        len = 7; week_src = 3; week_at = 6; check_day = 1;
     }
+    rtc_commit(instance, set, len, week_src, week_at, check_day);
 }
 
 static void read_chgtime(void *instance, uint32_t addr, uint8_t *databuf)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t buf[7] = { 0 };
-    uint16_t year;
     nd_get_index_port(port, PARAM_BASE + addr, buf, 7);
-    databuf[0] = BYTE_BCD(buf[5]);
-    databuf[1] = BYTE_BCD(buf[4]);
-    databuf[2] = BYTE_BCD(buf[3]);
-    databuf[3] = BYTE_BCD(buf[2]);
-    mem_swap_cpy((uint8_t *)&year, buf, 2);
+    bcd_rev(databuf, &buf[5], 4);
+    uint16_t year = (uint16_t)(((uint16_t)buf[0] << 8) | buf[1]);
     if (year >= 2000) year = (uint16_t)(year - 2000u);
     databuf[4] = BYTE_BCD((uint8_t)year);
 }
@@ -212,14 +214,12 @@ static void read_chgtime(void *instance, uint32_t addr, uint8_t *databuf)
 static void write_chgtime(void *instance, uint32_t addr, uint8_t *prx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t buf[7] = { 0 };
+    uint8_t buf[7];
     uint16_t year = (uint16_t)(BCD_BYTE(prx[4]) + 2000u);
     buf[6] = 0xFF;
-    buf[5] = BCD_BYTE(prx[0]);
-    buf[4] = BCD_BYTE(prx[1]);
-    buf[3] = BCD_BYTE(prx[2]);
-    buf[2] = BCD_BYTE(prx[3]);
-    mem_swap_cpy(buf, (uint8_t *)&year, 2);
+    unbcd_rev(&buf[2], &prx[3], 4);
+    buf[0] = (uint8_t)(year >> 8);
+    buf[1] = (uint8_t)year;
     nd_set_index_port(port, PARAM_BASE + addr, buf, 7);
 }
 
@@ -251,44 +251,32 @@ static void write_hex_bcd(void *instance, uint32_t addr, uint8_t *prx,
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint32_t temp = 0, data = 0;
     uint8_t storage_len = hex_bcd_storage_len(addr, length);
-    uint16_t temp_u16 = 0;
     memcpy(&temp, prx, length);
-    if (length == 1) data = BCD_BYTE((uint8_t)temp);
-    else if (length == 2) data = word_bcd_to_hex((uint16_t)temp);
-    else data = long_bcd_tohex(temp);
+    data = long_bcd_tohex(temp);
     if (addr == ImaxProtectValue) data *= 10u;
     mem_swap_cpy(&temp, &data, storage_len);
     nd_set_index_port(port, PARAM_BASE + addr, (uint8_t *)&temp, storage_len);
     if (addr == ImaxProtectTime) {
-        mem_swap_cpy(&nd_mbase_Prot_time(m), (uint8_t *)&temp, 2);
+        nd_mbase_Prot_time(m) = (uint16_t)data;
         if (nd_mbase_imaxmin(m) > 0)
             nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60;
     } else if (addr == ImaxProtectValue) {
-        mem_swap_cpy(&nd_mbase_I_Prot(m), (uint8_t *)&temp, 4);
+        nd_mbase_I_Prot(m) = data;
     } else if (addr == Remote_RelayOffTime) {
-        mem_swap_cpy(&temp_u16, (uint8_t *)&temp, 2);
         if (nd_mbase_alarmmin(m) > 0)
-            nd_mbase_alarmmin(m) = temp_u16 * 60u;
+            nd_mbase_alarmmin(m) = (uint32_t)(uint16_t)data * 60u;
     }
 }
 
 static uint16_t reverse16(uint8_t *src)
 {
-    uint16_t state = 0, result = 0;
-    mem_swap_cpy((uint8_t *)&state, src, 2);
-    for (uint8_t i = 0; i < 16; i++) {
-        result = (uint16_t)(result >> 1);
-        if (state & 0x8000u) result |= 0x8000u;
-        state = (uint16_t)(state << 1);
-    }
-    return result;
+    return (uint16_t)(((uint16_t)swap_byte_bit(src[1]) << 8) | swap_byte_bit(src[0]));
 }
 
 static uint8_t baud_645_from_698(uint8_t baut)
 {
-    static const uint8_t map[8] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
-    static const uint8_t src[8] = { 0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x00 };
-    for (uint8_t i = 0; i < 8; i++) if (baut == src[i]) return map[i];
+    if (baut <= 4u) return (uint8_t)(1u << baut);
+    if (baut == 6u || baut == 7u) return (uint8_t)(1u << (baut - 1u));
     return 0x80;
 }
 
@@ -372,12 +360,12 @@ static bool ram_read(void *instance, uint32_t id, uint8_t *databuf)
         memcpy(databuf, src, size);
     } else if (rkind == 8) {
         *databuf = (cb->factor_mode == true) ? 0xAA : 0x00;
-    } else if (rkind == 9) {
-        memset(databuf, 0, 2);
-        nd_get_index_port(port, PARAM1_BASE + Meter_Type, databuf, 2);
-    } else if (rkind == 10) {
-        memset(databuf, 0, 4);
-        nd_get_index_port(port, PARAM_BASE + Blt_Alarm_Byte, databuf, 4);
+    } else if (rkind == 9 || rkind == 10) {
+        uint8_t n = (rkind == 9) ? 2 : 4;
+        memset(databuf, 0, n);
+        nd_get_index_port(port, (rkind == 9) ? PARAM1_BASE + Meter_Type
+                                             : PARAM_BASE + Blt_Alarm_Byte,
+                          databuf, n);
     } else if (rkind == 11) {
         uint32_t sum = (uint32_t)software_chk();
         memcpy(databuf, &sum, 4);
@@ -387,12 +375,12 @@ static bool ram_read(void *instance, uint32_t id, uint8_t *databuf)
         *databuf = baud_645_from_698(cb->Baut_rs485);
     } else if (rkind == 7) {
         *databuf = baud_645_from_698(get_current_plc_baud(instance));
-    } else {
-        uint32_t v = 0;
-        memcpy(&v, src, size);
-        if (rkind == 1) *databuf = BYTE_BCD((uint8_t)v);
-        else if (rkind == 2) WORD_BCD2(databuf, (uint16_t)v);
-        else if (rkind == 4) WORD_BCD2(databuf, (uint16_t)(v / 1000u));
+    } else if (rkind == 1) {
+        *databuf = BYTE_BCD(src[0]);
+    } else if (rkind == 4) {
+        uint32_t v;
+        memcpy(&v, src, 4);
+        WORD_BCD2(databuf, (uint16_t)(v / 1000u));
     }
     return true;
 }
@@ -418,16 +406,15 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
     uint8_t *field = (uint8_t *)m + row->off;
     uint16_t temp = 0;
     if (wkind == 0) {
-        uint8_t v = BCD_BYTE(*databuf);
-        memcpy(field, &v, 1);
-    } else if (wkind == 1) {
-        memcpy(&temp, databuf, 2);
-        temp = word_bcd_to_hex(temp);
-        memcpy(field, &temp, 2);
-    } else if (wkind == 6) {
-        memcpy(&temp, databuf, 2);
-        uint32_t oc = (uint32_t)word_bcd_to_hex(temp) * 1000u;
-        memcpy(field, &oc, 4);
+        *field = BCD_BYTE(*databuf);
+    } else if (wkind == 1 || wkind == 6) {        memcpy(&temp, databuf, 2);
+        uint32_t val = word_bcd_to_hex(temp);
+        if (wkind == 6) {
+            val *= 1000u;
+            memcpy(field, &val, 4);
+        } else {
+            memcpy(field, &val, 2);
+        }
     } else if (wkind == 3 || wkind == 4) {
         uint8_t code = dl645_baud_code(*databuf);
         if (code != 0) *field = code;
@@ -438,14 +425,12 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
                            field, 8);
         report_mode_set_from_645(instance, databuf);
         return;
-    } else if (wkind == 7) {
-        memcpy(field, databuf, 4);
-        nd_set_index_port(port, PARAM_BASE + Blt_Alarm_Byte, field, 4);
-        return;
-    } else if (wkind == 8) {
+    } else if (wkind == 7 || wkind == 8) {
         memcpy(field, databuf, size);
-        nd_set_index_port(port, (id == 0xA8F00003u ? PARAM1_BASE + Meter_Type
-                                                   : PARAM1_BASE + EC_SaveDiff_E),
+        nd_set_index_port(port, (wkind == 7) ? PARAM_BASE + Blt_Alarm_Byte
+                                             : (id == 0xA8F00003u
+                                                ? PARAM1_BASE + Meter_Type
+                                                : PARAM1_BASE + EC_SaveDiff_E),
                           field, size);
         return;
     } else {
@@ -453,16 +438,6 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
     }
     nd_set_offset_port(port, STATIC_BASE + k_static_offsets[oidx](),
                        field, size);
-}
-
-static uint8_t bit_reverse8(uint8_t v)
-{
-    uint8_t out = 0;
-    for (uint8_t i = 0; i < 8; i++) {
-        if (v & 0x80u) out |= (uint8_t)(1u << i);
-        v = (uint8_t)(v << 1);
-    }
-    return out;
 }
 
 static void location_read(void *instance, uint8_t *pbuf)
@@ -492,9 +467,9 @@ static void runword_read(void *instance, uint32_t addr, uint8_t *pbuf)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_get_index_port(port, PARAM_BASE + addr, pbuf, 1);
-    if (m->relay_ctl_mode == 0) *pbuf |= 0x01;
-    else if (m->relay_ctl_mode == 1) *pbuf &= (uint8_t)~0x01;
-    if ((m->metertype & F_ExternRelay_En) == 0) *pbuf &= (uint8_t)~0x01;
+    if (!(m->metertype & F_ExternRelay_En) || m->relay_ctl_mode == 1)
+        *pbuf &= (uint8_t)~0x01;
+    else if (m->relay_ctl_mode == 0) *pbuf |= 0x01;
     if (m->lcd_12_mean == 1) *pbuf |= 0x02;
     else *pbuf &= (uint8_t)~0x02;
 }
@@ -506,7 +481,7 @@ static uint8_t hexstring_read(void *instance, uint32_t addr, uint8_t *pbuf)
     uint8_t word = 0;
     if (addr == Measure_Mode) word = m->active_energy_cal_word;
     else if (addr == Weekend) nd_get_index_port(port, PARAM_BASE + addr, &word, 1);
-    *pbuf = bit_reverse8(word);
+    *pbuf = swap_byte_bit(word);
     return 0;
 }
 
@@ -558,11 +533,10 @@ int nd_sg645_format_io(void *instance, uint32_t id, uint32_t addr,
         nd_set_index_port(port, PARAM_BASE + Meter_Location3, buf, 5);
         return 0;
     case FORMAT_0A: {
-        uint8_t b2[2] = { 0 }, buftmp[20] = { 0 };
+        uint8_t b2[2], buftmp[20] = { 0 };
         nd_sg698_read_oad(instance, 0x41160200, buftmp, 20);
         nd_set_index_port(port, PARAM_BASE + BeforSet_Balance, buftmp, 20);
-        b2[1] = BCD_BYTE(buf[0]);
-        b2[0] = BCD_BYTE(buf[1]);
+        unbcd_rev(b2, &buf[1], 2);
         nd_set_index_port(port, PARAM_BASE + addr, b2, 2);
         if (addr == Balance_Time && (b2[0] != buftmp[5] || b2[1] != buftmp[7])) {
             m->first_MbillDay_flag = 0x5A;
@@ -581,7 +555,7 @@ int nd_sg645_format_io(void *instance, uint32_t id, uint32_t addr,
         nd_set_index_port(port, PARAM_BASE + addr, buf, 1);
         return 0;
     case FORMAT_0C: {
-        uint8_t word = bit_reverse8(*buf);
+        uint8_t word = swap_byte_bit(*buf);
         if (addr == Measure_Mode) {
             uint8_t tmpbuf[3] = { 0 };
             nd_sg698_read_oad(instance, 0x41120200, tmpbuf, 3);
@@ -596,22 +570,16 @@ int nd_sg645_format_io(void *instance, uint32_t id, uint32_t addr,
         return 0;
     }
     case FORMAT_0D: {
-        uint8_t temp[42] = { 0 };
-        if (addr == Season_Table0 || addr == Season_Table1) {
-            for (uint8_t i = 0; i < 14; i++) {
-                uint8_t row[3] = { BCD_BYTE(buf[2]), BCD_BYTE(buf[1]), BCD_BYTE(buf[0]) };
-                buf += 3;
-                nd_set_index_port(port, PARAM_BASE + addr + i, row, 3);
-            }
-        } else {
-            for (uint8_t i = 0; i < 14; i++) {
-                temp[i * 3 + 2] = BCD_BYTE(buf[0]);
-                temp[i * 3 + 1] = BCD_BYTE(buf[1]);
-                temp[i * 3] = BCD_BYTE(buf[2]);
-                buf += 3;
-            }
-            nd_set_index_port(port, PARAM_BASE + addr, temp, 3 * ND_TARIFF_MAX_PERIODS);
+        uint8_t temp[42];
+        bool per_row = (addr == Season_Table0 || addr == Season_Table1);
+        for (uint8_t i = 0; i < 14; i++) {
+            unbcd_rev(&temp[i * 3], &buf[2], 3);
+            buf += 3;
+            if (per_row)
+                nd_set_index_port(port, PARAM_BASE + addr + i, &temp[i * 3], 3);
         }
+        if (!per_row)
+            nd_set_index_port(port, PARAM_BASE + addr, temp, 3 * ND_TARIFF_MAX_PERIODS);
         return 0;
     }
     case FORMAT_0E:
@@ -712,7 +680,7 @@ static int rd_energy(void *instance, unsigned long ID, uint8_t *p_tx)
         uint32_t temp;
         uint8_t *src = (idl1 == 0xFF) ? data + 3 + 5 * i : data + 1;
         mem_swap_cpy((uint8_t *)&temp, src, 4);
-        if (idh == 0x0000 || idh == 0x0003 || idh == 0x0004)
+        if (idh == 0x0000u)
             HEX_BCD_Signed((int32_t)temp, p_tx + i * 4, 4);
         else HEX_BCD(p_tx + i * 4, temp);
     }
@@ -741,16 +709,17 @@ static int measure_extra(void *instance, unsigned long ID, uint8_t *p_tx)
         HEX_BCD(p_tx, v / 60u);
         return 4;
     }
-    if (ID == 0x02800022u) {
-        uint32_t v = ((uint32_t)m->auth_timeout_645 + 59u) / 60u;
-        if (v > 9999u) v = 9999u;
-        v = shorthex_to_bcd((uint16_t)v);
-        p_tx[0] = (uint8_t)v;
-        p_tx[1] = (uint8_t)(v >> 8);
-        return 2;
-    }
-    if (ID == 0x02800023u) {
-        uint32_t v = ((uint32_t)m->infrared_auth_timeout + 59u) / 60u;
+    if (ID == 0x02800022u || ID == 0x02800023u) {
+        uint32_t v = (ID == 0x02800022u) ? m->auth_timeout_645
+                                         : m->infrared_auth_timeout;
+        v = (v + 59u) / 60u;
+        if (ID == 0x02800022u) {
+            if (v > 9999u) v = 9999u;
+            v = shorthex_to_bcd((uint16_t)v);
+            p_tx[0] = (uint8_t)v;
+            p_tx[1] = (uint8_t)(v >> 8);
+            return 2;
+        }
         if (v > 99u) v = 99u;
         p_tx[0] = bytehex_to_bcd((uint8_t)v);
         return 1;
@@ -763,56 +732,44 @@ static int rd_measure(void *instance, unsigned long ID, uint8_t *p_tx)
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     typedef struct { uint32_t di; uint16_t off; uint8_t kind; uint8_t len; } meas_t;
     static const meas_t k_measure[] = {
-        { 0x02010100u, (uint16_t)nd_mbase_offset_voltage_ac(), 0, 2 },
-        { 0x0201FF00u, (uint16_t)nd_mbase_offset_voltage_ac(), 1, 6 },
-        { 0x02020100u, (uint16_t)nd_mbase_offset_current_l(), 2, 3 },
-        { 0x0202FF00u, (uint16_t)nd_mbase_offset_current_l(), 3, 9 },
-        { 0x02030000u, (uint16_t)nd_mbase_offset_active_power(), 2, 3 },
-        { 0x02030100u, (uint16_t)nd_mbase_offset_active_power(), 2, 3 },
-        { 0x0203FF00u, (uint16_t)nd_mbase_offset_active_power(), 4, 12 },
-        { 0x02050000u, (uint16_t)nd_mbase_offset_apparent_power(), 8, 3 },
-        { 0x02050100u, (uint16_t)nd_mbase_offset_apparent_power(), 8, 3 },
-        { 0x0205FF00u, (uint16_t)nd_mbase_offset_apparent_power(), 9, 12 },
-        { 0x02060000u, (uint16_t)nd_mbase_offset_power_factor(), 5, 2 },
-        { 0x02060100u, (uint16_t)nd_mbase_offset_power_factor(), 5, 2 },
-        { 0x0206FF00u, (uint16_t)nd_mbase_offset_power_factor(), 6, 8 },
-        { 0x02800001u, (uint16_t)nd_mbase_offset_current_n(), 2, 3 },
-        { 0x02800002u, (uint16_t)nd_mbase_offset_frequency(), 8, 2 },
-        { 0x02800007u, (uint16_t)nd_mbase_offset_temperature(), 7, 2 },
-        { 0x02800008u, (uint16_t)nd_mbase_offset_voltage_battery(), 8, 2 },
-        { 0x0280000Bu, 0, 10, 4 },
-        { 0x02800020u, 0, 10, 4 },
-        { 0x02800021u, 0, 10, 4 },
+        { 0x02010100u, (uint16_t)nd_mbase_offset_voltage_ac(), 0x00, 2 },
+        { 0x0201FF00u, (uint16_t)nd_mbase_offset_voltage_ac(), 0x08, 6 },
+        { 0x02020100u, (uint16_t)nd_mbase_offset_current_l(), 0x01, 3 },
+        { 0x0202FF00u, (uint16_t)nd_mbase_offset_current_l(), 0x09, 9 },
+        { 0x02030000u, (uint16_t)nd_mbase_offset_active_power(), 0x01, 3 },
+        { 0x02030100u, (uint16_t)nd_mbase_offset_active_power(), 0x01, 3 },
+        { 0x0203FF00u, (uint16_t)nd_mbase_offset_active_power(), 0x19, 12 },
+        { 0x02050000u, (uint16_t)nd_mbase_offset_apparent_power(), 0x03, 3 },
+        { 0x02050100u, (uint16_t)nd_mbase_offset_apparent_power(), 0x03, 3 },
+        { 0x0205FF00u, (uint16_t)nd_mbase_offset_apparent_power(), 0x1B, 12 },
+        { 0x02060000u, (uint16_t)nd_mbase_offset_power_factor(), 0x04, 2 },
+        { 0x02060100u, (uint16_t)nd_mbase_offset_power_factor(), 0x04, 2 },
+        { 0x0206FF00u, (uint16_t)nd_mbase_offset_power_factor(), 0x1C, 8 },
+        { 0x02800001u, (uint16_t)nd_mbase_offset_current_n(), 0x01, 3 },
+        { 0x02800002u, (uint16_t)nd_mbase_offset_frequency(), 0x03, 2 },
+        { 0x02800007u, (uint16_t)nd_mbase_offset_temperature(), 0x02, 2 },
+        { 0x02800008u, (uint16_t)nd_mbase_offset_voltage_battery(), 0x03, 2 },
+        { 0x0280000Bu, 0, 0x05, 4 },
+        { 0x02800020u, 0, 0x05, 4 },
+        { 0x02800021u, 0, 0x05, 4 },
     };
     for (uint8_t i = 0; i < sizeof(k_measure) / sizeof(k_measure[0]); i++) {
         if (k_measure[i].di != ID) continue;
         int32_t v = 0;
         if (k_measure[i].off != 0) memcpy(&v, (const uint8_t *)m + k_measure[i].off, 4);
-        switch (k_measure[i].kind) {
+        uint8_t enc = k_measure[i].kind, base = enc & 7u;
+        uint8_t w = (base == 0 || base == 4) ? 2 : 3;
+        switch (base) {
         case 0: WORD_BCD2(p_tx, (uint16_t)v); break;
-        case 1: WORD_BCD2(p_tx, (uint16_t)v); memset(p_tx + 2, 0xFF, 4); break;
-        case 2: enc_signed_hex(p_tx, v, 2); break;
-        case 3: enc_signed_hex(p_tx, v, 2); memset(p_tx + 3, 0xFF, 6); break;
-        case 4:
-            enc_signed_hex(p_tx, v, 2);
-            memcpy(p_tx + 3, p_tx, 3);
-            memset(p_tx + 6, 0xFF, 6);
-            break;
-        case 9:
-            HEX_BCD(p_tx, (uint32_t)v);
-            memcpy(p_tx + 3, p_tx, 3);
-            memset(p_tx + 6, 0xFF, 6);
-            break;
-        case 8: HEX_BCD(p_tx, (uint32_t)v); break;
-        case 5: enc_signed_word(p_tx, v, 1); break;
-        case 6:
-            enc_signed_word(p_tx, v, 1);
-            memcpy(p_tx + 2, p_tx, 2);
-            memset(p_tx + 4, 0xFF, 4);
-            break;
-        case 7: enc_signed_hex(p_tx, v, 1); break;
+        case 1: enc_signed_hex(p_tx, v, 2); break;
+        case 2: enc_signed_hex(p_tx, v, 1); break;
+        case 3: HEX_BCD(p_tx, (uint32_t)v); break;
+        case 4: enc_signed_word(p_tx, v, 1); break;
         default: break;
         }
+        if (enc & 0x10u) memcpy(p_tx + w, p_tx, w);
+        if (enc & 0x08u)
+            memset(p_tx + ((enc & 0x10u) ? 2 * w : w), 0xFF, 2 * w);
         return (int)k_measure[i].len;
     }
     int r = measure_extra(instance, ID, p_tx);
@@ -855,16 +812,15 @@ int nd_sg645_read_di(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     return 0;
 }
 
-static const uint32_t k_prepay_set[] = {
+static const uint32_t k_prepay[] = {
     0x04000108u, 0x04000109u, 0x0400010Au, 0x04001001u, 0x04001002u,
     0x04001003u, 0x04001004u, 0x04001005u, 0x04001006u, 0x0405FFFFu,
     0x0406FFFFu, 0x040700FFu, 0x04000306u, 0x04000307u, 0x04000207u,
-};
-static const uint32_t k_prepay_rd[] = {
     0x000D00FFu, 0x00900200u, 0x00900201u, 0x0280000Bu, 0x02800020u,
     0x02800021u, 0x03300FFFu, 0x033010FFu, 0x0333FFFFu, 0x033400FFu,
     0x0505FFFFu, 0x0507FFFFu, 0x050802FFu, 0x050AFFFFu,
 };
+enum { PREPAY_SET_NUM = 15 };
 
 static uint8_t prepay_match(uint32_t di, uint32_t pattern)
 {
@@ -880,12 +836,10 @@ uint8_t nd_sg645_prepay_ok(void *instance, uint32_t id, uint8_t cmd)
     if ((cmd != 0x14u && cmd != 0x11u) || nd_mbase_factor_mode(m) == true
         || (nd_mbase_metertype(m) & F_Crad_En))
         return true;
-    for (unsigned i = 0; i < sizeof(k_prepay_set) / sizeof(k_prepay_set[0]); i++)
-        if (prepay_match(id, k_prepay_set[i])) return false;
-    if (cmd == 0x11u) {
-        for (unsigned i = 0; i < sizeof(k_prepay_rd) / sizeof(k_prepay_rd[0]); i++)
-            if (prepay_match(id, k_prepay_rd[i])) return false;
-    }
+    unsigned n = (cmd == 0x11u) ? (unsigned)(sizeof(k_prepay) / sizeof(k_prepay[0]))
+                                : (unsigned)PREPAY_SET_NUM;
+    for (unsigned i = 0; i < n; i++)
+        if (prepay_match(id, k_prepay[i])) return false;
     return true;
 }
 
@@ -907,11 +861,13 @@ static uint8_t get_645displayid_info(void *instance, uint8_t *prx, uint32_t ID,
         uint16_t idh = (uint16_t)(oad >> 16);
         uint8_t fl = (uint8_t)(oad >> 8);
         uint16_t last = (uint16_t)((uint8_t)oad << 4);
+        uint16_t hi;
         if (last > 12u || fl > 12u) return RS_ERR_OTHERS;
-        if (idh == 0x0000u) displayid = (uint16_t)(0xE000u | fl | last);
-        else if (idh == 0x0001u) displayid = (uint16_t)(0xC000u | fl | last);
-        else if (idh == 0x0002u) displayid = (uint16_t)(0xD000u | fl | last);
+        if (idh == 0x0000u) hi = 0xE000u;
+        else if (idh == 0x0001u) hi = 0xC000u;
+        else if (idh == 0x0002u) hi = 0xD000u;
         else return RS_ERR_OTHERS;
+        displayid = (uint16_t)(hi | fl | last);
     }
     uint32_t s_index = (idl1 == 0x01u ? AutoDisplayList : KeyDisplayList) + idl0 - 1u;
     memcpy(Addr, &s_index, 4);
@@ -985,45 +941,45 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
     typedef struct {
         uint16_t lo;
         uint16_t hi;
-        uint8_t op;
+        uint8_t op_fee;
         uint8_t a;
         uint8_t b;
         uint8_t err;
-        uint8_t fee;
     } write_rule_t;
+#define WR_RULE(lo, hi, op, a, b, err, fee) \
+    { (lo), (hi), (uint8_t)((op) | ((fee) << 4)), (a), (b), (uint8_t)(err) }
     static const write_rule_t rules[] = {
-        { 0x0101u, 0x0101u, 4, 0, 0, 0, FEE_TARIFF },
-        { 0x0102u, 0x0102u, 5, 0, 0, 0, FEE_TARIFF },
-        { 0x010Cu, 0x010Cu, 6, 0, 0, 0, FEE_TARIFF },
-        { 0x0201u, 0x0201u, 1, 1, ND_TARIFF_MAX_SEASONS, RS_ERR_SEAOV, FEE_TARIFF },
-        { 0x0202u, 0x0202u, 1, 1, ND_TARIFF_MAX_DAY_TABLES, RS_ERR_OTHERS, FEE_TARIFF },
-        { 0x0203u, 0x0203u, 1, 1, ND_TARIFF_MAX_PERIODS, RS_ERR_TOUOV, FEE_TARIFF },
-        { 0x0204u, 0x0204u, 1, 0, 12, RS_ERR_FEEOV, FEE_TARIFF },
-        { 0x0A02u, 0x0A05u, 2, 1, 0x60, RS_ERR_OTHERS, 0 },
-        { 0x0207u, 0x0207u, 1, 0, 6, RS_ERR_OTHERS, 0 },
-        { 0x0205u, 0x0205u, 3, 0, ND_TARIFF_MAX_HOLIDAYS, RS_ERR_OTHERS, FEE_TARIFF },
-        { 0x0802u, 0x0802u, 12, 0, 0, 0, FEE_TARIFF },
-        { 0x0106u, 0x0109u, 13, 0, 0, 0, F_ChangeTmOn },
-        { 0x1203u, 0x1203u, 9, 0x59, 0x23, RS_ERR_OTHERS, 0 },
-        { 0x0B01u, 0x0B03u, 10, 0, 0, RS_ERR_OTHERS, 0 },
-        { 0x0302u, 0x0302u, 0, 0x05, 0x20, RS_ERR_OTHERS, 0 },
-        { 0x0308u, 0x0308u, 0, 0x05, 0x30, RS_ERR_OTHERS, 0 },
-        { 0x0703u, 0x0703u, 11, 0, 0, 0, 0 },
-        { 0x1404u, 0x1404u, 0, 1, 0xFF, RS_ERR_OTHERS, 0 },
-        { 0x0208u, 0x0208u, 0, 0, 0x20, RS_ERR_OTHERS, 0 },
-        { 0x1201u, 0x1201u, 7, 0, 0, 0, 0 },
-        { 0x1202u, 0x1202u, 8, 0, 0, RS_ERR_OTHERS, 0 },
-        { 0x0303u, 0x0304u, 0, 0, 4, RS_ERR_OTHERS, 0 },
+        WR_RULE(0x0101u, 0x0101u, 4, 0, 0, 0, FEE_TARIFF),
+        WR_RULE(0x0102u, 0x0102u, 5, 0, 0, 0, FEE_TARIFF),
+        WR_RULE(0x010Cu, 0x010Cu, 6, 0, 0, 0, FEE_TARIFF),
+        WR_RULE(0x0201u, 0x0201u, 1, 1, ND_TARIFF_MAX_SEASONS, RS_ERR_SEAOV, FEE_TARIFF),
+        WR_RULE(0x0202u, 0x0202u, 1, 1, ND_TARIFF_MAX_DAY_TABLES, RS_ERR_OTHERS, FEE_TARIFF),
+        WR_RULE(0x0203u, 0x0203u, 1, 1, ND_TARIFF_MAX_PERIODS, RS_ERR_TOUOV, FEE_TARIFF),
+        WR_RULE(0x0204u, 0x0204u, 1, 0, 12, RS_ERR_FEEOV, FEE_TARIFF),
+        WR_RULE(0x0A02u, 0x0A05u, 2, 1, 0x60, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0207u, 0x0207u, 1, 0, 6, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0205u, 0x0205u, 3, 0, ND_TARIFF_MAX_HOLIDAYS, RS_ERR_OTHERS, FEE_TARIFF),
+        WR_RULE(0x0802u, 0x0802u, 12, 0, 0, 0, FEE_TARIFF),
+        WR_RULE(0x0106u, 0x0109u, 13, 0, 0, 0, F_ChangeTmOn),
+        WR_RULE(0x1203u, 0x1203u, 9, 0x59, 0x23, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0B01u, 0x0B03u, 10, 0, 0, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0302u, 0x0302u, 0, 0x05, 0x20, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0308u, 0x0308u, 0, 0x05, 0x30, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0703u, 0x0703u, 11, 0, 0, 0, 0),
+        WR_RULE(0x1404u, 0x1404u, 0, 1, 0xFF, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0208u, 0x0208u, 0, 0, 0x20, RS_ERR_OTHERS, 0),
+        WR_RULE(0x1201u, 0x1201u, 7, 0, 0, 0, 0),
+        WR_RULE(0x1202u, 0x1202u, 8, 0, 0, RS_ERR_OTHERS, 0),
+        WR_RULE(0x0303u, 0x0304u, 0, 0, 4, RS_ERR_OTHERS, 0),
     };
-    uint8_t i, err = 0, fee = 0;
+#undef WR_RULE
+    uint8_t i, err = 0;
 
     if ((ID & 0xFFFF0000u) == 0x04000000u) {
       for (i = 0; i < (uint8_t)(sizeof(rules) / sizeof(rules[0])); i++) {
         const write_rule_t *r = &rules[i];
-        if ((uint16_t)ID < r->lo || (uint16_t)ID > r->hi) {
-            continue;
-        }
-        switch (r->op) {
+        if ((uint16_t)ID < r->lo || (uint16_t)ID > r->hi) continue;
+        switch (r->op_fee & 0x0Fu) {
         case 0:
             if (*p_rx < r->a || *p_rx > r->b) err = r->err;
             break;
@@ -1056,12 +1012,12 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
         case 9:
             if (*p_rx > r->a || p_rx[1] > r->b) err = r->err;
             break;
-        case 10:
-            if (((*p_rx > 0x23) || (p_rx[1] < 1) || (p_rx[1] > 0x28))
-                && (*p_rx != 0x99) && (p_rx[1] != 0x99)) err = r->err;
-            else if (((p_rx[0] == 0x99) || (p_rx[1] == 0x99))
-                     && ((p_rx[0] != 0x99) || (p_rx[1] != 0x99))) err = r->err;
+        case 10: {
+            uint8_t v0 = p_rx[0], v1 = p_rx[1];
+            if (!((v0 == 0x99 && v1 == 0x99)
+                  || (v0 <= 0x23 && v1 >= 1 && v1 <= 0x28))) err = r->err;
             break;
+        }
         case 11: err = Comm485Baut_Check(*p_rx); break;
         case 12: {
             uint8_t tmp[2] = { 0 };
@@ -1073,12 +1029,12 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
         }
         default: break;
         }
-        fee = r->fee;
-        if (fee != 0) m->Fee |= fee;
+        if ((r->op_fee >> 4) != 0) m->Fee |= (uint8_t)(r->op_fee >> 4);
         return err;
       }
     }
     {
+        uint8_t fee = 0;
         uint8_t idh1 = (uint8_t)(ID >> 24), idh0 = (uint8_t)(ID >> 16);
         uint8_t idl1 = (uint8_t)(ID >> 8), idl0 = (uint8_t)ID;
         if (idh1 == 0x04 && (idh0 == 0x01 || idh0 == 0x02) && idl1 == 0) {
@@ -1089,19 +1045,19 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
             uint8_t num = 0;
             nd_get_index_port(port, PARAM_BASE + SeasonDay_Para + 4, &num, 1);
             if (num > ND_TARIFF_MAX_DAY_TABLES) num = ND_TARIFF_MAX_DAY_TABLES;
-            if (p_rx[0] == 0 && p_rx[1] == 0 && p_rx[2] == 0
-                && p_rx[3] == 0 && p_rx[4] == 0 && p_rx[5] == 0) {
+            if ((uint8_t)(p_rx[0] | p_rx[1] | p_rx[2] | p_rx[3] | p_rx[4] | p_rx[5]) == 0) {
                 fee = F_TOUChange + F_DAYTABChange;
-            } else if (p_rx[0] == 0 || p_rx[0] > num || p_rx[2] < 1 || p_rx[2] > 31
-                       || p_rx[3] < 1 || p_rx[3] > 12
+            } else if ((uint8_t)(p_rx[0] - 1u) >= num
+                       || (uint8_t)(p_rx[2] - 1u) > 30
+                       || (uint8_t)(p_rx[3] - 1u) > 11
                        || p_rx[2] > GetMonMaxDay(p_rx + 3)) {
                 err = RS_ERR_OTHERS;
             } else {
                 fee = F_TOUChange + F_DAYTABChange;
             }
         }
+        if (fee != 0) m->Fee |= fee;
     }
-    if (fee != 0) m->Fee |= fee;
     return err;
 }
 
@@ -1131,10 +1087,10 @@ static unsigned char cmp_comm_data_len(unsigned long ID, unsigned char DataLen,
 
 uint8_t dl645_baud_code(uint8_t raw)
 {
-    static const uint8_t raw_codes[6] = { 0x02, 0x04, 0x08, 0x10, 0x20, 0x40 };
-    static const uint8_t codes[6] = { 1, 2, 3, 4, 6, 7 };
-    for (uint8_t i = 0; i < 6; i++) if (raw == raw_codes[i]) return codes[i];
-    return 0;
+    if (raw < 2u || raw > 0x40u || (raw & (raw - 1u)) != 0) return 0;
+    uint8_t code = 0;
+    while (raw > 1u) { raw = (uint8_t)(raw >> 1); code++; }
+    return code >= 5u ? (uint8_t)(code + 1u) : code;
 }
 
 __attribute__((noinline))
@@ -1144,7 +1100,7 @@ int8_t nd_sg645_comm_write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint8_t err = 0, format = 0, rx_len, buf[32] = { 0 };
+    uint8_t err = 0, format = 0, rx_len, buf[32];
     uint32_t addr = 0, info = 0, block = 0, id;
     uintptr_t t_addr;
     uint16_t t_format;
@@ -1157,11 +1113,8 @@ int8_t nd_sg645_comm_write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         addr = (uint32_t)t_addr;
         format = (uint8_t)t_format;
     } else {
-        uint8_t a[4], f, i[2];
-        if (get_comm_addr_info(instance, p_rx, id, a, &f, i) != 0) return RS_ERR_OTHERS;
-        memcpy(&addr, a, 4);
-        format = f;
-        memcpy(&info, i, 2);
+        if (get_comm_addr_info(instance, p_rx, id, (uint8_t *)&addr, &format,
+                               (uint8_t *)&info) != 0) return RS_ERR_OTHERS;
     }
     if ((info & SG645_INFO_W) == 0
         || ((info & SG645_INFO_FACTORY) && m->factor_mode == false)) return RS_ERR_WR;

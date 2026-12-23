@@ -48,7 +48,7 @@ void rtc_format_change_from_tm(struct tm *time, uint8_t *p) {
     tm_to_hex_rtc(time, p);
 }
 static void switch_record(void *instance, uint16_t record_id) {
-    uint8_t payload[20] = {0}, tmp[8] = {0};
+    uint8_t payload[13], tmp[7];
     uint32_to_buf_msb(0x20210200, &payload[0]);
     payload[4] = 8;
     payload[5] = 0x1C;
@@ -108,16 +108,15 @@ void FeeTable_Change(void *instance, void *pipeline) {
         if (i == 0) {
             nd_mbase_PortTouCut(m) = 1;
         }
-        uint8_t clear[7] = {0, 0, 0, 0, 0, 0, 0xFF};
-        (void)nd_set_index_port(port, addr, clear, 7);
+        uint64_t clear = 0x00FF000000000000ULL;
+        (void)nd_set_index_port(port, addr, (uint8_t *)&clear, 7);
     }
 }
-static int reload_tariff(void *instance, nd_datetime_t *now) {
+static __attribute__((noinline)) int reload_tariff(void *instance, nd_datetime_t *now) {
     tariff_now_datetime(&((stategrid_context_t *)instance)->time, now);
     return tariff_lookup_reload(instance);
 }
-static void GetFeeTab(void *instance) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+static void GetFeeTab(void *instance, struct mbase_control_block_t *m) {
     nd_datetime_t now;
     if (reload_tariff(instance, &now) != 0) {
         return;
@@ -129,8 +128,7 @@ static void GetFeeTab(void *instance) {
     nd_mbase_DayTableNo(m) = day_table;
     nd_mbase_Fee(m) |= F_TOUChange;
 }
-static void GetTOUFee(void *instance) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+static void GetTOUFee(void *instance, struct mbase_control_block_t *m) {
     nd_datetime_t now;
     uint8_t period_changed;
     if (nd_mbase_DayTableNo(m) == 0) {
@@ -163,11 +161,11 @@ void TouFeePro(void *instance, void *pipeline) {
     }
     if (nd_mbase_Fee(m) & F_DAYTABChange) {
         nd_mbase_Fee(m) &= (uint8_t)~F_DAYTABChange;
-        GetFeeTab(instance);
+        GetFeeTab(instance, m);
     }
     if (nd_mbase_Fee(m) & F_TOUChange) {
         nd_mbase_Fee(m) &= (uint8_t)~F_TOUChange;
-        GetTOUFee(instance);
+        GetTOUFee(instance, m);
     }
     if (nd_mbase_PortTouCut(m) && (nd_mbase_MulPortMode(m) == F_PortTouCut)) {
         opreate_second_pluse(2);

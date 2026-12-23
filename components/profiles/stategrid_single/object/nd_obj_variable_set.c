@@ -21,6 +21,7 @@
 
 static int variable_set_mode(void *ctx, const nd_dl698_object_req_t *req)
 {
+    struct mbase_control_block_t *m;
     void *port;
     uint32_t offset;
 
@@ -28,12 +29,13 @@ static int variable_set_mode(void *ctx, const nd_dl698_object_req_t *req)
         || (req->data[1] != 32)) {
         return -DAR_TYPE_NOT_MATCH;
     }
-    mem_swap_cpy(&nd_mbase_report_2015mode(nd_mb_mbase(ctx)), (uint8_t *)req->data + 2, 4);
+    m = nd_mb_mbase(ctx);
+    mem_swap_cpy(&nd_mbase_report_2015mode(m), (uint8_t *)req->data + 2, 4);
     port = stategrid_resource_port(ctx);
     offset = get_res(DEV_EEPROM, mbase_block_static_eprom)
              + nd_mb_offset_report_2015mode();
     (void)nd_set_offset_port(port, offset,
-                             (uint8_t *)&nd_mbase_report_2015mode(nd_mb_mbase(ctx)), 4);
+                             (uint8_t *)&nd_mbase_report_2015mode(m), 4);
     report_2015mode_set_from_698(ctx);
     stategrid_event_out_check(ctx);
     return 6;
@@ -88,14 +90,13 @@ int nd_obj_set_variable(void *ctx, const nd_obj_row_t *row,
     (void)rsp;
     if (!nd_mb_valid(ctx)) return -DAR_OTHERS_ERROR;
     if (req->oid != 0x2015u) return -DAR_RW_REJECT;
-    switch (row->attr) {
-    case 0x04:
+    if (row->attr == 0x04) {
         return variable_set_mode(ctx, req);
-    case 0x05:
-        return variable_set_report_mode(ctx, req);
-    default:
-        return -row->dar;
     }
+    if (row->attr == 0x05) {
+        return variable_set_report_mode(ctx, req);
+    }
+    return -row->dar;
 }
 
 int nd_obj_action_variable(void *ctx, const nd_obj_row_t *row,
@@ -105,10 +106,8 @@ int nd_obj_action_variable(void *ctx, const nd_obj_row_t *row,
     (void)rsp;
     if (!nd_mb_valid(ctx)) return -DAR_OTHERS_ERROR;
     if (req->oid != 0x2015u) return -DAR_RW_REJECT;
-    switch (row->attr) {
-    case 0x7F:
+    if (row->attr == 0x7F) {
         return variable_action_confirm(ctx, req);
-    default:
-        return -row->dar;
     }
+    return -row->dar;
 }

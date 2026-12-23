@@ -34,67 +34,35 @@ static uint8_t *put_be(uint8_t *p, uint8_t tag, uint8_t *raw, uint16_t len)
  * 16-bit type contributes its low two bytes on this little-endian target. */
 static void variable_measurement(void *ctx, uint8_t src, uint8_t *raw)
 {
-    int32_t s32;
-    uint32_t u32;
-    uint16_t u16;
+    static const struct {
+        uint8_t src;
+        uint8_t len;
+        uint16_t off;
+    } fields[] = {
+        { ND_OBJ_SRC_VOLTAGE_AC, 4, (uint16_t)nd_mbase_offset_voltage_ac() },
+        { ND_OBJ_SRC_CURRENT_L, 4, (uint16_t)nd_mbase_offset_current_l() },
+        { ND_OBJ_SRC_CURRENT_N, 4, (uint16_t)nd_mbase_offset_current_n() },
+        { ND_OBJ_SRC_ACTIVE_POWER, 4, (uint16_t)nd_mbase_offset_active_power() },
+        { ND_OBJ_SRC_APPARENT_POWER, 4, (uint16_t)nd_mbase_offset_apparent_power() },
+        { ND_OBJ_SRC_ACTIVE_AVG_POWER, 4, (uint16_t)nd_mbase_offset_active_avg_power() },
+        { ND_OBJ_SRC_POWER_FACTOR, 4, (uint16_t)nd_mbase_offset_power_factor() },
+        { ND_OBJ_SRC_FREQUENCY, 4, (uint16_t)nd_mbase_offset_frequency() },
+        { ND_OBJ_SRC_TEMPERATURE, 4, (uint16_t)nd_mbase_offset_temperature() },
+        { ND_OBJ_SRC_VOLTAGE_BATTERY, 4, (uint16_t)nd_mbase_offset_voltage_battery() },
+        { ND_OBJ_SRC_MONTH_ENERGY, 4, (uint16_t)nd_mbase_offset_MonthEnegery() },
+        { ND_OBJ_SRC_CMD_DOSTATE, 2, (uint16_t)nd_mbase_offset_cmd_dostate() },
+        { ND_OBJ_SRC_CMD_ERRSTATE, 2, (uint16_t)nd_mbase_offset_cmd_errstate() },
+    };
+    uint8_t i;
 
-    switch (src) {
-    case ND_OBJ_SRC_VOLTAGE_AC:
-        u32 = nd_mbase_voltage_ac(nd_mb_mbase(ctx));
-        memcpy(raw, &u32, 4);
-        break;
-    case ND_OBJ_SRC_CURRENT_L:
-        s32 = nd_mbase_current_l(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_CURRENT_N:
-        s32 = nd_mbase_current_n(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_ACTIVE_POWER:
-        s32 = nd_mbase_active_power(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_APPARENT_POWER:
-        u32 = nd_mbase_apparent_power(nd_mb_mbase(ctx));
-        memcpy(raw, &u32, 4);
-        break;
-    case ND_OBJ_SRC_ACTIVE_AVG_POWER:
-        s32 = nd_mbase_active_avg_power(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_POWER_FACTOR:
-        s32 = nd_mbase_power_factor(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_FREQUENCY:
-        u32 = nd_mbase_frequency(nd_mb_mbase(ctx));
-        memcpy(raw, &u32, 4);
-        break;
-    case ND_OBJ_SRC_TEMPERATURE:
-        s32 = nd_mbase_temperature(nd_mb_mbase(ctx));
-        memcpy(raw, &s32, 4);
-        break;
-    case ND_OBJ_SRC_VOLTAGE_BATTERY:
-        u32 = nd_mbase_voltage_battery(nd_mb_mbase(ctx));
-        memcpy(raw, &u32, 4);
-        break;
-    case ND_OBJ_SRC_MONTH_ENERGY:
-        u32 = nd_mbase_MonthEnegery(nd_mb_mbase(ctx));
-        memcpy(raw, &u32, 4);
-        break;
-    case ND_OBJ_SRC_CMD_DOSTATE:
-        u16 = nd_mbase_cmd_dostate(nd_mb_mbase(ctx));
-        memcpy(raw, &u16, 2);
-        break;
-    case ND_OBJ_SRC_CMD_ERRSTATE:
-        u16 = nd_mbase_cmd_errstate(nd_mb_mbase(ctx));
-        memcpy(raw, &u16, 2);
-        break;
-    default:
-        memset(raw, 0, 4);
-        break;
+    for (i = 0; i < (uint8_t)(sizeof(fields) / sizeof(fields[0])); i++) {
+        if (fields[i].src == src) {
+            memcpy(raw, (uint8_t *)nd_mb_mbase(ctx) + fields[i].off,
+                   fields[i].len);
+            return;
+        }
     }
+    memset(raw, 0, 4);
 }
 
 static int variable_battery_time(void *ctx, nd_dl698_object_rsp_t *rsp)
@@ -116,32 +84,32 @@ static int variable_battery_time(void *ctx, nd_dl698_object_rsp_t *rsp)
     return 5;
 }
 
+static __attribute__((noinline)) int variable_bit32(nd_dl698_object_rsp_t *rsp,
+                                                      uint32_t value)
+{
+    uint8_t *p = rsp->data;
+
+    if (rsp->capacity < 6) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    *p++ = TYPE_bit_string;
+    *p++ = 32;
+    p += uint32_to_buf_msb(value, p);
+    return (int)(p - rsp->data);
+}
+
 static int variable_report_state(void *ctx, const nd_dl698_object_req_t *req,
                                  nd_dl698_object_rsp_t *rsp)
 {
     uint8_t channel = (req->channel < FR_698_CHL_NUM) ? req->channel : 0;
-    uint8_t *p = rsp->data;
 
-    if (rsp->capacity < 6) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = TYPE_bit_string;
-    *p++ = 32;
-    p += uint32_to_buf_msb((nd_mbase_report_2015state(nd_mb_mbase(ctx)))[channel], p);
-    return (int)(p - rsp->data);
+    return variable_bit32(rsp,
+                (nd_mbase_report_2015state(nd_mb_mbase(ctx)))[channel]);
 }
 
 static int variable_report_2015_mode(void *ctx, nd_dl698_object_rsp_t *rsp)
 {
-    uint8_t *p = rsp->data;
-
-    if (rsp->capacity < 6) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = TYPE_bit_string;
-    *p++ = 32;
-    p += uint32_to_buf_msb(nd_mbase_report_2015mode(nd_mb_mbase(ctx)), p);
-    return (int)(p - rsp->data);
+    return variable_bit32(rsp, nd_mbase_report_2015mode(nd_mb_mbase(ctx)));
 }
 
 static int variable_report_flag(void *ctx, const nd_dl698_object_req_t *req,
@@ -173,116 +141,102 @@ static int variable_report_flag(void *ctx, const nd_dl698_object_req_t *req,
 static int variable_now(void *ctx, nd_dl698_object_rsp_t *rsp)
 {
     stategrid_context_t *context = (stategrid_context_t *)ctx;
+    const struct tm *t;
     uint32_t year;
     uint8_t *p = rsp->data;
 
     if (rsp->capacity < 8) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    year = (uint32_t)(nd_sg_profile_time(context)->tm_year + 1900);
+    t = nd_sg_profile_time(context);
+    year = (uint32_t)(t->tm_year + 1900);
     *p++ = TYPE_date_time_s;
     *p++ = (uint8_t)(year >> 8);
     *p++ = (uint8_t)year;
-    *p++ = (uint8_t)(nd_sg_profile_time(context)->tm_mon + 1);
-    *p++ = (uint8_t)nd_sg_profile_time(context)->tm_mday;
-    *p++ = (uint8_t)nd_sg_profile_time(context)->tm_hour;
-    *p++ = (uint8_t)nd_sg_profile_time(context)->tm_min;
-    *p++ = (uint8_t)nd_sg_profile_time(context)->tm_sec;
+    *p++ = (uint8_t)(t->tm_mon + 1);
+    *p++ = (uint8_t)t->tm_mday;
+    *p++ = (uint8_t)t->tm_hour;
+    *p++ = (uint8_t)t->tm_min;
+    *p++ = (uint8_t)t->tm_sec;
     return (int)(p - rsp->data);
+}
+
+typedef struct {
+    uint8_t fmt;
+    uint8_t count;
+    uint8_t tag;
+    uint8_t len;
+} variable_fmt_t;
+
+static const variable_fmt_t variable_formats[] = {
+    { ND_OBJ_FMT_U16, 0, TYPE_long_unsigned, 2 },
+    { ND_OBJ_FMT_I16, 0, TYPE_long, 2 },
+    { ND_OBJ_FMT_I32, 0, TYPE_double_long, 4 },
+    { ND_OBJ_FMT_U32, 0, TYPE_double_long_unsigned, 4 },
+    { ND_OBJ_FMT_ARR1_U16, 1, TYPE_long_unsigned, 2 },
+    { ND_OBJ_FMT_ARR1_I32, 1, TYPE_double_long, 4 },
+    { ND_OBJ_FMT_ARR2_I32, 2, TYPE_double_long, 4 },
+    { ND_OBJ_FMT_ARR2_I16, 2, TYPE_long, 2 },
+};
+
+static const variable_fmt_t *variable_format_find(uint8_t fmt)
+{
+    uint8_t i;
+
+    for (i = 0; i < (uint8_t)(sizeof(variable_formats) / sizeof(variable_formats[0])); i++) {
+        if (variable_formats[i].fmt == fmt) {
+            return &variable_formats[i];
+        }
+    }
+    return NULL;
 }
 
 static int variable_value(void *ctx, const nd_obj_row_t *row,
                           const nd_dl698_object_req_t *req,
                           nd_dl698_object_rsp_t *rsp)
 {
+    const variable_fmt_t *f;
     uint8_t raw[4];
     uint8_t *p = rsp->data;
     uint8_t i;
 
+    if ((row->format == ND_OBJ_FMT_U32)
+            && (row->src_a == ND_OBJ_SRC_PARAM_BAT_USE_TIME)) {
+        return variable_battery_time(ctx, rsp);
+    }
+    f = variable_format_find(row->format);
+    if (f != NULL) {
+        uint16_t need = (uint16_t)(f->count ? 2u + f->count * (1u + f->len)
+                                            : 1u + f->len);
+        if (rsp->capacity < need) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        variable_measurement(ctx, row->src_a, raw);
+        if (f->count) {
+            *p++ = TYPE_array;
+            *p++ = f->count;
+        }
+        for (i = 0; i < ((f->count) ? f->count : 1u); i++) {
+            p = put_be(p, f->tag, raw, f->len);
+        }
+        return (int)(p - rsp->data);
+    }
     switch (row->format) {
-    case ND_OBJ_FMT_ARR1_U16:
-        if (rsp->capacity < 5) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        *p++ = TYPE_array;
-        *p++ = 1;
-        p = put_be(p, TYPE_long_unsigned, raw, 2);
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_ARR1_I32:
-        if (rsp->capacity < 7) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        *p++ = TYPE_array;
-        *p++ = 1;
-        p = put_be(p, TYPE_double_long, raw, 4);
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_ARR2_I32:
-        if (rsp->capacity < 12) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        *p++ = TYPE_array;
-        *p++ = 2;
-        for (i = 0; i < 2; i++) {
-            p = put_be(p, TYPE_double_long, raw, 4);
-        }
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_ARR2_I16:
-        if (rsp->capacity < 8) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        *p++ = TYPE_array;
-        *p++ = 2;
-        for (i = 0; i < 2; i++) {
-            p = put_be(p, TYPE_long, raw, 2);
-        }
-        return (int)(p - rsp->data);
     case ND_OBJ_FMT_ARR7_BIT16:
         if (rsp->capacity < 30) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_array;
         *p++ = 7;
-        for (i = 1; i < 8; i++) {
-            *p++ = TYPE_bit_string;
-            *p++ = 16;
-            memcpy(p, &(nd_mbase_run_state(nd_mb_mbase(ctx)))[i], 2);
-            p += 2;
+        {
+            uint8_t *rs = (uint8_t *)nd_mbase_run_state(nd_mb_mbase(ctx));
+            for (i = 1; i < 8; i++) {
+                *p++ = TYPE_bit_string;
+                *p++ = 16;
+                memcpy(p, rs + i * 2, 2);
+                p += 2;
+            }
         }
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_U16:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        p = put_be(p, TYPE_long_unsigned, raw, 2);
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_I16:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        p = put_be(p, TYPE_long, raw, 2);
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_I32:
-        if (rsp->capacity < 5) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        p = put_be(p, TYPE_double_long, raw, 4);
-        return (int)(p - rsp->data);
-    case ND_OBJ_FMT_U32:
-        if (row->src_a == ND_OBJ_SRC_PARAM_BAT_USE_TIME) {
-            return variable_battery_time(ctx, rsp);
-        }
-        if (rsp->capacity < 5) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        variable_measurement(ctx, row->src_a, raw);
-        p = put_be(p, TYPE_double_long_unsigned, raw, 4);
         return (int)(p - rsp->data);
     case ND_OBJ_FMT_BIT16:
         if (rsp->capacity < 4) {
@@ -291,7 +245,8 @@ static int variable_value(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_bit_string;
         *p++ = 16;
         if (row->src_a == ND_OBJ_SRC_RUN_STATE) {
-            memcpy(p, &(nd_mbase_run_state(nd_mb_mbase(ctx)))[row->src_b], 2);
+            memcpy(p, (uint8_t *)nd_mbase_run_state(nd_mb_mbase(ctx))
+                      + row->src_b * 2, 2);
         } else {
             variable_measurement(ctx, row->src_a, raw);
             mem_swap_cpy(p, raw, 2);

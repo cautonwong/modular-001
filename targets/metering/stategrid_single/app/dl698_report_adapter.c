@@ -5,6 +5,8 @@
 #include "components/core/ports/meter_base_queries.h"
 #include "components/protocol/dl698/nd698_report.h"
 #include "components/profiles/stategrid_single/include/dl698_report_port.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 /* Legacy 3320 list storage is one count octet plus 60 little-endian OADs. */
@@ -92,6 +94,7 @@ static int list_update(void *instance, uint8_t channel, uint8_t add_or_del,
                        uint32_t oad)
 {
     nd_dl698_report_ctx_t *ctx = report_ctx_of(instance);
+    const nd_dl698_report_port_t *port = dl698_report_port();
     nd_dl698_report_list_t *list;
     uint8_t *buffer;
     int changed;
@@ -105,10 +108,10 @@ static int list_update(void *instance, uint8_t channel, uint8_t add_or_del,
         return 0;
     }
     if (add_or_del == 1u) {
-        changed = dl698_report_port()->list(
+        changed = port->list(
             ctx, ND_DL698_REPORT_LIST_ADD, channel, oad, 0, list);
     } else {
-        changed = dl698_report_port()->list(
+        changed = port->list(
             ctx, ND_DL698_REPORT_LIST_REMOVE, 0, oad,
             (add_or_del == 0xFFu) ? 4u : 1u, list);
     }
@@ -204,12 +207,13 @@ void stategrid_report_2015_state_clear(void *instance)
     if ((ctx == NULL) || (ctx->instance == NULL)) {
         return;
     }
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
     for (i = 0; i < 4u; i++) {
-        nd_mb_set_report_2015_state(ctx->instance, i, 0);
+        nd_mbase_report_2015state(m)[i] = 0;
         (void)dl698_report_port()->storage(ctx, ND_DL698_REPORT_STORAGE_WRITE,
                                            i, empty, sizeof(empty));
     }
-    nd_mb_do_save_report_2015_state(ctx->instance);
-    nd_mb_set_report_2015_cache(ctx->instance, 0);
+    nd_mb_save_report_2015_state(ctx->instance);
+    nd_mbase_report_2015state_cache(m) = 0;
     event_out(instance);
 }

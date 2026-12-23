@@ -82,11 +82,11 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     uint8_t password[4] = { 0 };
     uint32_t esam_addr;
     uint16_t payload_len;
-    (void)p_tx;
-    (void)tx_len;
+    uint8_t ctrl = ctx->ctrl; struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    (void)p_tx; (void)tx_len;
 
-    if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0) return RS_ERR_PASS;
-    switch (ctx->ctrl) {
+    if (nd_mbase_auth_timeout_645(m) == 0) return RS_ERR_PASS;
+    switch (ctrl) {
     case 0x1c: esam_addr = 0x8012C082; break;
     case 0x14: esam_addr = 0x8012C083; break;
     case 0x1A: esam_addr = 0x8012C084; break;
@@ -95,38 +95,35 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     default: return -RS_ERR_OTHERS;
     }
     uint8_t *apdu = p_rx;
-    uint16_t k1_offset = 0;
     uint32_t di = 0;
-    if (ctx->ctrl == 0x14) {
+    uint16_t hdr = 8;
+    if (ctrl == 0x14) {
         if (ctx->apdu_rx_len < 16) return -RS_ERR_OTHERS;
         memcpy(&di, apdu, 4);
-        apdu += 4; k1_offset += 4;
-        memcpy(password, apdu, 4);
-        apdu += 4; k1_offset += 4;
-        memcpy(nd_mbase_handler_code(nd_mb_mbase(instance)), apdu, 4);
-        apdu += 4; k1_offset += 4;
-        payload_len = (uint16_t)(ctx->apdu_rx_len - k1_offset - 4);
-        mem_swap_cpy(buf, apdu, payload_len);
+        apdu += 4; hdr = 12;
+    } else if (ctx->apdu_rx_len < 8) {
+        return -RS_ERR_OTHERS;
+    }
+    memcpy(password, apdu, 4);
+    apdu += 4;
+    memcpy(nd_mbase_handler_code(m), apdu, 4);
+    apdu += 4;
+    uint16_t tail = (ctrl == 0x14) ? 4u : 0u;
+    payload_len = (uint16_t)(ctx->apdu_rx_len - hdr - tail);
+    mem_swap_cpy(buf, apdu, payload_len);
+    if (tail) {
         apdu += payload_len;
         mem_swap_cpy(buf + payload_len, apdu, 4);
         payload_len = (uint16_t)(payload_len + 4);
-    } else {
-        if (ctx->apdu_rx_len < 8) return -RS_ERR_OTHERS;
-        memcpy(password, apdu, 4);
-        apdu += 4; k1_offset += 4;
-        memcpy(nd_mbase_handler_code(nd_mb_mbase(instance)), apdu, 4);
-        apdu += 4; k1_offset += 4;
-        payload_len = (uint16_t)(ctx->apdu_rx_len - k1_offset);
-        mem_swap_cpy(buf, apdu, payload_len);
     }
     int ret = write_esam(instance, esam_addr, buf, payload_len);
     if (ret < 0) return -SC_ERR_ESAM;
     uint8_t decode_len = (uint8_t)ret;
-    if (ctx->ctrl == 0x1b) {
+    if (ctrl == 0x1b) {
         mem_swap_cpy(&p_rx[8], buf, decode_len);
         swap_buffer(&p_rx[12], 8);
         ctx->apdu_rx_len = (uint16_t)(8 + decode_len);
-    } else if (ctx->ctrl == 0x14) {
+    } else if (ctrl == 0x14) {
         if (decode_len < 1 || (uint8_t)(buf[0] + 1) != decode_len)
             return -RS_ERR_OTHERS;
         decode_len--;
@@ -146,21 +143,22 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
 {
     int8_t err = 0;
     uint32_t di = 0;
+    uint8_t ctrl = ctx->ctrl; struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
     switch (ctx->password[0]) {
     case DL645_PA_PLAIN_02:
     case DL645_PA_PLAIN_04:
         if (nd645_cmp_password(instance, ctx->password) == 0) {
-            if (ctx->ctrl == 0x14) memcpy(&di, p_rx, 4);
-            if ((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Password_En)
-                || ctx->ctrl == 0x1B || ctx->ctrl == 0x1C
+            if (ctrl == 0x14) memcpy(&di, p_rx, 4);
+            if ((nd_mbase_metertype(m) & F_Password_En)
+                || ctrl == 0x1B || ctrl == 0x1C
                 || di == 0x04001503u) err = 1;
         } else {
             err = -RS_ERR_PASS;
         }
         break;
     case DL645_PA_SC_CIPHER:
-        if (nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true)
+        if (nd_mbase_mac_suspend_state(m) == true)
             err = -RS_ERR_OTHERS;
         else
             err = security_decode_645(instance, p_rx, p_tx, tx_len, ctx);
@@ -170,7 +168,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         err = -RS_ERR_OTHERS;
         break;
     }
-    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true) err = 1;
+    if (nd_mbase_factor_mode(m) == true) err = 1;
     return err;
 }
 
@@ -179,22 +177,22 @@ static int dl645_remote_authenticate(void *instance, uint8_t *p_rx,
                                      struct context_645_t *ctx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t *apdu = p_rx;
-    uint8_t *p_tx_cache = p_tx;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *apdu = p_rx, *p_tx_cache = p_tx;
     uint8_t buf[64] = { 0 };
     uint32_t auth_tmr;
     int ret;
 
     MeterWr645_obj_list_clear(instance, NULL, NULL);
     if (ctx->channel == FR_698_CHL_IR
-        && nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0)
+        && nd_mbase_infrared_auth_timeout(m) == 0)
         return SC_ERR_AUTHEN;
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
-    mem_swap_cpy(nd_mbase_rand8_645(nd_mb_mbase(instance)), &apdu[16], 8);
+    nd_mbase_auth_timeout_645(m) = 0;
+    mem_swap_cpy(nd_mbase_rand8_645(m), &apdu[16], 8);
     ret = read_esam_no(instance, buf, sizeof(buf));
     (void)ret;
     memmove(buf, &buf[5], 8);
-    memcpy(&buf[8], nd_mbase_rand8_645(nd_mb_mbase(instance)), 8);
+    memcpy(&buf[8], nd_mbase_rand8_645(m), 8);
     ret = write_esam(instance, 0x80080803, buf, 16);
     if (ret < 0) return SC_ERR_AUTHEN;
     uint8_t tmp[8];
@@ -211,7 +209,7 @@ static int dl645_remote_authenticate(void *instance, uint8_t *p_rx,
     uint8_t tbuf[2] = { 0 };
     ret = nd_get_index_e2p_port(port, tbuf, mbase_block_parameter, AuthTime_DL645, 2);
     auth_tmr = (ret < 0) ? 30 : buf_to_uint16_lsb(tbuf);
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = auth_tmr * 60;
+    nd_mbase_auth_timeout_645(m) = auth_tmr * 60;
     *tx_len = (uint8_t)(p_tx - p_tx_cache);
     return 0;
 }
@@ -219,10 +217,11 @@ static int dl645_remote_authenticate(void *instance, uint8_t *p_rx,
 static int dl645_esamcleartime(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                                uint8_t *tx_len, struct context_645_t *ctx)
 {
-    (void)instance; (void)p_rx; (void)p_tx; (void)ctx;
-    if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    (void)p_rx; (void)p_tx; (void)ctx;
+    if (nd_mbase_auth_timeout_645(m) == 0)
         return SC_ERR_OTHER;
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
+    nd_mbase_auth_timeout_645(m) = 0;
     *tx_len = 0;
     return 0;
 }
@@ -232,12 +231,12 @@ static int dl645_Identity_auth_time_set(void *instance, uint8_t *p_rx,
                                         struct context_645_t *ctx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint32_t time = 0;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance); uint32_t time = 0;
     (void)p_tx;
     if (ctx->channel == FR_698_CHL_IR
-        && nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) == 0)
+        && nd_mbase_infrared_auth_timeout(m) == 0)
         return SC_ERR_OTHER;
-    if (nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) == 0)
+    if (nd_mbase_auth_timeout_645(m) == 0)
         return SC_ERR_OTHER;
     if (!Isbcddataarray(p_rx + 8, 2)) return SC_ERR_OTHER;
     ndv_memcopy(&time, p_rx + 8, 2);
@@ -245,7 +244,7 @@ static int dl645_Identity_auth_time_set(void *instance, uint8_t *p_rx,
     if (time == 0) return SC_ERR_OTHER;
     nd_set_index_e2p_port(port, (uint8_t *)&time, mbase_block_parameter,
                           AuthTime_DL645, 2);
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = time * 60;
+    nd_mbase_auth_timeout_645(m) = time * 60;
     trigger_MeterWr645_record(instance, 0x070001FF, 0);
     *tx_len = 0;
     return 0;
@@ -255,10 +254,10 @@ static int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx,
                                        uint8_t *p_tx, uint8_t *tx_len,
                                        struct context_645_t *ctx)
 {
-    uint8_t *p_tx_cache = p_tx;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance); uint8_t *p_tx_cache = p_tx;
     uint8_t buf[64] = { 0 }, tmp[16] = { 0 }, meter_number[6];
     if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
-    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
+    nd_mbase_infrared_auth_timeout(m) = 0;
     (void)read_esam_no(instance, buf, sizeof(buf));
     memcpy(tmp, &buf[5], 8);
     memcpy(meter_number, &tmp[2], 6);
@@ -275,7 +274,7 @@ static int dl645_ir_atuh_request_step1(void *instance, uint8_t *p_rx,
     if (read_esam_random(instance, 8, buf) < 0) return SC_ERR_OTHER;
     mem_swap_cpy(p_tx, buf, 8);
     p_tx += 8;
-    nd_mbase_esam_power_close_dly(nd_mb_mbase(instance)) = 60;
+    nd_mbase_esam_power_close_dly(m) = 60;
     *tx_len = (uint8_t)(p_tx - p_tx_cache);
     return 0;
 }
@@ -285,17 +284,17 @@ static int dl645_ir_atuh_request_step2(void *instance, uint8_t *p_rx,
                                        struct context_645_t *ctx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t buf[8] = { 0 };
+    struct mbase_control_block_t *m = nd_mb_mbase(instance); uint8_t buf[8] = { 0 };
     uint32_t temp;
     (void)p_tx;
     if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
-    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = 0;
+    nd_mbase_infrared_auth_timeout(m) = 0;
     mem_swap_cpy(buf, &p_rx[8], 8);
     if (write_esam(instance, 0x80060001, buf, 8) < 0) return SC_ERR_OTHER;
     nd_get_index_port(port, PARAM_BASE + IrAuthenTime, buf, 4);
     mem_swap_cpy(&temp, buf, 4);
-    nd_mbase_auth_timeout_645(nd_mb_mbase(instance)) = 0;
-    nd_mbase_infrared_auth_timeout(nd_mb_mbase(instance)) = temp * 60;
+    nd_mbase_auth_timeout_645(m) = 0;
+    nd_mbase_infrared_auth_timeout(m) = temp * 60;
     *tx_len = 0;
     return 0;
 }
@@ -303,7 +302,7 @@ static int dl645_ir_atuh_request_step2(void *instance, uint8_t *p_rx,
 int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                          uint8_t *tx_len, struct context_645_t *ctx)
 {
-    uint8_t *p_err = p_tx;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance); uint8_t *p_err = p_tx;
     int err_byte;
     uint8_t tx_apdu_len = 0;
 
@@ -312,14 +311,14 @@ int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     if (ctx->SA == SA_TYPE_BROADECAST645) return -1;
     if (ctx->apdu_rx_len < 8)
         return (int8_t)response_x_byte_err_645(p_err, SC_ERR_OTHER, 2, tx_len);
-    if (nd_mbase_mac_suspend_state(nd_mb_mbase(instance)) == true)
+    if (nd_mbase_mac_suspend_state(m) == true)
         return (int8_t)response_x_byte_err_645(p_err, SC_ERR_HALT, 2, tx_len);
     memcpy(p_tx, p_rx, 4);
     p_tx += 4;
     *tx_len = 4;
     uint32_t di = 0;
     memcpy(&di, p_rx, 4);
-    memcpy(nd_mbase_handler_code(nd_mb_mbase(instance)), p_rx + 4, 4);
+    memcpy(nd_mbase_handler_code(m), p_rx + 4, 4);
     switch (di) {
     case 0x070000FFu:
         err_byte = dl645_remote_authenticate(instance, p_rx, p_tx, &tx_apdu_len, ctx);

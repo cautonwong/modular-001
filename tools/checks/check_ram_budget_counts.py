@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
-"""Check the stategrid metadata budget counts against the registration calls.
+"""Check the stategrid metadata budget counts against the compile-time table.
 
 ram_budget.h sizes the stategrid_meter metadata arena from the number of
-block_device_t and resource_block_t objects the boot code allocates. Those
-objects come from the registration API in
+resource_device_desc_t and resource_block_desc_t entries the boot code
+installs. Those entries are the static tables in
 targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c:
 
-  stategrid_context_create  allocates one block_device_t and one resource_block_t
-  add_device                allocates one block_device_t
-  register_map              allocates one block_device_t-sized record
-  add_block                 allocates one resource_block_t
-  add_inside_block          allocates one resource_block_t
-  register_parameter        allocates one resource_block_t through __register
-  register_log              allocates one resource_block_t through __register
+  k_devices  one RES_DEV_RAM/EEPROM/FLASH entry per device
+  k_blocks   one entry per resource block placed by the table
 
-The scan reads the product sources under targets/metering/stategrid_single/app, so a
-call added without bumping ram_budget.h fails here instead of at boot time.
-A file-scope occurrence is a prototype or definition, so only calls inside a
-function body count.
+The scan reads the product sources under targets/metering/stategrid_single/app
+and the resource table, so a table entry added without bumping ram_budget.h
+fails here instead of at boot time. Legacy registration calls must stay gone.
 """
 from __future__ import annotations
 
@@ -26,81 +20,68 @@ import re
 import shutil
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 BUDGET = Path("targets/metering/stategrid_single/app/ram_budget.h")
 APP = Path("targets/metering/stategrid_single/app")
-
-# name -> (block_device_t, resource_block_t) charged per call
-CALLS = {
-    "stategrid_context_create": (1, 1),
-    "add_device": (1, 0),
-    "register_map": (1, 0),
-    "add_block": (0, 1),
-    "add_inside_block": (0, 1),
-    "register_parameter": (0, 1),
-    "register_log": (0, 1),
-}
+TABLE = Path("targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c")
 
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 STRING = re.compile(r'"(?:\\.|[^"\\])*"')
-CALL = re.compile(r"\b(" + "|".join(CALLS) + r")\s*\(")
 DEFINE = re.compile(r"#\s*define\s+(STG_RAM_METADATA_(?:BLOCKS|DEVICES))\s+(\d+)[uU]?\b")
+LEGACY = re.compile(r"\b(add_device|register_map|add_block|add_inside_block|register_parameter|register_log)\s*\(")
 
-EXTRA_BLOCK = """
-static void stg_ram_budget_extra_block(stategrid_context_t *instance)
-{
-    (void)add_block(instance, RES_DEV_RAM, control_block_cache, 4u);
-}
-"""
-
-DEVICE_CALL = re.compile(r"\badd_device\s*\(\s*instance\s*,\s*RES_DEV_EEPROM\s*,\s*0x00\s*\)")
+TABLE_START = re.compile(
+    r"static\s+const\s+resource_(device|block)_desc_t\s+k_(devices|blocks)\[\]\s*=\s*\{"
+)
+ENTRY = re.compile(r"^\s*\{\s*RES_DEV_", re.M)
 
 
-def collect(root: Path) -> tuple[dict[str, int], Counter]:
+def strip(text: str) -> str:
+    return STRING.sub('""', COMMENT.sub(" ", text))
+
+
+def collect(root: Path) -> tuple[dict[str, int], int, int, int]:
     budget: dict[str, int] = {}
-    text = COMMENT.sub(" ", (root / BUDGET).read_text(encoding="utf-8", errors="replace"))
+    text = strip((root / BUDGET).read_text(encoding="utf-8", errors="replace"))
     for name, value in DEFINE.findall(text):
         budget[name] = int(value)
     for name in ("STG_RAM_METADATA_BLOCKS", "STG_RAM_METADATA_DEVICES"):
         if name not in budget:
             raise SystemExit(f"{root / BUDGET}: missing {name}")
 
-    counts: Counter = Counter()
+    table_src = strip((root / TABLE).read_text(encoding="utf-8", errors="replace"))
+    counts = {"devices": 0, "blocks": 0}
+    for match in TABLE_START.finditer(table_src):
+        kind = match.group(1)
+        end = table_src.find("};", match.end())
+        if end < 0:
+            raise SystemExit(f"{root / TABLE}: unterminated k_{match.group(2)}")
+        body = table_src[match.end():end]
+        counts[kind + "s"] = len(ENTRY.findall(body))
+
+    legacy = 0
     for path in sorted((root / APP).rglob("*.c")):
-        body = STRING.sub('""', COMMENT.sub(" ", path.read_text(encoding="utf-8",
-                                                              errors="replace")))
-        depth = pos = 0
-        for match in CALL.finditer(body):
-            depth += body.count("{", pos, match.start()) - body.count("}", pos, match.start())
-            pos = match.start()
-            if depth > 0:
-                counts[match.group(1)] += 1
-    return budget, counts
-
-
-def totals(counts: Counter) -> tuple[int, int]:
-    blocks = sum(blocks * counts[name] for name, (_dev, blocks) in CALLS.items())
-    devices = sum(devices * counts[name] for name, (devices, _blk) in CALLS.items())
-    return blocks, devices
+        legacy += len(LEGACY.findall(strip(path.read_text(encoding="utf-8", errors="replace"))))
+    return budget, counts["blocks"], counts["devices"], legacy
 
 
 def run(root: Path, quiet: bool = False) -> int:
-    budget, counts = collect(root)
-    blocks, devices = totals(counts)
+    budget, blocks, devices, legacy = collect(root)
     failures = []
     if blocks != budget["STG_RAM_METADATA_BLOCKS"]:
         failures.append(f"STG_RAM_METADATA_BLOCKS is {budget['STG_RAM_METADATA_BLOCKS']}"
-                        f" but the call sites allocate {blocks} resource_block_t")
+                        f" but the resource table has {blocks} blocks")
     if devices != budget["STG_RAM_METADATA_DEVICES"]:
         failures.append(f"STG_RAM_METADATA_DEVICES is {budget['STG_RAM_METADATA_DEVICES']}"
-                        f" but the call sites allocate {devices} block_device_t")
+                        f" but the resource table has {devices} devices")
+    if legacy:
+        failures.append(f"legacy registration calls remain in app sources: {legacy}")
     if not quiet:
         print(f"ram_budget.h: STG_RAM_METADATA_BLOCKS={budget['STG_RAM_METADATA_BLOCKS']}"
               f" STG_RAM_METADATA_DEVICES={budget['STG_RAM_METADATA_DEVICES']}")
-        detail = " ".join(f"{name}={counts[name]}" for name in CALLS)
-        print(f"call sites: {detail} -> blocks={blocks} devices={devices}")
+        print(f"resource table: devices={devices} blocks={blocks} legacy_calls={legacy}")
         for failure in failures:
             print(failure, file=sys.stderr)
     return 1 if failures else 0
@@ -113,25 +94,36 @@ def self_check(root: Path) -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
+        table = (root / TABLE).read_text(encoding="utf-8")
 
         extra = tmp_root / "extra"
-        shutil.copytree(root / APP, extra / APP)
-        entry = extra / APP / "stategrid_meter_entry.c"
-        entry.write_text(entry.read_text(encoding="utf-8") + EXTRA_BLOCK, encoding="utf-8")
+        (extra / TABLE).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(root / BUDGET.parent, extra / BUDGET.parent, dirs_exist_ok=True)
+        marker = "};\n\nstatic const resource_table_t k_resource_table"
+        replacement = ("    { RES_DEV_RAM, 1, 1, 0, 0, 0, NULL },\n"
+                       "};\n\nstatic const resource_table_t k_resource_table")
+        if marker not in table:
+            print("self-check: no block table close to extend", file=sys.stderr)
+            return 1
+        (extra / TABLE).write_text(table.replace(marker, replacement, 1), encoding="utf-8")
         if run(extra, quiet=True) == 0:
-            print("self-check: one extra add_block was accepted", file=sys.stderr)
+            print("self-check: one extra block was accepted", file=sys.stderr)
             return 1
 
         missing = tmp_root / "missing"
-        shutil.copytree(root / APP, missing / APP)
-        entry = missing / APP / "stategrid_meter_entry.c"
-        text, drops = DEVICE_CALL.subn("1", entry.read_text(encoding="utf-8"), count=1)
-        if drops != 1:
-            print("self-check: no add_device call to drop", file=sys.stderr)
+        (missing / TABLE).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(root / BUDGET.parent, missing / BUDGET.parent, dirs_exist_ok=True)
+        lines = table.splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            if line.lstrip().startswith("{ RES_DEV_FLASH, public_block_flash"):
+                del lines[index]
+                break
+        else:
+            print("self-check: no block entry to drop", file=sys.stderr)
             return 1
-        entry.write_text(text, encoding="utf-8")
+        (missing / TABLE).write_text("".join(lines), encoding="utf-8")
         if run(missing, quiet=True) == 0:
-            print("self-check: one missing add_device was accepted", file=sys.stderr)
+            print("self-check: one missing block was accepted", file=sys.stderr)
             return 1
 
     print("self-check ok")
@@ -144,7 +136,7 @@ def main() -> int:
                         help="repository root; defaults to this script's parent's parent")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args()
-    root = args.root or Path(__file__).resolve().parents[2]
+    root = args.root or ROOT
     return self_check(root) if args.self_check else run(root)
 
 

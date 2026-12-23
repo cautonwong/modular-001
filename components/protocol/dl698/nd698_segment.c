@@ -89,9 +89,7 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
     /* Every segmented frame carries its own two-byte field. */
     seg->phase = ND698_SEG_RX_NEED_FIELD;
     field = seg->field;
-    if (!((ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_FIRST)
-          || (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_LAST)
-          || (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_MIDDLE))) {
+    if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_CONFIRM) {
         return ND698_SEG_DROP;
     }
 

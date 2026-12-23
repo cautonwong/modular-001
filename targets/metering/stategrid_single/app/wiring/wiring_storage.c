@@ -23,77 +23,16 @@ static int energy_region_free(stategrid_context_t *instance, uint32_t *out_used)
 
 int stategrid_wiring_storage_cache(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
-    ///////////////////////////////申请一个cache的BLOCK = 02/////////////////////////////////////////////
-    if (NULL == add_block(instance, RES_DEV_RAM, control_block_cache,
-                          STG_RAM_CACHE_BLOCK_SIZE))
-    {
-        return -1;
-    }
+    (void)ctx;
     return 0;
 }
 
 int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
-    //注册EPROM
-    if (1 != add_device(instance, RES_DEV_EEPROM, 0x00))
-    {
-        return -1;
-    }
-    //注册FLASH
-    if (1 != add_device(instance, RES_DEV_FLASH, BOARD_FLASH_SECTOR))
-    {
-        return -1;
-    }
-
-
-    //注册参数区1 及其备份区
-    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1, 1 * 1024, (resource_supply_fn)supply_parameter_1_info))
-    {
-        return -1;
-    }
-    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter_1_bp, 1 * 1024, (resource_supply_fn)supply_parameter_1_info))
-    {
-        return -1;
-    }
-
-    //注册事件的管理区/参数区
-    if (NULL == register_parameter(instance, RES_DEV_EEPROM, mbase_block_parameter, 15 * 1024, (resource_supply_fn)supply_parameter_info))
-    {
-        return -1;
-    }
-
-
-    //申请一块参数保存区的EPROM区域 及备份区
-    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom, STG_RAM_MBASE_STATIC_SIZE))//主区
-    {
-        return -1;
-    }
-    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_static_eprom_bp, STG_RAM_MBASE_STATIC_SIZE))//备份
-    {
-        return -1;
-    }
-
-    //申请一块掉电保存的EPROM区域
-    if (NULL == add_block(instance, RES_DEV_EEPROM, mbase_block_persistent_eprom, STG_RAM_MBASE_PERSISTENT_SIZE))
-    {
-        return -1;
-    }
-
-
-    //注册事件
-    if (NULL == register_log(instance, RES_DEV_EEPROM, mbase_block_event, RES_DEV_EEPROM, mbase_block_parameter, 26 * 1024, (resource_supply_fn)supply_event_info))
-    {
-        return -1;
-    }
-
-    /* Bind the energy snapshot after every EEPROM block is registered. The
-     * guard reads the allocator high water mark, so a future add_block that
-     * crosses 0xC000 fails boot instead of silently sharing the region. The
-     * legacy record offset is also pinned: adoption reads exactly the bytes
-     * the old firmware wrote. */
+    /* Bind the energy snapshot after the compile-time block table fixes the
+     * EEPROM high water mark below 0xC000 and keeps the legacy record offset
+     * at 0x450D. */
     {
         uint32_t eeprom_used = 0;
         uint32_t persistent_addr = 0;
@@ -145,36 +84,6 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
 #endif
     }
 
-    //注册冻结1-flash
-    //必须为flash 首个块，和升级文件缓存 共用
-    if (NULL == register_log(instance, RES_DEV_FLASH, mbase_block_event_flash1, RES_DEV_EEPROM, mbase_block_parameter, (MinuteFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_1_info))
-    {
-        return -1;
-    }
-
-    //注册一个698的MAP
-    if (NULL == register_map(instance, res_map_698,
-                             (resource_map_fn)nd_sg698_resource))
-    {
-        return -1;
-    }
-
-    //注册冻结2-flash
-    if (NULL == register_log(instance, RES_DEV_FLASH, mbase_block_event_flash2, RES_DEV_EEPROM, mbase_block_parameter, (HourFreeze_SECTION_SIZE + DayFreeze_SECTION_SIZE + MonthFreeze_SECTION_SIZE) * 4 * 1024, (resource_supply_fn)supply_event_flash_2_info))
-    {
-        return -1;
-    }
-    //申请一块-flash
-    if (NULL == add_block(instance, RES_DEV_FLASH, public_block_flash, 4096*2))
-    {
-        return -1;
-    }
-    /* Re-check after the last registration: a future EEPROM allocation added
-     * below this point must not silently land on the snapshot region. */
-    if (!energy_region_free(instance, NULL))
-    {
-        return -1;
-    }
     return 0;
 }
 

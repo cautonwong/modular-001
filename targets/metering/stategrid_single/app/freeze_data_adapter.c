@@ -60,8 +60,8 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     struct record_storage_id_info_t info;
     uint32_t addr = 0, size = 0, depth = 0;
     uint32_t oad = freeze_oad(key);
-    uint16_t record_id;
-    int ret;
+    int ret = 0;
+    uint8_t on_flash = 1;
 
     if (oad == 0 || out == NULL) {
         return -1;
@@ -70,35 +70,28 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     if (ret < 0) {
         return -1;
     }
-    record_id = (uint16_t)info.save_index;
+    uint16_t record_id = (uint16_t)info.save_index;
 
-    memset(out, 0, sizeof(*out));
+    if (key.kind == ND_FREEZE_MINUTE) {
+        size = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
+        depth = 0;
+    } else {
+        if (key.kind >= ND_FREEZE_HOUR && key.kind <= ND_FREEZE_MONTH) {
+            ret = supply_event_flash_2_info(ctx, record_id, &addr, &size, &depth);
+            on_flash = 1;
+        } else {
+            ret = supply_event_info(ctx, record_id, &addr, &size, &depth);
+            on_flash = 0;
+        }
+    }
+
     out->save_index = info.save_index;
     out->sequence_index = info.sequence_index;
     out->capture_index = info.capture_index;
     out->depth_index = info.depth_index;
-
-    switch (key.kind) {
-    case ND_FREEZE_MINUTE:
-        out->area_bytes = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
-        out->default_depth = 0;
-        out->on_flash = 1;
-        return 0;
-    case ND_FREEZE_HOUR:
-    case ND_FREEZE_DAY:
-    case ND_FREEZE_MONTH:
-        ret = supply_event_flash_2_info(ctx, record_id, &addr, &size, &depth);
-        out->area_bytes = size;
-        out->default_depth = depth;
-        out->on_flash = 1;
-        break;
-    default:
-        ret = supply_event_info(ctx, record_id, &addr, &size, &depth);
-        out->area_bytes = size;
-        out->default_depth = depth;
-        out->on_flash = 0;
-        break;
-    }
+    out->area_bytes = size;
+    out->default_depth = depth;
+    out->on_flash = on_flash;
     return ret < 0 ? -1 : 0;
 }
 
@@ -141,7 +134,7 @@ static int freeze_capture_bytes(void *ctx, uint8_t scheme,
 static int freeze_record_create(void *ctx, nd_freeze_key_t key,
                                 const struct tm *when)
 {
-    uint8_t tmp[10] = {0};
+    uint8_t tmp[7];
     uint8_t payload[20] = {0};
     uint16_t record_id = freeze_record_id(key);
 

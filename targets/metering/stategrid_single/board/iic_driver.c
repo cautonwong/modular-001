@@ -10,17 +10,21 @@
 #include "targets/metering/stategrid_single/board/iic_pins.h"
 
 
-#define IIC_DELAY()     {               \
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();\
-__NOP();__NOP();__NOP();__NOP();__NOP();}
+#define IIC_DELAY()     iic_delay()
+
+static __attribute__((noinline)) void iic_delay(void)
+{
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+    __NOP();__NOP();__NOP();__NOP();__NOP();
+}
 
 
 

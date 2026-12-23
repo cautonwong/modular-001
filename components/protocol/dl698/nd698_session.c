@@ -6,7 +6,6 @@
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
 #include "domains/common/secure_wipe.h"
-
 /* CONNECT mechanism modes on the wire. */
 enum {
     ND698_CONNECT_NULL = 0,
@@ -33,12 +32,11 @@ nd698_connect_t nd698_session_default_config(uint8_t channel)
 {
     nd698_connect_t config = factory_connect;
 
-    if (channel == ND698_CHL_IR) {
-        config.send_frm_size = 200;
-        config.recv_frm_size = 200;
-    } else if (channel == ND698_CHL_PLC) {
-        config.send_frm_size = 255;
-        config.recv_frm_size = 255;
+    if ((channel == ND698_CHL_IR) || (channel == ND698_CHL_PLC)) {
+        uint16_t size = (channel == ND698_CHL_IR) ? 200u : 255u;
+
+        config.send_frm_size = size;
+        config.recv_frm_size = size;
     }
     return config;
 }
@@ -72,55 +70,37 @@ static void clear_session_rn(nd698_session_t *session)
     session->rn_len = 0;
 }
 
-static void parse_body(nd698_connect_t *connect, const uint8_t *p)
-{
-    connect->pro_ver = (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
-    memcpy(connect->protocal_conformance, p + 2, 8);
-    memcpy(connect->function_conformance, p + 10, 16);
-    connect->send_frm_size = (uint16_t)(((uint16_t)p[26] << 8) | p[27]);
-    connect->recv_frm_size = (uint16_t)(((uint16_t)p[28] << 8) | p[29]);
-    connect->client_win_size = p[30];
-    connect->client_apdu_size = (uint16_t)(((uint16_t)p[31] << 8) | p[32]);
-    connect->connect_time = ((uint32_t)p[33] << 24) | ((uint32_t)p[34] << 16)
-                            | ((uint32_t)p[35] << 8) | (uint32_t)p[36];
-    connect->connect_mode = p[37];
-}
-
 static uint32_t consult_value(uint32_t value, uint32_t fallback)
 {
-    if ((value == 0) || (value > fallback)) {
-        return fallback;
-    }
-    return value;
+    return ((value - 1u) < fallback) ? value : fallback;
 }
 
-static void consistency_block(uint8_t *data, const uint8_t *cache,
-                              const uint8_t *factory, uint8_t len)
+static void consult(nd698_connect_t *connect, const uint8_t *p,
+                    uint16_t factory_size)
 {
-    for (uint8_t i = 0; i < len; i++) {
-        data[i] = (uint8_t)(cache[i] & factory[i]);
-    }
-}
+    uint16_t raw_send = (uint16_t)(((uint16_t)p[26] << 8) | p[27]);
+    uint16_t raw_recv = (uint16_t)(((uint16_t)p[28] << 8) | p[29]);
+    uint16_t apdu = (uint16_t)(((uint16_t)p[31] << 8) | p[32]);
+    uint32_t ctime = ((uint32_t)p[33] << 24) | ((uint32_t)p[34] << 16)
+                     | ((uint32_t)p[35] << 8) | (uint32_t)p[36];
+    uint8_t i;
 
-static void consult(nd698_connect_t *connect, const nd698_connect_t *cache,
-                    const nd698_connect_t *factory)
-{
-    consistency_block(connect->protocal_conformance,
-                      cache->protocal_conformance,
-                      factory->protocal_conformance, 8);
-    consistency_block(connect->function_conformance,
-                      cache->function_conformance,
-                      factory->function_conformance, 16);
-    connect->send_frm_size = consult_value(cache->recv_frm_size,
-                                           factory->send_frm_size);
-    connect->recv_frm_size = consult_value(cache->send_frm_size,
-                                           factory->recv_frm_size);
-    connect->client_win_size = (uint8_t)consult_value(cache->client_win_size,
-                                                      factory->client_win_size);
-    connect->client_apdu_size = (uint16_t)consult_value(cache->client_apdu_size,
-                                                        factory->client_apdu_size);
-    connect->connect_time = consult_value(cache->connect_time,
-                                          factory->connect_time);
+    for (i = 0; i < 8; i++) {
+        connect->protocal_conformance[i] =
+            (uint8_t)(p[2 + i] & factory_connect.protocal_conformance[i]);
+    }
+    for (i = 0; i < 16; i++) {
+        connect->function_conformance[i] =
+            (uint8_t)(p[10 + i] & factory_connect.function_conformance[i]);
+    }
+    connect->send_frm_size = (uint16_t)consult_value(raw_recv, factory_size);
+    connect->recv_frm_size = (uint16_t)consult_value(raw_send, factory_size);
+    connect->client_win_size = (uint8_t)consult_value(
+        p[30], factory_connect.client_win_size);
+    connect->client_apdu_size = (uint16_t)consult_value(
+        apdu, factory_connect.client_apdu_size);
+    connect->connect_time = consult_value(ctime,
+                                          factory_connect.connect_time);
 }
 
 static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
@@ -172,7 +152,6 @@ static int password_extract(nd_span_t request, const uint8_t **data,
 {
     const uint8_t *p;
     uint16_t available;
-    uint16_t total;
     uint16_t payload = 0;
     uint16_t form;
 
@@ -184,11 +163,8 @@ static int password_extract(nd_span_t request, const uint8_t **data,
     if ((available < 2) || (p[0] != ND698_TYPE_VISIBLE_STRING)) {
         return -1;
     }
-    total = axdr_get_len(p, available);
-    if ((total == 0) || (total > available)) {
-        return -1;
-    }
-    form = axdr_decode(ND698_TYPE_VISIBLE_STRING, p + 1, (uint16_t)(available - 1u), &payload);
+    form = axdr_decode(ND698_TYPE_VISIBLE_STRING, p + 1,
+                       (uint16_t)(available - 1u), &payload);
     if ((form == 0) || ((uint32_t)1 + form + payload > available)) {
         return -1;
     }
@@ -197,14 +173,30 @@ static int password_extract(nd_span_t request, const uint8_t **data,
     return 0;
 }
 
-static void session_start(nd698_session_t *session,
-                          const nd698_engine_bind_t *bind,
-                          uint8_t client, uint8_t channel,
-                          uint8_t invalidate_term, const uint8_t *body,
-                          uint32_t current, uint32_t now, nd_mut_span_t out,
-                          uint16_t timeout_offset,
-                          nd698_effect_sink_t *effects)
+typedef struct {
+    nd698_session_t *session;
+    const nd698_engine_bind_t *bind;
+    nd698_effect_sink_t *effects;
+    const uint8_t *body;
+    nd_mut_span_t out;
+    uint32_t now;
+    uint16_t timeout_offset;
+    uint8_t client;
+    uint8_t channel;
+} session_start_args_t;
+
+static void session_start(const session_start_args_t *args,
+                          uint8_t invalidate_term, uint32_t current)
 {
+    nd698_session_t *session = args->session;
+    const nd698_engine_bind_t *bind = args->bind;
+    nd698_effect_sink_t *effects = args->effects;
+    const uint8_t *body = args->body;
+    nd_mut_span_t out = args->out;
+    uint32_t now = args->now;
+    uint16_t timeout_offset = args->timeout_offset;
+    uint8_t client = args->client;
+    uint8_t channel = args->channel;
     uint8_t info[38];
     nd_dl698_connect_info_t info_req;
     nd_dl698_connect_status_t status = ND_DL698_CONNECT_ESAM_INFO_ERROR;
@@ -270,7 +262,7 @@ static int connect_reply(nd698_session_t *session,
                          uint16_t *out_len, uint8_t result)
 {
     write_result(out, out_len, result, 0);
-    session->cfg = *saved;
+    memcpy(&session->cfg, saved, sizeof(*saved));
     return 1;
 }
 
@@ -283,9 +275,11 @@ int nd698_session_connect(nd698_session_t *session,
                           nd698_effect_sink_t *effects)
 {
     nd698_connect_t saved;
-    nd698_connect_t body;
     uint16_t timeout_offset = 0;
     int status;
+    int result;
+    uint16_t factory_size;
+    uint8_t mode;
 
     *out_len = 0;
     if (sa_type_raw == ND698_SA_GENERAL) {
@@ -294,23 +288,34 @@ int nd698_session_connect(nd698_session_t *session,
     if (request.len < 38) {
         return -1;
     }
-    parse_body(&body, request.ptr);
-    if (body.connect_mode >= ND698_CONNECT_MODE_MAX) {
+    mode = request.ptr[37];
+    if (mode >= ND698_CONNECT_MODE_MAX) {
         return connect_refuse(session, out, out_len, DAR_OTHERS_ERROR);
     }
 
-    saved = session->cfg;
-    session->cfg.connect_mode = body.connect_mode;
-    nd698_connect_t factory = nd698_session_default_config(channel);
-    consult(&session->cfg, &body, &factory);
+    memcpy(&saved, &session->cfg, sizeof(saved));
+    session->cfg.connect_mode = mode;
+    factory_size = (channel == ND698_CHL_IR) ? 200u
+                   : ((channel == ND698_CHL_PLC) ? 255u : 0x200u);
+    consult(&session->cfg, request.ptr, factory_size);
 
     if (write_head(&session->cfg, out, out_len, &timeout_offset) != 0) {
         return -1;
     }
-    switch (body.connect_mode) {
-    case ND698_CONNECT_NULL:
-        return connect_reply(session, &saved, out, out_len,
-                             DAR_OTHERS_ERROR);
+    result = DAR_OTHERS_ERROR;
+    session_start_args_t start_args = {
+        .session = session,
+        .bind = bind,
+        .effects = effects,
+        .body = request.ptr,
+        .out = out,
+        .now = now_seconds,
+        .timeout_offset = timeout_offset,
+        .client = client_index,
+        .channel = channel
+    };
+
+    switch (mode) {
     case ND698_CONNECT_PASSWORD: {
         const uint8_t *password = NULL;
         uint16_t password_len = 0;
@@ -332,23 +337,23 @@ int nd698_session_connect(nd698_session_t *session,
         }
         if (status == ND_DL698_CONNECT_OK) {
             write_result(out, out_len, 0, 0);
-            session_start(session, bind, client_index, channel, 0,
-                          request.ptr,
-                          meter_connect_timeout(bind, client_index),
-                          now_seconds, out, timeout_offset, effects);
+            session_start(&start_args, 0,
+                          meter_connect_timeout(bind, client_index));
             push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
                         client_index, channel, ca);
             return 1;
         }
-        return connect_reply(session, &saved, out, out_len,
-                             DL698_SEC_PASSWORD_ERR);
-    }    case ND698_CONNECT_SYMMETRY: {
+        result = DL698_SEC_PASSWORD_ERR;
+        break;
+    }
+    case ND698_CONNECT_SYMMETRY: {
         nd_dl698_connect_symmetry_t req;
-        uint8_t fixed_rn = (client_index == 1) ? 64 : 48;
+        uint8_t from_term = (uint8_t)(client_index == 1);
+        uint8_t fixed_rn = from_term ? 64u : 48u;
 
         req.body = request.ptr + 1;
         req.body_len = 37;
-        req.from_terminal = (uint8_t)(client_index == 1);
+        req.from_terminal = from_term;
         req.client_index = client_index;
         req.channel = channel;
         req.rn_out = bind->scratch.ptr;
@@ -360,39 +365,43 @@ int nd698_session_connect(nd698_session_t *session,
                  ? bind->connect_port->symmetry_consult(bind->connect_ctx,
                                                         &req)
                  : ND_DL698_CONNECT_NO_KEY;
-        if (status == ND_DL698_CONNECT_OK) {
-            write_result(out, out_len, 0, 1);
-            if ((uint32_t)*out_len + 1 + fixed_rn + 1 + 4 <= out.cap) {
-                out.ptr[(*out_len)++] = fixed_rn;
-                memcpy(out.ptr + *out_len, bind->scratch.ptr, fixed_rn);
-                *out_len = (uint16_t)(*out_len + fixed_rn);
-                out.ptr[(*out_len)++] = 4;
-                memcpy(out.ptr + *out_len,
-                       bind->scratch.ptr + fixed_rn, 4);
-                *out_len = (uint16_t)(*out_len + 4);
-            } else {
-                return -1;
-            }
-            session_start(session, bind, client_index, channel,
-                          (uint8_t)(client_index == 1), request.ptr,
-                          session->cfg.connect_time, now_seconds, out,
-                          timeout_offset, effects);
-            push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
-                        client_index, channel, ca);
-            return 1;
+        if (status != ND_DL698_CONNECT_OK) {
+            push_effect(effects, ND698_EFFECT_CONNECT_REJECT,
+                        client_index, channel, 0);
+            result = DL698_SEC_SYMMETRIC_DECODE_ERR;
+            break;
         }
-        push_effect(effects, ND698_EFFECT_CONNECT_REJECT,
-                    client_index, channel, 0);
-        return connect_reply(session, &saved, out, out_len,
-                             DL698_SEC_SYMMETRIC_DECODE_ERR);
+        write_result(out, out_len, 0, 1);
+        if ((uint32_t)*out_len + 1 + fixed_rn + 1 + 4 > out.cap) {
+            return -1;
+        }
+        out.ptr[(*out_len)++] = fixed_rn;
+        memcpy(out.ptr + *out_len, bind->scratch.ptr, fixed_rn);
+        *out_len = (uint16_t)(*out_len + fixed_rn);
+        out.ptr[(*out_len)++] = 4;
+        memcpy(out.ptr + *out_len, bind->scratch.ptr + fixed_rn, 4);
+        *out_len = (uint16_t)(*out_len + 4);
+        session_start(&start_args, from_term, session->cfg.connect_time);
+        push_effect(effects, ND698_EFFECT_CLIENT_ADDR_SET,
+                    client_index, channel, ca);
+        return 1;
     }
     case ND698_CONNECT_SIGNATURE:
-        return connect_reply(session, &saved, out, out_len,
-                             DL698_SEC_SIGNATURE_ERR);
+        result = DL698_SEC_SIGNATURE_ERR;
+        break;
     default:
-        return connect_reply(session, &saved, out, out_len,
-                             DAR_OTHERS_ERROR);
+        break;
     }
+    return connect_reply(session, &saved, out, out_len, (uint8_t)result);
+}
+
+__attribute__((noinline))
+static void session_stop(nd698_session_t *session)
+{
+    session->phase = ND698_SESSION_NONE;
+    session->connect_deadline = 0;
+    session->esam_deadline = 0;
+    clear_session_rn(session);
 }
 
 /* Release and forced disconnect share the legacy effect pair. */
@@ -426,10 +435,7 @@ int nd698_session_release(nd698_session_t *session,
     *out_len = 1;
 
     clear_effects(bind, effects, client_index, channel);
-    session->phase = ND698_SESSION_NONE;
-    session->connect_deadline = 0;
-    session->esam_deadline = 0;
-    clear_session_rn(session);
+    session_stop(session);
     return 1;
 }
 
@@ -450,10 +456,7 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
                     session->client_index, session->channel, 0);
         push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
                     session->client_index, session->channel, 0);
-        session->phase = ND698_SESSION_NONE;
-        session->connect_deadline = 0;
-        session->esam_deadline = 0;
-        clear_session_rn(session);
+        session_stop(session);
     }
 }
 
@@ -469,10 +472,7 @@ int nd698_session_disconnect(nd698_session_t *session,
     if ((session->phase != ND698_SESSION_NONE)
         && (session->client_index == client_index)
         && (session->channel == channel)) {
-        session->phase = ND698_SESSION_NONE;
-        session->connect_deadline = 0;
-        session->esam_deadline = 0;
-        clear_session_rn(session);
+        session_stop(session);
     }
     return 0;
 }

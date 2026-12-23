@@ -12,21 +12,21 @@
 
 typedef struct {
     nd645_engine_bind_t bind;
-    uint8_t rx[ND645_RX_MAX];
     uint16_t rx_len;
     nd645_frame_t frame;
     nd645_request_t request;
     struct context_645_t link;
     nd645_follow_t follow;
-    uint8_t follow_win[ND645_FOLLOW_WINDOW_MAX];
     uint8_t pending;
     uint8_t response_ctrl;
     nd_span_t response;
     uint8_t append_segment;
     uint8_t segment_no;
-    nd645_effect_t effects[ND645_EFFECT_CAPACITY];
     uint8_t effect_count;
     uint32_t dropped;
+    nd645_effect_t effects[ND645_EFFECT_CAPACITY];
+    uint8_t follow_win[ND645_FOLLOW_WINDOW_MAX];
+    uint8_t rx[ND645_RX_MAX];
 } nd645_engine_t;
 
 _Static_assert(sizeof(nd645_engine_t) <= ND645_ENGINE_STORAGE_MAX,
@@ -41,51 +41,56 @@ void nd645_engine_init(void *storage, size_t size,
                        const nd645_engine_bind_t *bind)
 {
     nd645_engine_t *engine = storage;
-
     if ((engine == NULL) || (size < sizeof(*engine)) || (bind == NULL)) {
         return;
     }
     memset(engine, 0, sizeof(*engine));
-    engine->bind = *bind;
+    memcpy(&engine->bind, bind, sizeof(*bind));
     nd645_report_reset(&engine->follow);
 }
 
-static void effect_push(nd645_engine_t *engine,
-                        const nd645_effect_t *effect)
+static nd645_effect_t *effect_new(nd645_engine_t *engine)
 {
+    nd645_effect_t *effect;
     if (engine->effect_count >= ND645_EFFECT_CAPACITY) {
         engine->dropped++;
-        return;
+        return NULL;
     }
-    engine->effects[engine->effect_count++] = *effect;
+    effect = &engine->effects[engine->effect_count++];
+    effect->bytes[0] = 0;
+    effect->bytes[1] = 0;
+    effect->bytes[2] = 0;
+    effect->bytes[3] = 0;
+    return effect;
 }
 
 /* Every received frame proves the channel is alive. */
 static void frame_effects(nd645_engine_t *engine)
 {
-    nd645_effect_t effect;
-
-    memset(&effect, 0, sizeof(effect));
-    effect.kind = ND645_EFFECT_COMM_DISPLAY;
-    effect.channel = engine->bind.channel;
-    effect_push(engine, &effect);
+    nd645_effect_t *effect = effect_new(engine);
+    if (effect != NULL) {
+        effect->kind = ND645_EFFECT_COMM_DISPLAY;
+        effect->channel = engine->bind.channel;
+        effect->value = 0;
+    }
     if ((engine->bind.channel == ND645_CHL_IR)
         && (engine->bind.meter != NULL)) {
         uint32_t list_num =
             (uint32_t)nd_mb_get_lcd_autodis_list_num(engine->bind.meter);
         uint32_t keep_sec =
             (uint32_t)nd_mb_get_lcd_autodis_keep_sec(engine->bind.meter);
-
-        effect.kind = ND645_EFFECT_BACKLIGHT;
-        effect.value = 2u * list_num * keep_sec;
-        effect_push(engine, &effect);
+        effect = effect_new(engine);
+        if (effect != NULL) {
+            effect->kind = ND645_EFFECT_BACKLIGHT;
+            effect->channel = engine->bind.channel;
+            effect->value = 2u * list_num * keep_sec;
+        }
     }
 }
 
 static void process_follow(nd645_engine_t *engine)
 {
     nd645_follow_reply_t reply;
-
     if (nd645_report_pull(&engine->follow, engine->follow_win,
                           (uint16_t)sizeof(engine->follow_win),
                           engine->request.data, engine->request.data_len,
@@ -105,7 +110,6 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
     nd645_command_result_t result;
     uint16_t len;
     uint16_t first;
-
     memset(&ctx, 0, sizeof(ctx));
     ctx.port = engine->bind.object_port;
     ctx.port_ctx = engine->bind.object_ctx;
@@ -145,7 +149,6 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
             };
             int added = engine->bind.follow_report(engine->bind.follow_ctx,
                                                    out);
-
             if ((added > 0) && (added <= (int)out.cap)
                 && (nd645_report_window(&engine->follow,
                                         engine->follow_win,
@@ -164,7 +167,6 @@ static void process_frame(nd645_engine_t *engine)
 {
     nd645_request_t *request = &engine->request;
     nd645_route_t route;
-
     frame_effects(engine);
     nd645_request_decode(request, engine->rx, engine->frame.frame_len);
     request->sa = nd645_request_classify(request->addr, engine->bind.tsa);
@@ -182,13 +184,15 @@ static void process_frame(nd645_engine_t *engine)
     engine->link.first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
     engine->link.follow_segment_MaxLen = engine->follow.follow_max;
     if ((request->ctrl == 0x14u) && (request->data_len >= 12u)) {
-        nd645_effect_t effect;
-
+        nd645_effect_t *effect;
         memcpy(engine->link.password, request->data + 4, 4);
-        memset(&effect, 0, sizeof(effect));
-        effect.kind = ND645_EFFECT_HANDLER_STORE;
-        memcpy(effect.bytes, request->data + 8, 4);
-        effect_push(engine, &effect);
+        effect = effect_new(engine);
+        if (effect != NULL) {
+            effect->kind = ND645_EFFECT_HANDLER_STORE;
+            effect->channel = 0;
+            effect->value = 0;
+            memcpy(effect->bytes, request->data + 8, 4);
+        }
     }
     route = nd645_request_route(request, engine->rx + 1, engine->bind.tsa);
     switch (route.dispatch) {
@@ -204,23 +208,27 @@ static void process_frame(nd645_engine_t *engine)
     }
 }
 
+static void rx_drop_one(nd645_engine_t *engine)
+{
+    memmove(engine->rx, engine->rx + 1,
+            (size_t)(engine->rx_len - 1u));
+    engine->rx_len--;
+}
+
 nd645_engine_rx_t nd645_engine_feed(void *storage, uint8_t byte)
 {
     nd645_engine_t *engine = storage;
-
     if ((engine == NULL) || (engine->pending != 0u)) {
         return ND645_RX_NEED_MORE;
     }
     if (engine->rx_len >= sizeof(engine->rx)) {
-        memmove(engine->rx, engine->rx + 1, (size_t)(engine->rx_len - 1u));
-        engine->rx_len--;
+        rx_drop_one(engine);
     }
     engine->rx[engine->rx_len++] = byte;
     for (;;) {
         nd645_frame_result_t result = nd645_frame_parse(engine->rx,
                                                         engine->rx_len,
                                                         &engine->frame);
-
         if (result == ND645_FRAME_OK) {
             process_frame(engine);
             engine->rx_len = 0;
@@ -233,25 +241,21 @@ nd645_engine_rx_t nd645_engine_feed(void *storage, uint8_t byte)
             engine->rx_len = 0;
             return ND645_RX_NEED_MORE;
         }
-        memmove(engine->rx, engine->rx + 1, (size_t)(engine->rx_len - 1u));
-        engine->rx_len--;
+        rx_drop_one(engine);
     }
 }
 
 void nd645_engine_rx_reset(void *storage)
 {
     nd645_engine_t *engine = storage;
-
     if (engine != NULL) {
         engine->rx_len = 0;
     }
 }
-
 int nd645_engine_take_response(void *storage, nd_mut_span_t out)
 {
     nd645_engine_t *engine = storage;
     int length;
-
     if ((engine == NULL) || (engine->pending == 0u)) {
         return 0;
     }
@@ -262,13 +266,11 @@ int nd645_engine_take_response(void *storage, nd_mut_span_t out)
     engine->pending = 0;
     return length;
 }
-
 uint8_t nd645_engine_take_effects(void *storage, nd645_effect_t *effects,
                                   uint8_t capacity)
 {
     nd645_engine_t *engine = storage;
     uint8_t count;
-
     if ((engine == NULL) || (effects == NULL) || (capacity == 0u)) {
         return 0;
     }
@@ -282,10 +284,8 @@ uint8_t nd645_engine_take_effects(void *storage, nd645_effect_t *effects,
     engine->effect_count = (uint8_t)(engine->effect_count - count);
     return count;
 }
-
 uint32_t nd645_engine_effects_dropped(void *storage)
 {
     nd645_engine_t *engine = storage;
-
     return engine != NULL ? engine->dropped : 0;
 }

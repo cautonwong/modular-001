@@ -109,6 +109,33 @@ static int nd_f_le0(float x)
     return (v.u & 0x80000000u) != 0u || (v.u & 0x7fffffffu) == 0u;
 }
 
+static uint32_t load_le(const uint8_t *p, uint8_t count)
+{
+    uint32_t v = 0;
+
+    while (count != 0) {
+        count--;
+        v = (v << 8) | p[count];
+    }
+    return v;
+}
+
+static int16_t nd_pgain_from_err(float err)
+{
+    if (nd_f_ge0(err)) {
+        return (int16_t)nd_f2i(err * 32768);
+    }
+    return (int16_t)nd_f2i(65535 + err * 32768);
+}
+
+static float nd_rel_err(uint32_t calc, uint32_t corr)
+{
+    if (calc > corr) {
+        return (calc - (float)corr) / (float)corr;
+    }
+    return -((corr - (float)calc) / (float)corr);
+}
+
 static float nd_sqrtf_pos(float x)
 {
     union { float f; uint32_t u; } v;
@@ -154,6 +181,11 @@ static float nd_asinf(float x)
     return sign * p;
 }
 
+static __attribute__((noinline)) float nd_phase_angle(float err)
+{
+    return nd_asinf(-err/1.732f)*100.0f*57.29578f;
+}
+
 static int rn8209_read(void *instance, uint8_t reg, void *buf,
                        uint8_t len)
 {
@@ -175,6 +207,74 @@ static int rn8209_write_raw(void *instance, uint8_t reg,
 static int rn8209_command(void *instance, uint8_t command)
 {
     return nd_rn8209_command(board_rn8209(stategrid_context_board(instance)), command);
+}
+
+static void rn8209_write_heat_cmp(void *instance, const void *data)
+{
+    rn8209_command(instance, 0x02);
+    rn8209_command(instance, 0xBA);
+    rn8209_command(instance, 0x7F);
+    rn8209_command(instance, 0x5C);
+    rn8209_write_raw(instance, ND_RN8209_HEAT_CMP, data, 2);
+}
+
+static int meter_slot_decode(uint8_t addr, uint8_t *slot, uint16_t *table)
+{
+    if (addr < 0x80u) {
+        return 0;
+    }
+    if (addr >= 0x90u) {
+        if (addr >= 0xA0u) {
+            *slot = (uint8_t)(addr - 0xA0u);
+            *table = Heat_Value_05L;
+        } else {
+            if (addr >= 0x9Fu) {
+                return -1;
+            }
+            *slot = (uint8_t)(addr - 0x90u);
+            *table = Heat_Value_10L;
+        }
+        return *slot < 15u ? 1 : -1;
+    }
+    *slot = (uint8_t)(addr - 0x80u);
+    *table = Un_Cmp_Value;
+    return *slot > 3u ? -1 : 2;
+}
+
+static uint32_t rn8209_read24(void *instance, uint8_t reg, uint8_t *valid)
+{
+    uint32_t value = 0;
+
+    rn8209_read(instance, reg, &value, 3);
+    if ((value & 0x00800000u) != 0u) {
+        if (valid != NULL) {
+            *valid = 0;
+        }
+        return 0;
+    }
+    if (valid != NULL) {
+        *valid = 1;
+    }
+    return value & 0x00FFFFFFu;
+}
+
+static void delay_10x(uint16_t us)
+{
+    for (uint8_t j = 0; j < 10; j++) {
+        mcu_delay_us(us);
+        mcu_clear_watchdog();
+    }
+}
+
+static void eeprom_store_gain(void *port, int16_t Pgain, uint8_t *adj_buf)
+{
+    uint32_t addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
+
+    nd_get_index_port(port, addr, adj_buf, 8);
+    memcpy(adj_buf, &Pgain, 2);
+    nd_set_index_port(port, addr, adj_buf, 8);
+    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
+    nd_set_index_port(port, addr, (uint8_t *)&Rn8209Adj_K.u, 16);
 }
 
 static int rn8209_apply_adjustment(void *instance,
@@ -225,38 +325,52 @@ static int rn8209_apply_adjustment(void *instance,
         if (i >= 9) {
             data = 0x4244;
         }
-        rn8209_command(instance, 0x02);
-        rn8209_command(instance, 0xBA);
-        rn8209_command(instance, 0x7F);
-        rn8209_command(instance, 0x5C);
-        rn8209_write_raw(instance, ND_RN8209_HEAT_CMP, &data, 2);
+        rn8209_write_heat_cmp(instance, &data);
     }
 
     rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     return 0;
 }
 
+static __attribute__((noinline)) uint16_t rn8209_read_adj_other(void *port, uint16_t *pstart)
+{
+    uint32_t temp = 0;
+    uint32_t addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
+
+    nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
+    if (pstart != NULL) {
+        uint16_t ps = (uint16_t)temp;
+        if (ps == 0 || ps == 0xFFFFu) {
+            ps = Pstart_default;
+        }
+        *pstart = ps;
+    }
+    {
+        uint16_t hf = (uint16_t)(temp >> 16);
+        if (hf == 0 || hf == 0xFFFFu) {
+            hf = Hfconst_default;
+        }
+        return hf;
+    }
+}
+
+static __attribute__((noinline)) void rn8209_read_adj_set(void *port, struct Rn8209AdjSet_t *set)
+{
+    uint8_t adj_buf[8];
+    uint32_t addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
+
+    nd_get_index_port(port, addr, adj_buf, 8);
+    memcpy(set, adj_buf, sizeof(*set));
+}
+
 static int rn8209_chip_start(void *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
-    uint32_t temp = 0;
-    uint8_t adj_buf[8];
-    uint32_t addr;
 
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
-    nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
-    param.pstart = (uint16_t)temp;
-    param.hfconst = (uint16_t)(temp >> 16);
+    param.hfconst = rn8209_read_adj_other(port, &param.pstart);
     param.gain = 0;
-    if (param.pstart == 0 || param.pstart == 0xFFFFu) {
-        param.pstart = Pstart_default;
-    }
-    if (param.hfconst == 0 || param.hfconst == 0xFFFFu) {
-        param.hfconst = Hfconst_default;
-    }
 
     if (nd_rn8209_control(board_rn8209(stategrid_context_board(instance)), ND_RN8209_CONTROL_POWER_ON,
                           &param) != 0) {
@@ -264,9 +378,7 @@ static int rn8209_chip_start(void *instance)
         return -1;
     }
 
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index_port(port, addr, adj_buf, 8);
-    memcpy(&set, adj_buf, sizeof(set));
+    rn8209_read_adj_set(port, &set);
     (void)rn8209_apply_adjustment(instance, &set);
     nd_meter_status_emu_error_set(instance, 0);
     return 0;
@@ -284,23 +396,12 @@ int rn8209_target_power(void *instance, int power_on)
 int rn8209_target_check(void *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
     nd_rn8209_control_param_t param;
     struct Rn8209AdjSet_t set;
-    uint32_t temp = 0;
-    uint8_t adj_buf[8];
-    uint32_t addr;
 
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
-    nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
-    param.hfconst = (uint16_t)(temp >> 16);
+    param.hfconst = rn8209_read_adj_other(port, NULL);
     param.pstart = 0;
-    if (param.hfconst == 0 || param.hfconst == 0xFFFFu) {
-        param.hfconst = Hfconst_default;
-    }
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index_port(port, addr, adj_buf, 8);
-    memcpy(&set, adj_buf, sizeof(set));
+    rn8209_read_adj_set(port, &set);
     param.gain = set.Gpq;
 
     return nd_rn8209_control(board_rn8209(stategrid_context_board(instance)), ND_RN8209_CONTROL_CHECK, &param);
@@ -330,24 +431,26 @@ void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 	
 	if(mode == compensate_start)    //开始
 	{
+        uint32_t voltage = nd_mbase_voltage_ac(nd_mb_mbase(instance));
+
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
         nd_get_index_port(port, s_index, (uint8_t *)&emu_voltage_adj.un80_offset, 8);
 
-		if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) > 1750)
+		if(voltage > 2520)
 		{
-			tmp = emu_voltage_adj.un80_offset;
+			tmp = emu_voltage_adj.un115_offset;
 		}
-		if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) > 1970)
-		{
-			tmp = emu_voltage_adj.un90_offset;
-		}
-		if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) > 2410)
+		else if(voltage > 2410)
 		{
 			tmp = emu_voltage_adj.un110_offset;
 		}
-		if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) > 2520)
+		else if(voltage > 1970)
 		{
-			tmp = emu_voltage_adj.un115_offset;
+			tmp = emu_voltage_adj.un90_offset;
+		}
+		else if(voltage > 1750)
+		{
+			tmp = emu_voltage_adj.un80_offset;
 		}
         rn8209_read(instance, ND_RN8209_APOSA, &value, 2);   //读取计量芯片寄存器功率偏移
         
@@ -393,40 +496,24 @@ void emu_calibration_clear(void *instance)
 
 uint8_t get_uip(void *instance, uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t cnt )
 {
-    uint8_t i=0,j;
-    uint32_t U_value=0, I1_value=0, I2_value=0, P_value=0;
+    uint8_t i=0;
+    uint32_t P_value=0;
     uint32_t TempUrms = 0, TempIrms = 0, TempPw = 0;
-    
     
     for (i = 0; i < cnt; i++)
     {
         //获取电压
-        rn8209_read(instance, ND_RN8209_URMS, &U_value, 3);
-        if( U_value & 0x00800000 )//电压最高位为1时，数据无效
-            U_value = 0;
-        else
-            U_value &= 0x00FFFFFF;
-        TempUrms += U_value;
-
+        TempUrms += rn8209_read24(instance, ND_RN8209_URMS, NULL);
         //获取电流
-        rn8209_read(instance, ND_RN8209_IARMS, &I1_value, 3);
-        if( I1_value & 0x00800000 )//电流最高位为1时，数据无效
-            I1_value = 0;
-        else
-            I1_value &= 0x00FFFFFF;
-        TempIrms += I1_value;
+        TempIrms += rn8209_read24(instance, ND_RN8209_IARMS, NULL);
 
         //获取功率
         rn8209_read(instance, ND_RN8209_POWERPA, &P_value, 4);
         if(P_value >= 0x80000000)
             P_value=~P_value;
         TempPw += P_value;
-        
-        for(j=0;j<10;j++)
-        {
-            mcu_delay_us(50000);	//等待500ms
-            mcu_clear_watchdog();
-        }
+
+        delay_10x(50000);
     }
     TempUrms = TempUrms/3;
     TempIrms = TempIrms/3;
@@ -442,73 +529,45 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-    unsigned char i=0, Tofst , j=0, adj_buf[8];
+    unsigned char Tofst, adj_buf[8];
     signed short Pgain;
-    unsigned long TempUrms=0, TempIrms=0, TempPw=0, CalcPw=0, Corretion_Pw=0, U_value=0, I1_value=0, I2_value=0, P_value=0;
+    unsigned long TempUrms, TempIrms, TempPw, CalcPw, Corretion_Pw, I2_value=0;
     unsigned long BaseErr=0,addr=0;
     float err=0;
-    struct factor_adj_meter_t Factory3;
-    //struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)&ctx;
     memset((unsigned char*)Buffer,0x00,16);
 
-    //E2P_Read((unsigned char*)&hfconst, Meter_VHFconst, 4 );	//获取脉冲速率
-    //E2P_Read((unsigned char*)&BaseErr, MeterBaseErr, 4);	//获取基准偏差值
-    
-    //测试用，后期删除
-    
-    if(adj_data != 0)
-    {
-        Factory3.adjflag = adj_data->adjflag;
-        Factory3.Ua = adj_data->Ua;   
-        Factory3.Ia = adj_data->Ia;  
-        Factory3.Pa = adj_data->Pa; 
-        Factory3.Ian = adj_data->Ian;  
-        BaseErr = 0;
-    }
-    else
+    if(adj_data == 0)
     {
         return;
     }
+    BaseErr = 0;
 
-    if (Factory3.adjflag & F_ALadj)
+    if (adj_data->adjflag & F_ALadj)
     {
         get_uip(instance, (uint8_t*)&TempUrms, (uint8_t*)&TempIrms, (uint8_t*)&TempPw, 3);
 
-        if (mem_compare( &Factory3.Ua, Buffer, 12 ) != 0)
+        if (mem_compare( &adj_data->Ua, Buffer, 12 ) != 0)
         {
             rn8209_command(instance, ND_RN8209_CMD_WR_EN);
             
-            Corretion_Pw = nd_f2u(((float)Factory3.Ua*(float)Factory3.Ia/100000)/Rn8209Adj_K.p);//台体视在功率
+            Corretion_Pw = nd_f2u(((float)adj_data->Ua*(float)adj_data->Ia/100000)/Rn8209Adj_K.p);//台体视在功率
             CalcPw = nd_f2u(((float)TempUrms * (float)TempIrms)/32768); //表视在功率
 
-            Rn8209Adj_K.u = (float)Factory3.Ua/TempUrms;
-            Rn8209Adj_K.il = (float)Factory3.Ia/TempIrms;
+            Rn8209Adj_K.u = (float)adj_data->Ua/TempUrms;
+            Rn8209Adj_K.il = (float)adj_data->Ia/TempIrms;
 
             err = (CalcPw - (float)Corretion_Pw)/(float)Corretion_Pw;
             err = err + (float)BaseErr*0.01f;
             err = (-err/(1+err));
-            if (nd_f_ge0(err))
-            {
-                Pgain = (signed short)nd_f2i(err * 32768);
-            }
-            else
-            {
-                Pgain = (signed short)nd_f2i(65535 + err * 32768);
-            }
+            Pgain = nd_pgain_from_err(err);
 
-            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-            nd_get_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
-            memcpy((uint8_t*)&adj_buf[0], (uint8_t*)&Pgain, 2);
-            nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
-            
-            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-            nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
+            eeprom_store_gain(port, Pgain, adj_buf);
             
             rn8209_write(instance, ND_RN8209_GPQA, &Pgain, 2);
             CalcPw = nd_f2u((float)TempPw*(1+err));
-            Corretion_Pw = nd_f2u(((float)Factory3.Pa/10)/Rn8209Adj_K.p);
+            Corretion_Pw = nd_f2u(((float)adj_data->Pa/10)/Rn8209Adj_K.p);
             err = (float)(CalcPw - Corretion_Pw)/(Corretion_Pw);
-            err = nd_asinf(-err/1.732f)*100.0f*57.29578f;
+            err = nd_phase_angle(err);
             if (nd_f_ge0(err))
         	{
         		Tofst = (unsigned char)(nd_f2u(err)>>1);
@@ -527,12 +586,12 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
             
         }
     }
-    if (Factory3.adjflag & F_ANadj)
+    if (adj_data->adjflag & F_ANadj)
     {
-        if (mem_compare( &Factory3.Ian, Buffer, 4 ) != 0)
+        if (mem_compare( &adj_data->Ian, Buffer, 4 ) != 0)
         {
             rn8209_read(instance, ND_RN8209_IBRMS, &I2_value, 3);
-            Rn8209Adj_K.in = (float)Factory3.Ian/10/I2_value;
+            Rn8209Adj_K.in = (float)adj_data->Ian/10/I2_value;
             
             addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
             nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
@@ -543,31 +602,22 @@ void meterchip_adj_self(void *instance , struct factor_adj_meter_t *adj_data)
 //取6次平均值
 unsigned long Get_Aver(void *instance, unsigned char Reg_Addr)
 {
-    unsigned long Temp_B32, SPIOpData=0;
-	unsigned char i, Cnt, Num = 6,j;
+    unsigned long Temp_B32, SPIOpData;
+	unsigned char i, Cnt, Num = 6;
+    uint8_t valid;
 	
 	Temp_B32 = 0;
 	Cnt = 0;
 	for(i=0; i<Num; i++)
 	{
-        rn8209_read(instance, Reg_Addr, &SPIOpData, 3);
-        if(SPIOpData & 0x00800000) //最高位为1做零处理(电流非法)
+        SPIOpData = rn8209_read24(instance, Reg_Addr, &valid);
+        if(valid)
         {
-            SPIOpData = 0;
-        }
-        else
-        {
-            SPIOpData = SPIOpData & 0x00FFFFFF;
             Cnt++;
         }
-            
         Temp_B32 += SPIOpData;
-		
-		for(j=0;j<10;j++)
-        {
-            mcu_delay_us(5000);	//等待500ms
-            mcu_clear_watchdog();
-        }
+
+        delay_10x(5000);
 	}
 	if( Cnt == 0 ) Cnt = 1;
 	SPIOpData = Temp_B32/Cnt;
@@ -580,20 +630,12 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-	unsigned long SPIOpData,s_index=0,index=0;
+    unsigned long SPIOpData;
+    uint32_t index = (CH == 1) ? ADJ_Pgain0 : (CH == 2) ? ADJ_Pgain1 : 0;
+    uint32_t s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + index);
     unsigned char temp_buffer[8]={0,};
     int32_t offset = 0;
     
-    if(CH == 1)
-    {
-        index = ADJ_Pgain0;
-    }
-    else if(CH == 2)
-    {
-        index = ADJ_Pgain1;
-    }
-	
-    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + index);    
     nd_get_index_port(port, s_index, temp_buffer, 8);
     
 	if(CH == 1) SPIOpData = Get_Aver(instance, 0X22);
@@ -607,7 +649,6 @@ unsigned char IxRMSOS_Adjust(void *instance, unsigned char CH)
     temp_buffer[4] = (unsigned char)(SPIOpData>>8);
     temp_buffer[5] = (unsigned char)(SPIOpData>>16);
     
-    s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + index);    
     nd_set_index_port(port, s_index, temp_buffer, 8);
 
     memcpy((uint8_t*)&offset, (uint8_t*)&temp_buffer[4], 2);
@@ -628,8 +669,8 @@ void Poffset_adj_oneself(void *instance)
 
     int32_t Gpqa, Aposa;
     uint32_t s_index = 0;
-    float temp2=0;
-    uint8_t buffer[8],i,tmp[8]={0,};
+    float temp2;
+    uint8_t buffer[8],tmp[8];
     
     if(adj_poffset.flag != 0xA55AA55A)  return;
     
@@ -646,14 +687,11 @@ void Poffset_adj_oneself(void *instance)
             nd_get_index_port(port, s_index, buffer, 8);
             memcpy(&Gpqa, &buffer[0], 2);   //取增益
             
-            if(Gpqa&0x8000)
+            if(Gpqa & 0x8000)
             {
-                temp2 = (float)(Gpqa - 65536)/32768;
+                Gpqa -= 65536;
             }
-            else
-            {
-                temp2 = (float)Gpqa / 32768;
-            }
+            temp2 = (float)Gpqa / 32768;
             Aposa = nd_f2i((adj_poffset.ps/Rn8209Adj_K.p - adj_poffset.power_avg/Rn8209Adj_K.p)/(1 + temp2));
                 
             if(Aposa <0)
@@ -668,9 +706,11 @@ void Poffset_adj_oneself(void *instance)
             nd_set_index_port(port, s_index, buffer, 8);
 
             //写电压影响量补偿
-            for(i=0;i<4;i++)  
             {
-                memcpy((uint8_t *)&tmp[i*2], &Aposa , 2);
+                uint32_t aposa16 = (uint16_t)Aposa;
+                uint32_t aposa_pair = aposa16 | (aposa16 << 16);
+                memcpy(tmp, &aposa_pair, 4);
+                memcpy(tmp + 4, &aposa_pair, 4);
             }
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
             nd_set_index_port(port, s_index, (uint8_t *)tmp, 8);
@@ -703,38 +743,27 @@ uint8_t rn8209c_get( void *instance, uint8_t *p_rx, uint8_t* p_tx)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint8_t addr=0,lenth=0,i;
-    int16_t tmp[15]={0,};
+    int16_t tmp[15];
     uint32_t s_index=0,data=0;
     //uint8_t* buf = p_tx;
     
     addr = *p_rx;
     *p_tx = addr;
     memset( p_tx+1,0x00,4);
-    if (addr >= 0x90) {    //自热影响量
+    {
         uint8_t slot;
         uint16_t table;
-        if (addr >= 0xA0) {
-            slot = (uint8_t)(addr - 0xA0);
-            table = Heat_Value_05L;
-        } else {
-            if (addr >= 0x9F) return false;
-            slot = (uint8_t)(addr - 0x90);
-            table = Heat_Value_10L;
+        int kind = meter_slot_decode(addr, &slot, &table);
+        if (kind < 0) return false;
+        if (kind > 0) {
+            uint8_t len = (kind == 1) ? 30u : 8u;
+            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + table);
+            nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], len);
+            memcpy(p_tx + 1, (uint8_t *)&tmp[slot], 2);
+            return 2;
         }
-        if (slot >= sizeof(tmp) / sizeof(tmp[0])) return false;
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + table);
-        nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], 30);
-        memcpy(p_tx + 1, (uint8_t *)&tmp[slot], 2);
-        return 2;
-    } else if (addr >= 0x80) {    //电压影响量
-        uint8_t slot = (uint8_t)(addr - 0x80);
-        if (slot > 3u) return false;
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-        nd_get_index_port(port, s_index, (uint8_t *)&tmp[0], 8);
-        memcpy(p_tx + 1, (uint8_t *)&tmp[slot], 2);
-        return 2;
     }
-    else if(addr <= 0x17)
+    if(addr <= 0x17)
     {
         if((addr==0x07)||(addr == 0x08))
             lenth = 1;
@@ -769,8 +798,8 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-    uint8_t addr=0,lenth=0,temp_buffer[8]={0};
-    int16_t tmp,temp[15]={0,};
+    uint8_t addr=0,lenth=0,temp_buffer[8];
+    int16_t tmp,temp[15];
     uint32_t s_index=0,data=0;
     uint8_t* buf = p_rx;
     
@@ -803,31 +832,23 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);    //火线增益、相位
         nd_get_index_port(port, s_index, temp_buffer, 8);
-        switch(addr)//存入EEPROM
+        if (addr == 0x05 || addr == 0x0A || addr == 0x0E)//存入EEPROM
         {
-            case 0x05://增益
-                temp_buffer[0] = (uint8_t)data;
-                temp_buffer[1] = (uint8_t)(data>>8);
-                break;
-            case 0x0A://功率偏置
-                temp_buffer[2] = (uint8_t)data;
-                temp_buffer[3] = (uint8_t)(data>>8);
-                break;
-            case 0x0E://A相电流偏移
-                temp_buffer[4] = (uint8_t)data;
-                temp_buffer[5] = (uint8_t)(data>>8);
-                break;    
-            case 0x07://相位
-                temp_buffer[6] = (uint8_t)data;
-                break;
-            case 0x17://相位微调
-                temp_buffer[7] = (uint8_t)(data>>8);
-                break;
+            uint8_t off = (addr == 0x05) ? 0u : (addr == 0x0A) ? 2u : 4u;
+            temp_buffer[off] = (uint8_t)data;
+            temp_buffer[off + 1] = (uint8_t)(data>>8);
+        }
+        else if (addr == 0x07)//相位
+        {
+            temp_buffer[6] = (uint8_t)data;
+        }
+        else if (addr == 0x17)//相位微调
+        {
+            temp_buffer[7] = (uint8_t)(data>>8);
         }
         nd_set_index_port(port, s_index, temp_buffer, 8);
         if(addr == 0x0A)    //功率偏置设置时刷新电压影响量参数
         {
-            memset(temp_buffer, 0x00, 8);
             s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
             nd_get_index_port(port, s_index, (uint8_t *)&temp_buffer, 8);
             temp_buffer[2] = (uint8_t)data;
@@ -835,48 +856,27 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
             nd_set_index_port(port, s_index, (uint8_t *)&temp_buffer, 8);
         }
           
-        memset(temp_buffer, 0x00, 8);
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);    
         nd_get_index_port(port, s_index, temp_buffer, 4);
-        switch(addr)
+        if (addr == 0x03 || addr == 0x02)
         {
-            case 0x03:  //启动阀值
-                temp_buffer[0] = (uint8_t)data;
-                temp_buffer[1] = (uint8_t)(data>>8);
-                break;
-            case 0x02:  //hfconst
-                temp_buffer[2] = (uint8_t)data;
-                temp_buffer[3] = (uint8_t)(data>>8);
-                break;
+            uint8_t off = (addr == 0x03) ? 0u : 2u;
+            temp_buffer[off] = (uint8_t)data;
+            temp_buffer[off + 1] = (uint8_t)(data>>8);
         }
         nd_set_index_port(port, s_index, temp_buffer, 4);
     }
-    else if (addr >= 0x90)//自热影响量
+    else if (addr >= 0x80)
     {
         uint8_t slot;
         uint16_t table;
-        if (addr >= 0xA0) {
-            slot = (uint8_t)(addr - 0xA0);
-            table = Heat_Value_05L;
-        } else {
-            if (addr >= 0x9F) return false;
-            slot = (uint8_t)(addr - 0x90);
-            table = Heat_Value_10L;
-        }
-        if (slot >= sizeof(temp) / sizeof(temp[0])) return false;
+        int kind = meter_slot_decode(addr, &slot, &table);
+        if (kind <= 0) return false;
+        uint8_t len = (kind == 1) ? 30u : 8u;
         s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + table);
-        nd_get_index_port(port, s_index, (uint8_t *)&temp[0], 30);
+        nd_get_index_port(port, s_index, (uint8_t *)&temp[0], len);
         memcpy((uint8_t *)&temp[slot], buf, 2);
-        nd_set_index_port(port, s_index, (uint8_t *)&temp[0], 30);
-    }
-    else if (addr >= 0x80)//电压影响量
-    {
-        uint8_t slot = (uint8_t)(addr - 0x80);
-        if (slot > 3u) return false;
-        s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + Un_Cmp_Value);
-        nd_get_index_port(port, s_index, (uint8_t *)&temp[0], 8);
-        memcpy((uint8_t *)&temp[slot], (uint8_t *)&data, 2);
-        nd_set_index_port(port, s_index, (uint8_t *)&temp[0], 8);
+        nd_set_index_port(port, s_index, (uint8_t *)&temp[0], len);
     }
     else if(addr == 0x51)   //自热补偿（硬件）
     {
@@ -884,11 +884,7 @@ int rn8209c_set( void *instance, uint8_t *p_rx )
         nd_set_index_port(port, s_index, (uint8_t*)&data, 2);
         
         rn8209_command(instance, ND_RN8209_CMD_WR_EN);
-        rn8209_command(instance, 0x02);
-        rn8209_command(instance, 0xBA);
-        rn8209_command(instance, 0x7F);
-        rn8209_command(instance, 0x5C);
-        rn8209_write_raw(instance, ND_RN8209_HEAT_CMP, (uint8_t*)&data, 2);
+        rn8209_write_heat_cmp(instance, &data);
         rn8209_command(instance, ND_RN8209_CMD_WR_DIS);
     }
     return true;
@@ -900,8 +896,8 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     uint32_t s_index=0;
-    uint16_t pstart=0,hfconst=0;
-    uint8_t buf[40]={0,};
+    uint16_t pstart = Pstart_default, hfconst = Hfconst_default;
+    uint8_t buf[8];
     float kp=0;
     
     memset(buf, 0x00, 8);
@@ -911,36 +907,22 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain1);    //零线增益、相位
     nd_set_index_port(port, s_index, buf, 8);
     
-    pstart = Pstart_default;
-    memcpy(buf, (uint8_t*)&pstart, 2);
-    if(p_rx==0)
-    {
-        buf[2] = (uint8_t)Hfconst_default;
-        buf[3] = (uint8_t)(Hfconst_default>>8);
-    }
-    else
+    if(p_rx != 0)
     {
         memcpy((uint8_t*)&hfconst, p_rx+3, 2);
-        memcpy((uint8_t*)&buf[2], p_rx+3, 2);//写入脉冲速率
         kp = cal_kp(hfconst);           //计算功率K系数
         pstart = cal_pstart(kp);        //计算启动阈值
-        memcpy(buf, (uint8_t*)&pstart, 2);
     }
+    memcpy(buf, (uint8_t*)&pstart, 2);
+    memcpy((uint8_t*)&buf[2], (uint8_t*)&hfconst, 2);//写入脉冲速率
         
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);
     nd_set_index_port(port, s_index, buf, 4);
     
-    memset((uint8_t*)&Rn8209Adj_K.u, 0x00, 16);
     Rn8209Adj_K.u = REAL_K_U_INIT;
     Rn8209Adj_K.il = REAL_K_I_INIT;
-    if(p_rx == 0)
-    {
-        Rn8209Adj_K.p = REAL_K_P_INIT;
-    }
-    else
-    {
-        Rn8209Adj_K.p = kp;
-    }
+    Rn8209Adj_K.in = 0;
+    Rn8209Adj_K.p = (p_rx == 0) ? REAL_K_P_INIT : kp;
     
     s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
     nd_set_index_port(port, s_index, (uint8_t*)&Rn8209Adj_K.u, 16);
@@ -958,21 +940,11 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
 
 void get_std_uip(uint8_t *Tu, uint8_t *Ti, uint8_t *Tp, uint8_t *p_rx)
 {
-    uint32_t temp = 0, std_u=0,std_i=0,std_p=0;
+    uint32_t std_u, std_i, std_p;
     
-    memcpy((uint8_t*)&temp, p_rx+2, 3);
-    temp = temp >> 4;
-    std_u = long_bcd_tohex(temp);
-    
-    temp = 0;
-    memcpy((uint8_t*)&temp, p_rx+6, 2);
-    std_i = long_bcd_tohex(temp);
-    std_i = std_i * 10;
-
-    temp = 0;
-    memcpy((uint8_t*)&temp, p_rx+9, 4);
-    temp = temp >> 4;
-    std_p = long_bcd_tohex(temp);
+    std_u = long_bcd_tohex(load_le(p_rx+2, 3) >> 4);
+    std_i = long_bcd_tohex(load_le(p_rx+6, 2)) * 10;
+    std_p = long_bcd_tohex(load_le(p_rx+9, 4) >> 4);
     
     memcpy(Tu, (uint8_t*)&std_u, 4);
     memcpy(Ti, (uint8_t*)&std_i, 4);
@@ -983,11 +955,10 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-    uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
-    uint32_t CalcPw=0;
-    uint32_t addr=0,temp=0;
+    uint32_t TempUrms, TempIrms, TempPw, std_u, std_i, std_p, Corretion_Pw;
+    uint32_t CalcPw;
     uint8_t adj_buf[8];
-    float a,b,err;
+    float err;
     signed short Pgain;
     
     get_uip(instance, (uint8_t*)&TempUrms, (uint8_t*)&TempIrms, (uint8_t*)&TempPw, 3);
@@ -1004,33 +975,12 @@ uint8_t adj_10L(void *instance , uint8_t *p_rx)
     Rn8209Adj_K.u = (float)std_u/TempUrms;
     Rn8209Adj_K.il = (float)std_i/TempIrms;
     
-    if(CalcPw > Corretion_Pw)
-    {
-        err = (CalcPw - (float)Corretion_Pw)/(float)Corretion_Pw;
-    }
-    else 
-    {
-        err = (Corretion_Pw - (float)CalcPw)/(float)Corretion_Pw;
-        err = -err;
-    }
+    err = nd_rel_err(CalcPw, Corretion_Pw);
     
     err = (-err/(1+err));
-    if (nd_f_ge0(err))
-    {
-        Pgain = (signed short)nd_f2i(err * 32768);
-    }
-    else
-    {
-        Pgain = (signed short)nd_f2i(65535 + err * 32768);
-    }
+    Pgain = nd_pgain_from_err(err);
     
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Pgain0);
-    nd_get_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
-    memcpy((uint8_t*)&adj_buf[0], (uint8_t*)&Pgain, 2);
-    nd_set_index_port(port, addr, (uint8_t*)&adj_buf[0], 8);
-    
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
-    nd_set_index_port(port, addr, (uint8_t*)&Rn8209Adj_K.u, 16);
+    eeprom_store_gain(port, Pgain, adj_buf);
     
     rn8209_write(instance, ND_RN8209_GPQA, &Pgain, 2);
     
@@ -1044,11 +994,10 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
-    uint32_t TempUrms=0,TempIrms=0,TempPw=0,std_u=0,std_i=0,std_p=0,Corretion_Pw=0;
-    uint32_t CalcPw=0;
-    uint32_t addr=0,temp=0;
+    uint32_t TempUrms, TempIrms, TempPw, std_u, std_i, std_p, Corretion_Pw;
+    uint32_t CalcPw, addr;
     uint8_t adj_buf[8];
-    float a,b,err;
+    float err;
     signed short Ph;
     
     get_uip(instance, (uint8_t*)&TempUrms, (uint8_t*)&TempIrms, (uint8_t*)&TempPw, 3);
@@ -1064,17 +1013,9 @@ uint8_t adj_05L(void *instance , uint8_t *p_rx)
     Corretion_Pw = std_p;//台体功率
     CalcPw = TempPw;//表功率
     
-    if(CalcPw > Corretion_Pw)
-    {
-        err = (CalcPw - (float)Corretion_Pw)/(float)Corretion_Pw;
-    }
-    else 
-    {
-        err = (Corretion_Pw - (float)CalcPw)/(float)Corretion_Pw;
-        err = -err;
-    }
+    err = nd_rel_err(CalcPw, Corretion_Pw);
     
-    err = nd_asinf(-err/1.732f)*100.0f*57.29578f;
+    err = nd_phase_angle(err);
     
 	if (nd_f_le0(err))
 	{
@@ -1110,7 +1051,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
     switch(*(p_rx-1))
     {
         case 0x07://校表初始化
-            memcpy((uint8_t*)&id, p_rx, 3);
+            id = load_le(p_rx, 3);
             if(id == 0x02FC01)
             {
                 meteric_para_clr(instance, p_rx);
@@ -1131,7 +1072,6 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
                 case 0x31://小信号修正
                   adj_poffset.tick = 0;
                   adj_poffset.flag = 0xA55AA55A;
-                  adj_poffset.power_avg = 0;
                   memcpy((uint8_t*)&adj_poffset.power_avg, p_rx+9, 4);
                   adj_poffset.ps = long_bcd_tohex(adj_poffset.power_avg)/10;
                   adj_poffset.power_avg = 0;
@@ -1142,7 +1082,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
                   IxRMSOS_Adjust(instance, 2);
                   break;
                 case 0x51://零线电流系数
-                  memcpy((uint8_t*)&I2_value, p_rx+6, 4);
+                  I2_value = load_le(p_rx+6, 4);
                   in = long_bcd_tohex(I2_value);
                   I2_value = 0;
                   rn8209_read(instance, ND_RN8209_IBRMS, &I2_value, 3);
@@ -1165,166 +1105,157 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
 
 void Electrical_measurement(void *instance, void *pipeline)
 {
-    //struct mbase_control_block_t* mbase_control_block = (struct mbase_control_block_t*)&ctx;
+    struct mbase_control_block_t *mb = nd_mb_mbase(instance);
     int32_t temp = 0;
-    float pf , pa , u , i ;
-    
-    if(nd_mbase_meter_start_cnt(nd_mb_mbase(instance)) > 0)
+    float pf, pa, u, i;
+    int32_t active;
+    int32_t abs_active;
+    int32_t current_n;
+
+    if (nd_mbase_meter_start_cnt(mb) > 0)
     {
-        nd_mbase_meter_start_cnt(nd_mb_mbase(instance))--;
+        nd_mbase_meter_start_cnt(mb)--;
     }
     
-    if(nd_mbase_meter_start_cnt(nd_mb_mbase(instance)) == 1)
+    if (nd_mbase_meter_start_cnt(mb) == 1)
     {
        start_emu_signal_pro();
     }
     
     rn8209_read(instance, ND_RN8209_DEVICEID, &temp, 3);
-    if(temp != 0x00820900)
+    if (temp != 0x00820900)
     {
-        nd_mbase_EmuErrS_status(nd_mb_mbase(instance)) = EVENT_SET;
+        nd_mbase_EmuErrS_status(mb) = EVENT_SET;
         return;
     }
-    nd_mbase_EmuErrS_status(nd_mb_mbase(instance)) = EVENT_RESET;
+    nd_mbase_EmuErrS_status(mb) = EVENT_RESET;
    
     
     //读计量芯片电压
     temp = 0;
     rn8209_read(instance, ND_RN8209_URMS, &temp, 3);
     
-    nd_mbase_voltage_ac(nd_mb_mbase(instance)) = nd_f2u(Rn8209Adj_K.u * temp)/10;
-    if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) > MAX_VOLTAGE)
+    nd_mbase_voltage_ac(mb) = nd_f2u(Rn8209Adj_K.u * temp)/10;
+    if (nd_mbase_voltage_ac(mb) > MAX_VOLTAGE)
     {
-        nd_mbase_voltage_ac(nd_mb_mbase(instance)) = UN_VOLTAGE;
+        nd_mbase_voltage_ac(mb) = UN_VOLTAGE;
     }
-    if(nd_mbase_voltage_ac(nd_mb_mbase(instance)) < MIN_VOLTAGE)
+    if (nd_mbase_voltage_ac(mb) < MIN_VOLTAGE)
     {
-        nd_mbase_voltage_ac(nd_mb_mbase(instance)) = 0;
+        nd_mbase_voltage_ac(mb) = 0;
     }
     
     //读计量芯片电流
     temp = 0;
     rn8209_read(instance, ND_RN8209_IARMS, &temp, 3);
-    nd_mbase_current_l(nd_mb_mbase(instance)) = nd_f2i(Rn8209Adj_K.il * temp)/10;
+    nd_mbase_current_l(mb) = nd_f2i(Rn8209Adj_K.il * temp)/10;
     
     //视在功率
-    nd_mbase_apparent_power(nd_mb_mbase(instance)) = nd_mbase_current_l(nd_mb_mbase(instance)) * nd_mbase_voltage_ac(nd_mb_mbase(instance))/1000;
+    nd_mbase_apparent_power(mb) = nd_mbase_current_l(mb) * nd_mbase_voltage_ac(mb)/1000;
     
     //读计量芯片功率
     temp = 0;
     rn8209_read(instance, ND_RN8209_POWERPA, &temp, 4);
-    nd_mbase_active_power(nd_mb_mbase(instance)) = nd_f2i(Rn8209Adj_K.p * temp);
+    nd_mbase_active_power(mb) = nd_f2i(Rn8209Adj_K.p * temp);
     
-    if( nd_mbase_no_filt(nd_mb_mbase(instance)) != 0xAA)   //0xAA关闭启动一下过滤功能，用于调试工频
+    if (nd_mbase_no_filt(mb) != 0xAA)   //0xAA关闭启动一下过滤功能，用于调试工频
     {
-        if(abs(nd_mbase_current_l(nd_mb_mbase(instance))) < nd_mbase_curt_33(nd_mb_mbase(instance)))
+        if (abs(nd_mbase_current_l(mb)) < nd_mbase_curt_33(mb))
         {
-            nd_mbase_current_l(nd_mb_mbase(instance)) = 0;
-            nd_mbase_active_power(nd_mb_mbase(instance)) = 0;
-            nd_mbase_apparent_power(nd_mb_mbase(instance)) = 0;
+            nd_mbase_current_l(mb) = 0;
+            nd_mbase_active_power(mb) = 0;
+            nd_mbase_apparent_power(mb) = 0;
         }
         
-        if(abs(nd_mbase_active_power(nd_mb_mbase(instance))) < nd_mbase_power_33(nd_mb_mbase(instance)))
+        if (abs(nd_mbase_active_power(mb)) < nd_mbase_power_33(mb))
         {
-            nd_mbase_active_power(nd_mb_mbase(instance)) = 0;
+            nd_mbase_active_power(mb) = 0;
         }
     }
 
-    if (abs(nd_mbase_active_power(nd_mb_mbase(instance))) > nd_mbase_apparent_power(nd_mb_mbase(instance))) //有功大于视在时   视在等于有功 为何有功会大于视在？
+    active = nd_mbase_active_power(mb);
+    abs_active = abs(active);
+    if (abs_active > nd_mbase_apparent_power(mb)) //有功大于视在时   视在等于有功 为何有功会大于视在？
     {
-        nd_mbase_apparent_power(nd_mb_mbase(instance)) = abs(nd_mbase_active_power(nd_mb_mbase(instance)));
+        nd_mbase_apparent_power(mb) = abs_active;
     }
 
-    if(nd_mbase_avg_cal_start_flag(nd_mb_mbase(instance)) < 60)  //前60s 赋值当前瞬时值
+    if (nd_mbase_avg_cal_start_flag(mb) < 60)  //前60s 赋值当前瞬时值
     {
-        nd_mbase_avg_cal_start_flag(nd_mb_mbase(instance))++;
-        nd_mbase_active_avg_power(nd_mb_mbase(instance)) = nd_mbase_active_power(nd_mb_mbase(instance));
+        nd_mbase_avg_cal_start_flag(mb)++;
+        nd_mbase_active_avg_power(mb) = active;
     } 
 
-    if(avg_activepower_cnt < 60)
+    if (avg_activepower_cnt < 60)
     {
-        avg_activepower_sum += nd_mbase_active_power(nd_mb_mbase(instance));
+        avg_activepower_sum += active;
         avg_activepower_cnt++;
     }
     else
     {
-        nd_mbase_active_avg_power(nd_mb_mbase(instance)) = avg_activepower_sum/avg_activepower_cnt;
+        nd_mbase_active_avg_power(mb) = avg_activepower_sum/avg_activepower_cnt;
         avg_activepower_cnt = 0;
         avg_activepower_sum = 0;
     }
 
     
-    if(nd_mbase_apparent_power(nd_mb_mbase(instance)) < abs(nd_mbase_active_power(nd_mb_mbase(instance))))    //视在功率小于有功功率，视在=有功
+    if (nd_mbase_apparent_power(mb) < abs_active)    //视在功率小于有功功率，视在=有功
     {
-       nd_mbase_apparent_power(nd_mb_mbase(instance)) = abs(nd_mbase_active_power(nd_mb_mbase(instance)));
+       nd_mbase_apparent_power(mb) = abs_active;
     }
 
-    if(nd_mbase_active_power(nd_mb_mbase(instance)) < 0)
-    {
-        nd_mbase_power_dir(nd_mb_mbase(instance)) = 1;
-    }
-    else
-    {
-        nd_mbase_power_dir(nd_mb_mbase(instance)) = 0;
-    }
+    nd_mbase_power_dir(mb) = active < 0 ? 1 : 0;
     
-    if(abs(nd_mbase_current_l(nd_mb_mbase(instance))) > 70000)
-    {
-        over_Imax = 0x55;
-    }
-    else
-    {
-        over_Imax = 0;
-    }
-    
+    over_Imax = abs(nd_mbase_current_l(mb)) > 70000 ? 0x55 : 0;
     
     //读计量芯片频率 
     temp = 0;
     rn8209_read(instance, ND_RN8209_UFREQ, &temp, 2);
-    nd_mbase_frequency(nd_mb_mbase(instance)) = nd_f2u((44744312.5f/temp)*Fr_K);
+    nd_mbase_frequency(mb) = nd_f2u((44744312.5f/temp)*Fr_K);
     
     //读计量芯片零线电流
     temp = 0;
     rn8209_read(instance, ND_RN8209_IBRMS, &temp, 3);
-    nd_mbase_current_n(nd_mb_mbase(instance)) = nd_f2i(Rn8209Adj_K.in * temp);
+    current_n = nd_f2i(Rn8209Adj_K.in * temp);
     //读计量芯片零线电流功率
     temp = 0;
     rn8209_read(instance, ND_RN8209_POWERPB, &temp, 4);
-    if(temp < 0)
+    if (temp < 0)
     {
-        nd_mbase_current_n(nd_mb_mbase(instance)) = -nd_mbase_current_n(nd_mb_mbase(instance));
+        current_n = -current_n;
     }
-    if(abs(nd_mbase_current_n(nd_mb_mbase(instance))) < MIN_CURRENT)
+    if (abs(current_n) < MIN_CURRENT)
     {
-        nd_mbase_current_n(nd_mb_mbase(instance)) = 0;
-    }   
+        current_n = 0;
+    }
+    nd_mbase_current_n(mb) = current_n;
     //計算功率因數
-    if((nd_mbase_voltage_ac(nd_mb_mbase(instance)) != 0) && (nd_mbase_current_l(nd_mb_mbase(instance)) != 0))
+    if ((nd_mbase_voltage_ac(mb) != 0) && (nd_mbase_current_l(mb) != 0))
     {
-        u = (float)nd_mbase_voltage_ac(nd_mb_mbase(instance))/10;
-        i = (float)nd_mbase_current_l(nd_mb_mbase(instance))/1000;
-        pa = (float)nd_mbase_active_power(nd_mb_mbase(instance))/10;
+        u = (float)nd_mbase_voltage_ac(mb)/10;
+        i = (float)nd_mbase_current_l(mb)/1000;
+        pa = (float)active/10;
         pf = pa / (u*i);
         if (nd_f_gt(pf, 1.0f)) pf = 1;
         if (nd_f_lt(pf, -1.0f)) pf = -1;
-        nd_mbase_power_factor(nd_mb_mbase(instance)) = nd_f2i(pf * 1000);
+        nd_mbase_power_factor(mb) = nd_f2i(pf * 1000);
     }
     else
     {
-        nd_mbase_power_factor(nd_mb_mbase(instance)) = 1000;
+        nd_mbase_power_factor(mb) = 1000;
     }
     
-    if(nd_mbase_power_dir(nd_mb_mbase(instance)) == 1) 
+    if (nd_mbase_power_dir(mb) == 1)
     {
-        nd_mbase_current_l(nd_mb_mbase(instance)) = -nd_mbase_current_l(nd_mb_mbase(instance));
+        nd_mbase_current_l(mb) = -nd_mbase_current_l(mb);
     }
     
     /****************** 补偿功能 ******************/
-    if((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Compen_En) == F_Compen_En)
+    if ((nd_mbase_metertype(mb) & F_Compen_En) == F_Compen_En)
     {
         //heat_compensate(instance, pipeline);    //自热补偿
-        
-        if((nd_mbase_voltage_ac(nd_mb_mbase(instance)) < 19900) || (nd_mbase_voltage_ac(nd_mb_mbase(instance)) > 23900))
+        uint32_t voltage = nd_mbase_voltage_ac(mb);
+        if ((voltage < 19900) || (voltage > 23900))
         {
             voltage_compensate(instance, pipeline, compensate_start);
         }
@@ -1339,7 +1270,7 @@ void Electrical_measurement(void *instance, void *pipeline)
     if (nd_metering_input_read(stategrid_metering_input_port(instance),
                                ND_METERING_INPUT_TEMPERATURE, &temp))
     {
-        nd_mbase_temperature(nd_mb_mbase(instance)) = temp/100;
+        nd_mbase_temperature(mb) = temp/100;
     }
     
     /****************** 电池采样 ******************/
@@ -1347,10 +1278,10 @@ void Electrical_measurement(void *instance, void *pipeline)
     if (nd_metering_input_read(stategrid_metering_input_port(instance),
                                ND_METERING_INPUT_BATTERY, &temp))
     {
-        nd_mbase_voltage_battery(nd_mb_mbase(instance)) = temp/100;
-        if(temp < 26000)
+        nd_mbase_voltage_battery(mb) = temp/100;
+        if (temp < 26000)
         {
-            nd_mbase_voltage_battery(nd_mb_mbase(instance)) = 0;
+            nd_mbase_voltage_battery(mb) = 0;
         }
     }    
 
@@ -1360,19 +1291,19 @@ void Electrical_measurement(void *instance, void *pipeline)
 void Electrical_measurement_poweron(void *instance, void *pipeline)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    struct mbase_control_block_t *mb = nd_mb_mbase(instance);
 
     unsigned long addr=0;
-//    int32_t temp = 0;
     
-    nd_mbase_voltage_ac(nd_mb_mbase(instance)) = 0;
-    nd_mbase_current_l(nd_mb_mbase(instance)) = 0;
-    nd_mbase_active_power(nd_mb_mbase(instance)) = 0;
-    nd_mbase_current_n(nd_mb_mbase(instance)) = 0;
-    nd_mbase_frequency(nd_mb_mbase(instance)) = 0;
-    nd_mbase_power_factor(nd_mb_mbase(instance)) = 1000;
+    nd_mbase_voltage_ac(mb) = 0;
+    nd_mbase_current_l(mb) = 0;
+    nd_mbase_active_power(mb) = 0;
+    nd_mbase_current_n(mb) = 0;
+    nd_mbase_frequency(mb) = 0;
+    nd_mbase_power_factor(mb) = 1000;
     
-    nd_mbase_p_pluse(nd_mb_mbase(instance)) = 0;
-    nd_mbase_n_pluse(nd_mb_mbase(instance)) = 0;
+    nd_mbase_p_pluse(mb) = 0;
+    nd_mbase_n_pluse(mb) = 0;
     
     
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_K);
@@ -1380,7 +1311,7 @@ void Electrical_measurement_poweron(void *instance, void *pipeline)
 
     rn8209_target_power(instance, 1);
     
-    nd_mbase_meter_start_cnt(nd_mb_mbase(instance)) = 3;
+    nd_mbase_meter_start_cnt(mb) = 3;
     
     /********* 自热 *********/
     adj_std_source.countstart = 0;
@@ -1392,16 +1323,16 @@ void Electrical_measurement_poweron(void *instance, void *pipeline)
     
     avg_activepower_cnt = 0;
     avg_activepower_sum = 0;
-    nd_mbase_active_avg_power(nd_mb_mbase(instance)) = 0;
-    nd_mbase_avg_cal_start_flag(nd_mb_mbase(instance)) = 0;
+    nd_mbase_active_avg_power(mb) = 0;
+    nd_mbase_avg_cal_start_flag(mb) = 0;
     
     /********* 各类门限 *********/
-    nd_mbase_volt_60(nd_mb_mbase(instance)) = (AS_Un * 60u) / 100u;   //60%电压
-    nd_mbase_volt_78(nd_mb_mbase(instance)) = (AS_Un * 78u) / 100u;   //78%电压
-    nd_mbase_volt_120(nd_mb_mbase(instance)) = (AS_Un * 120u) / 100u;  //120%电压
+    nd_mbase_volt_60(mb) = (AS_Un * 60u) / 100u;   //60%电压
+    nd_mbase_volt_78(mb) = (AS_Un * 78u) / 100u;   //78%电压
+    nd_mbase_volt_120(mb) = (AS_Un * 120u) / 100u;  //120%电压
     
-    nd_mbase_curt_33(nd_mb_mbase(instance)) = nd_f2u(AS_Ib*0.0033);  //0.3%电流
-    nd_mbase_power_33(nd_mb_mbase(instance)) = nd_f2u(AS_P*0.0033);  //启动功率0.33%*P
+    nd_mbase_curt_33(mb) = nd_f2u(AS_Ib*0.0033);  //0.3%电流
+    nd_mbase_power_33(mb) = nd_f2u(AS_P*0.0033);  //启动功率0.33%*P
 }
 
 

@@ -39,9 +39,9 @@ infra/boot/HD/HD_UART/hd_uart_typedef.h s_stUartx 49
 infra/boot/HD/HD_UART/hd_uart_typedef.h pUartXMap 51
 infra/boot/HD/hd_callback.c g_stCallbackReg 17
 infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table 13
-infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 906
-infra/soc/v85xxp/v8500/v8500_for_single.c test 920
-infra/soc/v85xxp/v8500/v8500_for_single.c test 954
+infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 834
+infra/soc/v85xxp/v8500/v8500_for_single.c test 848
+infra/soc/v85xxp/v8500/v8500_for_single.c test 882
 targets/edge_ai/arc_diag_node/board/board.c board_shared_ipc 8
 targets/edge_ai/arc_diag_node/core0/app_core.c core 46
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
@@ -75,8 +75,8 @@ targets/metering/idis_single/app/entry_freertos.c idle_tcb 26
 targets/metering/idis_single/app/entry_freertos.c save_queue_buffer 27
 targets/metering/idis_single/app/entry_freertos.c save_done_buffer 28
 targets/metering/idis_single/app/wiring_state.c g_idis_storage_state 4
-targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 559
-targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 561
+targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 560
+targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 562
 tests/host/host_main.c parameters 14
 tests/host/host_main.c weekend 15
 tests/host/host_main.c weekend_fee 16

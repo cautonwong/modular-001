@@ -33,10 +33,10 @@ FALLBACK_MEASURED = {
     "bms_pcs_dualcore_core0": {"rom_span": 6848, "static_ram": 2444, "worst_stack": 536, "total_ram": 2980, "ram_percent": 2.3},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496, "static_ram": 2552, "worst_stack": 416, "total_ram": 2968, "ram_percent": 2.3},
     "bms_pcs_dualcore_core1": {"rom_span": 1832, "static_ram": 0, "worst_stack": 440, "total_ram": 440, "ram_percent": 0.3},
-    "idis_single_baremetal_irq": {"rom_span": 93000, "static_ram": 39460, "worst_stack": 4656, "total_ram": 44116, "ram_percent": 67.3},
-    "idis_single_baremetal_poll": {"rom_span": 91472, "static_ram": 37916, "worst_stack": 4656, "total_ram": 42572, "ram_percent": 65.0},
-    "idis_single_freertos_irq": {"rom_span": 98120, "static_ram": 46896, "worst_stack": 4296, "total_ram": 51192, "ram_percent": 78.1},
-    "idis_single_freertos_poll": {"rom_span": 96320, "static_ram": 44344, "worst_stack": 4296, "total_ram": 48640, "ram_percent": 74.2},
+    "idis_single_baremetal_irq": {"rom_span": 92936, "static_ram": 39460, "worst_stack": 4656, "total_ram": 44116, "ram_percent": 67.3},
+    "idis_single_baremetal_poll": {"rom_span": 91380, "static_ram": 37916, "worst_stack": 4656, "total_ram": 42572, "ram_percent": 65.0},
+    "idis_single_freertos_irq": {"rom_span": 98024, "static_ram": 46896, "worst_stack": 4296, "total_ram": 51192, "ram_percent": 78.1},
+    "idis_single_freertos_poll": {"rom_span": 96204, "static_ram": 44344, "worst_stack": 4296, "total_ram": 48640, "ram_percent": 74.2},
     "rn8615_dualcore_core0_baremetal": {"rom_span": 6956, "static_ram": 104, "worst_stack": 352, "total_ram": 456, "ram_percent": 0.6},
     "rn8615_dualcore_core0_freertos": {"rom_span": 10480, "static_ram": 2052, "worst_stack": 352, "total_ram": 2404, "ram_percent": 2.9},
     "rn8615_dualcore_core0_threadx": {"rom_span": 10856, "static_ram": 1612, "worst_stack": 352, "total_ram": 1964, "ram_percent": 2.4},
@@ -45,7 +45,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core0_freertos": {"rom_span": 6024, "static_ram": 3992, "worst_stack": 224, "total_ram": 4216, "ram_percent": 0.8},
     "rnc406_ref_core0_threadx": {"rom_span": 6592, "static_ram": 2544, "worst_stack": 224, "total_ram": 2768, "ram_percent": 0.5},
     "rnc406_ref_core1_baremetal": {"rom_span": 2128, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
-    "stategrid_gnu_linkcheck": {"rom_span": 170887, "static_ram": 24800, "worst_stack": 1400, "total_ram": 26200, "ram_percent": 80.0},
+    "stategrid_gnu_linkcheck": {"rom_span": 154164, "static_ram": 24176, "worst_stack": 1296, "total_ram": 25472, "ram_percent": 77.7},
 }
 
 FALLBACK_INDIRECT_CALLS = {
@@ -54,10 +54,10 @@ FALLBACK_INDIRECT_CALLS = {
     "bms_pcs_dualcore_core0": 3,
     "bms_pcs_dualcore_core0_rtthread": 7,
     "bms_pcs_dualcore_core1": 0,
-    "idis_single_baremetal_irq": 68,
-    "idis_single_baremetal_poll": 68,
-    "idis_single_freertos_irq": 68,
-    "idis_single_freertos_poll": 68,
+    "idis_single_baremetal_irq": 72,
+    "idis_single_baremetal_poll": 72,
+    "idis_single_freertos_irq": 72,
+    "idis_single_freertos_poll": 72,
     "rn8615_dualcore_core0_baremetal": 0,
     "rn8615_dualcore_core0_freertos": 0,
     "rn8615_dualcore_core0_threadx": 0,
@@ -66,7 +66,7 @@ FALLBACK_INDIRECT_CALLS = {
     "rnc406_ref_core0_freertos": 0,
     "rnc406_ref_core0_threadx": 0,
     "rnc406_ref_core1_baremetal": 0,
-    "stategrid_gnu_linkcheck": 122,
+    "stategrid_gnu_linkcheck": 101,
 }
 
 TREES = (
@@ -171,9 +171,10 @@ def parse_d2() -> tuple[int, int, int]:
             fields = raw.split()
             if not fields or raw.lstrip().startswith("#"):
                 continue
-            if fields[0] == "frozen" and len(fields) >= 3:
-                frozen += 1
-                lines += int(fields[2])
+            if fields[0] == "legacy_files" and len(fields) >= 2:
+                frozen = int(fields[1])
+            elif fields[0] == "legacy_lines" and len(fields) >= 2:
+                lines = int(fields[1])
             elif fields[0] == "profile":
                 profiles += 1
     return frozen, lines, profiles

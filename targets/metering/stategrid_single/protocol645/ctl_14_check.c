@@ -16,10 +16,7 @@
 
 unsigned char Comm485Baut_Check(unsigned char Baut)
 {
-    static const uint8_t bauds[6] = { 0x02, 0x04, 0x08, 0x10, 0x20, 0x40 };
-    for (uint8_t i = 0; i < 6; i++) {
-        if (Baut == bauds[i]) return 0;
-    }
+    if ((Baut >= 0x02) && (Baut <= 0x40) && ((Baut & (Baut - 1)) == 0)) return 0;
     return RS_ERR_BAUT;
 }
 

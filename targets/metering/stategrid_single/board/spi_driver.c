@@ -59,131 +59,27 @@ static int spi_bus_init(void)
 
 static int spi_send_byte_mode3(uint8_t byte)
 {
-    register uint32_t send_byte = byte;
+    uint32_t send_byte = byte;
     nd_spi_sck_set(0);
-    if (send_byte & 0x80)
-    {
-        nd_spi_mosi_set(1);
+    for (uint8_t bit = 0; bit < 8; bit++) {
+        nd_spi_mosi_set((send_byte & 0x80u) != 0u);
+        nd_spi_sck_set(1);
+        nd_spi_sck_set(0);
+        send_byte <<= 1;
     }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x40)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x20)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x10)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x08)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x04)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x02)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-    if (send_byte & 0x01)
-    {
-        nd_spi_mosi_set(1);
-    }
-    else
-    {
-        nd_spi_mosi_set(0);
-    }
-    nd_spi_sck_set(1);
-    nd_spi_sck_set(0);
-
     return true;
 }
 
 
 static int spi_recive_byte_mode3(uint8_t *byte)
 {
-    register uint32_t rcv_byte = 0;
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 7);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 6);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 5);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 4);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 3);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 2);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += (nd_spi_miso_read() << 1);
-    nd_spi_sck_set(0);
-
-    nd_spi_sck_set(1);
-    rcv_byte += nd_spi_miso_read();
-    nd_spi_sck_set(0);
-
-    *byte = rcv_byte & 0x000000ff;
-
+    uint32_t rcv_byte = 0;
+    for (uint8_t bit = 0; bit < 8; bit++) {
+        nd_spi_sck_set(1);
+        rcv_byte = (rcv_byte << 1) + (uint32_t)(nd_spi_miso_read() != 0);
+        nd_spi_sck_set(0);
+    }
+    *byte = (uint8_t)(rcv_byte & 0x000000ff);
     return true;
 }
 

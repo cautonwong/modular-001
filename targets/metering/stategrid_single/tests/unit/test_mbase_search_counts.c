@@ -96,10 +96,6 @@ uint32_t do_block_static_checksum(void *instance)
     return 0;
 }
 
-static struct block_device_t record_device;
-static struct block_device_t manager_device;
-static struct resource_block_t record_block;
-static struct resource_block_t manager_block;
 static stategrid_context_t instance;
 
 static int16_t record_hook(stategrid_context_t *ctx, uint16_t id,
@@ -127,6 +123,22 @@ static int16_t manager_hook(stategrid_context_t *ctx, uint16_t id,
     }
     return 0;
 }
+
+static const resource_device_desc_t test_devices[] = {
+    { RES_DEV_FLASH, 0, 0, FLASH_BYTES, FLASH_BYTES },
+    { RES_DEV_EEPROM, 0, 0, EEPROM_BYTES, EEPROM_BYTES },
+};
+
+static const resource_block_desc_t test_blocks[] = {
+    { RES_DEV_FLASH, RECORD_BLOCK, RES_DEV_EEPROM, MANAGER_BLOCK, 0,
+      FLASH_BYTES, (resource_supply_fn)record_hook },
+    { RES_DEV_EEPROM, MANAGER_BLOCK, 0, 0, MANAGER_ADDR, MANAGER_BYTES,
+      (resource_supply_fn)manager_hook },
+};
+
+static const resource_table_t test_table = {
+    test_devices, 2, test_blocks, 2,
+};
 
 static void put_u32_msb(uint8_t *dst, uint32_t value)
 {
@@ -167,44 +179,7 @@ static void build_ring(void)
     eeprom_memory[MANAGER_ADDR + sizeof(manager) + 1u] = (uint8_t)sum;
 
     memset(&instance, 0, sizeof(instance));
-    init_list_head(&instance.dev_list);
-    init_list_head(&instance.map_list);
-
-    memset(&record_device, 0, sizeof(record_device));
-    record_device.device_name = RES_DEV_FLASH;
-    record_device.first_addr = 0;
-    record_device.size = FLASH_BYTES;
-    record_device.page_size = 4096u;
-    init_list_head(&record_device.sibling);
-    init_list_head(&record_device.children);
-    list_add_tail(&record_device.sibling, &instance.dev_list);
-
-    memset(&manager_device, 0, sizeof(manager_device));
-    manager_device.device_name = RES_DEV_EEPROM;
-    manager_device.first_addr = 0;
-    manager_device.size = EEPROM_BYTES;
-    init_list_head(&manager_device.sibling);
-    init_list_head(&manager_device.children);
-    list_add_tail(&manager_device.sibling, &instance.dev_list);
-
-    memset(&record_block, 0, sizeof(record_block));
-    record_block.name = RECORD_BLOCK;
-    record_block.first_addr = 0;
-    record_block.size = FLASH_BYTES;
-    record_block.relation_device = RES_DEV_EEPROM;
-    record_block.relation_name = MANAGER_BLOCK;
-    record_block.hook = record_hook;
-    init_list_head(&record_block.sibling);
-    list_add_tail(&record_block.sibling, &record_device.children);
-
-    memset(&manager_block, 0, sizeof(manager_block));
-    manager_block.name = MANAGER_BLOCK;
-    manager_block.first_addr = MANAGER_ADDR;
-    manager_block.size = MANAGER_BYTES;
-    manager_block.hook = manager_hook;
-    init_list_head(&manager_block.sibling);
-    list_add_tail(&manager_block.sibling, &manager_device.children);
-
+    TEST_ASSERT_EQUAL_INT(0, stategrid_res_init(&instance, &test_table));
 }
 
 void setUp(void)

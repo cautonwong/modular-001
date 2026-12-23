@@ -2,8 +2,8 @@
 #define __RESOURCE_TOOL_H__
 #include <stdint.h>
 #include "components/core/ports/resource_access.h"
-#include "components/core/utils/list.h"
-#include "targets/metering/stategrid_single/app/stategrid_context.h"
+
+typedef struct stategrid_context_t stategrid_context_t;
 
 enum resource_map_mode_e
 {
@@ -12,35 +12,10 @@ enum resource_map_mode_e
     RESOURCE_MAP_ACTION = 2,
 };
 
-//内存管理的对齐
-#define RES_ALIGN_TYPE  uint32_t
+#define RES_ALIGN_TYPE uint32_t
 
-//单一设备的块链表
-#pragma pack(push, 4)
-struct resource_block_t
-{
-    uint8_t name;
-    uint8_t relation_device;  //相关联的device
-    uint8_t relation_name;    //相关联的BLOCK
-    uint8_t type;  
-    uint32_t first_addr;
-    uint32_t size;
-    uint32_t used;
-    int16_t(*hook)(stategrid_context_t *instance, uint16_t id, uint32_t* addr, uint32_t* len, uint32_t* depth);
-    struct list_head sibling;
-};
-
-//设备的链表(这里把RAM也看成一个块设备来处理)
-struct block_device_t
-{
-    uint8_t device_name;
-    uint32_t first_addr;
-    uint32_t size;
-    uint32_t page_size;
-    uint32_t used;
-    struct list_head children;
-    struct list_head sibling;
-};
+typedef int16_t (*resource_supply_fn)(stategrid_context_t *, uint16_t,
+                                      uint32_t *, uint32_t *, uint32_t *);
 
 struct log_manager_t
 {
@@ -50,49 +25,77 @@ struct log_manager_t
     uint16_t unit_size;
     uint16_t max_num;
 };
-#pragma pack(pop)
 
-struct resource_map_t
+typedef struct resource_block_desc_t
 {
-    uint8_t map_name;
-    int (*fun)(stategrid_context_t *instance, uint32_t id, uint8_t *buf,
-               uint16_t buf_size, void *ctx, uint16_t mode);
-    struct list_head sibling;
-};
+    uint8_t dev;
+    uint8_t name;
+    uint8_t rel_dev;
+    uint8_t rel_name;
+    uint32_t base; /* RAM offset from the arena base; fixed address otherwise */
+    uint32_t size;
+    resource_supply_fn hook;
+} resource_block_desc_t;
 
-stategrid_context_t *stategrid_context_create(uint8_t device_name, uint32_t first_addr, uint32_t size, uint32_t resource_blok_size, uint8_t resource_block_name);
+typedef struct resource_device_desc_t
+{
+    uint8_t dev;
+    uint8_t pad;
+    uint16_t page_size;
+    uint32_t size;
+    uint32_t used;
+} resource_device_desc_t;
 
-int16_t nd_get_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf,uint32_t buf_size);
-int16_t nd_set_block(stategrid_context_t *instance, uint32_t res, uint8_t* buf,uint32_t buf_size);
+typedef struct resource_table_t
+{
+    const resource_device_desc_t *devices;
+    uint8_t device_count;
+    const resource_block_desc_t *blocks;
+    uint8_t block_count;
+} resource_table_t;
 
-int16_t get_block_frist_addr(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t *addr);
+int stategrid_res_init(stategrid_context_t *instance,
+                       const resource_table_t *table);
+stategrid_context_t *stategrid_context_create(uint8_t device_name,
+    uint32_t first_addr, uint32_t size, uint32_t resource_blok_size,
+    uint8_t resource_block_name);
 
-/* Bytes consumed by every block registered on the device. Used by the boot
- * guard that reserves the energy snapshot region above the high water mark. */
+int16_t nd_get_block(stategrid_context_t *instance, uint32_t res,
+                     uint8_t *buf, uint32_t buf_size);
+int16_t nd_set_block(stategrid_context_t *instance, uint32_t res,
+                     uint8_t *buf, uint32_t buf_size);
+int16_t get_block_frist_addr(stategrid_context_t *instance,
+                             uint8_t device_name, uint8_t block_name,
+                             uint32_t *addr);
 int get_device_used(stategrid_context_t *instance, uint8_t device_name,
                     uint32_t *used);
 
-
-struct resource_block_t* add_inside_block(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t inside_block_name, uint32_t block_size, uint32_t offset);
-void* nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size);
-void* nd_calloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size);
-struct resource_block_t* add_block(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t block_size);
-int8_t add_device(stategrid_context_t *instance, uint8_t device_name, uint32_t sector);
-
-struct resource_map_t* register_map(stategrid_context_t *instance, uint8_t map_name,
-    int (*fun)(stategrid_context_t *instance, uint32_t id, uint8_t* buf, uint16_t buf_size, void *ctx, uint16_t mode));
-struct resource_block_t* register_log(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint8_t relation_device, uint8_t relation_name, uint32_t block_size,
-    int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t* addr, uint32_t* len, uint32_t* depth));
-struct resource_block_t* register_parameter(stategrid_context_t *instance, uint8_t device_name, uint8_t block_name, uint32_t block_size,
-    int16_t(*fun)(stategrid_context_t *instance, uint16_t id, uint32_t *addr, uint32_t* len, uint32_t *offset));
-
+void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size);
 int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
-int16_t nd_resource_get(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
-               void *ctx);
-int16_t nd_resource_set(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size,
-               void *ctx);
-int16_t nd_resource_action(void *instance, uint32_t id, uint8_t *buf,
-                  uint16_t buf_size, void *ctx);
 
+int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
+                           uint16_t buf_size, struct circular_info_t *info);
+int nd_log_clean_port(void *ctx, uint32_t index);
+int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf,
+                           uint16_t unit_size);
+int16_t nd_log_append_revise_port(void *ctx, uint32_t index, uint8_t *buf,
+                                  uint16_t offset, uint16_t unit_size);
+uint16_t nd_log_append_rollback(void *instance, uint32_t index,
+                                uint8_t public_flash_name,
+                                uint32_t last_time, uint32_t curr_time);
+int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size);
+int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size);
+int16_t nd_get_offset_port(void *ctx, uint32_t offset, uint8_t *buf, uint16_t len);
+int16_t nd_set_offset_port(void *ctx, uint32_t offset, uint8_t *buf, uint16_t len);
+int16_t nd_get_index_e2p_port(void *ctx, uint8_t *buf, uint8_t block_name,
+                              uint16_t id, uint16_t len);
+int16_t nd_set_index_e2p_port(void *ctx, uint8_t *buf, uint8_t block_name,
+                              uint16_t id, uint16_t len);
+int16_t nd_set_offset_flash_port(void *ctx, uint8_t blockname,
+                                 uint32_t addr_offset, uint8_t *buf,
+                                 uint16_t len, uint8_t check_erase);
+int16_t nd_get_offset_flash_port(void *ctx, uint8_t blockname,
+                                 uint32_t addr_offset, uint8_t *buf,
+                                 uint16_t len);
 
 #endif

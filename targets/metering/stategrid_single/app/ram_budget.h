@@ -9,18 +9,16 @@
 #include "components/protocol/dl645/nd645_types.h"
 #include "components/core/fifo/fifo.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
-#include "targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
 /*
- * stategrid_meter allocates every object from one arena. The first
- * STG_RAM_METADATA_SIZE bytes hold the context, the block devices and the
- * resource-block metadata; each add_block takes its size out of the rest.
- * __nd_malloc rounds every request up to 4 bytes, so each term below rounds
- * the same way. The static asserts fail the build when a block's inner
- * allocations no longer fit or the blocks no longer fit the arena. sizeof is
- * the compiling toolchain's: the host simulation and the Cortex-M0 build each
- * check their own layout.
+ * stategrid_meter keeps one arena for its static blocks. The first
+ * STG_RAM_METADATA_SIZE bytes hold the context; the compile-time block table
+ * in resource_tool.c places each block after it. Block-internal bump
+ * allocation rounds every request up to 4 bytes. The static asserts fail the
+ * build when a block's inner allocations no longer fit or the blocks no
+ * longer fit the arena. sizeof is the compiling toolchain's: the host
+ * simulation and the Cortex-M0 build each check their own layout.
  */
 /* The arena is the sum of its blocks plus a small margin, so the ARM link
  * fails if a block grows past the part's RAM instead of reserving slack. */
@@ -32,7 +30,7 @@
  * ALIGN4 of the compiling layout) plus a 32-byte guard; the arena keeps its
  * 256-byte end margin. */
 #define STG_WORK_AREA_BYTES ((uint32_t)sizeof(stg_work_area_t))
-#define STG_RAM_METADATA_SIZE (STG_RAM_METADATA_USED + 32u)
+#define STG_RAM_METADATA_SIZE (STG_ALIGN4(sizeof(stategrid_context_t)) + 32u)
 #define STG_RAM_CACHE_BLOCK_SIZE 2108u
 #define STG_RAM_MBASE_BLOCK_SIZE 1600u
 
@@ -88,6 +86,15 @@
 #define STG_645_ENGINE_STORAGE ND645_ENGINE_STORAGE_MAX
 #define STG_645_BLOCK_SIZE ((uint32_t)STG_ALIGN4(STG_645_ENGINE_STORAGE))
 
+/* RAM block offsets from the arena base, in the wiring order. */
+#define STG_RAM_OFF_CACHE  STG_RAM_METADATA_SIZE
+#define STG_RAM_OFF_698    (STG_RAM_OFF_CACHE + STG_RAM_CACHE_BLOCK_SIZE)
+#define STG_RAM_OFF_645    (STG_RAM_OFF_698 + STG_698_BLOCK_SIZE)
+#define STG_RAM_OFF_MBASE  (STG_RAM_OFF_645 + STG_645_BLOCK_SIZE)
+#define STG_RAM_OFF_STATIC STG_RAM_OFF_MBASE
+#define STG_RAM_OFF_MCACHE (STG_RAM_OFF_MBASE + STG_RAM_MBASE_STATIC_SIZE)
+#define STG_RAM_OFF_PERS   (STG_RAM_OFF_MCACHE + STG_RAM_MBASE_CACHE_SIZE)
+
 /*
  * Cache block contents: the RTC and key FIFOs, the APDU buffer and one
  * 8-byte FIFO per 698 channel in communication_channel_init.
@@ -105,21 +112,13 @@
 _Static_assert(STG_RAM_CACHE_USED <= STG_RAM_CACHE_BLOCK_SIZE,
                "stategrid_meter cache block allocations exceed the block");
 
-/*
- * Metadata contents: the context, four block_device_t records (the RAM
- * device, the EEPROM and flash devices, and the 698 map) and eighteen
- * resource_block_t records (the root block, eight add_block, three
- * add_inside_block and six register_parameter/register_log).
- */
-#define STG_RAM_METADATA_DEVICES 4u
-#define STG_RAM_METADATA_BLOCKS 18u
-#define STG_RAM_METADATA_USED                                            \
-    (STG_ALIGN4(sizeof(stategrid_context_t))                             \
-     + STG_RAM_METADATA_DEVICES * STG_ALIGN4(sizeof(struct block_device_t)) \
-     + STG_RAM_METADATA_BLOCKS * STG_ALIGN4(sizeof(struct resource_block_t)))
+/* Compile-time resource table: metadata consists of the context only. */
+#define STG_RAM_METADATA_DEVICES 3u
+#define STG_RAM_METADATA_BLOCKS 17u
+#define STG_RAM_METADATA_USED STG_ALIGN4(sizeof(stategrid_context_t))
 
 _Static_assert(STG_RAM_METADATA_USED <= STG_RAM_METADATA_SIZE,
-               "stategrid_meter metadata allocations exceed the metadata block");
+               "stategrid_meter metadata exceeds the metadata block");
 
 /*
  * The mbase block holds the static, cache and persistent sections placed by

@@ -34,28 +34,27 @@ static int comm_length_error(struct esam_698_data_t *para)
 {
     struct esam_698_input_t *esam_in = para->input;
 
-    if ((esam_in != NULL) && (esam_in->data_buf != NULL)
-        && (esam_in->data_buf_len != 0u)) {
-        nd_secure_wipe(esam_in->data_buf, esam_in->data_buf_len);
+    if (esam_in != NULL) {
+        uint8_t *buf = esam_in->data_buf;
+        uint16_t n = esam_in->data_buf_len;
+        if ((buf != NULL) && (n != 0u)) nd_secure_wipe(buf, n);
     }
     para->output->esam_err_no = 0x6700;
     return -1;
 }
 
-static int esam_stage_field(struct esam_698_input_t *in, uint16_t *len,
+static int esam_stage_field(uint8_t *buf, uint16_t *len,
                             uint16_t capacity, const uint8_t *src,
                             uint16_t n, int overwrite)
 {
     uint16_t at = overwrite ? 0u : *len;
 
     if (overwrite) {
-        if (n > capacity) {
-            return -1;
-        }
+        if (n > capacity) return -1;
     } else if ((uint32_t)at + n > capacity) {
         return -1;
     }
-    memmove(&in->data_buf[at], src, n);
+    memmove(buf + at, src, n);
     *len = (uint16_t)(at + n);
     return 0;
 }
@@ -65,99 +64,80 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
     struct esam_698_output_t *esam_out = para->output;
     struct esam_698_input_t *esam_in = para->input;
 
-    uint16_t len = 0;
-    uint16_t sw = 0;
-    uint16_t rx_len;
-    uint16_t staged_len;
+    uint16_t len = 0, sw = 0;
+    uint16_t rx_len, staged_len;
     uint16_t outdata_size = esam_out->data_len;
     uint16_t capacity = esam_in->data_buf_len;
+    uint8_t *buf = esam_in->data_buf;
 
-    if ((esam_in->data_buf == NULL) || (capacity == 0u)) {
-        return comm_length_error(para);
-    }
-    if (((esam_in->Dispersion_factor_len != 0u)
-         && (esam_in->Dispersion_factor == NULL))
-        || ((esam_in->RN_Data_len != 0u) && (esam_in->RN_Data == NULL))
-        || ((esam_in->data_len != 0u) && (esam_in->data == NULL))
-        || ((esam_in->MAC_len != 0u) && (esam_in->MAC_data == NULL))
-        || ((esam_in->AttachData_len > 2u) && (esam_in->AttachData == NULL))) {
+    if ((buf == NULL) || (capacity == 0u)) return comm_length_error(para);
+    uint8_t *df = esam_in->Dispersion_factor;
+    uint8_t *rn = esam_in->RN_Data;
+    uint8_t *att = esam_in->AttachData;
+    uint8_t *data = esam_in->data;
+    uint8_t *mac = esam_in->MAC_data;
+    uint16_t df_len = esam_in->Dispersion_factor_len;
+    uint16_t rn_len = esam_in->RN_Data_len;
+    uint16_t att_len = esam_in->AttachData_len;
+    uint16_t data_len = esam_in->data_len;
+    uint8_t mac_len = esam_in->MAC_len;
+
+    if (((df_len != 0u) && (df == NULL))
+        || ((rn_len != 0u) && (rn == NULL))
+        || ((data_len != 0u) && (data == NULL))
+        || ((mac_len != 0u) && (mac == NULL))
+        || ((att_len > 2u) && (att == NULL))) {
         return comm_length_error(para);
     }
 
-    if (esam_in->Dispersion_factor_len
-        && esam_stage_field(esam_in, &len, capacity,
-                            esam_in->Dispersion_factor,
-                            esam_in->Dispersion_factor_len, 1) < 0) {
+    if (df_len && esam_stage_field(buf, &len, capacity, df, df_len, 1) < 0) {
         return comm_length_error(para);
     }
-    if (esam_in->RN_Data_len
-        && esam_stage_field(esam_in, &len, capacity, esam_in->RN_Data,
-                            esam_in->RN_Data_len, 0) < 0) {
+    if (rn_len && esam_stage_field(buf, &len, capacity, rn, rn_len, 0) < 0) {
         return comm_length_error(para);
     }
-    if (esam_in->AttachData_len > 2
-        && esam_stage_field(esam_in, &len, capacity,
-                            esam_in->AttachData + 2,
-                            (uint16_t)(esam_in->AttachData_len - 2u), 1) < 0) {
+    if (att_len > 2 && esam_stage_field(buf, &len, capacity, att + 2,
+                                        (uint16_t)(att_len - 2u), 1) < 0) {
         return comm_length_error(para);
     }
-    if (esam_in->data_len
-        && esam_stage_field(esam_in, &len, capacity, esam_in->data,
-                            esam_in->data_len, 0) < 0) {
+    if (data_len && esam_stage_field(buf, &len, capacity, data, data_len, 0) < 0) {
         return comm_length_error(para);
     }
-    if (esam_in->MAC_len
-        && esam_stage_field(esam_in, &len, capacity, esam_in->MAC_data,
-                            esam_in->MAC_len, 0) < 0) {
+    if (mac_len && esam_stage_field(buf, &len, capacity, mac, mac_len, 0) < 0) {
         return comm_length_error(para);
     }
 
     staged_len = len;
 
-    if(esam_in->AttachData_len >= 2){
-        uint16_t declared = (uint16_t)((esam_in->AttachData[0] << 8)
-                                       + esam_in->AttachData[1]);
+    if (att_len >= 2) {
+        uint16_t declared = (uint16_t)((att[0] << 8) + att[1]);
 
         /* The attach prefix declares the transceive length; it may only
          * shorten what was actually staged, never read past it. */
         if (declared > len) {
-            nd_secure_wipe(esam_in->data_buf, len);
+            nd_secure_wipe(buf, len);
             return comm_length_error(para);
         }
         len = declared;
     }
 
     rx_len = len;
-    sw = (uint16_t)nd_esam_transceive(board_esam(board_from_hal(esam_hal)), head, esam_in->data_buf,
-                                      len, esam_in->data_buf, capacity, &rx_len);
+    nd_esam_t *esam = board_esam(board_from_hal(esam_hal));
+    sw = (uint16_t)nd_esam_transceive(esam, head, buf, len, buf, capacity, &rx_len);
     len = rx_len;
 
-    if(sw == 0x9000)
-    {
-//  
-        if (outdata_size == 0) //外部未赋值
-        {
-            esam_out->data_len = len;
-        }
-        else
-        {
-            esam_out->data_len = MIN(outdata_size, len);
-        }
-//
-        if(type){
-            memcpy(esam_out->data , esam_in->data_buf , esam_out->data_len); //             
-        }
-
+    if (sw == 0x9000) {
+        uint16_t copy_len = (outdata_size == 0) ? len : MIN(outdata_size, len);
+        esam_out->data_len = copy_len;
+        if (type) memcpy(esam_out->data, buf, copy_len);
         esam_out->esam_err_no = 0x9000;
         return 0;
-    }
-    else
-    {
+    } else {
         /* Timeout, link loss or a chip reject: erase the staged key material,
          * RN and MAC rather than leaving it in the shared APDU cache. */
-        nd_secure_wipe(esam_in->data_buf, staged_len);
+        nd_secure_wipe(buf, staged_len);
         esam_out->esam_chip_abnormal =
-            nd_esam_link_ok(board_esam(board_from_hal(esam_hal))) ? ND_WIRE_STATUS_RESET : ND_WIRE_STATUS_SET;
+            nd_esam_link_ok(esam) ? ND_WIRE_STATUS_RESET : ND_WIRE_STATUS_SET;
         esam_out->esam_err_no = sw;
         return -1;
     }
@@ -212,8 +192,9 @@ static int f_esam_type_meet_consult(struct esam_698_data_t *para, void *esam_hal
     struct esam_698_output_t *esam_out = para->output;
     struct esam_698_input_t *esam_in = para->input;
     uint8_t head[4] = {0x81, 0x02, 0x00, 0x00};
-    
-    if(esam_in->cmd_type == 1)//终端会话
+    uint8_t cmd = esam_in->cmd_type;
+
+    if(cmd == 1)//终端会话
     {
         head[0] = 0x82;
     }
@@ -225,15 +206,13 @@ static int f_esam_type_meet_consult(struct esam_698_data_t *para, void *esam_hal
     esam_in->Dispersion_factor_len = 0;
       
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
-        if(esam_in->cmd_type == 1){//终端会话
-            esam_out->data_len = 64;
-        }else{
-            esam_out->data_len = 48;
-        }
-    
-        memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len);
+        uint16_t n = cmd == 1 ? 64 : 48;
+        uint8_t *buf = esam_in->data_buf;
+
+        esam_out->data_len = n;
+        memcpy(esam_out->data, buf, n);
         esam_out->MAC_len = 4;
-        memcpy(esam_out->MAC_data, esam_in->data_buf+esam_out->data_len , esam_out->MAC_len);
+        memcpy(esam_out->MAC_data, buf + n, 4);
         return 0;
     }
     return -1;
@@ -261,14 +240,15 @@ static  int f_esam_type_ver_rn_mac(struct esam_698_data_t *para, void *esam_hal)
     struct esam_698_output_t *esam_out = para->output;
     struct esam_698_input_t *esam_in = para->input;    
     uint8_t head[4] = {0x80, 0x0E, 0x40, 0x02};
+    uint8_t cmd = esam_in->cmd_type;
               
-    if(esam_in->cmd_type == 1){
+    if(cmd == 1){
         head[1] = 0x0E;  //电表计算明文+MAC
     }
-    else if(esam_in->cmd_type == 2){
+    else if(cmd == 2){
         head[1] = 0x0A;  //电表计算密文
     }
-    else if(esam_in->cmd_type == 3){
+    else if(cmd == 3){
         head[1] = 0x10;  //电表计算密文+MAC
     }else{
         return -1;
@@ -279,25 +259,29 @@ static  int f_esam_type_ver_rn_mac(struct esam_698_data_t *para, void *esam_hal)
     esam_in->Dispersion_factor_len = 0;
       
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
-        if(esam_in->cmd_type == 1){
-            if (esam_out->data_len < 4u) {
+        uint16_t n = esam_out->data_len;
+        uint8_t *buf = esam_in->data_buf;
+
+        if(cmd == 1){
+            if (n < 4u) {
                 return -1;
             }
-            memcpy(esam_out->MAC_data, esam_in->data_buf , 4); //电表计算明文+MAC
+            memcpy(esam_out->MAC_data, buf, 4); //电表计算明文+MAC
             esam_out->MAC_len = 4;
         }
-        else if(esam_in->cmd_type == 2)
+        else if(cmd == 2)
         {
-            memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len); //电表计算密文
+            memcpy(esam_out->data, buf, n); //电表计算密文
         }
         else
         {
-            if (esam_out->data_len < 4u) {
+            if (n < 4u) {
                 return -1;
             }
-            esam_out->data_len = esam_out->data_len - 4;
-            memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len); //电表计算密文
-            memcpy(esam_out->MAC_data, &esam_in->data_buf[esam_out->data_len] , 4); //电表计算密文+MAC
+            n = (uint16_t)(n - 4u);
+            esam_out->data_len = n;
+            memcpy(esam_out->data, buf, n); //电表计算密文
+            memcpy(esam_out->MAC_data, &buf[n], 4); //电表计算密文+MAC
             esam_out->MAC_len = 4;
         }
         return 0;
@@ -310,29 +294,28 @@ static int f_esam_type_sid_mac(struct esam_698_data_t *para, void *esam_hal)
     struct esam_698_input_t *esam_in = para->input;
     struct esam_698_output_t *esam_out = para->output;
     uint8_t head[4] = {0x81,0x1c,0x00,0x00};
+    uint8_t cmd = esam_in->cmd_type;
+    uint8_t *buf = esam_in->data_buf;
 
-    if(1 ==esam_in->from_type){
+    if (1 ==esam_in->from_type){
         head[0] = 0x82; head[1] = 0x24; head[2] = 0x00;
-        if((1 == esam_in->cmd_type) || (3 == esam_in->cmd_type)){
+        if((1 != cmd) && (3 != cmd) && (2 != cmd)) return -1;
+        head[3] = (uint8_t)(0x10 + cmd);
+        if (2 != cmd) {
             uint16_t apdu_len = esam_in->data_len;
             uint16_t header_len;
-            uint8_t *buf = esam_in->data_buf;
+            uint8_t *src = esam_in->data;
 
-            head[3] = (1 == esam_in->cmd_type) ? 0x11 : 0x13;
-            if ((buf == NULL) || (esam_in->data == NULL)
+            if ((buf == NULL) || (src == NULL)
                 || ((uint32_t)apdu_len + 6u > esam_in->data_buf_len)) {
                 return -1;
             }
             /* Stage the body in the chip buffer, then append the six-byte
              * APDU header the terminal-session command carries. The caller
              * span is never extended past its own bytes. */
-            memcpy(buf, esam_in->data, apdu_len);
-            if (1 == esam_in->cmd_type) {
-                header_len = (uint16_t)(apdu_len + 4u);
-            } else {
-                header_len = (uint16_t)(16u * ((uint32_t)apdu_len + 18u)
-                                        / 16u + 4u);
-            }
+            memcpy(buf, src, apdu_len);
+            header_len = (1 == cmd) ? (uint16_t)(apdu_len + 4u)
+                                    : (uint16_t)(16u * ((uint32_t)apdu_len + 18u) / 16u + 4u);
             buf[apdu_len] = 0x80;
             buf[apdu_len + 1] = 0x24;
             buf[apdu_len + 2] = head[3];
@@ -342,23 +325,9 @@ static int f_esam_type_sid_mac(struct esam_698_data_t *para, void *esam_hal)
             esam_in->data = buf;
             esam_in->data_len = (uint16_t)(apdu_len + 6u);
         }
-        else if(2 == esam_in->cmd_type){
-            head[3] = 0x12;
-        }else{
-            return -1;
-        }
     }else{
-        if(1 == esam_in->cmd_type){
-            head[3] = 0x11;
-        }
-        else if(2 == esam_in->cmd_type){
-            head[3] = 0xA6;
-        }
-        else if(3 == esam_in->cmd_type){
-            head[3] = 0xA7;
-        }else{
-            return -1;
-        }
+        if(cmd < 1 || cmd > 3) return -1;
+        head[3] = (cmd == 1) ? 0x11 : (uint8_t)(cmd == 2 ? 0xA6 : 0xA7);
     }
 
     
@@ -368,21 +337,22 @@ static int f_esam_type_sid_mac(struct esam_698_data_t *para, void *esam_hal)
     esam_in->Dispersion_factor_len = 0;
     
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
-        if(2 == esam_in->cmd_type){
-            memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len); 
+        uint16_t n = esam_out->data_len;
+        buf = esam_in->data_buf;
+        if(2 == cmd){
+            memcpy(esam_out->data, buf, n); 
             esam_out->MAC_len = 0;
             return 0;
         }
-        if((3 == esam_in->cmd_type) || (1 == esam_in->cmd_type)){
-            if (esam_out->data_len < 4u) {
-                return -1;
-            }
-            memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len);
-            esam_out->MAC_len = 4;
-            esam_out->data_len = esam_out->data_len - esam_out->MAC_len;
-            memcpy(esam_out->MAC_data, &esam_in->data_buf[esam_out->data_len] , esam_out->MAC_len);
-            return 0;
+        if (n < 4u) {
+            return -1;
         }
+        memcpy(esam_out->data, buf, n);
+        esam_out->MAC_len = 4;
+        n = (uint16_t)(n - 4u);
+        esam_out->data_len = n;
+        memcpy(esam_out->MAC_data, &buf[n], 4);
+        return 0;
     }
     return -1;
 }
@@ -409,10 +379,11 @@ static  int f_esam_type_software_check(struct esam_698_data_t *para, void *esam_
     struct esam_698_input_t *esam_in = para->input; 
 //    struct esam_698_output_t *esam_out = para->output;
     uint8_t head[4] = {0x80,0x0A,0x48,0x00};
+    uint8_t cmd = esam_in->cmd_type;
     
-    if((esam_in->cmd_type > 0x08) && (esam_in->cmd_type < 0x0E))
+    if((cmd > 0x08) && (cmd < 0x0E))
     {
-        head[3] = esam_in->cmd_type;
+        head[3] = cmd;
     }
     else{
         return -1;
@@ -440,7 +411,7 @@ static  int f_esam_type_upreport(struct esam_698_data_t *para, void *esam_hal)
     
     if(0 == __comm_esam_handle(head, para, 0, esam_hal)){
         esam_out->data_len = 16;
-        memcpy(esam_out->data, esam_in->data_buf , esam_out->data_len); 
+        memcpy(esam_out->data, esam_in->data_buf, 16); 
         return 0;
     }
     return -1;

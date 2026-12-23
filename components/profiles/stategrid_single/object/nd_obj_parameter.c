@@ -1,18 +1,15 @@
 #include <string.h>
-
 #include "components/core/ports/resource_access.h"
 #include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "domains/power_control/tariff/tariff.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
-
 int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf);
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/include/tariff_applications.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-
 /* Parameter GET family, moved from GET_4_Parameter. The catalog row selects
  * the source; this file owns the encoding and the parameter-store access.
  *
@@ -24,7 +21,6 @@ typedef struct {
     uint16_t index;
     uint8_t len;
 } param_item_t;
-
 /* Device-info sub-objects of OI 0x4300 (legacy get4300_table). The low 16
  * OAD bits select the row; tag and length describe the wire shape. */
 typedef struct {
@@ -33,15 +29,12 @@ typedef struct {
     uint8_t len;
     uint16_t index;
 } param_get4300_item_t;
-
 #include "nd_obj_parameter_tables.inc"
-
 static uint32_t param_addr(uint16_t index)
 {
     return ((uint32_t)DEV_EEPROM << 24) |
            ((uint32_t)mbase_block_parameter << 16) | index;
 }
-
 static const param_item_t *param_item_find(uint16_t src)
 {
     unsigned int i;
@@ -108,50 +101,35 @@ static int param_rtc(void *ctx, nd_dl698_object_rsp_t *rsp)
     }
     *p++ = TYPE_date_time_s;
     rtc_get_from_tm(ctx, temp);
-    *p++ = temp[6];
-    *p++ = temp[5];
-    *p++ = temp[4];
-    *p++ = temp[3];
-    *p++ = temp[2];
-    *p++ = temp[1];
-    *p++ = temp[0];
+    mem_swap_cpy(p, temp, 7);
+    p += 7;
     return (int)(p - rsp->data);
 }
 
 static int param_limit(void *ctx, const nd_obj_row_t *row,
                        nd_dl698_object_rsp_t *rsp)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t *p = rsp->data;
 
-    switch (row->index) {
-    case 0:
-        if (rsp->capacity < 8) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_structure;
-        *p++ = 2;
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_Limit_T_Min(nd_mb_mbase(ctx)));
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_Limit_T_Max(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    case 1:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_Limit_T_Min(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    case 2:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_Limit_T_Max(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    default:
+    if (row->index > 2) {
         return -row->dar;
     }
+    if (rsp->capacity < ((row->index == 0) ? 8u : 3u)) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    if (row->index == 0) {
+        *p++ = TYPE_structure;
+        *p++ = 2;
+    }
+    *p++ = TYPE_long_unsigned;
+    p = put_be16(p, (row->index == 2) ? nd_mbase_Limit_T_Max(m)
+                                      : nd_mbase_Limit_T_Min(m));
+    if (row->index == 0) {
+        *p++ = TYPE_long_unsigned;
+        p = put_be16(p, nd_mbase_Limit_T_Max(m));
+    }
+    return (int)(p - rsp->data);
 }
 
 static int param_before_after_time(void *ctx, uint16_t src,
@@ -165,10 +143,24 @@ static int param_before_after_time(void *ctx, uint16_t src,
     return 8;
 }
 
+static __attribute__((noinline)) int param_item_read(
+    void *ctx, const nd_obj_row_t *row, nd_dl698_object_rsp_t *rsp)
+{
+    const param_item_t *item = param_item_find(row->src_a);
+
+    if (item == NULL) {
+        return -row->dar;
+    }
+    if (rsp->capacity < item->len) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    param_read(ctx, row->src_a, 0, rsp->data, item->len);
+    return item->len;
+}
+
 static int param_location(void *ctx, const nd_obj_row_t *row,
                           nd_dl698_object_rsp_t *rsp)
 {
-    const param_item_t *item;
     uint8_t *p = rsp->data;
 
     if (row->index == 0) {
@@ -185,15 +177,10 @@ static int param_location(void *ctx, const nd_obj_row_t *row,
         p += 5;
         return (int)(p - rsp->data);
     }
-    item = param_item_find(row->src_a);
-    if (item == NULL || row->index > 3) {
+    if (row->index > 3) {
         return -row->dar;
     }
-    if (rsp->capacity < item->len) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    param_read(ctx, row->src_a, 0, p, item->len);
-    return item->len;
+    return param_item_read(ctx, row, rsp);
 }
 
 static int param_lcd(void *ctx, const nd_obj_row_t *row,
@@ -215,31 +202,35 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
     };
     struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t *p = rsp->data;
+    uint8_t first;
+    uint8_t count;
     uint8_t i;
 
+    if (row->index > 7) {
+        return -row->dar;
+    }
     if (row->index == 0) {
         if (rsp->capacity < 19) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_structure;
         *p++ = 7;
-        for (i = 0; i < 7; i++) {
-            *p++ = fields[i].tag;
-            mem_swap_cpy(p, (uint8_t *)m + fields[i].off, fields[i].len);
-            p += fields[i].len;
+        first = 0;
+        count = 7;
+    } else {
+        first = (uint8_t)(row->index - 1);
+        if (rsp->capacity < (uint16_t)(1u + fields[first].len)) {
+            return -DAR_BUFFER_OVERFLOW;
         }
-        return (int)(p - rsp->data);
+        count = 1;
     }
-    if (row->index > 7) {
-        return -row->dar;
+    for (i = 0; i < count; i++) {
+        const lcd_field_t *f = &fields[first + i];
+        *p++ = f->tag;
+        mem_swap_cpy(p, (uint8_t *)m + f->off, f->len);
+        p += f->len;
     }
-    i = (uint8_t)(row->index - 1);
-    if (rsp->capacity < (uint16_t)(1u + fields[i].len)) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = fields[i].tag;
-    mem_swap_cpy(p, (uint8_t *)m + fields[i].off, fields[i].len);
-    return (int)(fields[i].len + 1u);
+    return (int)(p - rsp->data);
 }
 
 /* Legacy writes five counters even though the catalog format symbol is
@@ -249,33 +240,35 @@ static int param_seasonday(void *ctx, const nd_obj_row_t *row,
                            nd_dl698_object_rsp_t *rsp)
 {
     uint8_t *p = rsp->data;
-
-    (void)row;
     uint8_t i;
     uint8_t index = (uint8_t)(req->oad & 0xFF);
+    uint8_t first;
+    uint8_t count;
 
+    (void)row;
+    if (index > 5) {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
     if (index == 0) {
         if (rsp->capacity < 12) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_structure;
         *p++ = 5;
-        for (i = 0; i < 5; i++) {
-            *p++ = TYPE_unsigned;
-            param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, i, p, 1);
-            p++;
+        first = 0;
+        count = 5;
+    } else {
+        if (rsp->capacity < 2) {
+            return -DAR_BUFFER_OVERFLOW;
         }
-        return (int)(p - rsp->data);
+        first = (uint8_t)(index - 1);
+        count = 1;
     }
-    if (index > 5) {
-        return -DAR_OBJECT_NOT_EXIST;
+    for (i = 0; i < count; i++) {
+        *p++ = TYPE_unsigned;
+        param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, (uint16_t)(first + i), p, 1);
+        p++;
     }
-    if (rsp->capacity < 2) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = TYPE_unsigned;
-    param_read(ctx, ND_OBJ_SRC_SEASONDAY_PARA, (uint16_t)(index - 1), p, 1);
-    p++;
     return (int)(p - rsp->data);
 }
 
@@ -296,13 +289,14 @@ static int param_holiday(void *ctx, const nd_obj_row_t *row,
                          nd_dl698_object_rsp_t *rsp)
 {
     uint8_t temp[6];
-
-    (void)row;
     uint8_t *p = rsp->data;
     uint8_t num;
+    uint8_t first;
+    uint8_t count;
     uint8_t i;
     uint8_t index = (uint8_t)(req->oad & 0xFF);
 
+    (void)row;
     if (index > ND_TARIFF_MAX_HOLIDAYS) {
         return -DAR_OBJECT_NOT_EXIST;
     }
@@ -316,18 +310,20 @@ static int param_holiday(void *ctx, const nd_obj_row_t *row,
         }
         *p++ = TYPE_array;
         *p++ = num;
-        for (i = 0; i < num; i++) {
-            param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, i, temp, 6);
-            p = param_put_holiday(p, temp);
+        first = 0;
+        count = num;
+    } else {
+        if (rsp->capacity < 10) {
+            return -DAR_BUFFER_OVERFLOW;
         }
-        return (int)(p - rsp->data);
+        first = (uint8_t)(index - 1);
+        count = 1;
     }
-    if (rsp->capacity < 10) {
-        return -DAR_BUFFER_OVERFLOW;
+    for (i = 0; i < count; i++) {
+        param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, (uint16_t)(first + i),
+                   temp, 6);
+        p = param_put_holiday(p, temp);
     }
-    param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, (uint16_t)(index - 1),
-               temp, 6);
-    p = param_put_holiday(p, temp);
     return (int)(p - rsp->data);
 }
 
@@ -338,6 +334,8 @@ static int param_season(void *ctx, const nd_dl698_object_req_t *req,
     uint8_t *p = rsp->data;
     uint16_t base;
     uint8_t num;
+    uint8_t first;
+    uint8_t count;
     uint8_t i;
 
     /* 0x40152200 is the programming-event snapshot: an opaque block, and
@@ -375,18 +373,32 @@ static int param_season(void *ctx, const nd_dl698_object_req_t *req,
         }
         *p++ = TYPE_array;
         *p++ = num;
-        for (i = 0; i < num; i++) {
-            param_read(ctx, base, i, temp, 3);
-            p = param_put_unsigned_fields(p, temp, 3);
+        first = 0;
+        count = num;
+    } else {
+        if (rsp->capacity < 8) {
+            return -DAR_BUFFER_OVERFLOW;
         }
-        return (int)(p - rsp->data);
+        first = (uint8_t)(row->index - 1);
+        count = 1;
     }
-    if (rsp->capacity < 8) {
-        return -DAR_BUFFER_OVERFLOW;
+    for (i = 0; i < count; i++) {
+        param_read(ctx, base, (uint16_t)(first + i), temp, 3);
+        p = param_put_unsigned_fields(p, temp, 3);
     }
-    param_read(ctx, base, (uint16_t)(row->index - 1), temp, 3);
-    p = param_put_unsigned_fields(p, temp, 3);
     return (int)(p - rsp->data);
+}
+
+static __attribute__((noinline)) uint8_t *param_day_table(void *ctx, uint8_t *p, uint16_t base,
+                                uint16_t index, uint8_t count, uint8_t *temp)
+{
+    uint8_t i;
+
+    param_read(ctx, base, index, temp, (uint16_t)(count * 3));
+    for (i = 0; i < count; i++) {
+        p = param_put_unsigned_fields(p, &temp[i * 3], 3);
+    }
+    return p;
 }
 
 static int param_day(void *ctx, const nd_obj_row_t *row,
@@ -396,7 +408,6 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
     uint8_t temp[ND_TARIFF_MAX_PERIODS * 3];
     uint8_t counts[ND_TARIFF_MAX_DAY_TABLES];
     uint8_t num;
-    uint8_t i;
     uint8_t j;
     uint16_t total;
     uint16_t base = row->src_a;
@@ -427,10 +438,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
         for (j = 0; j < num; j++) {
             *p++ = TYPE_array;
             *p++ = counts[j];
-            param_read(ctx, base, j, temp, (uint16_t)(counts[j] * 3));
-            for (i = 0; i < counts[j]; i++) {
-                p = param_put_unsigned_fields(p, &temp[i * 3], 3);
-            }
+            p = param_day_table(ctx, p, base, j, counts[j], temp);
         }
         return (int)(p - rsp->data);
     }
@@ -443,11 +451,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
     }
     *p++ = TYPE_array;
     *p++ = num;
-    param_read(ctx, base, (uint16_t)(index - 1), temp,
-               (uint16_t)(num * 3));
-    for (i = 0; i < num; i++) {
-        p = param_put_unsigned_fields(p, &temp[i * 3], 3);
-    }
+    p = param_day_table(ctx, p, base, (uint16_t)(index - 1), num, temp);
     return (int)(p - rsp->data);
 }
 
@@ -456,6 +460,8 @@ static int param_balance(void *ctx, const nd_dl698_object_req_t *req,
 {
     uint8_t temp[2];
     uint8_t *p = rsp->data;
+    uint8_t first;
+    uint8_t count;
     uint8_t i;
 
     /* 0x41162200 is the programming-event snapshot of the settlement days. */
@@ -466,27 +472,29 @@ static int param_balance(void *ctx, const nd_dl698_object_req_t *req,
         param_read(ctx, ND_OBJ_SRC_PARAM_BEFOR_SET_BALANCE, 0, p, 20);
         return 20;
     }
+    if (row->index > 3) {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
     if (row->index == 0) {
         if (rsp->capacity < 20) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_array;
         *p++ = 3;
-        for (i = 0; i < 3; i++) {
-            param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, i, temp, 2);
-            p = param_put_unsigned_fields(p, temp, 2);
+        first = 0;
+        count = 3;
+    } else {
+        if (rsp->capacity < 6) {
+            return -DAR_BUFFER_OVERFLOW;
         }
-        return (int)(p - rsp->data);
+        first = (uint8_t)(row->index - 1);
+        count = 1;
     }
-    if (row->index > 3) {
-        return -DAR_OBJECT_NOT_EXIST;
+    for (i = 0; i < count; i++) {
+        param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, (uint16_t)(first + i),
+                   temp, 2);
+        p = param_put_unsigned_fields(p, temp, 2);
     }
-    if (rsp->capacity < 6) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, (uint16_t)(row->index - 1), temp,
-               2);
-    p = param_put_unsigned_fields(p, temp, 2);
     return (int)(p - rsp->data);
 }
 
@@ -523,46 +531,40 @@ static uint8_t *param_connect_element(uint8_t element, uint8_t *p,
     uint16_t v16;
     uint32_t v32;
 
-    switch (element) {
-    case 0:
+    if (element <= 3) {
         *p++ = TYPE_long_unsigned;
-        v16 = connect->pro_ver;
+        v16 = (element == 0) ? connect->pro_ver : connect->client_apdu_size;
         mem_swap_cpy(p, &v16, 2);
         return p + 2;
-    case 1:
-    case 2:
-    case 3:
-        *p++ = TYPE_long_unsigned;
-        v16 = connect->client_apdu_size;
-        mem_swap_cpy(p, &v16, 2);
-        return p + 2;
-    case 4:
+    }
+    if (element == 4) {
         *p++ = TYPE_bit_string;
         *p++ = 0x40;
         memcpy(p, connect->protocal_conformance, 8);
         return p + 8;
-    case 5:
+    }
+    if (element == 5) {
         *p++ = TYPE_bit_string;
         *p++ = 0x81;
         *p++ = 0x80;
         memcpy(p, connect->function_conformance, 16);
         return p + 16;
-    case 6:
+    }
+    if (element == 6) {
         *p++ = TYPE_double_long_unsigned;
         v32 = connect->connect_time;
         mem_swap_cpy(p, &v32, 4);
         return p + 4;
-    default:
-        return p;
     }
+    return p;
 }
 
 static int param_connect(void *ctx, const nd_dl698_object_req_t *req,
                          const nd_obj_row_t *row,
                          nd_dl698_object_rsp_t *rsp)
 {
+    static const uint8_t element_len[7] = { 3, 3, 3, 3, 10, 19, 5 };
     stg698_connect_t connect;
-    uint8_t temp[19];
     uint8_t *p = rsp->data;
     uint8_t element;
     uint8_t i;
@@ -584,18 +586,18 @@ static int param_connect(void *ctx, const nd_dl698_object_req_t *req,
         return -DAR_OBJECT_UNDEF;
     }
     param_connect_current(ctx, req, &connect);
-    p = param_connect_element(element, temp, &connect);
-    if (rsp->capacity < (uint16_t)(p - temp)) {
+    if (rsp->capacity < element_len[element]) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    memcpy(rsp->data, temp, (size_t)(p - temp));
-    return (int)(p - temp);
+    p = param_connect_element(element, p, &connect);
+    return (int)(p - rsp->data);
 }
 
 static int param_client_addr(void *ctx, const nd_dl698_object_req_t *req,
                              nd_dl698_object_rsp_t *rsp)
 {
     stategrid_context_t *context = ctx;
+    struct mbase_control_block_t *m;
     uint8_t channel;
     uint8_t client;
 
@@ -603,10 +605,10 @@ static int param_client_addr(void *ctx, const nd_dl698_object_req_t *req,
         return -DAR_BUFFER_OVERFLOW;
     }
     param_connect_channel(req, &channel, &client);
+    m = nd_mb_mbase(context);
     rsp->data[0] = TYPE_unsigned;
-    rsp->data[1] = ((nd_mbase_connect_timeout(nd_mb_mbase(context)))[channel][client] != 0)
-                       ? (nd_mbase_clientaddr(nd_mb_mbase(context)))[channel]
-                       : 0;
+    rsp->data[1] = ((nd_mbase_connect_timeout(m))[channel][client] != 0)
+                       ? (nd_mbase_clientaddr(m))[channel] : 0;
     return 2;
 }
 
@@ -652,7 +654,10 @@ static int param_get4300_protocol_list(void *ctx,
     uint8_t count;
     uint8_t len;
     uint8_t i;
+    uint8_t n;
+    uint8_t first;
     uint16_t total;
+    uint8_t *entry;
     uint8_t *p = rsp->data;
 
     nd_get_index_port(port, param_addr(Protocol_List), temp, 76);
@@ -662,8 +667,9 @@ static int param_get4300_protocol_list(void *ctx,
     }
     if (index == 0) {
         total = 2;
-        for (i = 0; i < count; i++) {
-            len = (uint8_t)(temp[1 + i * maxlen] + 1);
+        entry = &temp[1];
+        for (i = 0; i < count; i++, entry += maxlen) {
+            len = (uint8_t)(*entry + 1);
             if (len > maxlen) {
                 return -DAR_OTHERS_ERROR;
             }
@@ -674,24 +680,27 @@ static int param_get4300_protocol_list(void *ctx,
         }
         *p++ = TYPE_array;
         *p++ = count;
-        for (i = 0; i < count; i++) {
-            len = (uint8_t)(temp[1 + i * maxlen] + 1);
-            *p++ = TYPE_visible_string;
-            ndv_memcopy(p, &temp[1 + i * maxlen], len);
-            p += len;
+        first = 0;
+        n = count;
+    } else {
+        first = (uint8_t)(index - 1);
+        entry = &temp[1 + first * maxlen];
+        len = (uint8_t)(*entry + 1);
+        if (len > maxlen) {
+            return -DAR_OTHERS_ERROR;
         }
-        return (int)(p - rsp->data);
+        if (rsp->capacity < (uint16_t)(1 + len)) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        n = 1;
     }
-    len = (uint8_t)(temp[1 + (index - 1) * maxlen] + 1);
-    if (len > maxlen) {
-        return -DAR_OTHERS_ERROR;
+    entry = &temp[1 + first * maxlen];
+    for (i = 0; i < n; i++, entry += maxlen) {
+        len = (uint8_t)(*entry + 1);
+        *p++ = TYPE_visible_string;
+        ndv_memcopy(p, entry, len);
+        p += len;
     }
-    if (rsp->capacity < (uint16_t)(1 + len)) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = TYPE_visible_string;
-    ndv_memcopy(p, &temp[1 + (index - 1) * maxlen], len);
-    p += len;
     return (int)(p - rsp->data);
 }
 
@@ -703,14 +712,10 @@ static int param_get4300_report_channel(void *ctx,
     uint8_t temp[13];
     uint8_t num;
     uint8_t i;
-    int16_t ret;
     uint8_t *p = rsp->data;
 
-    ret = nd_get_index_port(port, param_addr(Report_channel), temp, 13);
-    num = temp[0];
-    if (ret < 0) {
-        num = 0;
-    }
+    num = (nd_get_index_port(port, param_addr(Report_channel), temp, 13) < 0)
+              ? 0u : temp[0];
     /* The legacy loop read past its 13-byte buffer for num > 3; the block
      * holds three OAD slots, so the count is clamped instead. */
     if (num > 3) {
@@ -721,39 +726,49 @@ static int param_get4300_report_channel(void *ctx,
     }
     *p++ = TYPE_array;
     *p++ = num;
-    for (i = 0; i < num; i++) {
-        *p++ = TYPE_OAD;
-        mem_swap_cpy(p, &temp[4 * i + 1], 4);
-        p += 4;
+    {
+        uint8_t *entry = &temp[1];
+        for (i = 0; i < num; i++, entry += 4) {
+            *p++ = TYPE_OAD;
+            mem_swap_cpy(p, entry, 4);
+            p += 4;
+        }
     }
     return (int)(p - rsp->data);
 }
 
-static int param_get4300(void *ctx, const nd_dl698_object_req_t *req,
+static uint8_t *param_4300_put(void *port, uint8_t *p,
+                               const param_get4300_item_t *item,
+                               uint8_t tag, int with_len)
+{
+    *p++ = tag;
+    if (with_len) {
+        *p++ = item->len;
+    }
+    nd_get_index_port(port, param_addr(item->index), p, item->len);
+    return p + item->len;
+}
+
+static __attribute__((noinline)) int param_get4300(void *ctx, const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
 {
     void *port =
         stategrid_resource_port((stategrid_context_t *)ctx);
     const param_get4300_item_t *item;
     uint16_t idl = (uint16_t)(req->oad & 0xFFFFu);
-    uint32_t used;
     uint16_t needed;
     uint8_t *p = rsp->data;
     uint8_t i;
 
     item = param_get4300_find(idl);
     if (item != NULL) {
-        needed = (uint16_t)(item->tag == TYPE_visible_string
-                                ? 2 + item->len : 1 + item->len);
+        needed = (uint16_t)(1u + item->len
+                            + (item->tag == TYPE_visible_string));
         if (rsp->capacity < needed) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        *p++ = item->tag;
-        if (item->tag == TYPE_visible_string) {
-            *p++ = item->len;
-        }
-        nd_get_index_port(port, param_addr(item->index), p, item->len);
-        p += item->len;
+        p = param_4300_put(port, p, item, item->tag,
+                           item->tag == TYPE_visible_string);
         return (int)(p - rsp->data);
     }
     if (idl == 0x0200u) {
@@ -776,14 +791,10 @@ static int param_get4300(void *ctx, const nd_dl698_object_req_t *req,
             if (item == NULL) {
                 continue;
             }
-            used = (uint32_t)(p - rsp->data);
-            if (used + 2u + item->len > rsp->capacity) {
+            if ((uint32_t)(p - rsp->data) + 2u + item->len > rsp->capacity) {
                 return -DAR_BUFFER_OVERFLOW;
             }
-            *p++ = TYPE_visible_string;
-            *p++ = item->len;
-            nd_get_index_port(port, param_addr(item->index), p, item->len);
-            p += item->len;
+            p = param_4300_put(port, p, item, TYPE_visible_string, 1);
         }
         return (int)(p - rsp->data);
     }
@@ -823,20 +834,17 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
     case ND_OBJ_SRC_PARAM_AFTER_SET_TIME:
         return param_before_after_time(ctx, row->src_a, rsp);
     case ND_OBJ_SRC_MBASE_TSA:
-        if (rsp->capacity < 8) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        rsp->data[0] = TYPE_octet_string;
-        rsp->data[1] = 6;
-        mem_swap_cpy(&rsp->data[2], (nd_mbase_tsa(nd_mb_mbase(ctx))), 6);
-        return 8;
     case ND_OBJ_SRC_MBASE_METER_NO:
         if (rsp->capacity < 8) {
             return -DAR_BUFFER_OVERFLOW;
         }
         rsp->data[0] = TYPE_octet_string;
         rsp->data[1] = 6;
-        memcpy(&rsp->data[2], (nd_mbase_meterNo(nd_mb_mbase(ctx))), 6);
+        if (row->src_a == ND_OBJ_SRC_MBASE_TSA) {
+            mem_swap_cpy(&rsp->data[2], (nd_mbase_tsa(nd_mb_mbase(ctx))), 6);
+        } else {
+            memcpy(&rsp->data[2], (nd_mbase_meterNo(nd_mb_mbase(ctx))), 6);
+        }
         return 8;
     case ND_OBJ_SRC_PARAM_LOCATION1:
     case ND_OBJ_SRC_PARAM_LOCATION2:
@@ -863,18 +871,8 @@ int nd_obj_get_parameter(void *ctx, const nd_obj_row_t *row,
     case ND_OBJ_SRC_DAY_TABLE10:
         return param_day(ctx, row, req, rsp);
     case ND_OBJ_SRC_PARAM_4013_22:
-    case ND_OBJ_SRC_PARAM_4112_22: {
-        const param_item_t *item = param_item_find(row->src_a);
-
-        if (item == NULL) {
-            return -row->dar;
-        }
-        if (rsp->capacity < item->len) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        param_read(ctx, row->src_a, 0, rsp->data, item->len);
-        return item->len;
-    }
+    case ND_OBJ_SRC_PARAM_4112_22:
+        return param_item_read(ctx, row, rsp);
     case ND_OBJ_SRC_MBASE_ACTIVE_ENERGY_CAL_WORD:
         if (rsp->capacity < 3) {
             return -DAR_BUFFER_OVERFLOW;

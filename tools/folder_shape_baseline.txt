@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: H6: app/wiring/ groups the five wiring translation units under one intentional prefix; app/protocol/ carries the 21 protocol port files
+# --allow-raise: D1b/D2a: profile 645/698 helper headers and backends use the nd_* family in include/ and protocol645/
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/mod_abi/nd_* 5
@@ -11,11 +11,13 @@ components/profiles/idis_pack3/mapper_idis/nd_* 4
 components/profiles/stategrid_single/include/dl698_* 2
 components/profiles/stategrid_single/include/freeze_* 2
 components/profiles/stategrid_single/include/meter_* 2
+components/profiles/stategrid_single/include/nd_* 3
 components/profiles/stategrid_single/include/resource_* 2
 components/profiles/stategrid_single/object/generated/nd_* 6
 components/profiles/stategrid_single/object/nd_* 18
 components/profiles/stategrid_single/persistence/legacy_* 10
 components/profiles/stategrid_single/persistence/meter_* 2
+components/profiles/stategrid_single/protocol645/nd_* 2
 components/protocol/dl645/nd645_* 11
 components/protocol/dl698/nd698_* 29
 components/protocol/dl698/nd_* 6

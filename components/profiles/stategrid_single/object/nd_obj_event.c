@@ -48,7 +48,7 @@ static int event_record_addr(uint32_t oad, const nd_obj_record_t **record,
     return (*record == NULL || nd_obj_record_resolve(oad, addr) < 0) ? -1 : 0;
 }
 
-static int event_name(const nd_dl698_object_rsp_t *rsp, uint16_t oi)
+static __attribute__((noinline)) int event_name(const nd_dl698_object_rsp_t *rsp, uint16_t oi)
 {
     if (!event_fits(rsp, 4)) {
         return -DAR_BUFFER_OVERFLOW;
@@ -73,14 +73,15 @@ static int event_bool(nd_dl698_object_rsp_t *rsp, uint8_t index)
  * row, as get_record_id_info's failure did. */
 static uint8_t event_report_flag_mode(void *ctx, uint32_t oad, uint8_t mode)
 {
+    const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
     uint8_t value = 0;
     uint32_t id;
 
-    if ((nd_obj_record_find(oad) == NULL)
-        || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return 0xFF;
     }
+    (void)record;
     id = (mode != 0) ? addr.report_mode : addr.report_flag;
     if (id == 0) {
         return 0;
@@ -116,7 +117,7 @@ static int event_objects(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     nd_obj_record_addr_t addr;
     uint8_t capture[EVENT_CAPTURE_READ];
     uint8_t *p = rsp->data;
-    uint8_t num, maxnum, i;
+    uint8_t num, i;
 
     if (index != 0) {
         return -DAR_OBJECT_UNDEF;
@@ -124,7 +125,6 @@ static int event_objects(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    maxnum = (uint8_t)((record->capture_len - 1) / 4);
     nd_get_index_port(stategrid_resource_port(ctx), addr.capture, capture,
                       sizeof(capture));
     num = capture[0];
@@ -132,7 +132,7 @@ static int event_objects(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
         return -DAR_BUFFER_OVERFLOW;
     }
     *p++ = TYPE_array;
-    if (num > maxnum) {
+    if (num > (uint8_t)((record->capture_len - 1) / 4)) {
         return -DAR_OTHERS_ERROR;
     }
     *p++ = num;
@@ -157,12 +157,20 @@ static void event_log_count(void *ctx, uint32_t save, uint16_t *valid)
     *valid = info.valid_num;
 }
 
+static uint8_t *event_put_count(void *ctx, uint8_t *p, uint32_t save)
+{
+    uint16_t valid = 0;
+
+    event_log_count(ctx, save, &valid);
+    *p++ = TYPE_long_unsigned;
+    return p + uint16_to_buf_msb(valid, p);
+}
+
 static int event_current_number(void *ctx, nd_dl698_object_rsp_t *rsp,
                                 uint32_t oad, uint8_t index)
 {
     const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
-    uint16_t valid = 0;
     uint8_t *p = rsp->data;
 
     if (index != 0) {
@@ -174,9 +182,7 @@ static int event_current_number(void *ctx, nd_dl698_object_rsp_t *rsp,
     if (!event_fits(rsp, 3)) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    event_log_count(ctx, addr.save, &valid);
-    *p++ = TYPE_long_unsigned;
-    p += uint16_to_buf_msb(valid, p);
+    p = event_put_count(ctx, p, addr.save);
     return (int)(p - rsp->data);
 }
 
@@ -185,8 +191,8 @@ static int event_current_number_ic24(void *ctx, nd_dl698_object_rsp_t *rsp,
 {
     const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
-    uint16_t valid = 0;
     uint8_t *p = rsp->data;
+    uint16_t need;
 
     if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
@@ -194,33 +200,24 @@ static int event_current_number_ic24(void *ctx, nd_dl698_object_rsp_t *rsp,
     if (index > 4) {
         return -DAR_OBJECT_UNDEF;
     }
-    if (index == 0) {
-        if (!event_fits(rsp, 8)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_structure;
-        *p++ = 4;
-        *p++ = 0;
-        event_log_count(ctx, addr.save, &valid);
-        *p++ = TYPE_long_unsigned;
-        p += uint16_to_buf_msb(valid, p);
-        *p++ = 0;
-        *p++ = 0;
-        return (int)(p - rsp->data);
+    need = (index == 0) ? 8u : ((index == 2) ? 3u : 1u);
+    if (!event_fits(rsp, need)) {
+        return -DAR_BUFFER_OVERFLOW;
     }
-    if (index != 2) {
-        if (!event_fits(rsp, 1)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
+    if (index != 0 && index != 2) {
         *p++ = 0;
         return 1;
     }
-    if (!event_fits(rsp, 3)) {
-        return -DAR_BUFFER_OVERFLOW;
+    if (index == 0) {
+        *p++ = TYPE_structure;
+        *p++ = 4;
+        *p++ = 0;
     }
-    event_log_count(ctx, addr.save, &valid);
-    *p++ = TYPE_long_unsigned;
-    p += uint16_to_buf_msb(valid, p);
+    p = event_put_count(ctx, p, addr.save);
+    if (index == 0) {
+        *p++ = 0;
+        *p++ = 0;
+    }
     return (int)(p - rsp->data);
 }
 
@@ -257,41 +254,35 @@ int nd_obj_event_para_pack(void *ctx, uint32_t oad,
         uint8_t tag;
         uint8_t len;
     } event_para_field_t;
-    typedef struct {
-        uint16_t oi;
-        uint8_t count;
-        event_para_field_t field[3];
-    } event_para_row_t;
-    static const event_para_row_t rows[] = {
-        { 0x3005u, 2u, {
-            { (uint16_t)nd_mbase_offset_OverCurrent_threshold(), TYPE_double_long, 4u },
-            { (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), TYPE_unsigned, 1u } } },
-        { 0x3011u, 1u, {
-            { (uint16_t)nd_mbase_offset_PowerOffS_duration_para(), TYPE_unsigned, 1u } } },
-        { 0x302Fu, 1u, {
-            { (uint16_t)nd_mbase_offset_EmuErrS_duration_para(), TYPE_unsigned, 1u } } },
-        { 0x3040u, 3u, {
-            { (uint16_t)nd_mbase_offset_ZeroLineErrS_Current_threshold(), TYPE_double_long, 4u },
-            { (uint16_t)nd_mbase_offset_ZeroLineErrS_rate_threshold(), TYPE_long_unsigned, 2u },
-            { (uint16_t)nd_mbase_offset_ZeroLineErrS_duration_para(), TYPE_unsigned, 1u } } },
+    static const event_para_field_t fields[] = {
+        { (uint16_t)nd_mbase_offset_OverCurrent_threshold(), TYPE_double_long, 4u },
+        { (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), TYPE_unsigned, 1u },
+        { (uint16_t)nd_mbase_offset_PowerOffS_duration_para(), TYPE_unsigned, 1u },
+        { (uint16_t)nd_mbase_offset_EmuErrS_duration_para(), TYPE_unsigned, 1u },
+        { (uint16_t)nd_mbase_offset_ZeroLineErrS_Current_threshold(), TYPE_double_long, 4u },
+        { (uint16_t)nd_mbase_offset_ZeroLineErrS_rate_threshold(), TYPE_long_unsigned, 2u },
+        { (uint16_t)nd_mbase_offset_ZeroLineErrS_duration_para(), TYPE_unsigned, 1u },
     };
     uint16_t oi = get_OAD_OI(oad);
     uint8_t *base = (uint8_t *)nd_mb_mbase(ctx);
-    uint8_t i;
+    uint8_t count;
+    uint8_t first;
 
-    for (i = 0; i < (uint8_t)(sizeof(rows) / sizeof(rows[0])); i++) {
-        if (rows[i].oi != oi) {
-            continue;
-        }
-        pack->para_num = rows[i].count;
-        for (uint8_t k = 0; k < rows[i].count; k++) {
-            pack->event_para[k].tag = rows[i].field[k].tag;
-            pack->event_para[k].ctrlblock_para = base + rows[i].field[k].off;
-            pack->event_para[k].datalen = rows[i].field[k].len;
-        }
-        return 1;
+    switch (oi) {
+    case 0x3005u: count = 2; first = 0; break;
+    case 0x3011u: count = 1; first = 2; break;
+    case 0x302Fu: count = 1; first = 3; break;
+    case 0x3040u: count = 3; first = 4; break;
+    default: return -1;
     }
-    return -1;
+    pack->para_num = count;
+    for (uint8_t k = 0; k < count; k++) {
+        const event_para_field_t *f = &fields[first + k];
+        pack->event_para[k].tag = f->tag;
+        pack->event_para[k].ctrlblock_para = base + f->off;
+        pack->event_para[k].datalen = f->len;
+    }
+    return 1;
 }
 
 static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
@@ -302,7 +293,6 @@ static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     uint32_t need;
     uint8_t count, i;
 
-    memset(&pack, 0, sizeof(pack));
     if (nd_obj_event_para_pack(ctx, oad, &pack) < 0) {
         return -DAR_OBJECT_UNDEF;
     }
@@ -324,14 +314,12 @@ static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     if (index == 0) {
         *p++ = TYPE_structure;
         *p++ = count;
-        for (i = 0; i < count; i++) {
-            *p++ = pack.event_para[i].tag;
-            mem_swap_cpy(p, pack.event_para[i].ctrlblock_para,
-                         pack.event_para[i].datalen);
-            p += pack.event_para[i].datalen;
-        }
+        i = 0;
     } else {
         i = (uint8_t)(index - 1);
+        count = (uint8_t)(i + 1);
+    }
+    for (; i < count; i++) {
         *p++ = pack.event_para[i].tag;
         mem_swap_cpy(p, pack.event_para[i].ctrlblock_para,
                      pack.event_para[i].datalen);
@@ -419,31 +407,29 @@ static int event_current_value_ic24(void *ctx, nd_dl698_object_rsp_t *rsp,
         *p++ = TYPE_array;
         *p++ = 4;
         *p++ = 0;
-        n = event_element_ic24(ctx, p, target);
-        if (n < 0) {
-            return n;
-        }
-        p += n;
-        *p++ = 0;
-        *p++ = 0;
-        return (int)(p - rsp->data);
-    }
-    if (index == 2) {
+    } else if (index == 2) {
         if (!event_fits(rsp, 12)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         target += (uint32_t)2 << 13;
-        n = event_element_ic24(ctx, p, target);
-        if (n < 0) {
-            return n;
+    } else {
+        if (!event_fits(rsp, 1)) {
+            return -DAR_BUFFER_OVERFLOW;
         }
+        *p++ = 0;
+        return 1;
+    }
+    n = event_element_ic24(ctx, p, target);
+    if (n < 0) {
         return n;
     }
-    if (!event_fits(rsp, 1)) {
-        return -DAR_BUFFER_OVERFLOW;
+    if (index == 2) {
+        return n;
     }
+    p += n;
     *p++ = 0;
-    return 1;
+    *p++ = 0;
+    return (int)(p - rsp->data);
 }
 
 static void event_put_datetime(uint8_t *p, uint32_t seconds)
@@ -452,8 +438,11 @@ static void event_put_datetime(uint8_t *p, uint32_t seconds)
 
     p[0] = TYPE_date_time_s;
     rtc_localtime(seconds, &time);
-    p[1] = (uint8_t)((time.tm_year + 1900) >> 8);
-    p[2] = (uint8_t)(time.tm_year + 1900);
+    {
+        uint32_t year = (uint32_t)(time.tm_year + 1900);
+        p[1] = (uint8_t)(year >> 8);
+        p[2] = (uint8_t)year;
+    }
     p[3] = (uint8_t)(time.tm_mon + 1);
     p[4] = (uint8_t)time.tm_mday;
     p[5] = (uint8_t)time.tm_hour;
@@ -469,10 +458,7 @@ static int event_append_times(void *ctx, uint8_t *p, uint32_t oad)
     nd_obj_record_addr_t addr;
     struct circular_info_t info = { 0 };
     uint8_t temp[EVENT_CAPTURE_READ];
-    uint8_t times[2][EVENT_TIME_BYTES];
-    uint8_t *start = p;
     uint32_t start_t, end_t;
-    int i;
 
     if (nd_obj_record_resolve(oad, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
@@ -481,41 +467,33 @@ static int event_append_times(void *ctx, uint8_t *p, uint32_t oad)
     info.end_mark = 0xFFFFFFFFu;
     info.mode = 0;
     nd_log_output_port(port, addr.save, temp, 1, &info);
-    memset(times, 0xFF, sizeof(times));
-    p[0] = TYPE_date_time_s;
-    if (info.valid_num > 0) {
-        info.curr_num = (uint16_t)(info.valid_num - 1);
-        nd_log_output_port(port, addr.save, temp, sizeof(temp), &info);
-        start_t = buf_to_uint32_msb(&temp[6]);
-        end_t = buf_to_uint32_msb(&temp[11]);
-        event_put_datetime(p, start_t);
-        memcpy(times[0], p, EVENT_TIME_BYTES);
-        if (end_t == 0xFFFFFFFFu) {
-            if (info.valid_num > 1) {
-                info.curr_num = (uint16_t)(info.valid_num - 2);
-                if (nd_log_output_port(port, addr.save, temp, sizeof(temp),
-                                       &info) >= 0) {
-                    end_t = buf_to_uint32_msb(&temp[11]);
-                    if (end_t != 0xFFFFFFFFu) {
-                        event_put_datetime(p, end_t);
-                        memcpy(times[1], p, EVENT_TIME_BYTES);
-                    }
+    if (info.valid_num == 0) {
+        p[0] = 0;
+        p[1] = 0;
+        return 2;
+    }
+    info.curr_num = (uint16_t)(info.valid_num - 1);
+    nd_log_output_port(port, addr.save, temp, sizeof(temp), &info);
+    start_t = buf_to_uint32_msb(&temp[6]);
+    end_t = buf_to_uint32_msb(&temp[11]);
+    event_put_datetime(p, start_t);
+    if (end_t == 0xFFFFFFFFu) {
+        if (info.valid_num > 1) {
+            info.curr_num = (uint16_t)(info.valid_num - 2);
+            if (nd_log_output_port(port, addr.save, temp, sizeof(temp),
+                                   &info) >= 0) {
+                end_t = buf_to_uint32_msb(&temp[11]);
+                if (end_t != 0xFFFFFFFFu) {
+                    event_put_datetime(p + EVENT_TIME_BYTES, end_t);
+                    return 2 * EVENT_TIME_BYTES;
                 }
             }
-        } else {
-            event_put_datetime(p, end_t);
-            memcpy(times[1], p, EVENT_TIME_BYTES);
         }
+        p[EVENT_TIME_BYTES] = 0;
+        return EVENT_TIME_BYTES + 1;
     }
-    for (i = 0; i < 2; i++) {
-        if (times[i][0] == TYPE_date_time_s) {
-            memcpy(p, times[i], EVENT_TIME_BYTES);
-            p += EVENT_TIME_BYTES;
-        } else {
-            *p++ = 0;
-        }
-    }
-    return (int)(p - start);
+    event_put_datetime(p + EVENT_TIME_BYTES, end_t);
+    return 2 * EVENT_TIME_BYTES;
 }
 
 static int event_time_status(void *ctx, nd_dl698_object_rsp_t *rsp,
@@ -608,7 +586,7 @@ static int event_3320_storage(void *ctx, nd_dl698_object_rsp_t *rsp,
         return -DAR_OTHERS_ERROR;
     }
     count = *tmp++;
-    if (((count * 4 + 1) > EVENT_3320_STORAGE_READ) || (index > count)) {
+    if ((count > (EVENT_3320_STORAGE_READ - 1) / 4) || (index > count)) {
         return -DAR_OTHERS_ERROR;
     }
     if (index == 0) {
@@ -617,20 +595,18 @@ static int event_3320_storage(void *ctx, nd_dl698_object_rsp_t *rsp,
         }
         *p++ = TYPE_array;
         *p++ = count;
-        for (i = 0; i < count; i++) {
-            *p++ = TYPE_OAD;
-            mem_swap_cpy(p, tmp, 4);
-            p += 4;
-            tmp += 4;
-        }
     } else {
         if (!event_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         tmp += (index - 1) * 4;
+        count = 1;
+    }
+    for (i = 0; i < count; i++) {
         *p++ = TYPE_OAD;
         mem_swap_cpy(p, tmp, 4);
         p += 4;
+        tmp += 4;
     }
     return (int)(p - rsp->data);
 }
@@ -639,7 +615,7 @@ static int event_3320_list(void *ctx, nd_dl698_object_rsp_t *rsp,
                            const nd_dl698_object_req_t *req)
 {
     uint8_t *p = rsp->data;
-    unsigned int i;
+    uint8_t i;
 
     if ((uint8_t)req->oad != 0) {
         return -DAR_OTHERS_ERROR;
@@ -822,8 +798,6 @@ int nd_obj_get_event(void *ctx, const nd_obj_row_t *row,
         return event_time_status(ctx, rsp, req->oad, index);
     case 0x0B:
         return event_report_value(ctx, rsp, req->oad, index, 1);
-    case 0x1D:
-        return -DAR_OBJECT_NOT_EXIST;
     default:
         return -DAR_OBJECT_NOT_EXIST;
     }

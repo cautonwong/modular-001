@@ -32,14 +32,19 @@ ENTRY(Reset_Handler)
  * D1b (2026-12-22): table-driven 645 DI/record backend, shared 698/domain
  * record and field paths, compact dispatch key streams and RLE metadata
  * measure ROM 170,887 B (limit 170,759 + 128 B tolerance); static RAM
- * 24,800 B, worst-case stack 1,400 B, RAM+stack 26,200 B = 80.0%. */
-__w0_02_rom_budget = 170759;
+ * 24,800 B, worst-case stack 1,400 B, RAM+stack 26,200 B = 80.0%.
+ * D2a (2026-12-23): compile-time static resource table replaces the runtime
+ * block allocator, event/freeze/adapter glue is compacted and the protocol,
+ * display, metering, security and SoC paths are slimmed; measure ROM
+ * 154,164 B (limit 154,036 + 128 B tolerance); static RAM 24,176 B,
+ * worst-case stack 1,296 B, RAM+stack 25,472 B = 77.7%. */
+__w0_02_rom_budget = 154036;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
- * static ceiling is 24,800 B (stack 1,400 B, RAM+stack 26,200 B = 80.0%);
+ * static ceiling is 24,176 B (stack 1,296 B, RAM+stack 25,472 B = 77.7%);
  * tools/check_elf_budgets.py owns RAM+stack. */
-__w0_02_static_ram_budget = 24800;
+__w0_02_static_ram_budget = 24176;
 
 MEMORY
 {
@@ -79,6 +84,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 170759 B ceiling + 128 B LTO tolerance (170887 B)")
+       "ROM budget exceeded: 154036 B ceiling + 128 B LTO tolerance (154164 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
-       "static RAM budget exceeded: measured ceiling is 24800 B")
+       "static RAM budget exceeded: measured ceiling is 24176 B")

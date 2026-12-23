@@ -47,17 +47,14 @@ int nd645_report_pull(nd645_follow_t *follow, uint8_t *window,
     if ((follow == NULL) || (window == NULL)) {
         return 0;
     }
-    if (follow->active == 0u) {
+    if ((follow->active == 0u) || (data_len < 5u)) {
+        if (follow->active != 0u) {
+            nd645_report_reset(follow);
+        }
         return 0;
     }
     if ((follow->rd < 4u) || (follow->rd > follow->wr)
         || (follow->wr > cap)) {
-        nd645_report_reset(follow);
-        return 0;
-    }
-    /* The reply carries a 4-byte id plus the segment byte; a shorter payload
-     * can not be matched against the window and must not read past it. */
-    if (data_len < 5u) {
         nd645_report_reset(follow);
         return 0;
     }

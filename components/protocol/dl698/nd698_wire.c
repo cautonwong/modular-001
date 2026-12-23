@@ -145,7 +145,7 @@ int nd698_decode_list(const uint8_t *body, uint16_t body_len,
         return 0;
     }
     form = axdr_decode(ND698_TYPE_OCTET_STRING, body, body_len, &n);
-    if ((form == 0) || (form > body_len)) {
+    if (form == 0) {
         return 0;
     }
     *cursor = form;

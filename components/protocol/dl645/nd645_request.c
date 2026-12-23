@@ -17,23 +17,13 @@ uint8_t nd645_addr_all(const uint8_t addr[ND645_ADDR_LEN], uint8_t value)
 uint8_t nd645_addr_match(uint8_t addr[ND645_ADDR_LEN],
                          const uint8_t tsa[ND645_ADDR_LEN], uint8_t wildcard)
 {
-    uint8_t i;
+    uint8_t i = ND645_ADDR_LEN;
 
-    if (wildcard != 0u) {
-        for (i = 0; i < ND645_ADDR_LEN; i++) {
-            if (addr[ND645_ADDR_LEN - 1u - i] == 0xAAu) {
-                addr[ND645_ADDR_LEN - 1u - i] = tsa[ND645_ADDR_LEN - 1u - i];
-            } else {
-                break;
-            }
-        }
+    while ((wildcard != 0u) && (i > 0u) && (addr[i - 1u] == 0xAAu)) {
+        i--;
+        addr[i] = tsa[i];
     }
-    for (i = 0; i < ND645_ADDR_LEN; i++) {
-        if (addr[i] != tsa[i]) {
-            return 1;
-        }
-    }
-    return 0;
+    return (uint8_t)(memcmp(addr, tsa, ND645_ADDR_LEN) != 0);
 }
 
 uint8_t nd645_request_classify(const uint8_t addr[ND645_ADDR_LEN],
@@ -45,7 +35,6 @@ uint8_t nd645_request_classify(const uint8_t addr[ND645_ADDR_LEN],
     if (nd645_addr_match(copy, tsa, 0) == 0u) {
         return SA_TYPE_SINGLE645;
     }
-    memcpy(copy, addr, sizeof(copy));
     if (nd645_addr_match(copy, tsa, 1) == 0u) {
         return SA_TYPE_GENERAL645;
     }
@@ -112,34 +101,37 @@ enum {
 
 typedef struct {
     uint8_t ctrl;
-    uint8_t match;
-    uint8_t dispatch;
-    uint8_t action;
-    uint16_t rx_offset;
-    uint8_t readback;
+    uint8_t action_match; /* action bits 0..4, match bits 5..7 */
+    uint8_t flags; /* bits 0..3 rx_offset, bit 4 readback, bits 5..6 dispatch */
 } nd645_route_desc_t;
+
+#define ND645_ROUTE_ACTION_MATCH(action, match) \
+    ((uint8_t)(((action) & 0x1Fu) | ((match) << 5)))
+#define ND645_ROUTE_FLAGS(offset, dispatch, readback) \
+    ((uint8_t)(((offset) & 0x0Fu) | ((readback) ? 0x10u : 0u) \
+               | (((dispatch) & 3u) << 5)))
 
 /* The legacy control-byte dispatch table, one row per accepted control. */
 static const nd645_route_desc_t k_routes[] = {
-    { 0x01, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_IMAGE_READ, 10, 1 },
-    { 0x04, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_IMAGE_WRITE, 10, 1 },
-    { 0x03, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_SECURITY_AUTHENTICATE, 10, 1 },
-    { 0x08, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_TIME_ADJUST, 0, 0 },
-    { 0x11, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_READ_DI, 10, 1 },
-    { 0x12, ND645_MATCH_EXACT, ND645_DISPATCH_FOLLOW, 0, 0, 0 },
-    { 0x13, ND645_MATCH_BROADCAST, ND645_DISPATCH_ADDRESS, 0, 0, 0 },
-    { 0x14, ND645_MATCH_WRITE_DI, ND645_DISPATCH_OBJECT, ND_DL645_WRITE_DI, 10, 1 },
-    { 0x15, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_WRITE_ADDRESS, 0, 0 },
-    { 0x16, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_FREEZE_RECORD, 0, 0 },
-    { 0x17, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_SET_BAUD, 0, 0 },
-    { 0x1A, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CLEAR_METER, 0, 1 },
-    { 0x1B, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CLEAR_EVENTS, 0, 1 },
-    { 0x1C, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CONTROL_REMOTE, 0, 1 },
-    { 0x1D, ND645_MATCH_ANY, ND645_DISPATCH_OBJECT, ND_DL645_CONTROL_MULTIPORT, 0, 0 },
-    { 0x1F, ND645_MATCH_EXACT, ND645_DISPATCH_OBJECT, ND_DL645_OTHER_VENDOR, 10, 1 },
-    { ND645_LONG_CTRL, ND645_MATCH_EXACT, ND645_DISPATCH_OBJECT, ND_DL645_UPGRADE_FILE, 11, 1 },
-    { 0x60, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_READ_CALIBRATION, 10, 1 },
-    { 0x61, ND645_MATCH_WILD, ND645_DISPATCH_OBJECT, ND_DL645_WRITE_CALIBRATION, 10, 1 },
+    { 0x01, ND645_ROUTE_ACTION_MATCH(ND_DL645_UPGRADE_IMAGE_READ, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x04, ND645_ROUTE_ACTION_MATCH(ND_DL645_UPGRADE_IMAGE_WRITE, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x03, ND645_ROUTE_ACTION_MATCH(ND_DL645_SECURITY_AUTHENTICATE, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x08, ND645_ROUTE_ACTION_MATCH(ND_DL645_OTHER_TIME_ADJUST, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 0) },
+    { 0x11, ND645_ROUTE_ACTION_MATCH(ND_DL645_READ_DI, ND645_MATCH_WILD), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x12, ND645_ROUTE_ACTION_MATCH(0, ND645_MATCH_EXACT), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_FOLLOW, 0) },
+    { 0x13, ND645_ROUTE_ACTION_MATCH(0, ND645_MATCH_BROADCAST), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_ADDRESS, 0) },
+    { 0x14, ND645_ROUTE_ACTION_MATCH(ND_DL645_WRITE_DI, ND645_MATCH_WRITE_DI), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x15, ND645_ROUTE_ACTION_MATCH(ND_DL645_OTHER_WRITE_ADDRESS, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 0) },
+    { 0x16, ND645_ROUTE_ACTION_MATCH(ND_DL645_FREEZE_RECORD, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 0) },
+    { 0x17, ND645_ROUTE_ACTION_MATCH(ND_DL645_OTHER_SET_BAUD, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 0) },
+    { 0x1A, ND645_ROUTE_ACTION_MATCH(ND_DL645_CLEAR_METER, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 1) },
+    { 0x1B, ND645_ROUTE_ACTION_MATCH(ND_DL645_CLEAR_EVENTS, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 1) },
+    { 0x1C, ND645_ROUTE_ACTION_MATCH(ND_DL645_CONTROL_REMOTE, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 1) },
+    { 0x1D, ND645_ROUTE_ACTION_MATCH(ND_DL645_CONTROL_MULTIPORT, ND645_MATCH_ANY), ND645_ROUTE_FLAGS(0, ND645_DISPATCH_OBJECT, 0) },
+    { 0x1F, ND645_ROUTE_ACTION_MATCH(ND_DL645_OTHER_VENDOR, ND645_MATCH_EXACT), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { ND645_LONG_CTRL, ND645_ROUTE_ACTION_MATCH(ND_DL645_UPGRADE_FILE, ND645_MATCH_EXACT), ND645_ROUTE_FLAGS(11, ND645_DISPATCH_OBJECT, 1) },
+    { 0x60, ND645_ROUTE_ACTION_MATCH(ND_DL645_READ_CALIBRATION, ND645_MATCH_WILD), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
+    { 0x61, ND645_ROUTE_ACTION_MATCH(ND_DL645_WRITE_CALIBRATION, ND645_MATCH_WILD), ND645_ROUTE_FLAGS(10, ND645_DISPATCH_OBJECT, 1) },
 };
 
 static nd645_route_t route_make(nd645_dispatch_t dispatch,
@@ -153,46 +145,49 @@ static int route_match(uint8_t match, uint8_t addr[ND645_ADDR_LEN],
                        const uint8_t tsa[ND645_ADDR_LEN],
                        const nd645_request_t *request)
 {
-    switch (match) {
-    case ND645_MATCH_ANY:
+    if (match == ND645_MATCH_ANY) {
         return 1;
-    case ND645_MATCH_EXACT:
+    }
+    if (match == ND645_MATCH_EXACT) {
         return nd645_addr_match(addr, tsa, 0) == 0u;
-    case ND645_MATCH_WILD:
+    }
+    if (match == ND645_MATCH_WILD) {
         return nd645_addr_match(addr, tsa, 1) == 0u;
-    case ND645_MATCH_BROADCAST:
+    }
+    if (match == ND645_MATCH_BROADCAST) {
         return (nd645_addr_all(addr, 0xAAu) == 0u)
                && (request->data_len == 0u);
-    default: /* ND645_MATCH_WRITE_DI */
-        return (nd645_addr_match(addr, tsa, 0) == 0u)
-               || ((nd645_addr_match(addr, tsa, 1) == 0u)
-                   && (request->id == 0xA8000100u));
     }
+    return (nd645_addr_match(addr, tsa, 0) == 0u)
+           || ((nd645_addr_match(addr, tsa, 1) == 0u)
+               && (request->id == 0xA8000100u));
 }
 
 nd645_route_t nd645_request_route(const nd645_request_t *request,
                                   uint8_t frame_addr[ND645_ADDR_LEN],
                                   const uint8_t tsa[ND645_ADDR_LEN])
 {
-    const nd645_route_desc_t *row = NULL;
-    uint8_t i;
+    const nd645_route_desc_t *row;
+    const nd645_route_desc_t *end =
+        k_routes + sizeof(k_routes) / sizeof(k_routes[0]);
 
-    for (i = 0; i < (uint8_t)(sizeof(k_routes) / sizeof(k_routes[0])); i++) {
-        if (k_routes[i].ctrl == request->ctrl) {
-            row = &k_routes[i];
+    for (row = k_routes; row < end; row++) {
+        if (row->ctrl == request->ctrl) {
             break;
         }
     }
-    if (row == NULL) {
+    if (row == end) {
         /* The legacy default still reaches the object port with action 0. */
         return route_make(ND645_DISPATCH_OBJECT, (nd_dl645_action_t)0, 0u,
                           0u);
     }
-    if (route_match(row->match, frame_addr, tsa, request) == 0) {
+    if (route_match((uint8_t)(row->action_match >> 5), frame_addr, tsa,
+                    request) == 0) {
         return route_make(ND645_DISPATCH_SILENT, (nd_dl645_action_t)0, 0u,
                           0u);
     }
-    return route_make((nd645_dispatch_t)row->dispatch,
-                      (nd_dl645_action_t)row->action, row->rx_offset,
-                      row->readback);
+    return route_make((nd645_dispatch_t)((row->flags >> 5) & 3u),
+                      (nd_dl645_action_t)(row->action_match & 0x1Fu),
+                      (uint16_t)(row->flags & 0x0Fu),
+                      (uint8_t)((row->flags >> 4) & 1u));
 }

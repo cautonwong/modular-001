@@ -2,15 +2,8 @@
 
 int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
-    ////////////////////////////申请一个mbase应用的BLOCK = 04/////////////////////////////////////////////
-    if (NULL == add_block(instance, RES_DEV_RAM, mbase_control_block_name, STG_RAM_MBASE_BLOCK_SIZE))
-    {
-        return -1;
-    }
     uint32_t mbase_addr = 0;
-    if (1 != get_block_frist_addr(instance, RES_DEV_RAM, mbase_control_block_name, &mbase_addr))
+    if (1 != get_block_frist_addr(ctx, RES_DEV_RAM, mbase_control_block_name, &mbase_addr))
     {
         return -1;
     }
@@ -20,31 +13,20 @@ int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 
 int stategrid_wiring_metering_regions(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
-    //mbase分三个区
-    //mbase_block_static
-    size_t mbase_block_static_size = STG_RAM_MBASE_STATIC_SIZE;
-    struct resource_block_t* static_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_static, mbase_block_static_size, 0x00);
-    if (NULL == static_block)
-    {
-        return -1;
-    }
-    memset((uint8_t*)static_block->first_addr, 0x00, mbase_block_static_size);
-    //mbase_block_cache
-    size_t mbase_block_cache_size = STG_RAM_MBASE_CACHE_SIZE;
-    struct resource_block_t* cache_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_cache, mbase_block_cache_size, mbase_block_static_size);
-    if (NULL == cache_block)
-    {
-        return -1;
-    }
-    memset((uint8_t*)cache_block->first_addr, 0x00, mbase_block_cache_size);
-    //mbase_block_persistent
-    size_t mbase_block_persistent_size = STG_RAM_MBASE_PERSISTENT_SIZE;
-    struct resource_block_t* persistent_block = add_inside_block(instance, RES_DEV_RAM, mbase_control_block_name, mbase_block_persistent, mbase_block_persistent_size, mbase_block_static_size + mbase_block_cache_size);
-    if (NULL == persistent_block)
-    {
-        return -1;
+    static const uint8_t names[3] = {
+        mbase_block_static, mbase_block_cache, mbase_block_persistent
+    };
+    static const uint32_t sizes[3] = {
+        STG_RAM_MBASE_STATIC_SIZE, STG_RAM_MBASE_CACHE_SIZE,
+        STG_RAM_MBASE_PERSISTENT_SIZE
+    };
+    for (uint8_t i = 0; i < 3; i++) {
+        uint32_t addr = 0;
+        if (1 != get_block_frist_addr(ctx, RES_DEV_RAM, names[i], &addr))
+        {
+            return -1;
+        }
+        memset((uint8_t *)(uintptr_t)addr, 0x00, sizes[i]);
     }
     return 0;
 }

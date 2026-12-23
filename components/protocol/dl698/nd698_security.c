@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "components/protocol/dl698/nd698_wire.h"
 #include "domains/common/security/security_mode.h"
 #include "domains/common/security/security_request.h"
 
@@ -49,18 +50,6 @@ static uint8_t security_sa_from_wire(uint8_t wire_sa)
 static int parse_form_len(const uint8_t *p, uint16_t remaining,
                           uint16_t *form, uint16_t *payload)
 {
-    uint16_t need;
-
-    *payload = 0;
-    if (remaining < 1u) {
-        *form = 0;
-        return -1;
-    }
-    need = (p[0] == 0x81) ? 2u : ((p[0] == 0x82) ? 3u : 1u);
-    if (remaining < need) {
-        *form = 0;
-        return -1;
-    }
     *form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, payload);
     return (*form == 0) ? -1 : 0;
 }
@@ -157,10 +146,7 @@ nd698_result_t nd698_security_request_check(
                   && (wire->data.ptr[0] == ND698_SVC_REPORT_RESPONSE));
     req.get_request =
         (uint8_t)(wire->data.ptr[0] == ND698_SVC_GET_REQUEST);
-    req.oad = ((uint32_t)wire->data.ptr[3] << 24)
-              | ((uint32_t)wire->data.ptr[4] << 16)
-              | ((uint32_t)wire->data.ptr[5] << 8)
-              | (uint32_t)wire->data.ptr[6];
+    req.oad = nd698_read_u32_be(wire->data.ptr + 3);
     return map_deny(port->request_check(ctx, &req));
 }
 

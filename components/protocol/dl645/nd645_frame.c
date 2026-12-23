@@ -72,21 +72,17 @@ nd645_frame_result_t nd645_frame_parse(const uint8_t *buf, uint16_t len,
     return ND645_FRAME_OK;
 }
 
-static void tx_byte(uint8_t *buf, uint16_t *pos, uint8_t *cs, uint8_t value)
-{
-    buf[(*pos)++] = value;
-    *cs = (uint8_t)(*cs + value);
-}
+#define TX_BYTE(v) do { uint8_t b_ = (uint8_t)(v); *p++ = b_; cs = (uint8_t)(cs + b_); } while (0)
 
 int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
                    uint8_t ctrl, const uint8_t *data, uint16_t data_len,
                    uint8_t segment_no)
 {
     uint16_t total;
-    uint16_t pos = 0;
     uint16_t i;
     uint8_t cs = 0;
     uint8_t append = segment_no != 0u ? 1u : 0u;
+    uint8_t *p = out.ptr;
 
     /* The wire length is one byte; a longer payload silently truncated it
      * and the wrapped total slipped past the capacity check. */
@@ -99,23 +95,24 @@ int nd645_frame_tx(nd_mut_span_t out, const uint8_t tsa[ND645_ADDR_LEN],
         return -1;
     }
     for (i = 0; i < ND645_PREAMBLE_LEN; i++) {
-        out.ptr[pos++] = ND645_PREAMBLE;
+        out.ptr[i] = ND645_PREAMBLE;
     }
-    tx_byte(out.ptr, &pos, &cs, ND645_START);
+    p = out.ptr + ND645_PREAMBLE_LEN;
+    TX_BYTE(ND645_START);
     for (i = 0; i < ND645_ADDR_LEN; i++) {
-        tx_byte(out.ptr, &pos, &cs, tsa[i]);
+        TX_BYTE(tsa[i]);
     }
-    tx_byte(out.ptr, &pos, &cs, ND645_START);
-    tx_byte(out.ptr, &pos, &cs, ctrl);
-    tx_byte(out.ptr, &pos, &cs, (uint8_t)(data_len + append));
+    TX_BYTE(ND645_START);
+    TX_BYTE(ctrl);
+    TX_BYTE(data_len + append);
     for (i = 0; i < data_len; i++) {
-        tx_byte(out.ptr, &pos, &cs, (uint8_t)(data[i] + ND645_OFFSET));
+        TX_BYTE(data[i] + ND645_OFFSET);
     }
     if (append != 0u) {
-        tx_byte(out.ptr, &pos, &cs, (uint8_t)(segment_no + ND645_OFFSET));
+        TX_BYTE(segment_no + ND645_OFFSET);
     }
-    out.ptr[pos++] = cs;
-    out.ptr[pos++] = ND645_END;
-    out.len = pos;
-    return (int)pos;
+    *p++ = cs;
+    *p++ = ND645_END;
+    out.len = (uint16_t)(p - out.ptr);
+    return (int)out.len;
 }

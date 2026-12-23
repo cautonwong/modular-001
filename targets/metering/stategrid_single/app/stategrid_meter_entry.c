@@ -133,7 +133,7 @@ static void stategrid_698_send_response(stategrid_context_t *instance,
     if (length <= 0) {
         return;
     }
-    nd_mb_get_tsa(instance, tsa, sizeof(tsa));
+    memcpy(tsa, nd_mbase_tsa(nd_mb_mbase(instance)), sizeof(tsa));
     stategrid_698_frame_to_out(instance, link, tsa, sizeof(tsa),
                                (uint8_t)((sizeof(tsa) - 1u) & 0x0Fu),
                                link->shadow.ca,
@@ -145,59 +145,59 @@ static void stategrid_698_send_response(stategrid_context_t *instance,
 static void stategrid_698_rx_side_effects(stategrid_context_t *instance,
                                           stategrid_698_link_t *link)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if (link->channel == ND698_CHL_IR) {
-        nd_mb_set_backlight_tmr(
-            instance, 2 * nd_mb_get_lcd_autodis_list_num(instance)
-                          * nd_mb_get_lcd_autodis_keep_sec(instance));
-        nd_mb_set_commdisp_ir485(instance, 2);
+        nd_mbase_BackLightTmr(m) = (uint16_t)(2 *
+            nd_mbase_lcd_autodis_list_num(m) *
+            nd_mbase_lcd_autodis_keep_sec(m));
+        nd_mbase_commdisp_ir485(m) = 2;
     } else if (link->channel == ND698_CHL_RS485_1) {
-        nd_mb_set_commdisp_ir485(instance, 2);
+        nd_mbase_commdisp_ir485(m) = 2;
     } else if (link->channel == ND698_CHL_PLC) {
-        nd_mb_set_commdisp_plc(instance, 2);
+        nd_mbase_commdisp_plc(m) = 2;
     }
 }
 
 static int stategrid_698_apply_effect(stategrid_context_t *instance,
                                       const nd698_effect_t *effect)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint16_t channel = effect->channel;
     uint16_t client = effect->client;
 
     switch (effect->kind) {
     case ND698_EFFECT_CONNECT_SET:
-        nd_mb_set_connect_status(instance, channel, client, 1);
-        nd_mb_set_current_connect_channel(instance, client, channel);
-        nd_mb_set_connect_timeout_cnt(instance, channel, client, 0);
+        nd_mbase_connect_status(m)[channel][client] = 1;
+        nd_mbase_current_connect_channel(m)[client] = (uint8_t)channel;
+        nd_mbase_connect_timeout_cnt(m)[channel][client] = 0;
         break;
     case ND698_EFFECT_CONNECT_CLEAR:
-        nd_mb_set_connect_status(instance, channel, client, 0);
-        nd_mb_set_connect_timeout(instance, channel, client, 0);
-        nd_mb_set_esam_connect_timeout(instance, channel, client, 0);
+        nd_mbase_connect_status(m)[channel][client] = 0;
+        nd_mbase_connect_timeout(m)[channel][client] = 0;
+        nd_mbase_esam_connect_timeout(m)[channel][client] = 0;
         break;
     case ND698_EFFECT_CONNECT_REJECT:
-        nd_mb_set_connect_status(instance, channel, client, 0);
-        nd_mb_set_connect_timeout(instance, channel, client, 0);
+        nd_mbase_connect_status(m)[channel][client] = 0;
+        nd_mbase_connect_timeout(m)[channel][client] = 0;
         break;
     case ND698_EFFECT_CONNECT_DEADLINE:
-        nd_mb_set_connect_timeout(instance, channel, client,
-                                  (int32_t)effect->value);
+        nd_mbase_connect_timeout(m)[channel][client] = effect->value;
         break;
     case ND698_EFFECT_ESAM_DEADLINE:
-        nd_mb_set_esam_connect_timeout(instance, channel, client,
-                                       (int32_t)effect->value);
+        nd_mbase_esam_connect_timeout(m)[channel][client] = effect->value;
         break;
     case ND698_EFFECT_SESSION_TIMEOUT:
-        nd_mb_set_connect_status(instance, channel, client, 0);
-        nd_mb_set_connect_timeout(instance, channel, client, 0);
-        nd_mb_set_esam_connect_timeout(instance, channel, client, 0);
+        nd_mbase_connect_status(m)[channel][client] = 0;
+        nd_mbase_connect_timeout(m)[channel][client] = 0;
+        nd_mbase_esam_connect_timeout(m)[channel][client] = 0;
         break;
     case ND698_EFFECT_PROGRAM_LIST_CLEAR:
         return nd_record_storage_clear_program_list(instance, NULL, NULL);
     case ND698_EFFECT_TERM_AUTH_CLEAR:
-        nd_mb_set_term_auth_timeout(instance, 0);
+        nd_mbase_term_auth_timeout(m) = 0;
         break;
     case ND698_EFFECT_CLIENT_ADDR_SET:
-        nd_mb_set_clientaddr(instance, channel, (int32_t)effect->value);
+        nd_mbase_clientaddr(m)[channel] = (uint8_t)effect->value;
         break;
     default:
         break;
@@ -336,7 +336,7 @@ int stategrid_dl698_active_report(void *instance)
     if (length <= 0) {
         return length;
     }
-    nd_mb_get_tsa(instance, tsa, sizeof(tsa));
+    memcpy(tsa, nd_mbase_tsa(nd_mb_mbase(instance)), sizeof(tsa));
     for (i = 0; i < sizeof(addr); i++) {
         addr[i] = tsa[sizeof(tsa) - 1u - i];
     }
@@ -452,17 +452,18 @@ static int communication_channel_init(stategrid_context_t * p_instance,
 static void stategrid_645_apply_effect(stategrid_context_t *instance,
                                        const nd645_effect_t *effect)
 {
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     switch (effect->kind) {
     case ND645_EFFECT_COMM_DISPLAY:
         if ((effect->channel == ND645_CHL_IR)
             || (effect->channel == ND645_CHL_RS485_1)) {
-            nd_mb_set_commdisp_ir485(instance, 2);
+            nd_mbase_commdisp_ir485(m) = 2;
         } else if (effect->channel == ND645_CHL_PLC) {
-            nd_mb_set_commdisp_plc(instance, 2);
+            nd_mbase_commdisp_plc(m) = 2;
         }
         break;
     case ND645_EFFECT_BACKLIGHT:
-        nd_mb_set_backlight_tmr(instance, (int32_t)effect->value);
+        nd_mbase_BackLightTmr(m) = (uint16_t)effect->value;
         break;
     case ND645_EFFECT_HANDLER_STORE:
         memcpy(nd_mbase_handler_code(instance->mbase), effect->bytes, 4);

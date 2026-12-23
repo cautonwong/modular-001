@@ -5,6 +5,7 @@
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_security.h"
+#include "components/protocol/dl698/nd698_wire.h"
 #include "domains/common/secure_wipe.h"
 #include "domains/common/security/security_mode.h"
 
@@ -12,7 +13,6 @@ static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
                       uint16_t *encoded_len)
 {
     uint16_t remaining;
-    uint16_t need;
     uint16_t form;
     uint16_t payload = 0;
 
@@ -20,12 +20,8 @@ static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
         return -1;
     }
     remaining = (uint16_t)(apdu.len - *offset);
-    need = (apdu.ptr[*offset] == 0x81) ? 2u
-           : ((apdu.ptr[*offset] == 0x82) ? 3u : 1u);
-    if (remaining < need) {
-        return -1;
-    }
-    form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + *offset, remaining, &payload);
+    form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + *offset, remaining,
+                       &payload);
     if ((form == 0) || ((uint32_t)form + payload > remaining)) {
         return -1;
     }
@@ -41,10 +37,7 @@ static int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
     if ((uint32_t)*offset + 4u > apdu.len) {
         return -1;
     }
-    *sid = ((uint32_t)apdu.ptr[*offset] << 24)
-           | ((uint32_t)apdu.ptr[*offset + 1] << 16)
-           | ((uint32_t)apdu.ptr[*offset + 2] << 8)
-           | (uint32_t)apdu.ptr[*offset + 3];
+    *sid = nd698_read_u32_be(apdu.ptr + *offset);
     *offset = (uint16_t)(*offset + 4);
     return 0;
 }
@@ -103,7 +96,6 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
 static void fill_request(nd_dl698_esam_verify_req_t *req,
                          const nd698_esam_fields_t *fields)
 {
-    memset(req, 0, sizeof(*req));
     req->choice = fields->choice;
     req->security_choice = nd698_security_choice_from_wire(
         fields->raw_security_choice);
@@ -124,19 +116,6 @@ static void fill_request(nd_dl698_esam_verify_req_t *req,
 /* A rejected verification leaves no RN behind: the port stores the nonce
  * before it runs the chip check, so clear both the local request copies and
  * the caller's store on every non-OK outcome. */
-static nd698_result_t esam_reject(nd698_result_t result,
-                                  nd_dl698_esam_verify_req_t *req,
-                                  nd_dl698_esam_verify_rsp_t *rsp,
-                                  uint8_t *rn_store, uint16_t rn_capacity)
-{
-    nd_secure_wipe(req, sizeof(*req));
-    nd_secure_wipe(rsp, sizeof(*rsp));
-    if (rn_store != NULL) {
-        nd_secure_wipe(rn_store, rn_capacity);
-    }
-    return result;
-}
-
 nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
                                  const nd698_esam_fields_t *fields,
                                  nd_mut_span_t data, uint8_t *mac_out,
@@ -168,25 +147,32 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
     req.rn_store_capacity = rn_capacity;
     memset(&rsp, 0, sizeof(rsp));
     if (port->verify(ctx, &req, &rsp) != 0) {
-        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
+        goto reject;
     }
     if (rsp.result < 0) {
-        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
+        goto reject;
     }
     if (rsp.result == 0) {
         result.status = ND698_STATUS_SILENT;
         result.dar = 0;
-        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
+        goto reject;
     }
     if ((rsp.result != 1) || (rsp.out_len > data.cap)
         || (rsp.mac_len > mac_capacity)) {
-        return esam_reject(result, &req, &rsp, rn_store, rn_capacity);
+        goto reject;
     }
     *response_len = rsp.out_len;
     *rn_len = rsp.rn_len;
     *apdu_len_add = rsp.apdu_len_add;
     result.status = ND698_STATUS_OK;
     result.dar = 0;
+    return result;
+reject:
+    nd_secure_wipe(&req, sizeof(req));
+    nd_secure_wipe(&rsp, sizeof(rsp));
+    if (rn_store != NULL) {
+        nd_secure_wipe(rn_store, rn_capacity);
+    }
     return result;
 }
 
@@ -204,7 +190,6 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
     if ((port == NULL) || (port->encode == NULL)) {
         return -1;
     }
-    memset(&req, 0, sizeof(req));
     req.security_choice = nd698_security_choice_from_wire(
         fields->raw_security_choice);
     req.verification_choice = nd698_security_verification_from_wire(
@@ -230,24 +215,24 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
             return -1;
         }
         protected_len = (rsp.out_len > apdu.len) ? rsp.out_len : apdu.len;
-        if ((uint32_t)protected_len + 7u > apdu.cap) {
-            return -1;
-        }
+        length = 7;
+    } else if (rsp.mac_len == 0u) {
+        protected_len = rsp.out_len;
+        length = 1;
+    } else {
+        return -1;
+    }
+    if ((uint32_t)protected_len + length > apdu.cap) {
+        return -1;
+    }
+    if (rsp.mac_len == 4u) {
         apdu.ptr[protected_len] = 0x01;
         apdu.ptr[protected_len + 1] = 0x00;
         apdu.ptr[protected_len + 2] = 0x04;
         memcpy(apdu.ptr + protected_len + 3, mac_out, 4);
-        length = (uint16_t)(protected_len + 7);
-    } else if (rsp.mac_len == 0u) {
-        protected_len = rsp.out_len;
-        if ((uint32_t)protected_len + 1u > apdu.cap) {
-            return -1;
-        }
-        apdu.ptr[protected_len] = 0x00;
-        length = (uint16_t)(protected_len + 1);
     } else {
-        return -1;
+        apdu.ptr[protected_len] = 0x00;
     }
     *data_len = protected_len;
-    return length;
+    return (int)(protected_len + length);
 }

@@ -184,56 +184,11 @@ uint16_t shorthex_to_bcd(uint16_t hex)
         return 0x9999;
     }
 
-    if (hex >= 8000)
+    for (uint16_t shift = 0; shift < 16; shift += 4)
     {
-        result |= 0x8000;
-        hex    -= 8000;
+        result = (uint16_t)(result | ((hex % 10) << shift));
+        hex /= 10;
     }
-
-    if (hex >= 4000)
-    {
-        result |= 0x4000;
-        hex    -= 4000;
-    }
-
-    if (hex >= 2000)
-    {
-        result |= 0x2000;
-        hex    -= 2000;
-    }
-
-    if (hex >= 1000)
-    {
-        result |= 0x1000;
-        hex    -= 1000;
-    }
-
-    if (hex >= 800)
-    {
-        result |= 0x800;
-        hex    -= 800;
-    }
-
-    if (hex >= 400)
-    {
-        result |= 0x400;
-        hex    -= 400;
-    }
-
-    if (hex >= 200)
-    {
-        result |= 0x200;
-        hex    -= 200;
-    }
-
-    if (hex >= 100)
-    {
-        result |= 0x100;
-        hex    -= 100;
-    }
-
-    result |= (uint16_t)bytehex_to_bcd((uint8_t)hex);
-
     return result;
 }
 /***********************************************************************/

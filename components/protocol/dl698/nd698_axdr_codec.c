@@ -1,5 +1,4 @@
 #include <stddef.h>
-
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
 

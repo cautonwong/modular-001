@@ -29,7 +29,7 @@ typedef struct record_pkg_extra {
 #define ND_RECORD_MAX_UNIT_SIZE 2048u
 
 /* OAD field extraction; the OAD stays the wire key in the request. */
-static uint8_t record_oad_class(uint32_t oad)
+static __attribute__((noinline)) uint8_t record_oad_class(uint32_t oad)
 {
     return (uint8_t)((oad & 0xF0000000u) >> 28);
 }
@@ -61,7 +61,7 @@ static uint32_t record_u32_msb(const uint8_t *p)
 }
 
 /* A-XDR length form for the package count; same bytes as the protocol codec. */
-static uint8_t record_len_encode(uint8_t *buf, uint16_t len)
+static __attribute__((noinline)) uint8_t record_len_encode(uint8_t *buf, uint16_t len)
 {
     if (len < 128)
     {
@@ -91,102 +91,84 @@ static void record_move(uint8_t *dst, const uint8_t *src, uint16_t len)
 
 static uint8_t frz_non_period_type_judge(uint16_t oi)
 {
-    if ((oi <= 0x5007) && (oi >= 0x5001) && (oi != 0x5005))
-    {
-        return 0;   //周期性冻结
-    }
-
-    return 1;        //非周期性冻结
+    return (oi < 0x5001u) || (oi > 0x5007u) || (oi == 0x5005u);
 }
 
 //检查搜索的关联对象是否存在
 uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
 {
-    volatile   uint8_t type = 0, attr_req = 0, attr_src = 0, index_req = 0,index_src = 0, schem_req = 0, schem_src = 0, index_limit = 0;
-    uint16_t oi_req = 0, oi_src = 0;
-
-    //常规
     if (rcsd_req == rcsd_src)
     {
         return true;
     }
 
-    //特殊
-    type = record_oad_class(rcsd_req);
-    attr_req = record_oad_attribute(rcsd_req);
-    index_req = record_oad_index(rcsd_req);
-    oi_req = record_oad_oi(rcsd_req);
-    schem_req = record_oad_schem(rcsd_req);
+    uint8_t type = record_oad_class(rcsd_req);
+    uint8_t attr_req = record_oad_attribute(rcsd_req);
+    uint8_t attr_src = record_oad_attribute(rcsd_src);
+    uint8_t index_req = record_oad_index(rcsd_req);
+    uint8_t index_src = record_oad_index(rcsd_src);
+    uint16_t oi_req = record_oad_oi(rcsd_req);
 
-    attr_src = record_oad_attribute(rcsd_src);
-    index_src = record_oad_index(rcsd_src);
-    oi_src = record_oad_oi(rcsd_src);
-    schem_src = record_oad_schem(rcsd_src);
-
-    if ((type) == 0) //电能
+    if (type == 0) //电能
     {
-        if( index_req > 13 )  return false; // 不存在的费率  // 或者改为 fee num
-        if((oi_req == oi_src) && (schem_req == schem_src))
-        {
-            if (((attr_req == 2) || (attr_req == 4)) && ((attr_src == 2) || (attr_src == 4)))
-            {
-                if((index_req == index_src) || (index_src == 0))
-                {
-                    return true;
-                }
-            }
-        }
+        if (index_req > 13) return false;
+        if (!(((attr_req == 2) || (attr_req == 4)) &&
+              ((attr_src == 2) || (attr_src == 4)))) return false;
     }
-    else if ((type) == 2) //变量
+    else if (type == 2) //变量
     {
-        switch(oi_req)
-        {
-            case 0x2000://电压
-            case 0x2001://电流
-            case 0x2002://电压相角
-            case 0x2003://电压电流相角
-            case 0x2004://有功功率
-            case 0x2005://无功功率
-            case 0x2006://视在功率
-            case 0x200A://功率因素
-                if((oi_req == oi_src) && (schem_req == schem_src))
-                {
-                    if (((attr_req == 2)) && ((attr_src == 2)))
-                    {
-                        if((oi_req >= 0x2000) && (oi_req <= 0x2003))
-                        {
-                            index_limit = 1;
-                        }
-                        else
-                        {
-                            index_limit = 2;
-                        }
-
-                        if( index_req > index_limit ) // 不存在
-                        {
-                            return false;
-                        }
-
-                        if((index_req == index_src) || (index_src == 0))
-                        {
-                            return true;
-                        }
-                    }
-                }
-
-            break;
-            default:
-                break;
-        }
-
+        if (!(((oi_req >= 0x2000) && (oi_req <= 0x2006)) || (oi_req == 0x200A)))
+            return false;
+        if ((attr_req != 2) || (attr_src != 2)) return false;
+    }
+    else
+    {
+        return false;
     }
 
-    return false;
+    if ((oi_req != record_oad_oi(rcsd_src)) ||
+        (record_oad_schem(rcsd_req) != record_oad_schem(rcsd_src)))
+    {
+        return false;
+    }
+
+    if (type == 2)
+    {
+        uint8_t index_limit = (oi_req <= 0x2003) ? 1 : 2;
+        if (index_req > index_limit) return false;
+    }
+
+    return (index_req == index_src) || (index_src == 0);
 }
 
-static int record_package_fill(uint8_t *des, int mode, uint8_t value, uint16_t len)
+static __attribute__((noinline)) int record_package_fill(uint8_t *des, int mode, uint8_t value, uint16_t len)
 {
     if (mode) memset(des, value, len);
+    return len;
+}
+
+static int record_change(void *instance, nd_dl698_record_ctx_t *ctx,
+                         uint8_t *tmpbuf, uint8_t *src, uint32_t req,
+                         uint32_t src_oad, int mode, uint8_t d645)
+{
+    if (d645) {
+        return record_change_format_645(instance, tmpbuf, src, req, src_oad,
+                                        (enum format_conversion_mode)mode);
+    }
+    return nd_record_storage_change_format(ctx->record_storage, tmpbuf, src,
+                                           req, src_oad, mode);
+}
+
+static int record_value_len(void *instance, nd_dl698_record_ctx_t *ctx,
+                            uint8_t *tmpbuf, uint8_t *src, uint32_t req,
+                            uint8_t d645)
+{
+    int len = record_change(instance, ctx, tmpbuf, src, req, 0,
+                            ND_RECORD_GET_STORE_LEN, d645);
+    if (len < 0) {
+        len = d645 ? nd_size(instance, tmpbuf, req)
+                   : ctx->object_size(instance, tmpbuf, req);
+    }
     return len;
 }
 
@@ -201,23 +183,16 @@ static int _record_data_package_01(void *instance, uint8_t *des, uint8_t *src,
     uint8_t tmpbuf[200];
     uint8_t d645 = ex ? ex->dialect : 0;
 
-    for (uint32_t i = 1; i <= rcsd_req[0]; i++) {
+    uint32_t req_count = rcsd_req[0];
+    uint32_t src_count = rcsd_src[0];
+    for (uint32_t i = 1; i <= req_count; i++) {
         p_src = src;
         uint32_t k;
         int single_len;
-        for (k = 1; k <= rcsd_src[0]; k++) {
+        for (k = 1; k <= src_count; k++) {
             if (check_capture_exist(rcsd_req[i], rcsd_src[k])) {
-                single_len = d645
-                    ? record_change_format_645(instance, tmpbuf, p_src,
-                                               rcsd_req[i], 0,
-                                               RFC_GET_STORE_LEN)
-                    : nd_record_storage_change_format(ctx->record_storage, tmpbuf,
-                                                      p_src, rcsd_req[i], 0,
-                                                      ND_RECORD_GET_STORE_LEN);
-                if (single_len < 0) {
-                    single_len = d645 ? nd_size(instance, tmpbuf, rcsd_req[i])
-                                      : ctx->object_size(instance, tmpbuf, rcsd_req[i]);
-                }
+                single_len = record_value_len(instance, ctx, tmpbuf, p_src,
+                                              rcsd_req[i], d645);
                 if (single_len > 0) {
                     uint32_t n = 0;
                     while (n < (uint32_t)single_len && p_src[n] == 0xff) n++;
@@ -230,19 +205,15 @@ static int _record_data_package_01(void *instance, uint8_t *des, uint8_t *src,
                         }
                         p_src += single_len;
                     } else {
-                        int orig_len = d645
-                            ? record_change_format_645(instance, tmpbuf, p_src,
-                                                       rcsd_req[i], rcsd_src[k],
-                                                       RFC_READ)
-                            : nd_record_storage_change_format(ctx->record_storage, tmpbuf,
-                                                              p_src, rcsd_req[i],
-                                                              rcsd_src[k], ND_RECORD_READ);
-                        if (orig_len >= 0) {
-                            if (mode) memcpy(p_des, tmpbuf, (size_t)orig_len);
-                        } else {
+                        const uint8_t *srcbuf = tmpbuf;
+                        int orig_len = record_change(instance, ctx, tmpbuf, p_src,
+                                                     rcsd_req[i], rcsd_src[k],
+                                                     ND_RECORD_READ, d645);
+                        if (orig_len < 0) {
                             orig_len = single_len;
-                            if (mode) memcpy(p_des, p_src, (size_t)single_len);
+                            srcbuf = p_src;
                         }
+                        if (mode) memcpy(p_des, srcbuf, (size_t)orig_len);
                         p_des += orig_len;
                         p_src += single_len;
                     }
@@ -252,23 +223,15 @@ static int _record_data_package_01(void *instance, uint8_t *des, uint8_t *src,
                 }
                 break;
             }
-            int single_len2 = d645
-                ? record_change_format_645(instance, tmpbuf, p_src, rcsd_src[k], 0,
-                                           RFC_GET_STORE_LEN)
-                : nd_record_storage_change_format(ctx->record_storage, tmpbuf, p_src,
-                                                  rcsd_src[k], 0,
-                                                  ND_RECORD_GET_STORE_LEN);
-            if (single_len2 < 0) {
-                single_len2 = d645 ? nd_size(instance, tmpbuf, rcsd_src[k])
-                                   : ctx->object_size(instance, tmpbuf, rcsd_src[k]);
-            }
+            int single_len2 = record_value_len(instance, ctx, tmpbuf, p_src,
+                                               rcsd_src[k], d645);
             p_src += (single_len2 > 0) ? single_len2 : 1;
         }
-        if (k > rcsd_src[0]) {
+        if (k > src_count) {
             if (d645) {
-                int orig_len = record_change_format_645(instance, tmpbuf, p_src,
-                                                        rcsd_req[i], 0,
-                                                        RFC_GET_ORIGINAL_LEN);
+                int orig_len = record_change(instance, ctx, tmpbuf, p_src,
+                                             rcsd_req[i], 0,
+                                             ND_RECORD_GET_ORIGINAL_LEN, 1);
                 if (orig_len < 0) orig_len = ex->caplen ? ex->caplen[i] : 0;
                 p_des += record_package_fill(p_des, mode, 0xFF, (uint16_t)orig_len);
             } else {
@@ -310,8 +273,13 @@ static int record_response_null(uint8_t *resbuf)
     return 1;
 }
 
+static int record_empty_result(uint8_t *buf, uint8_t d645)
+{
+    return d645 ? -ND_RECORD_645_EMPTY : record_response_null(buf);
+}
+
 //rcsd请求的方案号处理，返回方案号
-static uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
+static __attribute__((noinline)) uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
 {
     uint8_t i, schemNo = 0;
     //方案号
@@ -319,7 +287,8 @@ static uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
     {
         for(i = 1; i <= *(rcsd_req); i++ )
         {
-            if((0x2021 != record_oad_oi(*(rcsd_req + i)))  && (0x2023 != record_oad_oi(*(rcsd_req + i))))
+            uint16_t oi = record_oad_oi(*(rcsd_req + i));
+            if((0x2021 != oi)  && (0x2023 != oi))
             {
                 break;
             }
@@ -340,15 +309,12 @@ static uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
         //修改 请求的方案号
         for(i = 1; i <= *(rcsd_req); i++ )
         {
-            if((0x2021 == record_oad_oi(*(rcsd_req + i))) || (0x2023 == record_oad_oi(*(rcsd_req + i))))
+            uint16_t oi = record_oad_oi(*(rcsd_req + i));
+            if((0x2021 == oi) || (0x2023 == oi))
             {
                 *(rcsd_req + i) |=  (schemNo<<13);  // 分钟冻结 记录头 先加方案号
             }
         }
-    }
-    else // 其他
-    {
-        schemNo = 0;
     }
     return schemNo;
 }
@@ -361,42 +327,25 @@ static uint8_t rcsd_req_schem_pro(uint32_t oad, uint32_t *rcsd_req)
 static uint8_t record_select_time_check(uint8_t *src, uint8_t non_period,
                                         const nd_dl698_record_req_t *req)
 {
-uint8_t *p, v;
-    uint16_t selec_mode;
-    uint32_t row_start, row_end, cur_data;
-
-    if (!non_period)
+    if (!non_period || ((req->mode != 2) && (req->mode != 3)))
     {
         return 2;
     }
 
-    if ((req->mode != 2) && (req->mode != 3))
-    {
-         return 2;
-    }
-
-    p = src;
-    selec_mode = req->mode;
-    row_start = req->start_mark;
-    row_end = req->end_mark;
-
-    v = 0;
-
-    (selec_mode == 2)?(p += 6):(p += 11);  //发生时间或结束时间
-
-    cur_data = record_u32_msb(p);
+    uint8_t *p = src + ((req->mode == 2) ? 6 : 11);
+    uint32_t cur_data = record_u32_msb(p);
+    uint32_t row_start = req->start_mark;
+    uint32_t row_end = req->end_mark;
 
     if ((req->selector == 1) && (cur_data == row_start) && (cur_data == row_end))
     {
-        v = 1;
+        return 1;
     }
     if ((req->selector == 2) && (cur_data >= row_start) && (cur_data <= row_end))
     {
-        v = 2;
+        return 2;
     }
-
-
-    return v;
+    return 0;
 }
 
 //获取间隔搜索的基值
@@ -404,58 +353,23 @@ static uint32_t record_interval_basic_value(uint8_t *src,
                                             const nd_dl698_record_req_t *req,
                                             uint32_t interval_special)
 {
-uint8_t *p;
     uint32_t value = 0xffffffffU;
 
-    p = src;
-
-    switch (req->mode)
+    if ((req->mode == 2) || (req->mode == 3))
     {
-    case 0x02:
-    case 0x03:
-        if (req->mode == 2)
-        {
-            p = src + 5;
-        }
-        else
-        {
-            p = src + 10;
-
-            if (p[1] == 0xff)
-            {
-                p = src + 6;
-            }
-        }
-
-        if (*p != ND_RECORD_TAG_DATE_TIME_S)
-        {
-            break;
-        }
-
-
-        if (interval_special > 0)
-        {
-            //value = api_dt_buf_to_month(buf + 1);  //转月间隔 待调整
-            //value = buf_to_uint32_msb(p + 1);
-        }
-        else
+        uint8_t *p = src + ((req->mode == 2) ? 5
+                            : ((src[11] == 0xff) ? 6 : 10));
+        if ((*p == ND_RECORD_TAG_DATE_TIME_S) && (interval_special == 0))
         {
             value = record_u32_msb(p + 1);
         }
-
-        break;
-
-    case 0x01: // 按序号搜索
-        if (*p != ND_RECORD_TAG_DOUBLE_LONG_UNSIGNED)
+    }
+    else if (req->mode == 0x01)
+    {
+        if (*src == ND_RECORD_TAG_DOUBLE_LONG_UNSIGNED)
         {
-            break;
+            value = record_u32_msb(src + 1);
         }
-
-        value = record_u32_msb(p + 1);
-        break;
-
-    default:
-        break;
     }
 
     return value;
@@ -525,15 +439,12 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         break;
     case 9:
         (void)nd_log_output_port(port, record_save_index, ptr_tmp, 1, &circular_info);
-        if (d645) {
-            if (req->last_no == 0 || req->last_no > circular_info.valid_num
-                || circular_info.valid_num == 0) {
-                return -ND_RECORD_645_EMPTY;
-            }
-        } else {
-            if (req->last_no == 0) return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
-            if (req->last_no > circular_info.valid_num)
-                return record_response_null(buf);
+        if (req->last_no == 0) {
+            return d645 ? -ND_RECORD_645_EMPTY
+                        : -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+        }
+        if (req->last_no > circular_info.valid_num) {
+            return record_empty_result(buf, d645);
         }
         circular_info.curr_num = (uint16_t)(circular_info.valid_num - req->last_no);
         circular_info.valid_num = (uint16_t)(circular_info.curr_num + 1);
@@ -542,18 +453,16 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         break;
     }
 
-    if (d645) {
-        if (circular_info.unit_size > (cache_max - 500)) return -ND_RECORD_645_EMPTY;
-        if (circular_info.valid_num == 0) return -ND_RECORD_645_EMPTY;
-    } else {
-        if (circular_info.unit_size > ND_RECORD_MAX_UNIT_SIZE)
-            return record_response_null(buf);
-        if (circular_info.valid_num == 0) return record_response_null(buf);
+    if ((circular_info.unit_size >
+         (d645 ? (int)(cache_max - 500) : (int)ND_RECORD_MAX_UNIT_SIZE)) ||
+        (circular_info.valid_num == 0)) {
+        return record_empty_result(buf, d645);
     }
 
     get_capture_list(instance, oad_schem, rcsd_src, 3);
     check_result = 0;
     read_num = circular_info.valid_num;
+    if (interval_special) interval = interval_special;
     for (i = circular_info.curr_num; i < read_num; i++) {
         nd_platform_watchdog_kick(platform);
         ret = nd_log_output_port(port, record_save_index, ptr_tmp,
@@ -565,26 +474,20 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         judge_size = (uint16_t)((p - buf) + (check_result == 1 ? one_len
                                                                : len + one_len));
         if (judge_size > buf_size) break;
-        if (interval_special) interval = interval_special;
+        int emit = 0;
         if (interval > 0) {
             value = record_interval_basic_value(ptr_tmp, req, interval_special);
             if (number == 0) circular_info.start_mark = value;
             if (value == circular_info.start_mark) {
-                one_len = (uint16_t)record_package_01(instance, p + len, ptr_tmp,
-                                                      rcsd_req, rcsd_src, ctx, ex);
-                len = (uint16_t)(len + one_len);
-                number++;
                 circular_info.start_mark += interval;
+                emit = 1;
             } else if (value > circular_info.start_mark) {
-                if (((value - circular_info.start_mark) % interval) == 0) {
-                    one_len = (uint16_t)record_package_01(instance, p + len, ptr_tmp,
-                                                          rcsd_req, rcsd_src, ctx, ex);
-                    len = (uint16_t)(len + one_len);
-                    number++;
+                uint32_t delta = value - circular_info.start_mark;
+                if ((delta % interval) == 0) {
                     circular_info.start_mark = value + interval;
+                    emit = 1;
                 } else {
-                    circular_info.start_mark +=
-                        (((value - circular_info.start_mark) / interval) + 1) * interval;
+                    circular_info.start_mark += ((delta / interval) + 1) * interval;
                 }
             }
         } else {
@@ -594,11 +497,14 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
                     len = (uint16_t)(len - one_len);
                     number = 0;
                 }
-                one_len = (uint16_t)record_package_01(instance, p + len, ptr_tmp,
-                                                      rcsd_req, rcsd_src, ctx, ex);
-                len = (uint16_t)(len + one_len);
-                number++;
+                emit = 1;
             }
+        }
+        if (emit) {
+            one_len = (uint16_t)record_package_01(instance, p + len, ptr_tmp,
+                                                  rcsd_req, rcsd_src, ctx, ex);
+            len = (uint16_t)(len + one_len);
+            number++;
         }
     }
 
@@ -615,7 +521,7 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
 {
     nd_dl698_record_ctx_t ctx;
     nd_dl698_record_req_t req;
-    uint32_t rcsd_req[51] = { 0 };
+    uint32_t rcsd_req[51];
     record_pkg_extra_t ex = { 1, caplen };
 
     if (rcsd_n > 50) return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
@@ -636,7 +542,9 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
     req.out = out;
     req.capacity = 0xFFFFu;
     rcsd_req[0] = rcsd_n;
-    for (uint8_t i = 0; i < rcsd_n; i++) rcsd_req[1 + i] = columns[i];
+    if (rcsd_n > 0) {
+        memcpy(&rcsd_req[1], columns, (size_t)rcsd_n * sizeof(rcsd_req[0]));
+    }
     return record_data_package(&ctx, &req, rcsd_req, &ex);
 }
 
@@ -644,8 +552,7 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
                             nd_dl698_record_rsp_t *rsp)
 {
     nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
-    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1] = {0};
-    uint8_t i;
+    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1];
     int ret;
 
     rsp->length = 0;
@@ -665,6 +572,7 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
          * protocol rejects before reaching the port. The legacy decoder
          * ignored the helper result and kept the record-head entries it had
          * already filled, so a failed capture read is not fatal. */
+        rcsd_req[0] = 0;
         (void)get_capture_list(binding->instance, req->oad, rcsd_req, 3);
         if (rcsd_req[0] > ND_DL698_RECORD_MAX_RCSD)
         {
@@ -675,10 +583,8 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
     else
     {
         rcsd_req[0] = req->rcsd_n;
-        for (i = 0; i < req->rcsd_n; i++)
-        {
-            rcsd_req[1 + i] = req->rcsd[i];
-        }
+        memcpy(&rcsd_req[1], req->rcsd,
+               (size_t)req->rcsd_n * sizeof(rcsd_req[0]));
     }
 
     ret = record_data_package(binding, req, rcsd_req, NULL);
@@ -695,12 +601,12 @@ static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
                                 uint16_t capacity)
 {
     nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
-    uint32_t captures[ND_DL698_RECORD_MAX_RCSD + 1] = { 0 };
-    uint8_t i;
+    uint32_t captures[ND_DL698_RECORD_MAX_RCSD + 1];
 
     if ((list == NULL) || (capacity == 0u)) {
         return -1;
     }
+    captures[0] = 0;
     (void)get_capture_list(binding->instance, oad, captures, 3);
     if (captures[0] > ND_DL698_RECORD_MAX_RCSD) {
         return -1;
@@ -708,9 +614,7 @@ static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
     if (captures[0] > capacity) {
         return -1;
     }
-    for (i = 0; i < (uint8_t)captures[0]; i++) {
-        list[i] = captures[1 + i];
-    }
+    memcpy(list, &captures[1], (size_t)captures[0] * sizeof(list[0]));
     return (int)captures[0];
 }
 

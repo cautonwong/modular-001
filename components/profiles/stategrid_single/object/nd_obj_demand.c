@@ -1,5 +1,4 @@
 #include <string.h>
-
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/demand_adapter.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
@@ -18,7 +17,6 @@ static uint8_t *put_u32(uint8_t *p, uint32_t value)
     mem_swap_cpy(p, (uint8_t *)&value, 4);
     return p + 4;
 }
-
 static uint8_t *put_time(uint8_t *p, uint32_t seconds)
 {
     struct tm time;
@@ -29,8 +27,11 @@ static uint8_t *put_time(uint8_t *p, uint32_t seconds)
         return p + 7;
     }
     rtc_localtime(seconds, &time);
-    *p++ = (uint8_t)((time.tm_year + 1900) >> 8);
-    *p++ = (uint8_t)(time.tm_year + 1900);
+    {
+        uint32_t year = (uint32_t)(time.tm_year + 1900);
+        *p++ = (uint8_t)(year >> 8);
+        *p++ = (uint8_t)year;
+    }
     *p++ = (uint8_t)(time.tm_mon + 1);
     *p++ = (uint8_t)time.tm_mday;
     *p++ = (uint8_t)time.tm_hour;
@@ -46,7 +47,6 @@ int nd_obj_get_demand(void *ctx, const nd_obj_row_t *row,
     stategrid_context_t *context = (stategrid_context_t *)ctx;
     const nd_demand_view_t *view;
     uint8_t *p = rsp->data;
-
     if (!nd_mb_valid(ctx)) {
         return -DAR_OTHERS_ERROR;
     }
@@ -64,16 +64,16 @@ int nd_obj_get_demand(void *ctx, const nd_obj_row_t *row,
         if (rsp->capacity < 38) {
             return -DAR_BUFFER_OVERFLOW;
         }
+        const uint32_t vals[4] = { view->value, view->fee_value,
+                                   view->max_value, view->max_fee_value };
+        uint8_t i;
+
         *p++ = TYPE_structure;
         *p++ = 6;
-        *p++ = TYPE_double_long_unsigned;
-        p = put_u32(p, view->value);
-        *p++ = TYPE_double_long_unsigned;
-        p = put_u32(p, view->fee_value);
-        *p++ = TYPE_double_long_unsigned;
-        p = put_u32(p, view->max_value);
-        *p++ = TYPE_double_long_unsigned;
-        p = put_u32(p, view->max_fee_value);
+        for (i = 0; i < 4; i++) {
+            *p++ = TYPE_double_long_unsigned;
+            p = put_u32(p, vals[i]);
+        }
         p = put_time(p, view->max_time);
         p = put_time(p, view->start_time);
         return (int)(p - rsp->data);

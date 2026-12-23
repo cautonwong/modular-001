@@ -47,6 +47,13 @@ static void echo_expanded(nd_wire_w_t *w, const uint32_t *captures,
     }
 }
 
+static int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
+{
+    w->ptr[flag] = 0;
+    nd_w_u8(w, dar);
+    return (w->err != 0u) ? -2 : 1;
+}
+
 /* Failed selection: skip the rest of the field, then flag 0 and the DAR. */
 static void append_record_fail(nd_wire_w_t *w, const uint8_t *body,
                                uint16_t body_len, nd698_axdr_cursor_t *cur,
@@ -174,7 +181,6 @@ static int record_item(const nd698_engine_bind_t *bind,
         }
     }
 
-    memset(&port_req, 0, sizeof(port_req));
     port_req.oad = oad;
     port_req.selector = rsd.select;
     port_req.mode = rsd.mode;
@@ -191,20 +197,14 @@ static int record_item(const nd698_engine_bind_t *bind,
     port_rsp.dar = 0;
 
     if ((bind->record_port == NULL) || (bind->record_port->read == NULL)) {
-        w->ptr[flag] = 0;
-        nd_w_u8(w, DAR_OTHERS_ERROR);
-        return (w->err != 0u) ? -2 : 1;
+        return record_dar(w, flag, DAR_OTHERS_ERROR);
     }
     r = bind->record_port->read(bind->record_ctx, &port_req, &port_rsp);
     if (r < 0) {
-        w->ptr[flag] = 0;
-        nd_w_u8(w, (uint8_t)port_rsp.dar);
-        return (w->err != 0u) ? -2 : 1;
+        return record_dar(w, flag, (uint8_t)port_rsp.dar);
     }
     if (port_rsp.length > capacity) {
-        w->ptr[flag] = 0;
-        nd_w_u8(w, DAR_BUFFER_OVERFLOW);
-        return (w->err != 0u) ? -2 : 1;
+        return record_dar(w, flag, DAR_BUFFER_OVERFLOW);
     }
     w->len = (uint16_t)(w->len + port_rsp.length);
     return 0;

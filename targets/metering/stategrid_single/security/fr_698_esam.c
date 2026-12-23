@@ -19,19 +19,30 @@ enum verification_choice_e
    verification_choice_SID,
 };
 
+static __attribute__((noinline)) int esam_call(void *instance, int request,
+                     struct esam_698_input_t *in,
+                     struct esam_698_output_t *out)
+{
+    struct esam_698_data_t param = { in, out };
 
+    return esam_pro_handle(instance, 0, request, &param);
+}
+
+static int esam_call_cache(void *instance, int request,
+                           struct esam_698_input_t *in,
+                           struct esam_698_output_t *out)
+{
+    in->data_buf = ((stategrid_context_t *)instance)->apdu_cache;
+    in->data_buf_len = cache_max;
+    return esam_call(instance, request, in, out);
+}
 
 uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t *data, uint8_t p2, uint16_t datalen, uint8_t *outbuf)
 {
-    int fd = 0;
-    int request = esam_type_softwarecheck_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
     
     input.cmd_type      = p2;//这里填秘钥索引
-    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
     input.Dispersion_factor = key;//这里填比对因子内容。
     input.Dispersion_factor_len = 8;
     input.RN_Data       = rn;//这里填随机数
@@ -40,9 +51,7 @@ uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t 
     input.data_len      = datalen;//这里填密文长度
     output.data         = outbuf;  
     
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;    
-    esam_pro_handle(instance, fd, request, (void *)&param);
+    esam_call_cache(instance, esam_type_softwarecheck_cmd, &input, &output);
     
     if(output.esam_err_no == 0x9000){
         return output.data_len;
@@ -53,24 +62,15 @@ uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t 
 
 int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 {
-    int fd = 0;
-    int request = esam_type_write_cmd;
-    int ret;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
+    int ret;
 
     input.data      = buf;
     input.data_len  = len;
     input.sid_id    = addr;
-    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
-    
     output.data = buf;
-    
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
+    ret = esam_call_cache(instance, esam_type_write_cmd, &input, &output);
 
     if(ret < 0)
     {
@@ -85,9 +85,6 @@ int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 
 int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
 {
-    int fd = 0;
-    int request = esam_type_write_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
     uint16_t offset = 0;
@@ -130,14 +127,9 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     input.MAC_data = buf + offset + 1;
     input.MAC_len = 4;
     offset = (uint16_t)(offset + 5u);
-    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
-    
     output.data = buf;
     
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;
-    esam_pro_handle(instance, fd, request, (void *)&param);
+    esam_call_cache(instance, esam_type_write_cmd, &input, &output);
 
     if(output.esam_err_no == 0x9000){
         return offset;
@@ -147,26 +139,17 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
 
 int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity)
 {
-    int fd = 0;
-    int request = esam_type_read_esam_no_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
-    struct esam_698_output_t output= {0};
+    struct esam_698_output_t output = {0};
     uint8_t tmpbuf[64] = {0};
     int ret;
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 64;            //临时缓冲长度
-    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    //input.data_buf_len  = cache_max;            //临时缓冲长度
 
     output.data  = esam_info;
     output.data_len = capacity;
-    
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
-
+    ret = esam_call(instance, esam_type_read_esam_no_cmd, &input, &output);
     
     nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
@@ -179,11 +162,8 @@ int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity)
 
 int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 {
-    int fd = 0;
-    int request = esam_type_read_esam_data_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
-    struct esam_698_output_t output= {0};
+    struct esam_698_output_t output = {0};
     uint8_t tmpbuf[164] = {0};
     int ret = 0;
     
@@ -193,15 +173,10 @@ int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 164;            //临时缓冲长度
-    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    //input.data_buf_len  = cache_max;            //临时缓冲长度
 
     output.data = buf;
     output.data_len = len;
-    
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
+    ret = esam_call(instance, esam_type_read_esam_data_cmd, &input, &output);
     nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
     if (ret < 0)
@@ -240,21 +215,15 @@ int read_esam_serial_number(void *instance, uint8_t *read_buf)
 
 int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
 {
-    int fd = 0;
-    int request = 0;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
     int ret = 0;
     
-    request = esam_type_meet_consult_cmd;
     input.cmd_type = cmd;
     input.data     = p;
     input.data_len = 32;
     input.MAC_data = p + 32 + 1;
     input.MAC_len  = 4;
-    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
     
     output.data     = p;
     if(cmd == 1){// 1-from 终端  0-from 主站
@@ -263,9 +232,7 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
         output.MAC_data = p+48;
     }
     
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
+    ret = esam_call_cache(instance, esam_type_meet_consult_cmd, &input, &output);
     if (ret < 0) //错误
     {
         return ret;
@@ -278,11 +245,8 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
 int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
                    uint8_t index)
 {
-    int fd = 0;
-    int request = esam_type_get_esam_p2_info_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
-    struct esam_698_output_t output= {0};
+    struct esam_698_output_t output = {0};
     uint8_t tmpbuf[64] = {0};
     int ret;
     
@@ -292,12 +256,8 @@ int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
 
     input.data_buf      = tmpbuf; //临时缓冲区
     input.data_buf_len  = 64;            //临时缓冲长度
-    //input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    //input.data_buf_len  = cache_max;            //临时缓冲长度
 
-    param.input  = (struct esam_698_input_t *)&input;
-    param.output = (struct esam_698_output_t *)&output;    
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
+    ret = esam_call(instance, esam_type_get_esam_p2_info_cmd, &input, &output);
 
     nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
@@ -327,14 +287,11 @@ uint8_t get_key_status(void *instance)
 
 void esam_698_init(void *instance, uint8_t power_mode)
 {
-    int fd = 0;
-    int request = 0;
     struct esam_698_data_t param = {0};
     
     if(power_mode == ND_WIRE_POWER_ON)
     {
-        request = esam_type_poweron_cmd;
-        esam_pro_handle(instance, fd, request, (void *)&param);
+        esam_pro_handle(instance, 0, esam_type_poweron_cmd, (void *)&param);
     }
 }
 
@@ -367,8 +324,6 @@ void esam_698_power_on(void *instance)
 //esam 电源控制(关闭)   秒调用 
 void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 {
-    int fd = 0;
-    int request = 0;
     struct esam_698_data_t param = {0};
 
     (void)pipeline;
@@ -388,8 +343,7 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 
 
     //关闭电源
-    request = esam_type_poweroff_cmd;
-    esam_pro_handle(instance, fd, request, (void *)&param);
+    esam_pro_handle(instance, 0, esam_type_poweroff_cmd, (void *)&param);
     nd_meter_status_esam_power_set(instance, 0,
                                    nd_meter_status_esam_close_delay(instance));
 }
@@ -416,70 +370,46 @@ int esam_self_check(void *instance, void *pipeline)
 
 int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output)
 {
-    int fd = 0;
     int request = 0;
-    struct esam_698_data_t param;
+    uint8_t cmd = p_input->cmd_type;
+    uint8_t ver = p_input->verification_choice;
+    uint8_t sec = p_input->security_choice;
 
-    if(0 == p_input->cmd_type){
-
-        if((verification_choice_RN == p_input->verification_choice)||
-          (verification_choice_RN_MAC == p_input->verification_choice))
+    if(0 == cmd){
+        if((verification_choice_RN == ver)||(verification_choice_RN_MAC == ver))
         {
             request = esam_type_rn_mac_cmd;
-            if(SECURITY_CHOICE_0_Plaintext == p_input->security_choice) {
-                p_input->cmd_type = 1;
-            } else if(verification_choice_RN == p_input->verification_choice) {
-                p_input->cmd_type = 2;
+            if(SECURITY_CHOICE_0_Plaintext == sec) {
+                cmd = 1;
+            } else if(verification_choice_RN == ver) {
+                cmd = 2;
             } else {
-                p_input->cmd_type = 3;
+                cmd = 3;
             }
         }
-
-        if((verification_choice_SID_MAC == p_input->verification_choice)||
-           (verification_choice_SID == p_input->verification_choice)){
+        if((verification_choice_SID_MAC == ver)||(verification_choice_SID == ver)){
             request = esam_type_sid_mac_cmd;
-
-            if((SECURITY_CHOICE_1_Ciphertext == p_input->security_choice) &&
-               (verification_choice_SID == p_input->verification_choice)){
-                p_input->cmd_type = 2;
-                request = esam_type_sid_mac_cmd;
-            }
-            if((SECURITY_CHOICE_1_Ciphertext == p_input->security_choice) &&
-               (verification_choice_SID_MAC == p_input->verification_choice)){
-                p_input->cmd_type = 3;
-                request = esam_type_sid_mac_cmd;
-            }
-            if((SECURITY_CHOICE_0_Plaintext == p_input->security_choice) &&
-               (verification_choice_SID_MAC == p_input->verification_choice)){
-                p_input->cmd_type = 1;
-                request = esam_type_sid_mac_cmd;
-            }
+            if((SECURITY_CHOICE_1_Ciphertext == sec) && (verification_choice_SID == ver))
+                cmd = 2;
+            if((SECURITY_CHOICE_1_Ciphertext == sec) && (verification_choice_SID_MAC == ver))
+                cmd = 3;
+            if((SECURITY_CHOICE_0_Plaintext == sec) && (verification_choice_SID_MAC == ver))
+                cmd = 1;
         }
     }else{
-      
-        if((verification_choice_RN == p_input->verification_choice)||
-          (verification_choice_RN_MAC == p_input->verification_choice))
+        if((verification_choice_RN == ver)||(verification_choice_RN_MAC == ver))
         {
             request = esam_type_rn_mac_cmd;
-            if(SECURITY_CHOICE_0_Plaintext == p_input->security_choice) {
-                p_input->cmd_type = 1;
-            }
+            if(SECURITY_CHOICE_0_Plaintext == sec) cmd = 1;
         }
-        
-        if((verification_choice_SID_MAC == p_input->verification_choice) ||
-           (verification_choice_SID == p_input->verification_choice)){
+        if((verification_choice_SID_MAC == ver) || (verification_choice_SID == ver)){
             request = esam_type_ver_sid_mac_cmd;
-            
-            if(SECURITY_CHOICE_1_Ciphertext == p_input->security_choice) {
-                p_input->cmd_type = 1;
-            }
+            if(SECURITY_CHOICE_1_Ciphertext == sec) cmd = 1;
         }
     }
-    param.input = p_input;
-    param.output = p_output;
+    p_input->cmd_type = cmd;
     {
-        int ret = esam_pro_handle(instance, fd, request, (void *)&param);
-
+        int ret = esam_call(instance, request, p_input, p_output);
         if (ret != 0) {
             p_output->esam_err_no = 0;
         }
@@ -490,40 +420,22 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
 //主动上报
 uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint16_t apdu_len , uint8_t *dst)
 {
-    int fd = 0;
-    int request = esam_type_upreport_cmd;
-    struct esam_698_data_t param;
     struct esam_698_input_t  input = {0};
     struct esam_698_output_t output= {0};
     int ret = 0;
     
-    input.data_buf      = ((stategrid_context_t *)instance)->apdu_cache; //临时缓冲区
-    input.data_buf_len  = cache_max;            //临时缓冲长度
-    
     input.data = apdu;
     input.data_len = apdu_len;
-    param.input = &input;
-    
     output.data = dst;
-    param.output = &output;
     
-    ret = esam_pro_handle(instance, fd, request, (void *)&param);
+    ret = esam_call_cache(instance, esam_type_upreport_cmd, &input, &output);
     nd_meter_status_esam_close_delay_set(instance, 15);
     return ret;
 }
 //主动上报验证
 int check_upreport_esam_rn_mac(void *instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output)
 {
-    int fd = 0;
-    int request = esam_type_upreportcheck_cmd;
-    struct esam_698_data_t param;
-    //struct esam_698_input_t  input = {0};
-    //struct esam_698_output_t output= {0};
-
-    param.input = p_input;
-    param.output = p_output;
-
-    esam_pro_handle(instance, fd, request, (void *)&param);
+    (void)esam_call(instance, esam_type_upreportcheck_cmd, p_input, p_output);
     
     if((0x9000 == p_output->esam_err_no)){
         return 1;
