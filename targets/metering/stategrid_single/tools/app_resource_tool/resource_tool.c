@@ -34,14 +34,13 @@ int do_sum(uint8_t* buff, uint16_t length)
     return result;
 }
 
-int16_t verify_data(stategrid_context_t *instance, uint8_t device_name, uint32_t addr, uint16_t offset, uint8_t* buf, uint16_t size, uint16_t len)
+static int16_t verify_data_common(stategrid_context_t *instance,
+                                  uint8_t device_name, uint32_t addr,
+                                  uint16_t offset, uint8_t *buf, uint16_t size,
+                                  uint16_t len, int update)
 {
-    uint16_t row[] = { offset, offset + size, len - 0x02, len - 0x01 };
-    uint16_t coordinate[4][2] = { {0,0}, {0,0}, {0,0}, {0,0} };
     uint16_t checksum = 0xA5A5, rchecksum = 0;
     uint16_t i, u_len, s, m, n, k, cnt;
-    /* Same instance window as update_verify: an indexed read or write never
-     * overlaps another one, and the window must stay off the deep call paths. */
     uint8_t *s_buf;
 
     if (instance == NULL) {
@@ -51,11 +50,24 @@ int16_t verify_data(stategrid_context_t *instance, uint8_t device_name, uint32_t
     if (len < 2) {
         return -1;
     }
-    if (len <= 128)  //小于128字节
-    {
+    if (len <= 128) {
         uint16_t copy = 0;
 
         res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr, s_buf, len), -1);
+        if (update) {
+            if (offset < sizeof(instance->work.verify)) {
+                copy = (uint16_t)(sizeof(instance->work.verify) - offset);
+                if (copy > size) {
+                    copy = size;
+                }
+                memcpy(s_buf + offset, buf, copy);
+            }
+            checksum += do_sum(s_buf, len - 0x02);
+            s_buf[len - 0x02] = (uint8_t)(checksum >> 8);
+            s_buf[len - 0x01] = (uint8_t)checksum;
+            res_conditions_true(0x00 > nd_storage_write(instance, device_name, addr, s_buf, len), -1);
+            return 1;
+        }
         if (offset < len && offset < sizeof(instance->work.verify)) {
             copy = (uint16_t)(sizeof(instance->work.verify) - offset);
             if (copy > len - offset) {
@@ -76,155 +88,66 @@ int16_t verify_data(stategrid_context_t *instance, uint8_t device_name, uint32_t
         return 1;
     }
 
-    for (i = 0; i < 0x04; i++)
-    {
-        coordinate[i][0] = row[i] / 128;
-        coordinate[i][1] = row[i] % 128;
-    }
-
     cnt = len / 128;
-    s = 0x00; i = 0x00; n = 0x00; m = coordinate[0][1];
+    s = 0; i = 0; n = 0; m = (uint16_t)(offset & 0x7Fu);
 
-    for (k = 0x00; k < cnt + 1; k++)
-    {
+    for (k = 0; k < cnt + 1; k++) {
         u_len = (k == cnt) ? (len % 128) : 128;
         res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr + k * 128, s_buf, u_len), -1);
-        //更新数据类容
-        if ((k >= coordinate[0][0]) && (k <= coordinate[1][0]))
-        {
-            while (s < size)
-            {
-                buf[s++] = s_buf[m++];
-                if (m == u_len)
-                {
-                    m = 0x00; break;
+        if ((k >= (uint16_t)(offset >> 7)) && (k <= (uint16_t)((offset + size) >> 7))) {
+            while (s < size) {
+                if (update) {
+                    s_buf[m++] = buf[s++];
+                } else {
+                    buf[s++] = s_buf[m++];
+                }
+                if (m == u_len) {
+                    m = 0; break;
                 }
             }
         }
-        //更新校验码
-        while (i < len)
-        {
-            if (i < len - 0x02)
-            {
+        while (i < len) {
+            if (i < len - 0x02) {
                 checksum += s_buf[n];
             }
-
-            if ((k == coordinate[2][0]) && (n == coordinate[2][1]))
-            {
-                rchecksum = ((uint16_t)s_buf[n] << 8);
+            if ((k == (uint16_t)((len - 0x02) >> 7)) && (n == (uint16_t)((len - 0x02) & 0x7Fu))) {
+                if (update) s_buf[n] = (uint8_t)(checksum >> 8);
+                else rchecksum = ((uint16_t)s_buf[n] << 8);
             }
-
-            if ((k == coordinate[3][0]) && (n == coordinate[3][1]))
-            {
-                rchecksum += s_buf[n];
+            if ((k == (uint16_t)((len - 0x01) >> 7)) && (n == (uint16_t)((len - 0x01) & 0x7Fu))) {
+                if (update) s_buf[n] = (uint8_t)checksum;
+                else rchecksum += s_buf[n];
             }
             i++; n++;
-
-            if (n == u_len)
-            {
-                n = 0x00; break;
+            if (n == u_len) {
+                n = 0; break;
             }
         }
+        if (update) {
+            res_conditions_true(0x00 > nd_storage_write(instance, device_name, addr + k * 128, s_buf, u_len), -1);
+        }
+    }
+    if (update) {
+        return 1;
     }
     res_conditions_true(checksum != rchecksum, -1);
-
     return 1;
 }
 
-int16_t update_verify(stategrid_context_t *instance, uint8_t device_name, uint32_t addr, uint16_t offset, uint8_t* buf, uint16_t size, uint16_t len)
+int16_t verify_data(stategrid_context_t *instance, uint8_t device_name,
+                    uint32_t addr, uint16_t offset, uint8_t *buf,
+                    uint16_t size, uint16_t len)
 {
-    uint16_t row[] = { offset, offset + size, len - 0x02, len - 0x01 };
-    uint16_t coordinate[4][2] = { {0,0}, {0,0}, {0,0}, {0,0} };
-    uint16_t checksum = 0xA5A5;
-    uint16_t i,u_len,s, m, n, k, cnt;
-    /* The 128-byte window lives in the instance work area: every indexed
-     * write runs while no other verify is in flight, and keeping it off the
-     * stack takes it out of the report/commit worst-case path. */
-    uint8_t *s_buf;
+    return verify_data_common(instance, device_name, addr, offset, buf, size,
+                              len, 0);
+}
 
-    if (instance == NULL) {
-        return -1;
-    }
-    s_buf = instance->work.verify;
-    if (len < 2) {
-        return -1;
-    }
-    if (len <= 128)  //小于128字节
-    {
-        uint16_t copy = 0;
-
-        res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr, s_buf, len), -1);
-        if (offset < sizeof(instance->work.verify)) {
-            copy = (uint16_t)(sizeof(instance->work.verify) - offset);
-            if (copy > size) {
-                copy = size;
-            }
-            memcpy(s_buf + offset, buf, copy);
-        }
-        checksum += do_sum(s_buf, len - 0x02);
-        s_buf[len - 0x02] = (uint8_t)(checksum >> 8);
-        s_buf[len - 0x01] = (uint8_t)checksum;
-        res_conditions_true(0x00 > nd_storage_write(instance, device_name, addr, s_buf, len), -1);
-
-        return 1;
-    }
-
-    for (i = 0; i < 0x04; i++)
-    {
-        coordinate[i][0] = row[i] / 128;
-        coordinate[i][1] = row[i] % 128;
-    }
-
-    cnt = len / 128;
-    s = 0x00; i = 0x00; n = 0x00; m = coordinate[0][1];
-    
-    for (k = 0x00; k < cnt + 1; k++)
-    {
-        u_len = (k == cnt) ? (len % 128) : 128;
-        res_conditions_true(0x00 > nd_storage_read(instance, device_name, addr + k * 128, s_buf, u_len), -1);
-        //更新数据类容
-        if ((k >= coordinate[0][0]) && (k <= coordinate[1][0]))
-        {            
-            while (s < size)
-            {
-                s_buf[m++] = buf[s++];
-                if (m == u_len)
-                {
-                    m = 0x00; break;
-                }
-            }
-        }
-        //更新校验码
-        while (i < len)
-        {
-            if (i < len - 0x02)
-            {
-                checksum += s_buf[n];
-            }
-            
-            if ((k == coordinate[2][0]) && (n == coordinate[2][1]))
-            {
-                s_buf[n] = (uint8_t)(checksum >> 8);
-            }
-
-            if ((k == coordinate[3][0]) && (n == coordinate[3][1]))
-            {
-                s_buf[n] = (uint8_t)checksum;
-            }
-
-            i++; n++;
-
-            if (n == u_len)
-            {
-                n = 0x00; break;
-            }
-        }
-        //保存数据
-        res_conditions_true(0x00 > nd_storage_write(instance, device_name, addr + k * 128, s_buf, u_len), -1);
-    }
-
-
-    return 1;
+int16_t update_verify(stategrid_context_t *instance, uint8_t device_name,
+                      uint32_t addr, uint16_t offset, uint8_t *buf,
+                      uint16_t size, uint16_t len)
+{
+    return verify_data_common(instance, device_name, addr, offset, buf, size,
+                              len, 1);
 }
 
 static void *reserve(uint32_t addr, uint32_t *used, uint32_t size,

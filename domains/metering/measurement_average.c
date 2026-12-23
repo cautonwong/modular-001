@@ -1,4 +1,5 @@
 #include "domains/metering/measurement_average.h"
+#include "domains/common/calendar.h"
 
 #include <string.h>
 
@@ -55,7 +56,7 @@ int nd_measurement_average_value(const nd_measurement_average_t *average,
         return -1;
     }
     *out = (nd_measurement_value_t){
-        .value = average->sum / average->count,
+        .value = ND_DIV_S64_U32(average->sum, average->count),
         .scaler = average->scaler,
         .unit = average->unit,
         .phase = average->phase,

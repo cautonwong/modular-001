@@ -187,13 +187,13 @@ State Grid 是双协议 legacy 兼容样板，资源余量非常薄，任何代�
 
 | 指标 | 当前值 | 上限 / 余量 |
 | --- | ---: | --- |
-| ROM load span | 185,576 B | raw limit `185,448 B` + `128 B` LTO tolerance = 185,576 B，当前有效上限余量 **0 B** |
-| ROM 距 W0-02 原上限 | 185,576 B | W0-02 原上限 191,736 B，余 **6,160 B** |
+| ROM load span | 170,947 B | raw limit `170,819 B` + `128 B` LTO tolerance = 170,947 B，当前有效上限余量 **0 B** |
+| ROM 距 171,000 B 验收线 | 170,947 B | 余 **53 B** |
 | static RAM | 24,800 B | RAM 总量 32,768 B |
 | worst-case stack (`.ci`) | 1,412 B | 包含 32 B 中断帧 |
-| RAM + stack | 26,212 B | ENDSTATE 80% 上限 26,214 B，余 **2 B**（80.0%） |
+| RAM + stack | 26,200 B | ENDSTATE 80% 上限 26,214 B，余 **14 B**（80.0%） |
 
-- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 185,576 B 仍高于红线；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
+- **100 KiB 预算说明。** 项目通用红线是 100 KiB（102,400 B），当前 State Grid ROM 170,947 B 仍高于红线；`status.json` G4 将 `ADR-0008 State Grid dual-protocol floor` 标为 `deferred`，RAM closure 已完成（`ram_target_deferred` 已退役），ROM tier 按 Path 1 等待 W5-02 操作决策。不要在本目录以“接近 100 KiB”为前提描述 State Grid；任何向 100 KiB 收敛的改动必须单独做预算/ADR 决策。
 - **禁止静默升高。** `tools/elf_budgets.toml` 的 `stategrid_gnu_linkcheck` 条目与 `product.toml` 的 `[budgets.stategrid_gnu_linkcheck]` 必须一致；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 会拒绝漂移。预算重钉流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
 - **间接调用与栈。** 当前 `unresolved_indirect_calls` 为 123；`.su/.ci` 调用图与最坏栈必须随构建保留，不能靠关闭分析侧车降低数字。
 

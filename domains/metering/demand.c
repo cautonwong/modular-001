@@ -1,4 +1,5 @@
 #include "domains/metering/demand.h"
+#include "domains/common/calendar.h"
 
 #include <string.h>
 
@@ -67,14 +68,14 @@ static uint32_t recent_average(const nd_demand_t *demand, uint8_t count)
         index = (uint8_t)((index + demand->config.max_slide - 1) % demand->config.max_slide);
         sum += demand->config.slide[index];
     }
-    return (uint32_t)(sum / demand->config.slide_num);
+    return (uint32_t)ND_DIV_U64_U32(sum, demand->config.slide_num);
 }
 
 nd_demand_update_t nd_demand_on_minute(nd_demand_t *demand)
 {
     if (demand->seconds != 0) {
-        uint32_t minute =
-            (uint32_t)(demand->cumulative_seconds / demand->seconds);
+        uint32_t minute = (uint32_t)ND_DIV_U64_U32(
+            demand->cumulative_seconds, demand->seconds);
         uint32_t remainder = demand->cumulative_remainder
                              + minute % demand->config.sliding;
         demand->cumulative_minute += minute / demand->config.sliding;

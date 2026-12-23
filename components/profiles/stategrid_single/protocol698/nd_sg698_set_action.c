@@ -563,6 +563,31 @@ static const general_set4_t general_set4_table[] = {
     { Meter_Password, 0x4401, 0x02, 0x02, 8, SET4_PASSWORD },
 };
 
+static int store_set4_row(void *instance, uint8_t *p, uint16_t buf_size,
+                          const general_set4_t *entry, int event_out)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    uint8_t *ptr_tmp = nd_sg_profile_scratch(instance);
+    uint16_t tag_datalen = axdr_get_len(p, buf_size);
+    uint16_t datalen;
+
+    memset(ptr_tmp, 0, entry->offset + entry->len);
+    if (entry->offset > tag_datalen) {
+        return -DAR_OTHERS_ERROR;
+    }
+    datalen = (uint16_t)(tag_datalen - entry->offset);
+    if (datalen > entry->len) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    ndv_memcopy(ptr_tmp, p + entry->offset, datalen);
+    (void)nd_set_index_port(port, param_addr(entry->s_index), ptr_tmp,
+                            entry->len);
+    if (event_out) {
+        stategrid_event_out_check(instance);
+    }
+    return tag_datalen;
+}
+
 static int general_set_4_para(void *instance, uint32_t id, uint8_t *buf,
                               uint16_t buf_size)
 {
@@ -570,9 +595,7 @@ static int general_set_4_para(void *instance, uint32_t id, uint8_t *buf,
     uint16_t oad = (uint16_t)(id >> 16);
     uint8_t attribute = (uint8_t)((id & 0x00001F00u) >> 8);
     uint8_t *p = buf;
-    uint8_t *ptr_tmp = nd_sg_profile_scratch(instance);
     uint8_t timer[6];
-    uint16_t tag_datalen, datalen;
 
     for (uint16_t i = 0; i < sizeof(general_set4_table)
                                / sizeof(general_set4_table[0]); i++) {
@@ -636,19 +659,7 @@ static int general_set_4_para(void *instance, uint32_t id, uint8_t *buf,
         } else if (entry->flags & SET4_PASSWORD) {
             nd_mbase_password_err_cnt(nd_mb_mbase(instance)) = 0;
         }
-        tag_datalen = axdr_get_len(p, buf_size);
-        memset(ptr_tmp, 0, entry->offset + entry->len);
-        if (entry->offset > tag_datalen) {
-            return -DAR_OTHERS_ERROR;
-        }
-        datalen = (uint16_t)(tag_datalen - entry->offset);
-        if (datalen > entry->len) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        ndv_memcopy(ptr_tmp, p + entry->offset, datalen);
-        (void)nd_set_index_port(port, param_addr(entry->s_index), ptr_tmp,
-                                entry->len);
-        return tag_datalen;
+        return store_set4_row(instance, p, buf_size, entry, 0);
     }
     return 0;
 }
@@ -708,11 +719,9 @@ static int set4300(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
-    uint8_t *ptr_tmp = nd_sg_profile_scratch(instance);
     uint8_t j, i, timer[6], num, tmpbuf[60] = { 0 };
     uint16_t idl = (uint16_t)(id & 0xFFFFu);
     uint16_t year2;
-    uint16_t tag_datalen, datalen;
     uint32_t addr, chn;
 
     if (!nd_mb_valid(instance)) {
@@ -759,20 +768,7 @@ static int set4300(void *instance, uint32_t id, uint8_t *buf, uint16_t buf_size)
         default:
             break;
         }
-        tag_datalen = axdr_get_len(p, buf_size);
-        memset(ptr_tmp, 0, set4300_table[i].offset + set4300_table[i].len);
-        if (set4300_table[i].offset > tag_datalen) {
-            return -DAR_OTHERS_ERROR;
-        }
-        datalen = (uint16_t)(tag_datalen - set4300_table[i].offset);
-        if (datalen > set4300_table[i].len) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        ndv_memcopy(ptr_tmp, p + set4300_table[i].offset, datalen);
-        addr = param_addr(set4300_table[i].s_index);
-        (void)nd_set_index_port(port, addr, ptr_tmp, set4300_table[i].len);
-        stategrid_event_out_check(instance);
-        return tag_datalen;
+        return store_set4_row(instance, p, buf_size, &set4300_table[i], 1);
     }
 
     switch (idl) {
@@ -849,36 +845,19 @@ static uint8_t lcd_data_chk(uint8_t *p)
 
 static int check_data_400c(uint8_t *p, uint8_t index)
 {
-    switch (index) {
-    case 0:
-        if (p[1] > ND_TARIFF_MAX_SEASONS) {
-            return DAR_TIME_ZONE_EXCEED;
-        }
-        break;
-    case 2:
-        if (p[1] > ND_TARIFF_MAX_PERIODS) {
-            return DAR_DAY_INTERVAL_EXCEED;
-        }
-        break;
-    case 1:
-        if (p[1] > ND_TARIFF_MAX_DAY_TABLES) {
-            return DAR_OTHERS_ERROR;
-        }
-        break;
-    case 3:
-        if (p[1] > ND_TARIFF_MAX_FEES) {
-            return DAR_TARIFF_NUM_EXCEED;
-        }
-        break;
-    case 4:
-        if (p[1] > ND_TARIFF_MAX_HOLIDAYS) {
-            return DAR_BUFFER_OVERFLOW;
-        }
-        break;
-    default:
-        break;
+    static const uint8_t max_v[5] = {
+        ND_TARIFF_MAX_SEASONS, ND_TARIFF_MAX_DAY_TABLES,
+        ND_TARIFF_MAX_PERIODS, ND_TARIFF_MAX_FEES, ND_TARIFF_MAX_HOLIDAYS,
+    };
+    static const uint8_t err_dar[5] = {
+        DAR_TIME_ZONE_EXCEED, DAR_OTHERS_ERROR, DAR_DAY_INTERVAL_EXCEED,
+        DAR_TARIFF_NUM_EXCEED, DAR_BUFFER_OVERFLOW,
+    };
+
+    if (index >= 5 || p[1] <= max_v[index]) {
+        return 0;
     }
-    return 0;
+    return err_dar[index];
 }
 
 int after_Time_set_hook(void *instance)
@@ -1099,16 +1078,19 @@ static int set_4007_lcd(void *instance, uint32_t id, uint8_t *buf)
     uint8_t *p = buf;
     uint8_t index = (uint8_t)(id & 0xFFu);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint8_t lens[] = { 1, 2, 2, 2, 1, 1, 1 };
-    uint8_t offset[] = { 0, 1, 3, 5, 7, 8, 9 };
-    uint8_t *fields[] = {
-        (uint8_t *)&m->lcd_poweron_all_dis_time,
-        (uint8_t *)&m->backlight_key_time,
-        (uint8_t *)&m->lcd_checkdis_keep_sec,
-        (uint8_t *)&m->lcd_nopower_key_keep_sec,
-        &m->energy_point,
-        &m->power_point,
-        &m->lcd_12_mean,
+    typedef struct {
+        uint16_t off;
+        uint8_t len;
+        uint8_t skip;
+    } lcd_field_t;
+    static const lcd_field_t fields[7] = {
+        { offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time), 1, 0 },
+        { offsetof(struct mbase_control_block_t, backlight_key_time), 2, 1 },
+        { offsetof(struct mbase_control_block_t, lcd_checkdis_keep_sec), 2, 3 },
+        { offsetof(struct mbase_control_block_t, lcd_nopower_key_keep_sec), 2, 5 },
+        { offsetof(struct mbase_control_block_t, energy_point), 1, 7 },
+        { offsetof(struct mbase_control_block_t, power_point), 1, 8 },
+        { offsetof(struct mbase_control_block_t, lcd_12_mean), 1, 9 },
     };
     uint32_t s_index;
     uint8_t i;
@@ -1123,13 +1105,13 @@ static int set_4007_lcd(void *instance, uint32_t id, uint8_t *buf)
         p += 2;
         for (i = 0; i < 7; i++) {
             p++;
-            mem_swap_cpy(fields[i], p, lens[i]);
-            p += lens[i];
+            mem_swap_cpy((uint8_t *)m + fields[i].off, p, fields[i].len);
+            p += fields[i].len;
         }
         s_index = static_addr(nd_mb_offset_lcd_poweron_all_dis_time());
         uint16_t s_len = (uint16_t)(nd_mb_offset_lcd_autodis_list_num()
                                     - nd_mb_offset_lcd_poweron_all_dis_time());
-        (void)nd_set_offset_port(port, s_index, fields[0], s_len);
+        (void)nd_set_offset_port(port, s_index, (uint8_t *)m, s_len);
         return (int)(p - buf);
     } else if (index < 8) {
         switch (index) {
@@ -1153,12 +1135,14 @@ static int set_4007_lcd(void *instance, uint32_t id, uint8_t *buf)
             break;
         }
         p++;
-        mem_swap_cpy(fields[index - 1], p, lens[index - 1]);
+        mem_swap_cpy((uint8_t *)m + fields[index - 1].off, p,
+                     fields[index - 1].len);
         s_index = static_addr(nd_mb_offset_lcd_poweron_all_dis_time()
-                              + offset[index - 1]);
-        (void)nd_set_offset_port(port, s_index, fields[index - 1],
-                                 lens[index - 1]);
-        p += lens[index - 1];
+                              + fields[index - 1].skip);
+        (void)nd_set_offset_port(port, s_index,
+                                 (uint8_t *)m + fields[index - 1].off,
+                                 fields[index - 1].len);
+        p += fields[index - 1].len;
         return (int)(p - buf);
     }
     return -DAR_OTHERS_ERROR;
@@ -1261,6 +1245,15 @@ static int tariff_flow_ok(const uint8_t *buffer, uint8_t num, int day)
     return 0;
 }
 
+static void tariff_fill_tail(uint8_t *buffer, uint8_t num, uint8_t total)
+{
+    for (uint8_t i = num; i < total; i++) {
+        buffer[i * 3] = buffer[(num - 1) * 3];
+        buffer[i * 3 + 1] = buffer[(num - 1) * 3 + 1];
+        buffer[i * 3 + 2] = buffer[(num - 1) * 3 + 2];
+    }
+}
+
 static int set_tariff_table(void *instance, uint32_t id, uint8_t *buf)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -1294,15 +1287,13 @@ static int set_tariff_table(void *instance, uint32_t id, uint8_t *buf)
             }
             p += 2;
             for (i = 0; i < num; i++) {
-                p += 3;
-                buffer[i * 3] = *p++;
-                p++;
-                buffer[i * 3 + 1] = *p++;
-                p++;
-                buffer[i * 3 + 2] = *p++;
+                buffer[i * 3] = p[3];
+                buffer[i * 3 + 1] = p[5];
+                buffer[i * 3 + 2] = p[7];
                 entries[i].start = (uint16_t)(
                     ((uint16_t)buffer[i * 3] << 8) | buffer[i * 3 + 1]);
                 entries[i].value = buffer[i * 3 + 2];
+                p += 8;
             }
             if (tariff_flow_ok(buffer, num, 0) < 0) {
                 return -DAR_RW_REJECT;
@@ -1321,11 +1312,7 @@ static int set_tariff_table(void *instance, uint32_t id, uint8_t *buf)
                 s_index = param_addr(BeforSet_SeasonT);
                 (void)nd_set_index_port(port, s_index, temp, 114);
             }
-            for (i = num; i < ND_TARIFF_MAX_SEASONS; i++) {
-                buffer[i * 3] = buffer[(num - 1) * 3];
-                buffer[i * 3 + 1] = buffer[(num - 1) * 3 + 1];
-                buffer[i * 3 + 2] = buffer[(num - 1) * 3 + 2];
-            }
+            tariff_fill_tail(buffer, num, ND_TARIFF_MAX_SEASONS);
             s_index = param_addr(addr);
             (void)nd_set_index_port(port, s_index, buffer,
                                     3 * ND_TARIFF_MAX_SEASONS);
@@ -1389,15 +1376,13 @@ static int set_tariff_table(void *instance, uint32_t id, uint8_t *buf)
                 return (p[7] > ND_TARIFF_MAX_FEES) ? -DAR_TARIFF_NUM_EXCEED
                                                    : -DAR_RW_REJECT;
             }
-            p += 3;
-            buffer[i * 3] = *p++;
-            p++;
-            buffer[i * 3 + 1] = *p++;
-            p++;
-            buffer[i * 3 + 2] = *p++;
+            buffer[i * 3] = p[3];
+            buffer[i * 3 + 1] = p[5];
+            buffer[i * 3 + 2] = p[7];
             entries[i].start = (uint16_t)(
                 ((uint16_t)buffer[i * 3] << 8) | buffer[i * 3 + 1]);
             entries[i].value = buffer[i * 3 + 2];
+            p += 8;
         }
         if (tariff_flow_ok(buffer, num, 1) < 0) {
             return -DAR_RW_REJECT;
@@ -1414,11 +1399,7 @@ static int set_tariff_table(void *instance, uint32_t id, uint8_t *buf)
         if (error != ND_TARIFF_VALID) {
             return -DAR_RW_REJECT;
         }
-        for (i = num; i < ND_TARIFF_MAX_PERIODS; i++) {
-            buffer[i * 3] = buffer[(num - 1) * 3];
-            buffer[i * 3 + 1] = buffer[(num - 1) * 3 + 1];
-            buffer[i * 3 + 2] = buffer[(num - 1) * 3 + 2];
-        }
+        tariff_fill_tail(buffer, num, ND_TARIFF_MAX_PERIODS);
         if (oad == 0x4017u) {
             nd_sg698_read_oad(instance, id, temp, 114);
             s_index = param_addr(BeforSet_DayTab);
@@ -2377,14 +2358,42 @@ static int action_file(void *instance, uint8_t *inbuf, uint8_t *outbuf)
                                     cc16, outbuf);
 }
 
-static int f101_m127(void *instance, uint8_t *buf)
+static int f101_security_load(void *instance, uint8_t *buf)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    if (!nd_mb_valid(instance)) {
+        return -DAR_OTHERS_ERROR;
+    }
+    buf[0] = 0;
+    (void)nd_get_index_port(port, param_addr(SecurityMode_EXData), buf,
+                            SecurityMode_EXData_LEN);
+    return 0;
+}
+
+static void f101_security_save(void *instance, uint8_t *buf)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    (void)nd_set_index_port(port, param_addr(SecurityMode_EXData), buf,
+                            SecurityMode_EXData_LEN);
+}
+
+static int f101_entry_find(const uint8_t *entries, uint8_t count, uint16_t oi)
+{
+    for (uint8_t i = 0; i < count; i++, entries += 4) {
+        uint16_t value = (uint16_t)(entries[0] | ((uint16_t)entries[1] << 8));
+        if (value == oi) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static int f101_m127(void *instance, uint8_t *buf)
+{
     uint8_t *p = buf;
-    uint8_t *ptr = nd_sg_profile_scratch(instance);
-    uint8_t i, count, maxnum;
-    uint16_t oi, right, obj_oi, obj_right;
-    uint32_t s_index;
+    uint8_t count, maxnum;
+    uint16_t obj_oi, obj_right;
+    uint8_t *base, *ptr;
 
     if (!nd_mb_valid(instance)) {
         return -DAR_OTHERS_ERROR;
@@ -2399,47 +2408,40 @@ static int f101_m127(void *instance, uint8_t *buf)
     obj_oi = buf_to_uint16_msb(p + 1);
     obj_right = buf_to_uint16_msb(p + 4);
     p += 4;
-    ptr[0] = 0;
-    s_index = param_addr(SecurityMode_EXData);
-    (void)nd_get_index_port(port, s_index, ptr, SecurityMode_EXData_LEN);
+    base = nd_sg_profile_scratch(instance);
+    if (f101_security_load(instance, base) < 0) {
+        return -DAR_OTHERS_ERROR;
+    }
     maxnum = (uint8_t)((SecurityMode_EXData_LEN - 1) / 4);
-    count = *ptr++;
+    count = base[0];
     if (count >= maxnum) {
         return -DAR_OTHERS_ERROR;
     }
-    for (i = 0; i < count; i++) {
-        oi = buf_to_uint16_lsb(ptr);
-        right = buf_to_uint16_lsb(ptr + 2);
-        if (oi == obj_oi) {
-            if (right == obj_right) {
-                return (int)(p - buf);
-            }
-            memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
-            s_index = param_addr(SecurityMode_EXData);
-            (void)nd_set_index_port(port, s_index,
-                                    nd_sg_profile_scratch(instance),
-                                    SecurityMode_EXData_LEN);
+    int idx = f101_entry_find(base + 1, count, obj_oi);
+    if (idx >= 0) {
+        ptr = base + 1 + (uint8_t)idx * 4;
+        if (buf_to_uint16_lsb(ptr + 2) == obj_right) {
             return (int)(p - buf);
         }
-        ptr += 4;
+        memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
+        f101_security_save(instance, base);
+        return (int)(p - buf);
     }
+    ptr = base + 1 + count * 4;
     memcpy(ptr, (uint8_t *)&obj_oi, 2);
     memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
-    nd_sg_profile_scratch(instance)[0]++;
-    s_index = param_addr(SecurityMode_EXData);
-    (void)nd_set_index_port(port, s_index, nd_sg_profile_scratch(instance),
-                            SecurityMode_EXData_LEN);
+    base[0] = (uint8_t)(count + 1);
+    f101_security_save(instance, base);
     return (int)(p - buf);
 }
 
 static int f101_m128(void *instance, uint8_t *buf)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
-    uint8_t *ptr = nd_sg_profile_scratch(instance);
-    uint8_t i, count, maxnum;
-    uint16_t oi, tmp_oi;
-    uint32_t s_index;
+    uint8_t count, maxnum;
+    uint16_t oi;
+    uint8_t *base, *ptr;
+    int idx;
 
     if (!nd_mb_valid(instance)) {
         return -DAR_OTHERS_ERROR;
@@ -2450,26 +2452,21 @@ static int f101_m128(void *instance, uint8_t *buf)
     p++;
     oi = buf_to_uint16_msb(p);
     p += 2;
-    ptr[0] = 0;
-    s_index = param_addr(SecurityMode_EXData);
-    (void)nd_get_index_port(port, s_index, ptr, SecurityMode_EXData_LEN);
+    base = nd_sg_profile_scratch(instance);
+    if (f101_security_load(instance, base) < 0) {
+        return -DAR_OTHERS_ERROR;
+    }
     maxnum = (uint8_t)((SecurityMode_EXData_LEN - 1) / 4);
-    count = *ptr++;
+    count = base[0];
     if (count == 0 || count > maxnum) {
         return -DAR_OTHERS_ERROR;
     }
-    for (i = 0; i < count; i++) {
-        tmp_oi = buf_to_uint16_lsb(ptr);
-        if (tmp_oi == oi) {
-            break;
-        }
-        ptr += 4;
-    }
-    if (i == count) {
+    idx = f101_entry_find(base + 1, count, oi);
+    if (idx < 0) {
         return -DAR_OTHERS_ERROR;
     }
+    ptr = base + 1 + (uint8_t)idx * 4;
     {
-        uint8_t *base = nd_sg_profile_scratch(instance);
         size_t move_len = (size_t)(base + SecurityMode_EXData_LEN - ptr);
         base[0]--;
         if (move_len > 4u) {
@@ -2477,20 +2474,16 @@ static int f101_m128(void *instance, uint8_t *buf)
         }
         memset(base + SecurityMode_EXData_LEN - 4, 0, 4);
     }
-    s_index = param_addr(SecurityMode_EXData);
-    (void)nd_set_index_port(port, s_index, nd_sg_profile_scratch(instance),
-                            SecurityMode_EXData_LEN);
+    f101_security_save(instance, base);
     return (int)(p - buf);
 }
 
 static int f101_m129(void *instance, uint8_t *buf)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
-    uint8_t *ptr = nd_sg_profile_scratch(instance);
-    uint8_t i, count, num, write_flag, noadd_flag;
-    uint16_t len, oi, right, obj_oi, obj_right;
-    uint32_t s_index;
+    uint8_t count, num, write_flag;
+    uint16_t len, obj_oi, obj_right;
+    uint8_t *base, *ptr;
 
     if (!nd_mb_valid(instance)) {
         return -DAR_OTHERS_ERROR;
@@ -2499,19 +2492,18 @@ static int f101_m129(void *instance, uint8_t *buf)
         return -DAR_OTHERS_ERROR;
     }
     p++;
-    ptr[0] = 0;
-    s_index = param_addr(SecurityMode_EXData);
-    (void)nd_get_index_port(port, s_index, ptr, SecurityMode_EXData_LEN);
+    base = nd_sg_profile_scratch(instance);
+    if (f101_security_load(instance, base) < 0) {
+        return -DAR_OTHERS_ERROR;
+    }
     num = *p++;
-    count = *ptr++;
+    count = base[0];
     len = (uint16_t)(count * 4 + 1);
     write_flag = 0;
     if (len > SecurityMode_EXData_LEN) {
         return -DAR_OTHERS_ERROR;
     }
     while (num--) {
-        noadd_flag = 0;
-        ptr = nd_sg_profile_scratch(instance) + 1;
         p += 2;
         if (p[0] != TYPE_OI || p[3] != TYPE_long_unsigned) {
             return -DAR_OTHERS_ERROR;
@@ -2520,36 +2512,28 @@ static int f101_m129(void *instance, uint8_t *buf)
         p += 4;
         obj_right = buf_to_uint16_msb(p);
         p += 2;
-        for (i = 0; i < count; i++) {
-            oi = buf_to_uint16_lsb(ptr);
-            right = buf_to_uint16_lsb(ptr + 2);
-            if (oi == obj_oi) {
-                if (right != obj_right) {
-                    memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
-                    write_flag = 1;
-                }
-                noadd_flag = 1;
-                break;
+        int idx = f101_entry_find(base + 1, count, obj_oi);
+        if (idx >= 0) {
+            ptr = base + 1 + (uint8_t)idx * 4;
+            if (buf_to_uint16_lsb(ptr + 2) != obj_right) {
+                memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
+                write_flag = 1;
             }
-            ptr += 4;
-        }
-        if (noadd_flag == 0) {
+        } else {
             count++;
             len = (uint16_t)(count * 4 + 1);
             if (len > SecurityMode_EXData_LEN) {
                 return -DAR_OTHERS_ERROR;
             }
+            ptr = base + 1 + (count - 1) * 4;
             memcpy(ptr, (uint8_t *)&obj_oi, 2);
             memcpy(ptr + 2, (uint8_t *)&obj_right, 2);
             write_flag = 1;
         }
     }
     if (write_flag == 1) {
-        nd_sg_profile_scratch(instance)[0] = count;
-        s_index = param_addr(SecurityMode_EXData);
-        (void)nd_set_index_port(port, s_index, nd_sg_profile_scratch(instance),
-                                SecurityMode_EXData_LEN);
-        return (int)(p - buf);
+        base[0] = count;
+        f101_security_save(instance, base);
     }
     return (int)(p - buf);
 }

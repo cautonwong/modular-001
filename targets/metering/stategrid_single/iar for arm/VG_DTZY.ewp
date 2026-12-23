@@ -229,6 +229,7 @@
                     <state>ND_BOARD_UART_MODE=0</state>
                     <state>ND_BOARD_SPI_MODE=0</state>
                     <state>ND_BOARD_IIC_MODE=0</state>
+                    <state>HFP_DOMAIN_FAST_DIV</state>
                 </option>
                 <option>
                     <name>CCPreprocFile</name>
@@ -1303,6 +1304,7 @@
                     <state>ND_BOARD_UART_MODE=0</state>
                     <state>ND_BOARD_SPI_MODE=0</state>
                     <state>ND_BOARD_IIC_MODE=0</state>
+                    <state>HFP_DOMAIN_FAST_DIV</state>
                 </option>
                 <option>
                     <name>CCPreprocFile</name>
@@ -2481,6 +2483,12 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\object\nd_obj_variable_set.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\protocol645\nd_sg645_access.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\protocol645\nd_sg645_record.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\profiles\stategrid_single\protocol698\nd_sg698_set_action.c</name>

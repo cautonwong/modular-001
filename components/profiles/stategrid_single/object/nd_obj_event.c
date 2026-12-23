@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <string.h>
 
 #include "components/core/ports/resource_access.h"
@@ -11,6 +12,7 @@
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 
 /* Event family, GET side: legacy GET_3_Event. The generated switch picks the
  * row by OI/attribute/index; this file reproduces the legacy class split
@@ -38,6 +40,13 @@ static uint32_t event_parameter_addr(uint16_t id)
 static int event_fits(const nd_dl698_object_rsp_t *rsp, uint32_t need)
 {
     return (uint32_t)rsp->capacity >= need;
+}
+
+static int event_record_addr(uint32_t oad, const nd_obj_record_t **record,
+                             nd_obj_record_addr_t *addr)
+{
+    *record = nd_obj_record_find(oad);
+    return (*record == NULL || nd_obj_record_resolve(oad, addr) < 0) ? -1 : 0;
 }
 
 static int event_name(const nd_dl698_object_rsp_t *rsp, uint16_t oi)
@@ -113,8 +122,7 @@ static int event_objects(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     if (index != 0) {
         return -DAR_OBJECT_UNDEF;
     }
-    record = nd_obj_record_find(oad);
-    if ((record == NULL) || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     maxnum = (uint8_t)((record->capture_len - 1) / 4);
@@ -153,7 +161,7 @@ static void event_log_count(void *ctx, uint32_t save, uint16_t *valid)
 static int event_current_number(void *ctx, nd_dl698_object_rsp_t *rsp,
                                 uint32_t oad, uint8_t index)
 {
-    const nd_obj_record_t *record = nd_obj_record_find(oad);
+    const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
     uint16_t valid = 0;
     uint8_t *p = rsp->data;
@@ -161,7 +169,7 @@ static int event_current_number(void *ctx, nd_dl698_object_rsp_t *rsp,
     if (index != 0) {
         return -DAR_OBJECT_UNDEF;
     }
-    if ((record == NULL) || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (!event_fits(rsp, 3)) {
@@ -176,12 +184,12 @@ static int event_current_number(void *ctx, nd_dl698_object_rsp_t *rsp,
 static int event_current_number_ic24(void *ctx, nd_dl698_object_rsp_t *rsp,
                                      uint32_t oad, uint8_t index)
 {
-    const nd_obj_record_t *record = nd_obj_record_find(oad);
+    const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
     uint16_t valid = 0;
     uint8_t *p = rsp->data;
 
-    if ((record == NULL) || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (index > 4) {
@@ -245,52 +253,46 @@ static int event_max_number(const nd_dl698_object_rsp_t *rsp, uint32_t oad,
 int nd_obj_event_para_pack(void *ctx, uint32_t oad,
                            struct event_para_pack_t *pack)
 {
-    switch (get_OAD_OI(oad)) {
-    case 0x3005: {
-        struct para_698_tag_t para[2] = {
-            { TYPE_double_long,
-              (uint8_t *)&nd_mbase_OverCurrent_threshold(nd_mb_mbase(ctx)), 4 },
-            { TYPE_unsigned,
-              (uint8_t *)&nd_mbase_OverCurrent_duration_para(nd_mb_mbase(ctx)), 1 },
-        };
-        memcpy(pack->event_para, para, sizeof(para));
-        pack->para_num = 2;
+    typedef struct {
+        uint16_t off;
+        uint8_t tag;
+        uint8_t len;
+    } event_para_field_t;
+    typedef struct {
+        uint16_t oi;
+        uint8_t count;
+        event_para_field_t field[3];
+    } event_para_row_t;
+    static const event_para_row_t rows[] = {
+        { 0x3005u, 2u, {
+            { offsetof(struct mbase_control_block_t, OverCurrent_threshold), TYPE_double_long, 4u },
+            { offsetof(struct mbase_control_block_t, OverCurrent_duration_para), TYPE_unsigned, 1u } } },
+        { 0x3011u, 1u, {
+            { offsetof(struct mbase_control_block_t, PowerOffS_duration_para), TYPE_unsigned, 1u } } },
+        { 0x302Fu, 1u, {
+            { offsetof(struct mbase_control_block_t, EmuErrS_duration_para), TYPE_unsigned, 1u } } },
+        { 0x3040u, 3u, {
+            { offsetof(struct mbase_control_block_t, ZeroLineErrS_Current_threshold), TYPE_double_long, 4u },
+            { offsetof(struct mbase_control_block_t, ZeroLineErrS_rate_threshold), TYPE_long_unsigned, 2u },
+            { offsetof(struct mbase_control_block_t, ZeroLineErrS_duration_para), TYPE_unsigned, 1u } } },
+    };
+    uint16_t oi = get_OAD_OI(oad);
+    uint8_t *base = (uint8_t *)nd_mb_mbase(ctx);
+    uint8_t i;
+
+    for (i = 0; i < (uint8_t)(sizeof(rows) / sizeof(rows[0])); i++) {
+        if (rows[i].oi != oi) {
+            continue;
+        }
+        pack->para_num = rows[i].count;
+        for (uint8_t k = 0; k < rows[i].count; k++) {
+            pack->event_para[k].tag = rows[i].field[k].tag;
+            pack->event_para[k].ctrlblock_para = base + rows[i].field[k].off;
+            pack->event_para[k].datalen = rows[i].field[k].len;
+        }
         return 1;
     }
-    case 0x3011: {
-        struct para_698_tag_t para[1] = {
-            { TYPE_unsigned,
-              (uint8_t *)&nd_mbase_PowerOffS_duration_para(nd_mb_mbase(ctx)), 1 },
-        };
-        memcpy(pack->event_para, para, sizeof(para));
-        pack->para_num = 1;
-        return 1;
-    }
-    case 0x302F: {
-        struct para_698_tag_t para[1] = {
-            { TYPE_unsigned,
-              (uint8_t *)&nd_mbase_EmuErrS_duration_para(nd_mb_mbase(ctx)), 1 },
-        };
-        memcpy(pack->event_para, para, sizeof(para));
-        pack->para_num = 1;
-        return 1;
-    }
-    case 0x3040: {
-        struct para_698_tag_t para[3] = {
-            { TYPE_double_long,
-              (uint8_t *)&nd_mbase_ZeroLineErrS_Current_threshold(nd_mb_mbase(ctx)), 4 },
-            { TYPE_long_unsigned,
-              (uint8_t *)&nd_mbase_ZeroLineErrS_rate_threshold(nd_mb_mbase(ctx)), 2 },
-            { TYPE_unsigned,
-              (uint8_t *)&nd_mbase_ZeroLineErrS_duration_para(nd_mb_mbase(ctx)), 1 },
-        };
-        memcpy(pack->event_para, para, sizeof(para));
-        pack->para_num = 3;
-        return 1;
-    }
-    default:
-        return -1;
-    }
+    return -1;
 }
 
 static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
@@ -339,16 +341,35 @@ static int event_params(void *ctx, nd_dl698_object_rsp_t *rsp, uint32_t oad,
     return (int)(p - rsp->data);
 }
 
+static int event_put_current_2(void *ctx, uint8_t *p,
+                               const nd_obj_record_t *record,
+                               const nd_obj_record_addr_t *addr)
+{
+    uint32_t sequence;
+    uint32_t *acc;
+    uint8_t *start = p;
+
+    *p++ = TYPE_structure;
+    *p++ = 2;
+    nd_get_index_port(stategrid_resource_port(ctx), addr->seq,
+                      (uint8_t *)&sequence, sizeof(sequence));
+    *p++ = TYPE_double_long_unsigned;
+    p += uint32_to_buf_msb(sequence, p);
+    *p++ = TYPE_double_long_unsigned;
+    acc = nd_obj_record_acc_time(ctx, record);
+    p += uint32_to_buf_msb((acc != NULL) ? *acc : 0u, p);
+    return (int)(p - start);
+}
+
 static int event_current_value(void *ctx, nd_dl698_object_rsp_t *rsp,
                                uint32_t oad, uint8_t index)
 {
-    const nd_obj_record_t *record = nd_obj_record_find(oad);
+    const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
-    uint32_t sequence;
-    uint32_t *acc;
     uint8_t *p = rsp->data;
+    int n;
 
-    if ((record == NULL) || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (get_OAD_OI(oad) == 0x3023) {
@@ -367,40 +388,19 @@ static int event_current_value(void *ctx, nd_dl698_object_rsp_t *rsp,
     *p++ = TYPE_structure;
     *p++ = 2;
     *p++ = 0;
-    *p++ = TYPE_structure;
-    *p++ = 2;
-    nd_get_index_port(stategrid_resource_port(ctx), addr.seq,
-                      (uint8_t *)&sequence, sizeof(sequence));
-    *p++ = TYPE_double_long_unsigned;
-    p += uint32_to_buf_msb(sequence, p);
-    *p++ = TYPE_double_long_unsigned;
-    acc = nd_obj_record_acc_time(ctx, record);
-    p += uint32_to_buf_msb((acc != NULL) ? *acc : 0u, p);
-    return (int)(p - rsp->data);
+    n = event_put_current_2(ctx, p, record, &addr);
+    return (int)(p - rsp->data) + n;
 }
 
 /* One class-24 current-value element: structure 2 {sequence, acc_time}. */
 static int event_element_ic24(void *ctx, uint8_t *p, uint32_t oad)
 {
-    const nd_obj_record_t *record = nd_obj_record_find(oad);
+    const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
-    uint32_t sequence;
-    uint32_t *acc;
-    uint8_t *start = p;
-
-    if ((record == NULL) || (nd_obj_record_resolve(oad, &addr) < 0)) {
+    if (event_record_addr(oad, &record, &addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    *p++ = TYPE_structure;
-    *p++ = 2;
-    nd_get_index_port(stategrid_resource_port(ctx), addr.seq,
-                      (uint8_t *)&sequence, sizeof(sequence));
-    *p++ = TYPE_double_long_unsigned;
-    p += uint32_to_buf_msb(sequence, p);
-    *p++ = TYPE_double_long_unsigned;
-    acc = nd_obj_record_acc_time(ctx, record);
-    p += uint32_to_buf_msb((acc != NULL) ? *acc : 0u, p);
-    return (int)(p - start);
+    return event_put_current_2(ctx, p, record, &addr);
 }
 
 static int event_current_value_ic24(void *ctx, nd_dl698_object_rsp_t *rsp,

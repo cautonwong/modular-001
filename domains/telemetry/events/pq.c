@@ -1,4 +1,5 @@
 #include "domains/telemetry/events/pq.h"
+#include "domains/common/calendar.h"
 
 #include <string.h>
 
@@ -254,7 +255,7 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
     }
     if (phases == 3 && state->config.unbalance_permille > 0) {
         /* 64-bit: deviation * 1000 overflows int32 for realistic kV values. */
-        int64_t average = sum / phases;
+        int64_t average = ND_DIV_S64_U32(sum, phases);
         int64_t deviation = 0;
         for (uint8_t phase = 0; phase < phases; phase++) {
             int64_t diff = voltage[phase].value - average;
@@ -276,7 +277,8 @@ uint8_t nd_pq_on_second(nd_pq_state_t *state,
                      other_time, unbalance)) {
             int64_t permille = average == 0
                                    ? 0
-                                   : deviation * 1000 / average;
+                                   : ND_DIV_S64_U32(deviation * 1000,
+                                                    (uint32_t)average);
             count = emit(events, max_events, count,
                          ND_EVENT_VOLTAGE_UNBALANCE, now, 0,
                          permille > INT32_MAX ? INT32_MAX : (int32_t)permille,

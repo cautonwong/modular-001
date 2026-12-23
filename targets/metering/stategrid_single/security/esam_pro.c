@@ -42,6 +42,24 @@ static int comm_length_error(struct esam_698_data_t *para)
     return -1;
 }
 
+static int esam_stage_field(struct esam_698_input_t *in, uint16_t *len,
+                            uint16_t capacity, const uint8_t *src,
+                            uint16_t n, int overwrite)
+{
+    uint16_t at = overwrite ? 0u : *len;
+
+    if (overwrite) {
+        if (n > capacity) {
+            return -1;
+        }
+    } else if ((uint32_t)at + n > capacity) {
+        return -1;
+    }
+    memmove(&in->data_buf[at], src, n);
+    *len = (uint16_t)(at + n);
+    return 0;
+}
+
 static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8_t type, void *esam_hal)
 {
     struct esam_698_output_t *esam_out = para->output;
@@ -66,49 +84,32 @@ static int __comm_esam_handle(uint8_t *head, struct esam_698_data_t *para, uint8
         return comm_length_error(para);
     }
 
-    if(esam_in->Dispersion_factor_len){
-        if (esam_in->Dispersion_factor_len > capacity) {
-            return comm_length_error(para);
-        }
-        memcpy(esam_in->data_buf , esam_in->Dispersion_factor , esam_in->Dispersion_factor_len);
-        len += esam_in->Dispersion_factor_len;
+    if (esam_in->Dispersion_factor_len
+        && esam_stage_field(esam_in, &len, capacity,
+                            esam_in->Dispersion_factor,
+                            esam_in->Dispersion_factor_len, 1) < 0) {
+        return comm_length_error(para);
     }
-
-    if(esam_in->RN_Data_len){
-        if ((uint32_t)len + esam_in->RN_Data_len > capacity) {
-            return comm_length_error(para);
-        }
-        /* Stage after the dispersion factor; writing at offset 0 clobbered
-         * the factor and left stale cache bytes in the payload. */
-        memcpy(&esam_in->data_buf[len], esam_in->RN_Data ,
-               esam_in->RN_Data_len);
-        len += esam_in->RN_Data_len;
+    if (esam_in->RN_Data_len
+        && esam_stage_field(esam_in, &len, capacity, esam_in->RN_Data,
+                            esam_in->RN_Data_len, 0) < 0) {
+        return comm_length_error(para);
     }
-
-    if(esam_in->AttachData_len > 2){
-        uint16_t attach = (uint16_t)(esam_in->AttachData_len - 2u);
-
-        if (attach > capacity) {
-            return comm_length_error(para);
-        }
-        memcpy(esam_in->data_buf , esam_in->AttachData + 2 , attach);
-        len = attach;
+    if (esam_in->AttachData_len > 2
+        && esam_stage_field(esam_in, &len, capacity,
+                            esam_in->AttachData + 2,
+                            (uint16_t)(esam_in->AttachData_len - 2u), 1) < 0) {
+        return comm_length_error(para);
     }
-
-    if(esam_in->data_len){
-        if ((uint32_t)len + esam_in->data_len > capacity) {
-            return comm_length_error(para);
-        }
-        memmove(&esam_in->data_buf[len] , esam_in->data , esam_in->data_len);
-        len += esam_in->data_len;
+    if (esam_in->data_len
+        && esam_stage_field(esam_in, &len, capacity, esam_in->data,
+                            esam_in->data_len, 0) < 0) {
+        return comm_length_error(para);
     }
-
-    if(esam_in->MAC_len){
-        if ((uint32_t)len + esam_in->MAC_len > capacity) {
-            return comm_length_error(para);
-        }
-        memmove(&esam_in->data_buf[len] , esam_in->MAC_data , esam_in->MAC_len);
-        len += esam_in->MAC_len;
+    if (esam_in->MAC_len
+        && esam_stage_field(esam_in, &len, capacity, esam_in->MAC_data,
+                            esam_in->MAC_len, 0) < 0) {
+        return comm_length_error(para);
     }
 
     staged_len = len;

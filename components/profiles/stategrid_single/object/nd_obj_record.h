@@ -17,23 +17,12 @@ enum {
 };
 
 typedef struct nd_obj_record {
-    const uint32_t *record_head;
     uint16_t oi;
-    uint8_t kind;
-    uint8_t save_device;
-    uint8_t save_block;
-    uint8_t scheme;    /* 1: add the OAD scheme to save_id and seq_id */
-    uint8_t acc_time;  /* generated ND_OBJ_ACC_* accessor id, 0 = none */
+    uint8_t head;      /* index into the generated head pointer table */
     uint8_t capture_len;
     uint8_t period_len;
     uint8_t depth_len;
-    uint16_t save_id;
-    uint16_t capture_id;
-    uint16_t seq_id;
-    uint16_t period_id;
-    uint16_t depth_id;
-    uint16_t report_flag_id;
-    uint16_t report_mode_id;
+    uint16_t flags;    /* kind:2, save_device:2, save_block:5, scheme:1, acc_time:3 */
 } nd_obj_record_t;
 
 typedef struct nd_obj_record_addr {
@@ -57,6 +46,9 @@ int nd_obj_record_resolve(uint32_t oad, nd_obj_record_addr_t *out);
 
 /* The meter-base accumulator for the row (NULL when the row has none). */
 uint32_t *nd_obj_record_acc_time(void *ctx, const nd_obj_record_t *record);
+
+/* The capture-OAD head array for the row. */
+const uint32_t *nd_obj_record_head(const nd_obj_record_t *record);
 
 /* The capture-OAD pass/fail the legacy nd_size provided (scheme bits
  * ignored): the event-catalog and record-head OADs. */

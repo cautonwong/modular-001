@@ -216,16 +216,18 @@ int main(void)
 
     /* 4. record_heads: head_freez gains 0x33000200; head_t0 unchanged. */
     const nd_obj_record_t *freez = nd_obj_record_find(0x50020000u);
-    if (freez == NULL || freez->record_head == NULL
-        || freez->record_head[0] != 3u
-        || freez->record_head[1] != 0x20230200u
-        || freez->record_head[2] != 0x20210200u
-        || freez->record_head[3] != 0x33000200u) {
+    const uint32_t *freez_head = nd_obj_record_head(freez);
+    if (freez == NULL || freez_head == NULL
+        || freez_head[0] != 3u
+        || freez_head[1] != 0x20230200u
+        || freez_head[2] != 0x20210200u
+        || freez_head[3] != 0x33000200u) {
         return 5;
     }
     const nd_obj_record_t *report_mode = nd_obj_record_find(0x20150000u);
-    if (report_mode == NULL || report_mode->record_head == NULL
-        || report_mode->record_head[0] != 5u) {
+    const uint32_t *report_head = nd_obj_record_head(report_mode);
+    if (report_mode == NULL || report_head == NULL
+        || report_head[0] != 5u) {
         return 6;
     }
 

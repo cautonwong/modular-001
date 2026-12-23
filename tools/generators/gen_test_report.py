@@ -45,7 +45,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core0_freertos": {"rom_span": 6024, "static_ram": 3992, "worst_stack": 224, "total_ram": 4216, "ram_percent": 0.8},
     "rnc406_ref_core0_threadx": {"rom_span": 6592, "static_ram": 2544, "worst_stack": 224, "total_ram": 2768, "ram_percent": 0.5},
     "rnc406_ref_core1_baremetal": {"rom_span": 2128, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
-    "stategrid_gnu_linkcheck": {"rom_span": 185576, "static_ram": 24800, "worst_stack": 1412, "total_ram": 26212, "ram_percent": 80.0},
+    "stategrid_gnu_linkcheck": {"rom_span": 170947, "static_ram": 24800, "worst_stack": 1400, "total_ram": 26200, "ram_percent": 80.0},
 }
 
 FALLBACK_INDIRECT_CALLS = {
@@ -66,7 +66,7 @@ FALLBACK_INDIRECT_CALLS = {
     "rnc406_ref_core0_freertos": 0,
     "rnc406_ref_core0_threadx": 0,
     "rnc406_ref_core1_baremetal": 0,
-    "stategrid_gnu_linkcheck": 123,
+    "stategrid_gnu_linkcheck": 122,
 }
 
 TREES = (
@@ -158,7 +158,7 @@ def parse_host_baseline() -> tuple[str, str]:
     match = re.search(r"(\d+)\s*个 host ctest.*?strict\s+(\d+)", text, re.S)
     if match:
         return match.group(1), match.group(2)
-    return "191", "189"
+    return "192", "189"
 
 
 def parse_d2() -> tuple[int, int, int]:

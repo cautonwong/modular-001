@@ -1,4 +1,5 @@
 #include "domains/common/clock_timebase.h"
+#include "domains/common/calendar.h"
 
 #include <stddef.h>
 
@@ -72,7 +73,8 @@ uint32_t nd_timebase_ms(const nd_timebase_t *timebase)
     if (timebase == NULL) {
         return 0u;
     }
-    return (uint32_t)((timebase->ticks * 1000u) / ND_TIMEBASE_HZ);
+    return (uint32_t)ND_DIV_U64_U32(timebase->ticks * 1000u,
+                                    ND_TIMEBASE_HZ);
 }
 
 uint8_t nd_timebase_fault(const nd_timebase_t *timebase)
@@ -90,7 +92,8 @@ uint64_t nd_timebase_ms_to_ticks(uint32_t milliseconds)
     if (milliseconds == 0u) {
         return 0u;
     }
-    return ((uint64_t)milliseconds * ND_TIMEBASE_HZ + 999u) / 1000u;
+    return ND_DIV_U64_U32((uint64_t)milliseconds * ND_TIMEBASE_HZ + 999u,
+                          1000u);
 }
 
 int nd_timebase_deadline(const nd_timebase_t *timebase, uint32_t timeout_ms,

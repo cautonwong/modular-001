@@ -788,6 +788,11 @@ add_test(NAME firmware_acceptance
             --workdir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/work
             --evidence-dir ${CMAKE_CURRENT_BINARY_DIR}/acceptance/evidence
 )
+add_test(NAME test_stategrid_645_regression
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_stategrid_645_regression.py
+            $<TARGET_FILE:firmware_sim>
+)
 # Each sim run has its own 60 s harness timeout; the suite writes thousands of
 # small trace files, so an I/O-loaded host needs more than two minutes.
 set_tests_properties(firmware_acceptance PROPERTIES

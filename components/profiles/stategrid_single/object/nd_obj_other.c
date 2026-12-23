@@ -375,32 +375,7 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     if (attr == 0x01) {
         return other_name(rsp, req->oid);
     }
-    switch (src) {
-    case ND_OBJ_SRC_ESAM_SERIAL:
-        if (attr != 0x02) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!other_fits(rsp, 10)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_octet_string;
-        *p++ = 8;
-        read_esam_info(ctx, esam, sizeof(esam), 0x02);
-        memcpy(p, esam, 8);
-        return 10;
-    case ND_OBJ_SRC_ESAM_VERSION:
-        if (attr != 0x03) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!other_fits(rsp, 7)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_octet_string;
-        *p++ = 5;
-        read_esam_info(ctx, esam, sizeof(esam), 0x01);
-        memcpy(p, esam, 5);
-        return 7;
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER:
+    if (src == ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER) {
         if (attr != 0x04) {
             return -DAR_OBJECT_NOT_EXIST;
         }
@@ -417,17 +392,41 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         read_esam_info(ctx, esam, sizeof(esam), 0x04);
         memcpy(p, esam, 16);
         return 18;
-    case ND_OBJ_SRC_SESSION_TIMEOUT:
-        if (attr != 0x05) {
-            return -DAR_OBJECT_NOT_EXIST;
+    }
+    {
+        static const struct {
+            uint16_t src;
+            uint8_t attr;
+            uint8_t tag;
+            uint8_t payload;
+            uint8_t cmd;
+            uint8_t prefix;
+        } k_reads[] = {
+            { ND_OBJ_SRC_ESAM_SERIAL, 0x02, TYPE_octet_string, 8, 0x02, 2 },
+            { ND_OBJ_SRC_ESAM_VERSION, 0x03, TYPE_octet_string, 5, 0x01, 2 },
+            { ND_OBJ_SRC_SESSION_TIMEOUT, 0x05, TYPE_double_long_unsigned, 4, 0x05, 1 },
+            { ND_OBJ_SRC_TERMINAL_ADDR, 0x12, TYPE_octet_string, 8, 0x11, 2 },
+            { ND_OBJ_SRC_BCAST_COUNTER, 0x13, TYPE_double_long_unsigned, 4, 0x12, 1 },
+            { ND_OBJ_SRC_TERM_SESSION_COUNTER, 0x14, TYPE_double_long_unsigned, 4, 0x13, 1 },
+        };
+        for (uint8_t k = 0; k < sizeof(k_reads) / sizeof(k_reads[0]); k++) {
+            if (k_reads[k].src != src) continue;
+            if (attr != k_reads[k].attr) {
+                return -DAR_OBJECT_NOT_EXIST;
+            }
+            if (!other_fits(rsp, (uint32_t)k_reads[k].prefix + k_reads[k].payload)) {
+                return -DAR_BUFFER_OVERFLOW;
+            }
+            read_esam_info(ctx, esam, sizeof(esam), k_reads[k].cmd);
+            *p++ = k_reads[k].tag;
+            if (k_reads[k].prefix == 2) {
+                *p++ = k_reads[k].payload;
+            }
+            memcpy(p, esam, k_reads[k].payload);
+            return (int)(k_reads[k].prefix + k_reads[k].payload);
         }
-        if (!other_fits(rsp, 5)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, sizeof(esam), 0x05);
-        memcpy(p, esam, 4);
-        return 5;
+    }
+    switch (src) {
     case ND_OBJ_SRC_SESSION_REMAINING:
         if (attr != 0x06) {
             return -DAR_OBJECT_NOT_EXIST;
@@ -492,40 +491,6 @@ static int other_esam(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
         *p++ = TYPE_unsigned;
         *p++ = nd_mbase_AuthOn(nd_mb_mbase(ctx));
         return 2;
-    case ND_OBJ_SRC_TERMINAL_ADDR:
-        if (attr != 0x12) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!other_fits(rsp, 10)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_octet_string;
-        *p++ = 8;
-        read_esam_info(ctx, esam, sizeof(esam), 0x11);
-        memcpy(p, esam, 8);
-        return 10;
-    case ND_OBJ_SRC_BCAST_COUNTER:
-        if (attr != 0x13) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!other_fits(rsp, 5)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, sizeof(esam), 0x12);
-        memcpy(p, esam, 4);
-        return 5;
-    case ND_OBJ_SRC_TERM_SESSION_COUNTER:
-        if (attr != 0x14) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!other_fits(rsp, 5)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_double_long_unsigned;
-        read_esam_info(ctx, esam, sizeof(esam), 0x13);
-        memcpy(p, esam, 4);
-        return 5;
     case ND_OBJ_SRC_TERM_SESSION_TIME:
         if (attr != 0x15) {
             return -DAR_OBJECT_NOT_EXIST;

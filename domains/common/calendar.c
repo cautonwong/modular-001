@@ -132,14 +132,52 @@ int nd_calendar_add_seconds(const nd_datetime_t *datetime, int32_t seconds,
     if (total < 86400) {
         return -1;
     }
+#if defined(HFP_DOMAIN_FAST_DIV)
+    int64_t quotient = ND_DIV_S64_U32(total, 86400u);
+    uint32_t day = (uint32_t)quotient;
+    uint32_t rest = (uint32_t)(total - quotient * 86400);
+#else
     uint32_t day = (uint32_t)(total / 86400);
     uint32_t rest = (uint32_t)(total % 86400);
+#endif
     nd_calendar_from_total_day(day, out);
     out->hour = (uint8_t)(rest / 3600);
     rest %= 3600;
     out->minute = (uint8_t)(rest / 60);
     out->second = (uint8_t)(rest % 60);
     return 0;
+}
+
+uint64_t nd_div_u64_u32(uint64_t value, uint32_t divisor)
+{
+    uint32_t high = (uint32_t)(value >> 32);
+    uint32_t low = (uint32_t)value;
+    uint32_t qhi = divisor != 0 ? high / divisor : 0u;
+    uint64_t rem = divisor != 0 ? high % divisor : 0u;
+    uint32_t qlo = 0u;
+
+    if (divisor == 0u) {
+        return 0u;
+    }
+    for (uint8_t i = 0; i < 32u; i++) {
+        rem = (rem << 1) | ((low >> 31) & 1u);
+        low <<= 1;
+        qlo <<= 1;
+        if (rem >= divisor) {
+            rem -= divisor;
+            qlo |= 1u;
+        }
+    }
+    return ((uint64_t)qhi << 32) | qlo;
+}
+
+int64_t nd_div_s64_u32(int64_t value, uint32_t divisor)
+{
+    uint64_t magnitude = value < 0
+                             ? (uint64_t)(-(value + 1)) + 1u
+                             : (uint64_t)value;
+    uint64_t quotient = nd_div_u64_u32(magnitude, divisor);
+    return value < 0 ? -(int64_t)quotient : (int64_t)quotient;
 }
 
 uint8_t nd_calendar_weekday(uint8_t day, uint8_t month, uint16_t year)

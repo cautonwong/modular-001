@@ -117,27 +117,21 @@ static int _yday(int day, int month, int year)
 }
 void rtc_tm_normalize(struct tm *t)
 {
-    div_t d;
-
     if (t->tm_mday == 0) {
         t->tm_mday = 1;
     }
 
-    d = div(t->tm_sec, 60);
-    t->tm_min += d.quot;
-    t->tm_sec  = d.rem;
+    t->tm_min += t->tm_sec / 60;
+    t->tm_sec %= 60;
 
-    d = div(t->tm_min, 60);
-    t->tm_hour += d.quot;
-    t->tm_min   = d.rem;
+    t->tm_hour += t->tm_min / 60;
+    t->tm_min %= 60;
 
-    d = div(t->tm_hour, 24);
-    t->tm_mday += d.quot;
-    t->tm_hour  = d.rem;
+    t->tm_mday += t->tm_hour / 24;
+    t->tm_hour %= 24;
 
-    d = div(t->tm_mon, 12);
-    t->tm_year += d.quot;
-    t->tm_mon   = d.rem;
+    t->tm_year += t->tm_mon / 12;
+    t->tm_mon %= 12;
 
     /* Loop to handle days overflowing the month. */
     while (1) {

@@ -718,7 +718,7 @@ static void key_tick(stategrid_context_t *instance)
     }
 }
 
-static void io_poll(stategrid_context_t *instance)
+static __attribute__((noinline)) void io_poll(stategrid_context_t *instance)
 {
     dispatch_645_rs4851(instance);
     for (uint8_t index = 0; index < STG_698_LINK_COUNT; index++) {
@@ -933,6 +933,7 @@ stategrid_wiring_all(stategrid_context_t *instance)
     return 0;
 }
 
+__attribute__((noinline))
 int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char** argv)
 {
     stategrid_context_t *ctx = instance;

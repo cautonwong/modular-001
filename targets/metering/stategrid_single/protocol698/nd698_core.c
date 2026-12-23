@@ -25,6 +25,7 @@ int check_oad(uint32_t oad)
 
 #include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
+#include "domains/common/calendar.h"
 #include "targets/metering/stategrid_single/app/events/gs_record_tables.h"
 #include "components/profiles/stategrid_single/protocol698/factory_cfg.h"
 #include "targets/metering/stategrid_single/protocol698/nd698_core.h"
@@ -58,6 +59,18 @@ struct record_item_t
     uint32_t len;                   // 申请e2p时 为字节长度，申请flash时为扇区数
     uint32_t max_depth;             // 默认最大深度
 };
+struct record_item_compact_t
+{
+    uint16_t  event_flag_id_start;
+    uint16_t  event_flag_id_end;
+    uint16_t  len;
+    uint16_t  max_depth;
+};
+struct record_item_range_t
+{
+    uint16_t  event_flag_id_start;
+    uint16_t  event_flag_id_end;
+};
 
 typedef struct 
 {
@@ -68,7 +81,7 @@ typedef struct
 }parameter_item_t;
 
 //一个表格只能放在一个存储器上，注册的时候绑定设备
-const struct record_item_t  record_item[] =
+const struct record_item_compact_t  record_item[] =
 {
     { OverCurrentAS     ,   OverCurrentAE   ,               630 ,       10   },//  0x3005  电能表过流事件
     { PowerOffS         ,   PowerOffE       ,               3560,       100  },//  0x3011  电能表掉电事件             
@@ -115,16 +128,16 @@ const struct record_item_t  record_item[] =
 
 //一个表格只能放在一个存储器上，注册的时候绑定设备   FLASH  分钟冻结
 // 计算冻结空间大小处同步修改
-const struct record_item_t  record_item_1[] =
+const struct record_item_range_t  record_item_1[] =
 {
-    { MinuteFreeze1, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结1
-    { MinuteFreeze2, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结2
-    { MinuteFreeze3, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结3
-    { MinuteFreeze4, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结4
-    { MinuteFreeze5, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结5
-    { MinuteFreeze6, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结6
-    { MinuteFreeze7, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结7
-    { MinuteFreeze8, 0,    MinuteFreeze_SECTION_SIZE * 4096,    35040 },// 分钟冻结8
+    { MinuteFreeze1, 0 },// 分钟冻结1
+    { MinuteFreeze2, 0 },// 分钟冻结2
+    { MinuteFreeze3, 0 },// 分钟冻结3
+    { MinuteFreeze4, 0 },// 分钟冻结4
+    { MinuteFreeze5, 0 },// 分钟冻结5
+    { MinuteFreeze6, 0 },// 分钟冻结6
+    { MinuteFreeze7, 0 },// 分钟冻结7
+    { MinuteFreeze8, 0 },// 分钟冻结8
 };
 
 //一个表格只能放在一个存储器上，注册的时候绑定设备   FLASH  其他
@@ -550,7 +563,8 @@ void nd_perf_param_probe(void);
 int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint32_t* size,uint32_t *offset)
 {
     size_t lo = 0u, hi = ND_SG_PARAMETER_PARAM_RANGE_COUNT;
-    const nd_param_compact_t *row = NULL;
+    nd_param_compact_t row;
+    int found = 0;
 
     (void)instance;
     POINTER_EMPTY(addr);
@@ -562,32 +576,35 @@ int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t* addr, uint3
         nd_perf_param_probe();
 #endif
         size_t mid = lo + (hi - lo) / 2u;
-        uint32_t first = (uint32_t)k_sg_parameter_param_rows[mid].first_id;
+        nd_param_compact_t probe;
+        (void)nd_sg_parameter_param_get_row(mid, &probe);
+        uint32_t first = (uint32_t)probe.first_id;
 
         if ((uint32_t)id < first)
         {
             hi = mid;
         }
-        else if ((uint32_t)id >= first + (uint32_t)k_sg_parameter_param_rows[mid].count)
+        else if ((uint32_t)id >= first + (uint32_t)probe.count)
         {
             lo = mid + 1u;
         }
         else
         {
-            row = &k_sg_parameter_param_rows[mid];
+            row = probe;
+            found = 1;
             break;
         }
     }
-    if (NULL == row)
+    if (!found)
     {
         return -1;
     }
-    *addr = row->addr;
+    *addr = row.addr;
     POINTER_EMPTY(size);
-    *size = (uint32_t)row->count * (uint32_t)row->len + 0x02u;
+    *size = (uint32_t)row.count * (uint32_t)row.len + 0x02u;
 
     POINTER_EMPTY(offset);
-    *offset = ((uint32_t)id - row->first_id) * (uint32_t)row->len;
+    *offset = ((uint32_t)id - row.first_id) * (uint32_t)row.len;
 
     return 1;
 }
@@ -601,15 +618,16 @@ uint16_t nd_perf_parameter_ids(uint16_t *ids, uint16_t capacity)
 
     for (i = 0; i < ND_SG_PARAMETER_PARAM_RANGE_COUNT; i++)
     {
-        const nd_param_compact_t *row = &k_sg_parameter_param_rows[i];
+        nd_param_compact_t row;
+        (void)nd_sg_parameter_param_get_row(i, &row);
 
-        for (k = 0; k < row->count; k++)
+        for (k = 0; k < row.count; k++)
         {
             if (count >= capacity)
             {
                 return count;
             }
-            ids[count++] = (uint16_t)(row->first_id + k);
+            ids[count++] = (uint16_t)(row.first_id + k);
         }
     }
     return count;
@@ -851,922 +869,620 @@ int get_record_id_info(void *instance, uint32_t oad,
     info->rpt_flag = addr.report_flag;
     info->rpt_mode = addr.report_mode;
     info->acc_time = nd_obj_record_acc_time(instance, record);
-    info->record_head = record->record_head;
+    info->record_head = nd_obj_record_head(record);
     return 1;
 }
 
 // 通过oad 获取 事件rcsd
 // mode = 1，获取记录头；   mode=2，获取配置关联对象， mode = 3，获取所有关联对象
+static void capture_head_append(uint32_t *rcsd_list,
+                                const uint32_t *record_head, uint32_t oad,
+                                uint8_t head_count)
+{
+    for (uint8_t i = 0; i < head_count; i++)
+    {
+        uint32_t v;
+        memcpy(&v, (record_head + 1 + i), 4);
+        if ((oad & 0xFFFF0000u) == 0x50020000u)
+        {
+            v |= (oad & 0x0000E000u);
+        }
+        rcsd_list[1 + i] = v;
+    }
+}
+
 int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t i, num;
-    uint32_t *p = (rcsd_list + 1);
-    uint32_t rcsd_num = 0;
-    uint8_t tempbuf[(REQ_RCSD_MAXNUM + 10)*4];//  读取e2p关联对象缓存
+    uint8_t num, head_count = 0, kept = 0;
     uint8_t schemNo = get_OAD_Schem(oad);
-    struct record_storage_id_info_t info;
-    int ret = get_record_id_info(instance, (oad&0xFFFF1FFF), &info);
-    
-    if (ret < 0)
+    uint32_t base_oad = (oad & 0xFFFF1FFF);
+    nd_obj_record_addr_t addr;
+    const nd_obj_record_t *record;
+    const uint32_t *record_head;
+
+    if (!nd_mb_valid(instance))
     {
         return -DAR_OBJECT_NOT_EXIST;
     }
-   
-    if(mode & 0x01)
+    record = nd_obj_record_find(base_oad);
+    if (record == NULL || nd_obj_record_resolve(base_oad, &addr) < 0)
     {
-        if (info.record_head != NULL)
-        {
-            num = info.record_head[0];
-            
-            if (info.record_head[0] > REQ_RCSD_MAXNUM)
-            {
-                return -1;
-            }
-            
-            for(i = 0; i < num; i++)
-            {
-                memcpy(p, (info.record_head+1+i), 4);
-                if((oad&0xFFFF0000) == 0x50020000) 
-                {
-                    *p = ((*p)|(oad&0x0000E000)); // 分钟冻结 记录头 先加方案号
-                }
-                p++;
-                rcsd_num += 1;
-            }
-        }
+        return -DAR_OBJECT_NOT_EXIST;
     }
+    record_head = nd_obj_record_head(record);
 
-    if(mode & 0x02)
+    if ((mode & 0x01) && (record_head != NULL))
     {
-        nd_get_index_port(port, info.capture_index, &tempbuf[0], sizeof(tempbuf));
-        num = tempbuf[0];
-        if (num > REQ_RCSD_MAXNUM)
+        if (record_head[0] > REQ_RCSD_MAXNUM)
         {
-            *rcsd_list =  rcsd_num; // 记录头
             return -1;
         }
+        head_count = (uint8_t)record_head[0];
+    }
 
-        for(i = 0; i < num; i++)
+    if (mode & 0x02)
+    {
+        nd_get_index_port(port, addr.capture, &num, 1);
+        if (num > REQ_RCSD_MAXNUM)
         {
-            if (((oad&0xFFFF0000) == 0x50020000) && (schemNo != get_OAD_Schem( buf_to_uint32_msb(tempbuf+1+4*i)))) //分钟冻结特殊处理
+            if (head_count != 0)
             {
-                continue;
+                capture_head_append(rcsd_list, record_head, oad, head_count);
             }
-            mem_swap_cpy(p, (tempbuf+1+4*i), 4);
-            p++;
-            rcsd_num += 1;
+            *rcsd_list = head_count; // 记录头
+            return -1;
         }
-     }  
-    *rcsd_list =  rcsd_num;
-    
+        if (num != 0)
+        {
+            uint8_t *raw = (uint8_t *)rcsd_list;
+            nd_get_index_port(port, addr.capture, raw,
+                              (uint16_t)(1 + 4 * num));
+            for (int i = (int)num - 1; i >= 0; i--)
+            {
+                uint32_t v;
+                mem_swap_cpy((uint8_t *)&v, raw + 1 + 4 * i, 4);
+                rcsd_list[1 + (uint32_t)i] = v;
+            }
+            for (uint8_t i = 0; i < num; i++)
+            {
+                uint32_t v = rcsd_list[1 + i];
+                if (((oad & 0xFFFF0000u) == 0x50020000u)
+                    && (schemNo != get_OAD_Schem(v)))
+                {
+                    continue;
+                }
+                rcsd_list[1 + kept] = v;
+                kept++;
+            }
+            if (head_count != 0)
+            {
+                memmove(&rcsd_list[1 + head_count], &rcsd_list[1],
+                        (size_t)kept * sizeof(uint32_t));
+                capture_head_append(rcsd_list, record_head, oad, head_count);
+            }
+        }
+    }
+    *rcsd_list = (uint32_t)(head_count + kept);
     return 1;
 }
-
-
 
 // data_time_s 转4字节
-int fc_fun_01(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint32_t temp;
-    uint8_t *p = des;
-
-    //tag 处理
-    *p++ = *src++;
-    if (mode == RFC_WRITE)
-    {
-        temp = dt_buf_to_second(src);
-        p += uint32_to_buf_msb(temp, p);
-    }
-    else if (mode == RFC_READ)
-    {
-        temp = buf_to_uint32_msb(src);
-        p += second_to_dt_buf(temp, p);  
-    }
-    return (p - des);
-}
-
-// 编程列表  按解析取数据长度
-int fc_fun_02(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0;
-    uint8_t *p = des;
-    uint8_t num = 0;
-    
-    if (mode == RFC_WRITE)
-    {
-        ndv_memcopy(des, src, 52);
-        p += 52;
-    }
-    else if (mode == RFC_READ)
-    {
-        num = *(src+1);
-        decode_len = 5*num + 2;
-        
-        if (decode_len > 52)
-        {
-            decode_len = 0;
-        }
-        ndv_memcopy(des, src, decode_len);
-        p += decode_len;
-    }
-    return (p - des);
-}
-
-// 按解析取数据长度
-int fc_fun_03(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0;
-    uint8_t *p = des;
-    //uint8_t num = 0;
-
-
-    if (mode == RFC_GET_ORIGINAL_LEN)
-    {
-        return axdr_get_len(src, fc->store_len);
-    }
-    /*    
-        else if (mode == RFC_GET_STORE_LEN) 
-        {
-            
-        }
-    */
-    if (mode == RFC_WRITE)
-    {
-        if (fc->store_len != 0xFFFF)
-        {
-            ndv_memcopy(des, src, fc->store_len);
-            p += fc->store_len;
-        }
-    }
-    else if (mode == RFC_READ)
-    {
-        decode_len = axdr_get_len(src, fc->store_len);
-
-        if (decode_len > fc->store_len)
-        {
-            decode_len = 0;
-        }
-        ndv_memcopy(des, src, decode_len);
-        p += decode_len;
-    }
-    return (p - des);
-}
-
-//电压块 支持单个电压读取
-int fc_fun_04(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0, len = 0;
-    uint8_t *p = des;
-    //uint8_t num = 0;
-    uint8_t index;
-    
-    index = get_OAD_Index(oad_req);
-
-    if (mode == RFC_GET_ORIGINAL_LEN) 
-    {
-        if (index == 0)
-        {
-            len = 5;
-        }
-        else
-        {
-            len = 3;
-        }
-        return len;
-    }
-    /*    
-        else if (mode == RFC_GET_STORE_LEN) //单相
-        {
-            
-        }
-    */
-
-    else if (mode == RFC_WRITE)
-    {
-        if (index == 0)
-        {
-            src++;//array
-            src++;
-            src++;
-            ndv_memcopy(des, src, 2);
-            p += 2;
-
-        }
-        else if (index == 1)
-        {
-            src++;
-            ndv_memcopy(des, src, 2);
-            p += 2;
-
-        }
-        else
-        {
-        
-        }
-
-    }
-    else if (mode == RFC_READ)
-    {
-        if (index == 0)
-        {
-            *p++ = TYPE_array;
-            *p++ = 1;
-            *p++ = TYPE_long_unsigned;
-            ndv_memcopy(p, src, 2);
-            p += 2;
-            src += 2;
-        }
-        else if (index == 1)
-        {
-            *p++ = TYPE_long_unsigned;
-            ndv_memcopy(p, src, 2);
-            p += 2;
-            src += 2;
-        }
-        else
-        {
-        
-        }
-    }
-    return (p - des);
-}
-
-//电流块 支持单个读取
-int fc_fun_05(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0, len;
-    uint8_t *p = des;
-    //uint8_t num = 0;
-    uint8_t index;
-    
-    index = get_OAD_Index(oad_req);
-
-    
-    if (mode == RFC_GET_ORIGINAL_LEN) 
-    {
-        if (index == 0)
-        {
-            len = 7;
-        }
-        else
-        {
-            len = 5;
-        }
-        return len;
-    }
-    /*    
-        else if (mode == RFC_GET_STORE_LEN) //单相
-        {
-            
-        }
-    */
-
-    if (mode == RFC_WRITE)
-    {
-        if (index == 0)
-        {
-            src++;//array
-            src++;
-            src++;
-            ndv_memcopy(des, src, 4);
-            p += 4;
-        }
-        else if (index == 1)
-        {
-            src++;
-            ndv_memcopy(des, src, 4);
-            p += 4;
-        }
-        else//三相 
-        {
-        
-        }
-    }
-    else if (mode == RFC_READ)
-    {
-        if (index == 0)
-        {
-            *p++ = TYPE_array;
-            *p++ = 1;
-            *p++ = TYPE_double_long;
-            ndv_memcopy(p, src, 4);
-            p += 4;
-            src += 4;
-        }
-        else if (index == 1)
-        {
-            *p++ = TYPE_double_long;
-            ndv_memcopy(p, src, 4);
-            p += 4;
-            src += 4;
-        }
-        else//三相 
-        {
-        
-        }
-    }
-    return (p - des);
-}
-
-//功率块 支持单个读取
-int fc_fun_06(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0, len;
-    uint8_t *p = des;
-    //uint8_t num = 0;
-    uint8_t index;
-    
-    index = get_OAD_Index(oad_req);
-
-
-    if (mode == RFC_GET_ORIGINAL_LEN) 
-    {
-        if (index == 0)
-        {
-            len = 12;
-        }
-        else if ((index == 1)|| (index == 2))
-        {
-            len = 5;
-        }
-        else //三相
-        {
-            len = 5;
-        }
-        return len;
-    }
-    /*    
-        else if (mode == RFC_GET_STORE_LEN) //单相
-        {
-            
-        }
-    */
-
-    if (mode == RFC_WRITE)
-    {
-        if (index == 0)
-        {
-            src++;//array
-            src++;
-            src++;
-            ndv_memcopy(des, src, 4);
-            p += 4;
-        }
-        else if ((index == 1)||(index == 2))
-        {
-            src++;
-            ndv_memcopy(des, src, 4);
-            p += 4;
-        }
-    }
-    else if (mode == RFC_READ)
-    {
-        if (index == 0)
-        {
-            *p++ = TYPE_array;
-            *p++ = 2;
-            *p++ = TYPE_double_long;
-            ndv_memcopy(p, src, 4);
-            p += 4;
-            *p++ = TYPE_double_long;
-            ndv_memcopy(p, src, 4);
-            p += 4;
-            src += 4;
-        }
-        else if ((index == 1)|| (index == 2))
-        {
-            *p++ = TYPE_double_long;
-            ndv_memcopy(p, src, 4);
-            p += 4;
-            src += 4;
-        }
-        else//三相 
-        {
-        
-        }
-    }
-    return (p - des);
-}
-//功率因数块 支持单个读取
-int fc_fun_07(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc)
-{
-    uint16_t decode_len = 0, len;
-    uint8_t *p = des;
-    //uint8_t num = 0;
-    uint8_t index;
-    
-    index = get_OAD_Index(oad_req);
-    
-    if (mode == RFC_GET_ORIGINAL_LEN) 
-    {
-        if (index == 0)
-        {
-            len = 8;
-        }
-        else
-        {
-            len = 3;
-        }
-        return len;
-    }
-    /*    
-        else if (mode == RFC_GET_STORE_LEN) //单相
-        {
-            
-        }
-    */
-
-    if (mode == RFC_WRITE)
-    {
-        if (index == 0)
-        {
-            src++;//array
-            src++;
-            src++;
-            ndv_memcopy(des, src, 2);
-            p += 2;
-        }
-        else if ((index == 1)|| (index == 2))
-        {
-            src++;
-            ndv_memcopy(des, src, 2);
-            p += 2;
-        }
-        else//三相 
-        {
-        
-        }
-    }
-    else if (mode == RFC_READ)
-    {
-        if (index == 0)
-        {
-            *p++ = TYPE_array;
-            *p++ = 2;
-            *p++ = TYPE_long;
-            ndv_memcopy(p, src, 2);
-            p += 2;
-            *p++ = TYPE_long;
-            ndv_memcopy(p, src, 2);
-            p += 2;
-            src += 2;
-        }
-        else if ((index == 1)|| (index == 2))
-        {
-            *p++ = TYPE_long;
-            ndv_memcopy(p, src, 2);
-            p += 2;
-            src += 2;
-        }
-        else//三相 
-        {
-        
-        }
-    }
-    return (p - des);
-}
-// 电能数据 存储和协议转换  
-int fc_fun_Energy(void *instance, uint32_t oad_req, uint32_t oad_src,uint8_t *des, uint8_t* src, enum format_conversion_mode mode)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-
-    uint8_t i, /*type,*/ attr, index, index_src,  /*len, */block_num = (4+1);
-    uint16_t oi;
-    uint8_t *p = des;
-    uint8_t energy_tag = 0,sign_flag = 0;;
-    uint32_t addr;
-    int64_t tmp_64 = 0;
-    
-    //type = get_OAD_Class(oad_req);
-    attr = get_OAD_Attribute(oad_req);
-    index = get_OAD_Index(oad_req);
-    oi = get_OAD_OI(oad_req);
-
-
-    index_src = get_OAD_Index(oad_src);
-
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3); //读取费率数
-    nd_get_index_port(port, addr, &block_num, 1); 
-    
-    block_num += 1;   // 总加 费率个数
-    if(block_num > 13)  block_num = 13;
-
-    if (mode == RFC_WRITE)
-    {
-        if(attr == 2)//普通
-        {
-            if(index)
-            {
-                src++;
-                ndv_memcopy(p, src, 4);
-                p += 4;
-            }
-            else
-            {
-                src += 2;
-                for (i = 0; i < 13; i++)
-                {
-                    src++;
-                    if (i < block_num)
-                    {
-                        ndv_memcopy(p, src, 4);
-                    }
-                    else
-                    {
-                        memset(p, 0, 4);
-                    }
-                    src += 4;
-                    p += 4;
-                }
-            } 
-        }
-        else if(attr == 4) // 高精度
-        {
-            if(index)
-            {
-                src++;//tag
-                src += 3;
-                ndv_memcopy(p, src, 5);
-                p += 5;
-            }
-            else
-            {
-                src += 2;
-                for (i = 0; i < 13; i++)
-                {
-                    src++;//tag
-                    src += 3;
-                    if (i < block_num)
-                    {
-                        ndv_memcopy(p, src, 5);
-                    }
-                    else
-                    {
-                        memset(p, 0, 5);
-                    }
-                    src += 5;
-                    p += 5;
-                }
-            }
-        }
-        else  //不支持
-        {
-            
-        }
-
-
-    }
-    else if (mode == RFC_READ)
-    {
-        if (((oi&0x0FF0) == 0x0000) || ((oi&0x0FF0) == 0x0030) || ((oi&0x0FF0) == 0x0040))
-        {
-            sign_flag = 1;
-            energy_tag = TYPE_double_long;
-            if(attr == 4) //
-            {
-               energy_tag = TYPE_long64;
-            }
-        }
-        else
-        {
-            sign_flag = 0;
-            energy_tag = TYPE_double_long_unsigned;
-            if(attr == 4) //
-            {
-               energy_tag = TYPE_long64_unsigned;
-            }
-        }
-  
-        if(attr == 2)//普通
-        {
-            if(index)
-            {
-                if (index_src == 0) //取索引偏移
-                {
-                    src += (index-1)*5;
-                }
-                
-                *p++ = energy_tag;
-
-                tmp_64 = (int64_t)((int64_t)src[0]<<32)+ ((int64_t)src[1]<<24) + (src[2]<<16) + (src[3]<<8) + (src[4]);
-                if((sign_flag)&&(src[0] & 0x80))
-                {
-                    tmp_64 += 0xFFFFFF0000000000;
-                }
-                tmp_64 /= 100;
-
-                p[0] = (uint8_t)(tmp_64 >> (3*8));
-                p[1] = (uint8_t)(tmp_64 >> (2*8));
-                p[2] = (uint8_t)(tmp_64 >> (1*8));
-                p[3] = (uint8_t)(tmp_64 >> (0*8));
-
-                //mem_swap_cpy(p, src, 4);
-                p += 4;
-                src += 5;
-            }
-            else
-            {
-                *p++ = TYPE_array;
-                *p++ = block_num;
-                for (i = 0; i < block_num; i++)
-                {
-                    *p++ = energy_tag;
-
-                    tmp_64 = (int64_t)((int64_t)src[0]<<32)+ ((int64_t)src[1]<<24) + (src[2]<<16) + (src[3]<<8) + (src[4]);
-                    if((sign_flag)&&(src[0] & 0x80))
-                    {
-                        tmp_64 += 0xFFFFFF0000000000;
-                    }
-                    tmp_64 /= 100;
-                    
-                    p[0] = (uint8_t)(tmp_64 >> (3*8));
-                    p[1] = (uint8_t)(tmp_64 >> (2*8));
-                    p[2] = (uint8_t)(tmp_64 >> (1*8));
-                    p[3] = (uint8_t)(tmp_64 >> (0*8));
-
-                    src += 5;
-                    p += 4;
-                }
-            }
-        }
-        else if(attr == 4) // 高精度
-        {
-            if(index)
-            {
-                if (index_src == 0) //取索引偏移
-                {
-                    src += (index-1)*5;
-                }
-                
-                *p++ = energy_tag;
-                tmp_64 = (int64_t)((int64_t)src[0]<<32)+ ((int64_t)src[1]<<24) + (src[2]<<16) + (src[3]<<8) + (src[4]);
-                
-                if((sign_flag)&&(src[0] & 0x80))
-                {
-                    tmp_64 += 0xFFFFFF0000000000;
-                }
-
-                p[0] = (uint8_t)(tmp_64 >> (7*8));
-                p[1] = (uint8_t)(tmp_64 >> (6*8));
-                p[2] = (uint8_t)(tmp_64 >> (5*8));
-                p[3] = (uint8_t)(tmp_64 >> (4*8));
-                p[4] = (uint8_t)(tmp_64 >> (3*8));
-                p[5] = (uint8_t)(tmp_64 >> (2*8));
-                p[6] = (uint8_t)(tmp_64 >> (1*8));
-                p[7] = (uint8_t)(tmp_64 >> (0*8));
-
-                src += 5;
-                p += 8;
-            }
-            else
-            {
-                *p++ = TYPE_array;
-                *p++ = block_num;
-                for (i = 0; i < block_num; i++)
-                {
-                    *p++ = energy_tag;
-                    tmp_64 = (int64_t)((int64_t)src[0]<<32)+ ((int64_t)src[1]<<24) + (src[2]<<16) + (src[3]<<8) + (src[4]);
-                    
-                    if((sign_flag)&&(src[0] & 0x80))
-                    {
-                        tmp_64 += 0xFFFFFF0000000000;
-                    }
-                    
-                    p[0] = (uint8_t)(tmp_64 >> (7*8));
-                    p[1] = (uint8_t)(tmp_64 >> (6*8));
-                    p[2] = (uint8_t)(tmp_64 >> (5*8));
-                    p[3] = (uint8_t)(tmp_64 >> (4*8));
-                    p[4] = (uint8_t)(tmp_64 >> (3*8));
-                    p[5] = (uint8_t)(tmp_64 >> (2*8));
-                    p[6] = (uint8_t)(tmp_64 >> (1*8));
-                    p[7] = (uint8_t)(tmp_64 >> (0*8));
-
-                    src += 5;
-                    p += 8;
-                }
-            }
-        }
-        else  //不支持
-        {
-            
-        }
-
-    }
-    return (p - des);
-}
-
-
-
-// record存储格式特殊处理的 oad
-const struct format_conversion_t format_conversion_tab[] =
-{
-    {   0x201E0200,     8,      5,      fc_fun_01   },
-    {   0x20200200,     8,      5,      fc_fun_01   },
-    {   0x20210200,     8,      5,      fc_fun_01   },
-    {   0x40000200,     8,      5,      fc_fun_01   },
-    
-    {   0x200002FF,     0xFFFF/*5*/,      2,      fc_fun_04   },//电压
-    {   0x200102FF,     0xFFFF/*7*/,      4,      fc_fun_05   },//电流
-    {   0x200402FF,     0xFFFF/*12*/,     4,      fc_fun_06   },//功率  
-    {   0x200A02FF,     0xFFFF/*8*/,      2,      fc_fun_07   },//功率因数
-   
-    {   0x33020206,   0xFFFF,  52,      fc_fun_02   },  
-    {   0x33140207,   0xFFFF,  114,     fc_fun_03   },  
-    {   0x40152200,   0xFFFF,  114,     fc_fun_03   },  
-    {   0x41162200,   0xFFFF,  20,      fc_fun_03   },  
-    
+/* ---------------------------------------------------- record conversion
+ * One table and one engine decode and encode both the 698 A-XDR stored
+ * record columns and the 645 wire columns. The dialect bit picks the wire
+ * shape; the storage layout of each OAD is shared. */
+enum rec_conv_kind {
+    RC_DT, RC_VOLT, RC_CURR, RC_POWER, RC_PF, RC_FUN02, RC_FUN03,
+    RC_COPY_OFF, RC_BALANCE, RC_MODE, RC_WEEKDAY, RC_PROGLIST, RC_MONTH
 };
 
-// record存储格式特殊处理的 oad 电能
+struct rec_conv_row {
+    uint32_t oad;
+    uint16_t orig;
+    uint16_t store;
+    uint8_t dialects; /* 1 = 698, 2 = 645 */
+    uint8_t kind;
+    uint8_t fn;
+};
 
-
-
-//enum format_conversion_mode // record_change_format
-//
-//    RFC_WRITE,           //存储写入转换
-//    RFC_READ,            //协议读出转换
-//    RFC_GET_ORIGINAL_LEN,//获取原协议格式len
-//    RFC_GET_STORE_LEN,   //获取存储格式len
-//
-int record_change_format(void *instance, uint8_t *des,  uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode)
+static int rec_conv_match(uint32_t tab, uint32_t oad)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint16_t i, OI;
-    uint8_t type, attr, index, len, block_num = (4+1);
-    uint32_t addr, cmp_oad = 0;
-
-    type = get_OAD_Class(oad_req);
-    attr = get_OAD_Attribute(oad_req);
-    index = get_OAD_Index(oad_req);
-    OI = get_OAD_OI(oad_req);
-    switch(type)
-    {
-        case 0: //电能
-        {
-
-            if((OI != 0x0000) && (OI != 0x0010) && (OI != 0x0020))  // 单相
-            {
-                return -1;
-            }
-
-            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3); //读取费率数
-            nd_get_index_port(port, addr, &block_num, 1); 
-            
-            block_num += 1;   // 总加 费率个数
-
-
-            if (mode == RFC_GET_ORIGINAL_LEN) 
-            {
-                if(attr == 2)//普通
-                {
-                    if(index)
-                    {
-                        len = (4+1); 
-                    }
-                    else
-                    {
-                        len = (4+1)*block_num + 2; 
-                    }
-                }
-                else if(attr == 4) // 高精度
-                {
-                    if(index)
-                    {
-                        len = (8+1);
-                    }
-                    else
-                    {
-                        len = (8+1)*block_num + 2;
-                    }
-                }
-                else  //不支持
-                {
-                    len = 0;
-                }
-                return len;
-            }
-            else if (mode == RFC_GET_STORE_LEN)
-            {
-                if(attr == 2)//普通
-                {
-                    if(index)
-                    {
-                        len = (5);
-                    }
-                    else
-                    {
-                        len = (5)*13;
-                    }
-                }
-                else if(attr == 4) // 高精度
-                {
-                    if(index)
-                    {
-                        len = (5);
-                    }
-                    else
-                    {
-                        len = (5)*13;
-                    }
-                }
-                else  //不支持
-                {
-                    len = 0;
-                }
-                return len;
-            }
-            else
-            {
-                return fc_fun_Energy(instance, oad_req, oad_src, des, src, mode);
-            }
-        }
-            break;
-
-        
-        default:
-        {
-            for (i = 0; i < (sizeof(format_conversion_tab) / sizeof(format_conversion_tab[0])); i++)
-            {
-                cmp_oad = oad_req;
-                if (0xFF == (uint8_t)(format_conversion_tab[i].oad)) //支持块/索引
-                {
-                    cmp_oad |= (uint32_t)0x000000FF;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab[i].oad >> 8))
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<8;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab[i].oad >> 16)) 
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<16;
-                }
-                if (0xFF == (uint8_t)(format_conversion_tab[i].oad >> 24)) 
-                {
-                    cmp_oad |= (uint32_t)0x000000FF<<24;
-                }
-
-                if ((format_conversion_tab[i].oad & (0x0000F000)) != 0 ) //指定方案  全字比对
-                {
-                    if ((cmp_oad ) == format_conversion_tab[i].oad)
-                    {
-                        break;
-                    }
-                }
-                else
-                {
-                    if ((cmp_oad & (0xFFFF1FFF)) == format_conversion_tab[i].oad)
-                    {
-                        break;
-                    }
-                }
-
-            }
-            
-            if (i >= (sizeof(format_conversion_tab) / sizeof(format_conversion_tab[0])))
-            {
-                return -1;
-            }
-            
-            if (mode == RFC_GET_ORIGINAL_LEN)
-            {
-                if(format_conversion_tab[i].original_len == 0xFFFF) 
-                {
-                    return format_conversion_tab[i].format_fun(instance, oad_req, oad_src, des, src, mode, (struct format_conversion_t *)&format_conversion_tab[i]);
-
-                }
-                else
-                {
-                    return format_conversion_tab[i].original_len;
-                }
-                
-            }
-            else if (mode == RFC_GET_STORE_LEN)
-            {
-                if(format_conversion_tab[i].store_len == 0xFFFF) 
-                {
-                    return format_conversion_tab[i].format_fun(instance, oad_req, oad_src, des, src, mode, (struct format_conversion_t *)&format_conversion_tab[i]);
-
-                }
-                else
-                {
-                    return format_conversion_tab[i].store_len;
-                }
-            }
-            else
-            {
-                if(format_conversion_tab[i].format_fun)
-                {
-                    return format_conversion_tab[i].format_fun(instance, oad_req, oad_src, des, src, mode, (struct format_conversion_t *)&format_conversion_tab[i]);
-                }
-            }
-
-        }
-        break;
+    uint32_t cmp = oad;
+    for (uint8_t b = 0; b < 4; b++) {
+        if ((uint8_t)(tab >> (b * 8)) == 0xFFu) cmp |= 0xFFu << (b * 8);
     }
+    if ((tab & 0x0000F000u) != 0) return cmp == tab;
+    return (cmp & 0xFFFF1FFFu) == tab;
+}
+
+static int rec_conv_dt(void *instance, uint32_t oad_req, uint32_t oad_src,
+                       uint8_t *des, uint8_t *src,
+                       enum format_conversion_mode mode,
+                       const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src;
+    if (dialect == 2) {
+        uint8_t *p = des, tmp[8] = { 0 };
+        uint16_t year;
+        uint16_t len = row->orig;
+        if (mode == RFC_WRITE) return 0;
+        src++;
+        if (mode == RFC_READ) {
+            uint32_t temp = buf_to_uint32_msb(src);
+            second_to_dt_buf(temp, tmp);
+            year = buf_to_uint16_msb(tmp);
+            p[0] = BYTE_BCD((uint8_t)(year - 2000u));
+            p[1] = BYTE_BCD(tmp[2]);
+            p[2] = BYTE_BCD(tmp[3]);
+            p[3] = BYTE_BCD(tmp[4]);
+            p[4] = BYTE_BCD(tmp[5]);
+            if (len == 6) p[5] = BYTE_BCD(tmp[6]);
+            swap_buffer(p, len);
+            p += len;
+        }
+        return (int)(p - des);
+    }
+    uint8_t *p = des;
+    uint32_t temp;
+    *p++ = *src++;
+    if (mode == RFC_WRITE) {
+        temp = dt_buf_to_second(src);
+        p += uint32_to_buf_msb(temp, p);
+    } else if (mode == RFC_READ) {
+        temp = buf_to_uint32_msb(src);
+        p += second_to_dt_buf(temp, p);
+    }
+    return (int)(p - des);
+}
+
+static int rec_conv_scalar(void *instance, uint32_t oad_req, uint32_t oad_src,
+                           uint8_t *des, uint8_t *src,
+                           enum format_conversion_mode mode,
+                           const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_src;
+    uint8_t idx = (uint8_t)oad_req;
+    uint8_t *p = des;
+    uint8_t width = row->store; /* 2 or 4 */
+
+    if (dialect == 2) {
+        if (mode == RFC_GET_ORIGINAL_LEN) {
+            if (row->kind == RC_VOLT) return idx == 0 ? 6 : 2;
+            if (row->kind == RC_CURR) return idx == 0 ? 9 : 3;
+            if (row->kind == RC_POWER) return idx == 0 ? 12 : 3;
+            return idx == 0 ? 8 : 2;
+        }
+        if (mode == RFC_GET_STORE_LEN) return width;
+        if (mode != RFC_READ) return 0;
+        if (row->kind == RC_VOLT) {
+            uint16_t v = shorthex_to_bcd((uint16_t)((src[0] << 8) + src[1]));
+            uint16_to_buf_lsb(v, p);
+            p += 2;
+            if (idx == 0) { memset(p, 0xFF, 4); p += 4; }
+            return (int)(p - des);
+        }
+        if (row->kind == RC_PF) {
+            int16_t v = (int16_t)((src[0] << 8) + src[1]);
+            HEX_BCD_Signed(v, p, 2);
+            p += 2;
+            if (idx == 0) {
+                HEX_BCD_Signed(v, p, 2);
+                p += 2;
+                memset(p, 0xFF, 4);
+                p += 4;
+            }
+            return (int)(p - des);
+        }
+        int32_t v = ((int32_t)src[0] << 24) + (src[1] << 16)
+                    + (src[2] << 8) + src[3];
+        HEX_BCD_Signed(v, p, 3);
+        p += 3;
+        if (idx == 0) {
+            if (row->kind == RC_POWER) {
+                HEX_BCD_Signed(v, p, 3);
+                p += 3;
+                memset(p, 0xFF, 6);
+                p += 6;
+            } else {
+                memset(p, 0xFF, 6);
+                p += 6;
+            }
+        }
+        return (int)(p - des);
+    }
+
+    /* 698 dialect */
+    if (mode == RFC_GET_ORIGINAL_LEN) {
+        if (row->kind == RC_VOLT) return idx == 0 ? 5 : 3;
+        if (row->kind == RC_CURR) return idx == 0 ? 7 : 5;
+        if (row->kind == RC_POWER) return idx == 0 ? 12 : 5;
+        return idx == 0 ? 8 : 3;
+    }
+    if (mode == RFC_WRITE) {
+        if (row->kind == RC_VOLT) {
+            if (idx == 0) { src += 3; ndv_memcopy(des, src, 2); return 2; }
+            if (idx == 1) { src++; ndv_memcopy(des, src, 2); return 2; }
+            return 0;
+        }
+        if (row->kind == RC_CURR) {
+            if (idx == 0) { src += 3; ndv_memcopy(des, src, 4); return 4; }
+            if (idx == 1) { src++; ndv_memcopy(des, src, 4); return 4; }
+            return 0;
+        }
+        if (row->kind == RC_POWER) {
+            if (idx == 0) { src += 3; ndv_memcopy(des, src, 4); return 4; }
+            if (idx == 1 || idx == 2) { src++; ndv_memcopy(des, src, 4); return 4; }
+            return 0;
+        }
+        if (idx == 0) { src += 3; ndv_memcopy(des, src, 2); return 2; }
+        if (idx == 1 || idx == 2) { src++; ndv_memcopy(des, src, 2); return 2; }
+        return 0;
+    }
+    if (mode != RFC_READ) return 0;
+    uint8_t tag = TYPE_long_unsigned;
+    uint8_t reps = 1;
+    if (row->kind == RC_CURR) { tag = TYPE_double_long; }
+    else if (row->kind == RC_POWER) { tag = TYPE_double_long; reps = 2; }
+    else if (row->kind == RC_PF) { tag = TYPE_long; reps = 2; }
+    uint8_t max_idx = (row->kind == RC_VOLT || row->kind == RC_CURR) ? 1 : 2;
+    if (idx != 0 && idx > max_idx) return 0;
+    if (idx == 0) {
+        *p++ = TYPE_array;
+        *p++ = reps;
+        for (uint8_t i = 0; i < reps; i++) {
+            *p++ = tag;
+            ndv_memcopy(p, src, width);
+            p += width;
+        }
+        src += width;
+    } else {
+        *p++ = tag;
+        ndv_memcopy(p, src, width);
+        p += width;
+        src += width;
+    }
+    return (int)(p - des);
+}
+
+static int rec_conv_fun02(void *instance, uint32_t oad_req, uint32_t oad_src,
+                          uint8_t *des, uint8_t *src,
+                          enum format_conversion_mode mode,
+                          const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode == RFC_WRITE) {
+        ndv_memcopy(des, src, 52);
+        return 52;
+    }
+    if (mode == RFC_READ) {
+        uint16_t decode_len = (uint16_t)(5 * (*(src + 1)) + 2);
+        if (decode_len > 52) decode_len = 0;
+        ndv_memcopy(des, src, decode_len);
+        return decode_len;
+    }
+    return 0;
+}
+
+static int rec_conv_fun03(void *instance, uint32_t oad_req, uint32_t oad_src,
+                          uint8_t *des, uint8_t *src,
+                          enum format_conversion_mode mode,
+                          const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)dialect;
+    if (mode == RFC_GET_ORIGINAL_LEN) return axdr_get_len(src, row->store);
+    if (mode == RFC_WRITE) {
+        if (row->store != 0xFFFF) {
+            ndv_memcopy(des, src, row->store);
+            return row->store;
+        }
+        return 0;
+    }
+    if (mode == RFC_READ) {
+        uint16_t decode_len = axdr_get_len(src, row->store);
+        if (decode_len > row->store) decode_len = 0;
+        ndv_memcopy(des, src, decode_len);
+        return decode_len;
+    }
+    return 0;
+}
+
+static int rec_conv_copy_off(void *instance, uint32_t oad_req,
+                             uint32_t oad_src, uint8_t *des, uint8_t *src,
+                             enum format_conversion_mode mode,
+                             const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    if (row->orig == 4) {
+        src += 3;
+        mem_swap_cpy(des, src, 4);
+        return 4;
+    }
+    src += 12;
+    des[0] = src[0];
     return 1;
 }
 
+static int rec_conv_balance(void *instance, uint32_t oad_req, uint32_t oad_src,
+                            uint8_t *des, uint8_t *src,
+                            enum format_conversion_mode mode,
+                            const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    uint8_t *p = des;
+    src += 2;
+    for (uint8_t i = 0; i < 3; i++) {
+        src += 3;
+        p[1] = BYTE_BCD(src[0]); src += 2;
+        p[0] = BYTE_BCD(src[0]); src++;
+        p += 2;
+    }
+    return (int)(p - des);
+}
+
+static int rec_conv_mode(void *instance, uint32_t oad_req, uint32_t oad_src,
+                         uint8_t *des, uint8_t *src,
+                         enum format_conversion_mode mode,
+                         const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    src += 2;
+    des[0] = swap_byte_bit(src[0]);
+    return 1;
+}
+
+static int rec_conv_weekday(void *instance, uint32_t oad_req, uint32_t oad_src,
+                            uint8_t *des, uint8_t *src,
+                            enum format_conversion_mode mode,
+                            const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    src += 1;
+    des[0] = BYTE_BCD(src[0]);
+    return 1;
+}
+
+static int rec_conv_proglist(void *instance, uint32_t oad_req, uint32_t oad_src,
+                             uint8_t *des, uint8_t *src,
+                             enum format_conversion_mode mode,
+                             const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    uint8_t *p = des;
+    src += 1;
+    uint8_t num = *src++;
+    if (num == 0 || num > 10) return 0;
+    for (uint8_t i = 0; i < 10; i++) {
+        src++;
+        if (i < num) mem_swap_cpy(p, src, 4);
+        else memset(p, 0xFF, 4);
+        p += 4; src += 4;
+    }
+    return 40;
+}
+
+static int rec_conv_month(void *instance, uint32_t oad_req, uint32_t oad_src,
+                          uint8_t *des, uint8_t *src,
+                          enum format_conversion_mode mode,
+                          const struct rec_conv_row *row, uint8_t dialect)
+{
+    (void)instance; (void)oad_req; (void)oad_src; (void)row; (void)dialect;
+    if (mode != RFC_READ) return 0;
+    uint32_t v;
+    src += 1;
+    mem_swap_cpy((uint8_t *)&v, src, 4);
+    HEX_BCD(des, v);
+    return 4;
+}
+
+static uint8_t rec_energy_block_num(void *instance, uint8_t clamp)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    uint8_t block_num = 5;
+    uint32_t addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
+                     + SeasonDay_Para + 3);
+    nd_get_index_port(port, addr, &block_num, 1);
+    block_num = (uint8_t)(block_num + 1);
+    if (clamp && block_num > 13) block_num = 13;
+    return block_num;
+}
+
+static int rec_energy_698(void *instance, uint32_t oad_req, uint32_t oad_src,
+                          uint8_t *des, uint8_t *src,
+                          enum format_conversion_mode mode)
+{
+    uint8_t attr = get_OAD_Attribute(oad_req);
+    uint8_t index = get_OAD_Index(oad_req);
+    uint8_t index_src = get_OAD_Index(oad_src);
+    uint16_t oi = get_OAD_OI(oad_req);
+    if (oi != 0x0000 && oi != 0x0010 && oi != 0x0020) return -1;
+    uint8_t block_num = rec_energy_block_num(instance, 0);
+    if (mode == RFC_GET_ORIGINAL_LEN) {
+        if (attr == 2) return index ? 5 : (uint16_t)(5 * block_num + 2);
+        if (attr == 4) return index ? 9 : (uint16_t)(9 * block_num + 2);
+        return 0;
+    }
+    if (mode == RFC_GET_STORE_LEN) {
+        if (attr == 2 || attr == 4) return index ? 5 : 65;
+        return 0;
+    }
+    if (block_num > 13) block_num = 13;
+    uint8_t *p = des;
+    if (mode == RFC_WRITE) {
+        if (attr != 2 && attr != 4) return 0;
+        uint8_t width = (attr == 4) ? 5 : 4;
+        if (index) {
+            if (attr == 2) src++;
+            else src += 4;
+            ndv_memcopy(des, src, width);
+            return width;
+        }
+        if (attr == 2) {
+            src += 2;
+            for (uint8_t i = 0; i < 13; i++) {
+                src++;
+                if (i < block_num) ndv_memcopy(p, src, 4);
+                else memset(p, 0, 4);
+                src += 4; p += 4;
+            }
+            return 52;
+        }
+        src += 2;
+        for (uint8_t i = 0; i < 13; i++) {
+            src += 4;
+            if (i < block_num) ndv_memcopy(p, src, 5);
+            else memset(p, 0, 5);
+            src += 5; p += 5;
+        }
+        return 65;
+    }
+    if (mode != RFC_READ) return 0;
+    if (attr != 2 && attr != 4) return 0;
+    uint8_t sign_flag = ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
+                        || ((oi & 0x0FF0) == 0x0040);
+    uint8_t tag;
+    if (attr == 2) tag = sign_flag ? TYPE_double_long : TYPE_double_long_unsigned;
+    else tag = sign_flag ? TYPE_long64 : TYPE_long64_unsigned;
+    if (index && index_src == 0) src += (index - 1) * 5;
+    uint8_t count = index ? 1 : block_num;
+    if (!index) {
+        *p++ = TYPE_array;
+        *p++ = block_num;
+    }
+    for (uint8_t i = 0; i < count; i++) {
+        int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
+                    + (src[2] << 16) + (src[3] << 8) + src[4];
+        if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
+        *p++ = tag;
+        if (attr == 2) {
+            v = nd_div_s64_u32(v, 100u);
+            uint32_t u = (uint32_t)v;
+            p[0] = (uint8_t)(u >> 24);
+            p[1] = (uint8_t)(u >> 16);
+            p[2] = (uint8_t)(u >> 8);
+            p[3] = (uint8_t)u;
+            p += 4;
+        } else {
+            uint64_t u = (uint64_t)v;
+            for (uint8_t b = 0; b < 8; b++)
+                p[b] = (uint8_t)(u >> ((7 - b) * 8));
+            p += 8;
+        }
+        src += 5;
+    }
+    return (int)(p - des);
+}
+
+static int rec_energy_645(void *instance, uint32_t oad_req, uint32_t oad_src,
+                          uint8_t *des, uint8_t *src,
+                          enum format_conversion_mode mode)
+{
+    uint8_t attr = get_OAD_Attribute(oad_req);
+    uint8_t index = get_OAD_Index(oad_req);
+    uint8_t index_src = get_OAD_Index(oad_src);
+    uint16_t oi = get_OAD_OI(oad_req);
+    uint8_t block_num = rec_energy_block_num(instance, 1);
+    uint8_t *p = des;
+
+    if (mode == RFC_GET_ORIGINAL_LEN) {
+        if (attr == 2 || attr == 4)
+            return (attr == 2 ? 4 : 5) * (index ? 1 : block_num);
+        return 0;
+    }
+    if (mode == RFC_GET_STORE_LEN) {
+        if (attr == 2 || attr == 4) return index ? 5 : 65;
+        return 0;
+    }
+    if (mode != RFC_READ) return 0;
+    uint8_t sign_flag = ((oi & 0x0FF0) == 0x0000) || ((oi & 0x0FF0) == 0x0030)
+                        || ((oi & 0x0FF0) == 0x0040);
+    if (attr != 2) return 0;
+    uint8_t count = index ? 1 : block_num;
+    if (index && index_src == 0) src += (index - 1) * 5;
+    for (uint8_t i = 0; i < count; i++) {
+        int64_t v = ((int64_t)src[0] << 32) + ((int64_t)src[1] << 24)
+                    + (src[2] << 16) + (src[3] << 8) + src[4];
+        if (sign_flag && (src[0] & 0x80)) v += 0xFFFFFF0000000000LL;
+        v = nd_div_s64_u32(v, 100u);
+        if (sign_flag) HEX_BCD(p, (uint32_t)v);
+        else HEX_BCD_Signed((int32_t)v, p, 4);
+        p += 4; src += 5;
+    }
+    return (int)(p - des);
+}
+
+static int (*const k_rec_conv_fns[])(void *, uint32_t, uint32_t,
+                                    uint8_t *, uint8_t *,
+                                    enum format_conversion_mode,
+                                    const struct rec_conv_row *, uint8_t) = {
+    rec_conv_dt, rec_conv_scalar, rec_conv_fun02, rec_conv_fun03,
+    rec_conv_copy_off, rec_conv_balance, rec_conv_mode, rec_conv_weekday,
+    rec_conv_proglist, rec_conv_month,
+};
+static const struct rec_conv_row k_rec_conv[] = {
+    { 0x201E0200u, 8, 5, 1, RC_DT, 0u },
+    { 0x20200200u, 8, 5, 1, RC_DT, 0u },
+    { 0x20210200u, 8, 5, 1, RC_DT, 0u },
+    { 0x40000200u, 8, 5, 1, RC_DT, 0u },
+    { 0x201E0200u, 6, 5, 2, RC_DT, 0u },
+    { 0x20200200u, 6, 5, 2, RC_DT, 0u },
+    { 0x20210200u, 5, 5, 2, RC_DT, 0u },
+    { 0x40000200u, 6, 5, 2, RC_DT, 0u },
+    { 0x200002FFu, 0xFFFF, 2, 3, RC_VOLT, 1u },
+    { 0x200102FFu, 0xFFFF, 4, 3, RC_CURR, 1u },
+    { 0x200402FFu, 0xFFFF, 4, 3, RC_POWER, 1u },
+    { 0x200A02FFu, 0xFFFF, 2, 3, RC_PF, 1u },
+    { 0x33020206u, 0xFFFF, 52, 1, RC_FUN02, 2u },
+    { 0x33140207u, 0xFFFF, 114, 1, RC_FUN03, 3u },
+    { 0x40152200u, 0xFFFF, 114, 1, RC_FUN03, 3u },
+    { 0x41162200u, 0xFFFF, 20, 1, RC_FUN03, 3u },
+    { 0x330C0206u, 4, 7, 2, RC_COPY_OFF, 4u },
+    { 0xF2050201u, 1, 15, 2, RC_COPY_OFF, 4u },
+    { 0x41160200u, 6, 20, 2, RC_BALANCE, 5u },
+    { 0x41120200u, 1, 3, 2, RC_MODE, 6u },
+    { 0x40130200u, 1, 2, 2, RC_WEEKDAY, 7u },
+    { 0xFFFE0000u, 40, 52, 2, RC_PROGLIST, 8u },
+    { 0x20310200u, 4, 5, 2, RC_MONTH, 9u },
+};
+
+static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
+                              uint32_t oad_req, uint32_t oad_src,
+                              enum format_conversion_mode mode, uint8_t dialect)
+{
+    if (get_OAD_Class(oad_req) == 0) {
+        if (dialect == 1) return rec_energy_698(instance, oad_req, oad_src, des, src, mode);
+        return rec_energy_645(instance, oad_req, oad_src, des, src, mode);
+    }
+    for (uint16_t i = 0; i < sizeof(k_rec_conv) / sizeof(k_rec_conv[0]); i++) {
+        const struct rec_conv_row *row = &k_rec_conv[i];
+        if ((row->dialects & dialect) == 0) continue;
+        if (!rec_conv_match(row->oad, oad_req)) continue;
+        if (mode == RFC_GET_ORIGINAL_LEN && row->orig != 0xFFFF) return row->orig;
+        if (mode == RFC_GET_STORE_LEN && row->store != 0xFFFF) return row->store;
+        return k_rec_conv_fns[row->fn](instance, oad_req, oad_src, des, src,
+                                       mode, row, dialect);
+    }
+    return -1;
+}
+
+int record_change_format(void *instance, uint8_t *des, uint8_t *src,
+                         uint32_t oad_req, uint32_t oad_src,
+                         enum format_conversion_mode mode)
+{
+    return rec_format_convert(instance, des, src, oad_req, oad_src, mode, 1);
+}
+
+int record_change_format_645(void *instance, uint8_t *des, uint8_t *src,
+                             uint32_t oad_req, uint32_t oad_src,
+                             enum format_conversion_mode mode)
+{
+    return rec_format_convert(instance, des, src, oad_req, oad_src, mode, 2);
+}
 
 /* The migrated handler contract takes the port request. Build one from the
  * legacy caller's context. A NULL context means the caller passed none, as
@@ -1892,35 +1608,39 @@ int para_init(void *instance )
 
     v85xxp_clear_watchdog();
     //EE部分更新
+    uint16_t dflt_row = 46u;
     for(i=0; i<ND_SG_PARAMETER_PARAM_DEFAULT_COUNT; i++)
     {
-        const nd_param_compact_t *row = &k_sg_parameter_param_rows[k_sg_parameter_param_default_rows[i]];
-        const uint8_t *p_init = k_sg_parameter_param_default_data[i];
+        if (i > 0u) dflt_row = (uint16_t)(dflt_row + nd_sg_parameter_param_default_delta_at((uint8_t)(i - 1u)));
+        nd_param_compact_t row;
+        (void)nd_sg_parameter_param_get_row(dflt_row, &row);
+        const uint8_t *p_init =
+            k_sg_parameter_param_default_unique[k_sg_parameter_param_default_data[i]];
         uint16_t j, sm;
 
         v85xxp_clear_watchdog();
-        if (param_init_direct(row->first_id))
+        if (param_init_direct(row.first_id))
         {
-            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row->first_id);
-            if (row->len == ND_EVENT_OAD_LIST_BYTES)
+            s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row.first_id);
+            if (row.len == ND_EVENT_OAD_LIST_BYTES)
             {
                 uint8_t pad[ND_EVENT_OAD_LIST_BYTES] = { 0 };
                 uint16_t copy_len = (uint16_t)(1u + 4u * p_init[0]);
                 if (copy_len > sizeof(pad)) copy_len = sizeof(pad);
                 memcpy(pad, p_init, copy_len);
-                nd_set_index_port(port, s_index, pad, row->len);
+                nd_set_index_port(port, s_index, pad, row.len);
             }
             else
             {
-                nd_set_index_port(port, s_index, (uint8_t *)p_init, row->len);
+                nd_set_index_port(port, s_index, (uint8_t *)p_init, row.len);
             }
         }
         else
         {
-            sm = ((Day_Table00 == row->first_id) || (Day_Table10 == row->first_id)) ? row->count : 1u;
+            sm = ((Day_Table00 == row.first_id) || (Day_Table10 == row.first_id)) ? row.count : 1u;
             for(j=0; j<sm; j++)
             {
-                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row->first_id + j);
+                s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + row.first_id + j);
                 nd_set_index_port(port, s_index, (uint8_t *)(p_init + 1), p_init[0]);
             }
         }

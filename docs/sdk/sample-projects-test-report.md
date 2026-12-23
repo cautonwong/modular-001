@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `992cf0787244fda27ed49d51e727cb0da7970de1c9e88576804bb0aa34666707`
+- `elf_budgets_sha256`: `fcc0145a59bc8dd66780d5a430bc9577962e1f0c9e8aff2ef1560ffe426611b8`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -21,7 +21,7 @@
 
 ## 2. host、sanitizer 与验收
 
-- `host:test`：191 个 host ctest（186 单测 + 2 仿真）。
+- `host:test`：192 个 host ctest（186 单测 + 2 仿真）。
 - `host:strict`：189 个 strict ASan/UBSan 测试。
 - `host:analyzer`：GCC `-fanalyzer` 生产库路径分析；`host:sim-san`：ASan/UBSan 重跑 `firmware_sim` 与 `idis_host_runner`。
 - IDIS 验收：来自 `status.json` G2 证据的 `idis_single acceptance 17/17`。
@@ -44,7 +44,7 @@
 | `idis_single_baremetal_irq` | 93,000 | 92,872 + 128 = 93,000 | 39,460 | 4,656 | 44,116 | 67.3% | 68 |
 | `idis_single_freertos_poll` | 96,320 | 96,192 + 128 = 96,320 | 44,344 | 4,296 | 48,640 | 74.2% | 68 |
 | `idis_single_freertos_irq` | 98,120 | 97,992 + 128 = 98,120 | 46,896 | 4,296 | 51,192 | 78.1% | 68 |
-| `stategrid_gnu_linkcheck` | 185,576 | 185,448 + 128 = 185,576 | 24,800 | 1,412 | 26,212 | 80.0% | 123 |
+| `stategrid_gnu_linkcheck` | 170,947 | 170,819 + 128 = 170,947 | 24,800 | 1,400 | 26,200 | 80.0% | 122 |
 | `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 1,832 | 2,088 + 0 = 2,088 | 0 | 440 | 440 | 0.3% | 0 |
@@ -92,11 +92,11 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 193 | 38,542 |
+| stategrid target | 193 | 31,715 |
 | IDIS target | 95 | 17,257 |
-| stategrid profile | 59 | 13,809 |
+| stategrid profile | 63 | 15,282 |
 | IDIS profile | 88 | 14,832 |
-| **合计** | **435** | **84,440** |
+| **合计** | **439** | **79,086** |
 
 - D2 冻结：**0 文件 / 0 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
@@ -113,7 +113,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 185,576 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,052 = 9,743 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 170,947 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,028 = 9,719 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,400 B = 26,200 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

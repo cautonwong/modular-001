@@ -294,7 +294,12 @@ symbols = "stategrid_single-objects.tsv"
 # capture helpers, 28 B record rows, trimmed init OAD tables and dispatch
 # thunk removal measure ROM 185,576 B (-3,260 B); ceiling 185,448 + 128 B
 # tolerance. RAM+stack stays 26,212 B = 80.0% (2 B ENDSTATE margin).
-rom_limit = 185448
+# D1b (2026-12-22): table-driven 645 DI/record backend, shared 698/domain
+# record and field paths, compact 698 dispatch key streams and RLE metadata
+# measure ROM 170,947 B (-14,629 B from D1a/185,576 B); ceiling 170,819 +
+# 128 B tolerance. RAM+stack 26,200 B = 80.0% (static RAM
+# 24,800 B, worst stack 1,400 B).
+rom_limit = 170819
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 26214

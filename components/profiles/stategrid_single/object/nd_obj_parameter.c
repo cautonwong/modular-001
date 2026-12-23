@@ -77,6 +77,18 @@ static uint8_t *put_be16(uint8_t *p, uint16_t value)
     return p + 2;
 }
 
+static uint8_t *param_put_unsigned_fields(uint8_t *p, const uint8_t *vals,
+                                           uint8_t count)
+{
+    *p++ = TYPE_structure;
+    *p++ = count;
+    for (uint8_t i = 0; i < count; i++) {
+        *p++ = TYPE_unsigned;
+        *p++ = vals[i];
+    }
+    return p;
+}
+
 static int param_logic_name(const nd_dl698_object_req_t *req,
                             nd_dl698_object_rsp_t *rsp)
 {
@@ -187,7 +199,23 @@ static int param_location(void *ctx, const nd_obj_row_t *row,
 static int param_lcd(void *ctx, const nd_obj_row_t *row,
                      nd_dl698_object_rsp_t *rsp)
 {
+    typedef struct {
+        uint16_t off;
+        uint8_t len;
+        uint8_t tag;
+    } lcd_field_t;
+    static const lcd_field_t fields[7] = {
+        { offsetof(struct mbase_control_block_t, lcd_poweron_all_dis_time), 1, TYPE_unsigned },
+        { offsetof(struct mbase_control_block_t, backlight_key_time), 2, TYPE_long_unsigned },
+        { offsetof(struct mbase_control_block_t, lcd_checkdis_keep_sec), 2, TYPE_long_unsigned },
+        { offsetof(struct mbase_control_block_t, lcd_nopower_key_keep_sec), 2, TYPE_long_unsigned },
+        { offsetof(struct mbase_control_block_t, energy_point), 1, TYPE_unsigned },
+        { offsetof(struct mbase_control_block_t, power_point), 1, TYPE_unsigned },
+        { offsetof(struct mbase_control_block_t, lcd_12_mean), 1, TYPE_unsigned },
+    };
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t *p = rsp->data;
+    uint8_t i;
 
     if (row->index == 0) {
         if (rsp->capacity < 19) {
@@ -195,75 +223,23 @@ static int param_lcd(void *ctx, const nd_obj_row_t *row,
         }
         *p++ = TYPE_structure;
         *p++ = 7;
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(ctx));
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_backlight_key_time(nd_mb_mbase(ctx)));
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(ctx)));
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(ctx)));
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_energy_point(nd_mb_mbase(ctx));
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_power_point(nd_mb_mbase(ctx));
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_lcd_12_mean(nd_mb_mbase(ctx));
+        for (i = 0; i < 7; i++) {
+            *p++ = fields[i].tag;
+            mem_swap_cpy(p, (uint8_t *)m + fields[i].off, fields[i].len);
+            p += fields[i].len;
+        }
         return (int)(p - rsp->data);
     }
-    switch (row->index) {
-    case 1:
-        if (rsp->capacity < 2) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_lcd_poweron_all_dis_time(nd_mb_mbase(ctx));
-        return (int)(p - rsp->data);
-    case 2:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_backlight_key_time(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    case 3:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_lcd_checkdis_keep_sec(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    case 4:
-        if (rsp->capacity < 3) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_long_unsigned;
-        p = put_be16(p, nd_mbase_lcd_nopower_key_keep_sec(nd_mb_mbase(ctx)));
-        return (int)(p - rsp->data);
-    case 5:
-        if (rsp->capacity < 2) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_energy_point(nd_mb_mbase(ctx));
-        return (int)(p - rsp->data);
-    case 6:
-        if (rsp->capacity < 2) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_power_point(nd_mb_mbase(ctx));
-        return (int)(p - rsp->data);
-    case 7:
-        if (rsp->capacity < 2) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        *p++ = TYPE_unsigned;
-        *p++ = nd_mbase_lcd_12_mean(nd_mb_mbase(ctx));
-        return (int)(p - rsp->data);
-    default:
+    if (row->index > 7) {
         return -row->dar;
     }
+    i = (uint8_t)(row->index - 1);
+    if (rsp->capacity < (uint16_t)(1u + fields[i].len)) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
+    *p++ = fields[i].tag;
+    mem_swap_cpy(p, (uint8_t *)m + fields[i].off, fields[i].len);
+    return (int)(fields[i].len + 1u);
 }
 
 /* Legacy writes five counters even though the catalog format symbol is
@@ -303,6 +279,18 @@ static int param_seasonday(void *ctx, const nd_obj_row_t *row,
     return (int)(p - rsp->data);
 }
 
+static uint8_t *param_put_holiday(uint8_t *p, const uint8_t *temp)
+{
+    *p++ = TYPE_structure;
+    *p++ = 2;
+    *p++ = TYPE_date;
+    memcpy(p, temp, 5);
+    p += 5;
+    *p++ = TYPE_unsigned;
+    *p++ = temp[5];
+    return p;
+}
+
 static int param_holiday(void *ctx, const nd_obj_row_t *row,
                          const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
@@ -330,13 +318,7 @@ static int param_holiday(void *ctx, const nd_obj_row_t *row,
         *p++ = num;
         for (i = 0; i < num; i++) {
             param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, i, temp, 6);
-            *p++ = TYPE_structure;
-            *p++ = 2;
-            *p++ = TYPE_date;
-            memcpy(p, temp, 5);
-            p += 5;
-            *p++ = TYPE_unsigned;
-            *p++ = temp[5];
+            p = param_put_holiday(p, temp);
         }
         return (int)(p - rsp->data);
     }
@@ -345,13 +327,7 @@ static int param_holiday(void *ctx, const nd_obj_row_t *row,
     }
     param_read(ctx, ND_OBJ_SRC_HOLIDAY_TABLE, (uint16_t)(index - 1),
                temp, 6);
-    *p++ = TYPE_structure;
-    *p++ = 2;
-    *p++ = TYPE_date;
-    memcpy(p, temp, 5);
-    p += 5;
-    *p++ = TYPE_unsigned;
-    *p++ = temp[5];
+    p = param_put_holiday(p, temp);
     return (int)(p - rsp->data);
 }
 
@@ -401,14 +377,7 @@ static int param_season(void *ctx, const nd_dl698_object_req_t *req,
         *p++ = num;
         for (i = 0; i < num; i++) {
             param_read(ctx, base, i, temp, 3);
-            *p++ = TYPE_structure;
-            *p++ = 3;
-            *p++ = TYPE_unsigned;
-            *p++ = temp[0];
-            *p++ = TYPE_unsigned;
-            *p++ = temp[1];
-            *p++ = TYPE_unsigned;
-            *p++ = temp[2];
+            p = param_put_unsigned_fields(p, temp, 3);
         }
         return (int)(p - rsp->data);
     }
@@ -416,14 +385,7 @@ static int param_season(void *ctx, const nd_dl698_object_req_t *req,
         return -DAR_BUFFER_OVERFLOW;
     }
     param_read(ctx, base, (uint16_t)(row->index - 1), temp, 3);
-    *p++ = TYPE_structure;
-    *p++ = 3;
-    *p++ = TYPE_unsigned;
-    *p++ = temp[0];
-    *p++ = TYPE_unsigned;
-    *p++ = temp[1];
-    *p++ = TYPE_unsigned;
-    *p++ = temp[2];
+    p = param_put_unsigned_fields(p, temp, 3);
     return (int)(p - rsp->data);
 }
 
@@ -467,14 +429,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
             *p++ = counts[j];
             param_read(ctx, base, j, temp, (uint16_t)(counts[j] * 3));
             for (i = 0; i < counts[j]; i++) {
-                *p++ = TYPE_structure;
-                *p++ = 3;
-                *p++ = TYPE_unsigned;
-                *p++ = temp[i * 3];
-                *p++ = TYPE_unsigned;
-                *p++ = temp[i * 3 + 1];
-                *p++ = TYPE_unsigned;
-                *p++ = temp[i * 3 + 2];
+                p = param_put_unsigned_fields(p, &temp[i * 3], 3);
             }
         }
         return (int)(p - rsp->data);
@@ -491,14 +446,7 @@ static int param_day(void *ctx, const nd_obj_row_t *row,
     param_read(ctx, base, (uint16_t)(index - 1), temp,
                (uint16_t)(num * 3));
     for (i = 0; i < num; i++) {
-        *p++ = TYPE_structure;
-        *p++ = 3;
-        *p++ = TYPE_unsigned;
-        *p++ = temp[i * 3];
-        *p++ = TYPE_unsigned;
-        *p++ = temp[i * 3 + 1];
-        *p++ = TYPE_unsigned;
-        *p++ = temp[i * 3 + 2];
+        p = param_put_unsigned_fields(p, &temp[i * 3], 3);
     }
     return (int)(p - rsp->data);
 }
@@ -526,12 +474,7 @@ static int param_balance(void *ctx, const nd_dl698_object_req_t *req,
         *p++ = 3;
         for (i = 0; i < 3; i++) {
             param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, i, temp, 2);
-            *p++ = TYPE_structure;
-            *p++ = 2;
-            *p++ = TYPE_unsigned;
-            *p++ = temp[0];
-            *p++ = TYPE_unsigned;
-            *p++ = temp[1];
+            p = param_put_unsigned_fields(p, temp, 2);
         }
         return (int)(p - rsp->data);
     }
@@ -543,12 +486,7 @@ static int param_balance(void *ctx, const nd_dl698_object_req_t *req,
     }
     param_read(ctx, ND_OBJ_SRC_BALANCE_TIME, (uint16_t)(row->index - 1), temp,
                2);
-    *p++ = TYPE_structure;
-    *p++ = 2;
-    *p++ = TYPE_unsigned;
-    *p++ = temp[0];
-    *p++ = TYPE_unsigned;
-    *p++ = temp[1];
+    p = param_put_unsigned_fields(p, temp, 2);
     return (int)(p - rsp->data);
 }
 

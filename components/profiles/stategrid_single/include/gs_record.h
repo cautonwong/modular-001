@@ -52,9 +52,9 @@ struct record_storage_645_id_info_t
                          // package_type为其他时，package_num表示是否支持块内单个数据项抄读等信息，  0，不支持，1:支持 且 子项id从1开始。  0xFF:支持,子项id从0开始
     uint8_t mark_para;  //模式字
     uint8_t mark_bit;   //类/通道 如负荷记录   0-5类
-    const uint32_t *rd_645obj;  //关联对象 //首字节个数
-    const uint16_t *rd_645obj_len;     //关联对象数据内容长度，首字节总长           
-    const uint16_t *rd_645obj_package_len;   //冻结AA打包长度，   BIT15: 长度变长      BIT14:单相不支持
+    const uint8_t *rd_645obj;  //关联对象索引 //首字节个数
+    const uint8_t *rd_645obj_len;     //关联对象数据内容长度，首字节总长           
+    const uint8_t *rd_645obj_package_len;   //冻结AA打包长度，   BIT15: 长度变长      BIT14:单相不支持
 };
 
 
@@ -75,7 +75,9 @@ struct format_conversion_t
 };
 
 int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_info_t* info);
+int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
 int record_change_format(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
+int record_change_format_645(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
 int clr_record(void *instance, uint32_t oad);
 int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
                               uint32_t oad);

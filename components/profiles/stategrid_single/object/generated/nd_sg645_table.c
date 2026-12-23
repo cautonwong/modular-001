@@ -1,4 +1,4 @@
-/* Native C11 DL/T 645 DI table (sorted binary search). */
+/* Native C11 DL/T 645 DI table (compact SoA, sorted binary search). */
 
 #include <stdint.h>
 
@@ -8,158 +8,129 @@
 #include "components/profiles/stategrid_single/include/nd_sg_generated.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 
-typedef struct {
-    uint32_t di;
-    uint32_t info;
-    uint16_t address;
-    uint8_t format;
-} nd_sg645_di_t;
-_Static_assert(sizeof(nd_sg645_di_t) == 12u, "645 DI row must stay 12 bytes");
+/* format byte: bits 0..4 format, bit5 R, bit6 W, bit7 FACTORY.
+ * lenmem byte: bits 0..5 length, bits 6..7 memory code (0 none, 1 RAM,
+ * 2 parameter_1, 3 E2PROM). */
+#define SG645_TABLE_COUNT 110u
 
-static const nd_sg645_di_t k_sg645_table[] = {
-    { 0x04000101u, (uint32_t)(CommData_WR + CommData_RAM + CommData_SECONDLY + 4), (uint16_t)(0xFFFF), FORMAT_01 },
-    { 0x04000102u, (uint32_t)(CommData_WR + CommData_RAM + CommData_SECONDLY + 3), (uint16_t)(0xFFFF), FORMAT_02 },
-    { 0x04000106u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5), (uint16_t)(SeasonTable_Changetime), FORMAT_04 },
-    { 0x04000107u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5), (uint16_t)(DayTable_Changetime), FORMAT_04 },
-    { 0x0400010Cu, (uint32_t)(CommData_WR + CommData_RAM + CommData_SECONDLY + 7), (uint16_t)(0xFFFF), FORMAT_03 },
-    { 0x04000201u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(SeasonDay_Para), FORMAT_06 },
-    { 0x04000202u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(SeasonDay_Para+1), FORMAT_06 },
-    { 0x04000203u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(SeasonDay_Para+2), FORMAT_06 },
-    { 0x04000204u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(SeasonDay_Para+3), FORMAT_06 },
-    { 0x04000205u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(SeasonDay_Para+4), FORMAT_06 },
-    { 0x04000207u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(Step_Num), FORMAT_06 },
-    { 0x04000301u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000302u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000303u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000304u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000305u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000306u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3), (uint16_t)(Meter_CT), FORMAT_06 },
-    { 0x04000307u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3), (uint16_t)(Meter_PT), FORMAT_06 },
-    { 0x04000308u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000401u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 6), (uint16_t)(0xFFFF), FORMAT_05 },
-    { 0x04000402u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_PROGRAM + 6), (uint16_t)(0xFFFF), FORMAT_07 },
-    { 0x04000403u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 32), (uint16_t)(ASCII_AssetsMan), FORMAT_00 },
-    { 0x04000404u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 6), (uint16_t)(ASCII_Un), FORMAT_00 },
-    { 0x04000405u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 6), (uint16_t)(ASCII_Ib), FORMAT_00 },
-    { 0x04000406u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 6), (uint16_t)(ASCII_Imax), FORMAT_00 },
-    { 0x04000407u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 4), (uint16_t)(ASCII_AccuracyClass1), FORMAT_00 },
-    { 0x04000409u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 3), (uint16_t)(Meter_Const1), FORMAT_06 },
-    { 0x0400040Bu, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 10), (uint16_t)(ASCII_MeterType), FORMAT_00 },
-    { 0x0400040Cu, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 10), (uint16_t)(Produced_Date645), FORMAT_00 },
-    { 0x0400040Du, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 16), (uint16_t)(ASCII_ptl645_Version), FORMAT_00 },
-    { 0x0400040Eu, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 6), (uint16_t)(User_Number), FORMAT_00 },
-    { 0x0400040Fu, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 11), (uint16_t)(0xFFFF), FORMAT_09 },
-    { 0x04000501u, (uint32_t)(CommData_R + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000502u, (uint32_t)(CommData_R + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000503u, (uint32_t)(CommData_R + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000504u, (uint32_t)(CommData_R + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000507u, (uint32_t)(CommData_R + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x040005FFu, (uint32_t)(CommData_R + CommData_RAM + 14), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000601u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(Measure_Mode), FORMAT_0C },
-    { 0x04000701u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000703u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000705u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04000801u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(Weekend), FORMAT_0C },
-    { 0x04000802u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(WeekendFee), FORMAT_00 },
-    { 0x04000901u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(LoadRec_Mode), FORMAT_00 },
-    { 0x04000902u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(TimeFroze_Mode), FORMAT_00 },
-    { 0x04000903u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(InsFroze_Mode), FORMAT_00 },
-    { 0x04000904u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(AppointFroze_Mode), FORMAT_00 },
-    { 0x04000905u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(HourFroze_Mode), FORMAT_00 },
-    { 0x04000906u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(DayFroze_Mode), FORMAT_00 },
-    { 0x04000A01u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 4), (uint16_t)(LoadRec_Time), FORMAT_00 },
-    { 0x04000A02u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(LoadRec_Inv1), FORMAT_00 },
-    { 0x04000A03u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(LoadRec_Inv2), FORMAT_00 },
-    { 0x04000A04u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(LoadRec_Inv3), FORMAT_00 },
-    { 0x04000A05u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(LoadRec_Inv4), FORMAT_00 },
-    { 0x04000B01u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(Balance_Time), FORMAT_0A },
-    { 0x04000B02u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(Balance_Time+1), FORMAT_0A },
-    { 0x04000B03u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(Balance_Time+2), FORMAT_0A },
-    { 0x04000C03u, (uint32_t)(CommData_W + CommData_E2PROM + CommData_SECONDLY + 4), (uint16_t)(Meter_02Password), FORMAT_00 },
-    { 0x04000C05u, (uint32_t)(CommData_W + CommData_E2PROM + CommData_SECONDLY + 4), (uint16_t)(Meter_04Password), FORMAT_00 },
-    { 0x04001101u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(MeterRunWord), FORMAT_0B },
-    { 0x04001104u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 8), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04001201u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 5), (uint16_t)(HourFroze_StartTime), FORMAT_00 },
-    { 0x04001202u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(HourFroze_Inv), FORMAT_00 },
-    { 0x04001203u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(DayFroze_Time), FORMAT_00 },
-    { 0x04001401u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(Remote_RelayOffTime), FORMAT_06 },
-    { 0x04001402u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3), (uint16_t)(ImaxProtectValue), FORMAT_06 },
-    { 0x04001403u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(ImaxProtectTime), FORMAT_06 },
-    { 0x04001404u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(IrAuthenTime), FORMAT_06 },
-    { 0x04001405u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(ReportRstTime), FORMAT_00 },
-    { 0x04001501u, (uint32_t)(CommData_R + 12), (uint16_t)(0xFFFF), FORMAT_10 },
-    { 0x04001503u, (uint32_t)(CommData_W + 12), (uint16_t)(0xFFFF), FORMAT_0F },
-    { 0x04090801u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04090802u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04100901u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_SECONDLY + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0x04800001u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 32), (uint16_t)(ASCII_SoftWareNo), FORMAT_00 },
-    { 0x04800002u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 32), (uint16_t)(ASCII_HardWareNo), FORMAT_00 },
-    { 0x04800003u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 32), (uint16_t)(ASCII_Factor), FORMAT_00 },
-    { 0x04800004u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 8), (uint16_t)(SoftWareNo_645), FORMAT_00 },
-    { 0xA6000300u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8), (uint16_t)(ADJ_Pgain0), FORMAT_00 },
-    { 0xA6000301u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8), (uint16_t)(ADJ_Pgain1), FORMAT_00 },
-    { 0xA6000303u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 24), (uint16_t)(ADJ_K), FORMAT_00 },
-    { 0xA6000305u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 4), (uint16_t)(ADJ_Other), FORMAT_00 },
-    { 0xA6000306u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 4), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA6000307u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 18), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA6000309u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8), (uint16_t)(Un_Cmp_Value), FORMAT_00 },
-    { 0xA601100Fu, (uint32_t)(CommData_WR + CommData_RAM + 4), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA6011054u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 4), (uint16_t)(ResetCount), FORMAT_00 },
-    { 0xA8000100u, (uint32_t)(CommData_WR + CommData_RAM + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8000101u, (uint32_t)(CommData_WR + CommData_RAM + CommData_FACTORY + 1), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000102u, (uint32_t)(CommData_W + CommData_RAM + CommData_FACTORY + 1), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000103u, (uint32_t)(CommData_R + CommData_RAM + 6), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000105u, (uint32_t)(CommData_W + CommData_FACTORY + 0), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000200u, (uint32_t)(CommData_WR + CommData_E2PROM + CommData_FACTORY + 8), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000202u, (uint32_t)(CommData_W + CommData_FACTORY+ 0), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8000203u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8), (uint16_t)(ADJ_Pgain0), FORMAT_00 },
-    { 0xA8000204u, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 8), (uint16_t)(ADJ_Pgain1), FORMAT_00 },
-    { 0xA8000208u, (uint32_t)(CommData_W + CommData_FACTORY + 52), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA800020Au, (uint32_t)(CommData_WR + CommData_E2PROM_BP + CommData_FACTORY + 20), (uint16_t)(ADJ_K), FORMAT_00 },
-    { 0xA800020Bu, (uint32_t)(CommData_W + CommData_FACTORY + 8), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA800020Cu, (uint32_t)(CommData_WR + CommData_FACTORY + 5), (uint16_t)(0xFFFF), FORMAT_0E },
-    { 0xA8F00002u, (uint32_t)(CommData_WR + CommData_E2PROM + 4), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8F00003u, (uint32_t)(CommData_WR + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8F00051u, (uint32_t)(CommData_WR + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8F00052u, (uint32_t)(CommData_WR + CommData_E2PROM + 1), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8F00053u, (uint32_t)(CommData_WR + 6), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8F00055u, (uint32_t)(CommData_WR + CommData_RAM + 2), (uint16_t)(0xFFFF), FORMAT_08 },
-    { 0xA8F000FFu, (uint32_t)(CommData_WR + CommData_E2PROM + 0xFF), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8FFFFF0u, (uint32_t)(CommData_WR + CommData_FACTORY + 4), (uint16_t)(0xFFFF), FORMAT_00 },
-    { 0xA8FFFFF1u, (uint32_t)(CommData_WR + CommData_FACTORY + 4), (uint16_t)(0xFFFF), FORMAT_00 },
+static const uint32_t k_sg645_block_first[7] = {
+    67109121u, 67109638u, 67110145u, 67111173u, 67113475u, 2785018625u, 2818572804u,
+};
+static const uint16_t k_sg645_block_off[7] = {
+    0u, 18u, 36u, 56u, 77u, 106u, 128u,
+};
+static const uint8_t k_sg645_di_stream[147] = {
+    1u, 4u, 1u, 5u, 245u, 1u, 1u, 1u, 1u, 1u, 2u, 250u,
+    1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 249u, 1u, 1u, 1u,
+    1u, 1u, 1u, 1u, 2u, 2u, 1u, 1u, 1u, 1u, 242u, 1u,
+    1u, 1u, 1u, 3u, 248u, 1u, 2u, 128u, 2u, 2u, 2u, 252u,
+    1u, 1u, 255u, 1u, 1u, 1u, 1u, 1u, 1u, 251u, 1u, 1u,
+    1u, 1u, 1u, 252u, 1u, 1u, 1u, 128u, 2u, 2u, 252u, 9u,
+    3u, 253u, 1u, 1u, 1u, 254u, 3u, 1u, 1u, 1u, 1u, 252u,
+    1u, 2u, 254u, 229u, 35u, 1u, 255u, 129u, 28u, 128u, 238u, 191u,
+    3u, 1u, 1u, 1u, 252u, 133u, 128u, 140u, 10u, 1u, 2u, 2u,
+    1u, 1u, 2u, 134u, 154u, 4u, 69u, 172u, 225u, 251u, 15u, 1u,
+    1u, 1u, 2u, 251u, 1u, 2u, 1u, 1u, 4u, 2u, 1u, 1u,
+    246u, 251u, 191u, 7u, 1u, 78u, 1u, 1u, 2u, 170u, 1u, 241u,
+    253u, 63u, 1u,
 };
 
-#define ND_SG645_TABLE_COUNT (sizeof(k_sg645_table) / sizeof(k_sg645_table[0]))
+static const uint16_t k_sg645_addr[SG645_TABLE_COUNT] = {
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(SeasonTable_Changetime),    (uint16_t)(DayTable_Changetime),    (uint16_t)(0xFFFF),    (uint16_t)(SeasonDay_Para),
+    (uint16_t)(SeasonDay_Para+1),    (uint16_t)(SeasonDay_Para+2),    (uint16_t)(SeasonDay_Para+3),    (uint16_t)(SeasonDay_Para+4),    (uint16_t)(Step_Num),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(Meter_CT),    (uint16_t)(Meter_PT),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(ASCII_AssetsMan),    (uint16_t)(ASCII_Un),    (uint16_t)(ASCII_Ib),
+    (uint16_t)(ASCII_Imax),    (uint16_t)(ASCII_AccuracyClass1),    (uint16_t)(Meter_Const1),    (uint16_t)(ASCII_MeterType),    (uint16_t)(Produced_Date645),    (uint16_t)(ASCII_ptl645_Version),
+    (uint16_t)(User_Number),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(Measure_Mode),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(Weekend),    (uint16_t)(WeekendFee),    (uint16_t)(LoadRec_Mode),    (uint16_t)(TimeFroze_Mode),    (uint16_t)(InsFroze_Mode),    (uint16_t)(AppointFroze_Mode),
+    (uint16_t)(HourFroze_Mode),    (uint16_t)(DayFroze_Mode),    (uint16_t)(LoadRec_Time),    (uint16_t)(LoadRec_Inv1),    (uint16_t)(LoadRec_Inv2),    (uint16_t)(LoadRec_Inv3),
+    (uint16_t)(LoadRec_Inv4),    (uint16_t)(Balance_Time),    (uint16_t)(Balance_Time+1),    (uint16_t)(Balance_Time+2),    (uint16_t)(Meter_02Password),    (uint16_t)(Meter_04Password),
+    (uint16_t)(MeterRunWord),    (uint16_t)(0xFFFF),    (uint16_t)(HourFroze_StartTime),    (uint16_t)(HourFroze_Inv),    (uint16_t)(DayFroze_Time),    (uint16_t)(Remote_RelayOffTime),
+    (uint16_t)(ImaxProtectValue),    (uint16_t)(ImaxProtectTime),    (uint16_t)(IrAuthenTime),    (uint16_t)(ReportRstTime),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(ASCII_SoftWareNo),    (uint16_t)(ASCII_HardWareNo),    (uint16_t)(ASCII_Factor),
+    (uint16_t)(SoftWareNo_645),    (uint16_t)(ADJ_Pgain0),    (uint16_t)(ADJ_Pgain1),    (uint16_t)(ADJ_K),    (uint16_t)(ADJ_Other),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(Un_Cmp_Value),    (uint16_t)(0xFFFF),    (uint16_t)(ResetCount),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(ADJ_Pgain0),
+    (uint16_t)(ADJ_Pgain1),    (uint16_t)(0xFFFF),    (uint16_t)(ADJ_K),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+    (uint16_t)(0xFFFF),    (uint16_t)(0xFFFF),
+};
 
-/* Same contract as the retired DI switch: 1 when the DI is
- * writable/readable through the table, 0 otherwise. */
+static const uint8_t k_sg645_fmtflags[SG645_TABLE_COUNT] = {
+    0x61u,    0x62u,    0x64u,    0x64u,    0x63u,    0x66u,    0x66u,    0x66u,    0x66u,    0x66u,    0x66u,    0x68u,
+    0x68u,    0x68u,    0x68u,    0x68u,    0x66u,    0x66u,    0x68u,    0x65u,    0x67u,    0x60u,    0xE0u,    0xE0u,
+    0xE0u,    0xE0u,    0xE6u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0x69u,    0x28u,    0x28u,    0x28u,    0x28u,
+    0x28u,    0x28u,    0x6Cu,    0x68u,    0x68u,    0x68u,    0x6Cu,    0x60u,    0x60u,    0x60u,    0x60u,    0x60u,
+    0x60u,    0x60u,    0x60u,    0x60u,    0x60u,    0x60u,    0x60u,    0x6Au,    0x6Au,    0x6Au,    0x40u,    0x40u,
+    0x6Bu,    0x68u,    0x60u,    0x60u,    0x60u,    0x66u,    0x66u,    0x66u,    0x66u,    0x60u,    0x30u,    0x4Fu,
+    0x68u,    0x68u,    0x68u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,    0xE0u,
+    0xE0u,    0xE0u,    0x68u,    0xE0u,    0x68u,    0xE0u,    0xC0u,    0x20u,    0xC0u,    0xE0u,    0xC0u,    0xE0u,
+    0xE0u,    0xC0u,    0xE0u,    0xC0u,    0xEEu,    0x68u,    0x68u,    0x68u,    0x68u,    0x60u,    0x68u,    0x60u,
+    0xE0u,    0xE0u,
+};
+
+static const uint8_t k_sg645_lenmem[SG645_TABLE_COUNT] = {
+    0x44u,    0x43u,    0xC5u,    0xC5u,    0x47u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC2u,    0xC1u,    0xC1u,
+    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC3u,    0xC3u,    0xC1u,    0xC6u,    0xC6u,    0xE0u,    0xC6u,    0xC6u,
+    0xC6u,    0xC4u,    0xC3u,    0xCAu,    0xCAu,    0xD0u,    0xC6u,    0xCBu,    0x42u,    0x42u,    0x42u,    0x42u,
+    0x42u,    0x4Eu,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,    0xC1u,
+    0xC1u,    0xC1u,    0xC4u,    0xC2u,    0xC2u,    0xC2u,    0xC2u,    0xC2u,    0xC2u,    0xC2u,    0xC4u,    0xC4u,
+    0xC1u,    0xC8u,    0xC5u,    0xC1u,    0xC2u,    0xC2u,    0xC3u,    0xC2u,    0xC1u,    0xC1u,    0x0Cu,    0x0Cu,
+    0xC2u,    0xC1u,    0xC1u,    0xE0u,    0xE0u,    0xE0u,    0xC8u,    0x88u,    0x88u,    0x98u,    0x84u,    0xC4u,
+    0xD2u,    0x88u,    0x44u,    0xC4u,    0x41u,    0x41u,    0x41u,    0x46u,    0x00u,    0xC8u,    0x00u,    0x88u,
+    0x88u,    0x34u,    0x94u,    0x08u,    0x05u,    0xC4u,    0x42u,    0x02u,    0xC1u,    0x06u,    0x42u,    0xFFu,
+    0x04u,    0x04u,
+};
+
 int nd_sg645_lookup(uint32_t di, uintptr_t *addr, uint16_t *format,
                     uint32_t *info)
 {
-    uint16_t low = 0;
-    uint16_t high = (uint16_t)ND_SG645_TABLE_COUNT;
-    uint32_t slot;
-
+    uint16_t low = 0, high = SG645_TABLE_COUNT;
     if (di == 0xA8001001u) {
         *addr = (uintptr_t)(FirmWareVersion);
         *format = FORMAT_00;
-        *info = (uint32_t)(CommData_R + CommData_RAM + 20);
+        *info = (uint32_t)(SG645_INFO_R | SG645_INFO_RAM | 20u);
         return 1;
     }
     while (low < high) {
         uint16_t mid = (uint16_t)((low + high) / 2);
-        if (k_sg645_table[mid].di < di) {
-            low = (uint16_t)(mid + 1);
-        } else {
-            high = mid;
+        uint16_t block = (uint16_t)(mid >> 4);
+        uint32_t val = k_sg645_block_first[block];
+        const uint8_t *p = k_sg645_di_stream + k_sg645_block_off[block];
+        for (uint16_t i = (uint16_t)((block << 4) + 1u); i <= mid; i++) {
+            uint32_t delta = 0;
+            uint8_t shift = 0, c;
+            do {
+                c = *p++;
+                delta |= (uint32_t)(c & 0x7Fu) << shift;
+                shift = (uint8_t)(shift + 7u);
+            } while (c & 0x80u);
+            val += delta;
         }
+        if (val < di) low = (uint16_t)(mid + 1);
+        else high = mid;
     }
-    if (low >= ND_SG645_TABLE_COUNT || k_sg645_table[low].di != di) {
-        return 0;
+    if (low >= SG645_TABLE_COUNT) return 0;
+    uint16_t mid = low, block = (uint16_t)(mid >> 4);
+    uint32_t val = k_sg645_block_first[block];
+    const uint8_t *p = k_sg645_di_stream + k_sg645_block_off[block];
+    for (uint16_t i = (uint16_t)((block << 4) + 1u); i <= mid; i++) {
+        uint32_t delta = 0;
+        uint8_t shift = 0, c;
+        do {
+            c = *p++;
+            delta |= (uint32_t)(c & 0x7Fu) << shift;
+            shift = (uint8_t)(shift + 7u);
+        } while (c & 0x80u);
+        val += delta;
     }
-    slot = low;
-    *addr = (uintptr_t)k_sg645_table[slot].address;
-    *format = k_sg645_table[slot].format;
-    *info = k_sg645_table[slot].info;
+    if (val != di) return 0;
+    uint8_t ff = k_sg645_fmtflags[low];
+    *addr = (uintptr_t)k_sg645_addr[low];
+    *format = (uint16_t)(ff & 0x1Fu);
+    uint16_t lm = k_sg645_lenmem[low];
+    *info = (uint32_t)(lm | ((uint16_t)(ff & 0xE0u) << 3));
+    if (di == 0xA8F000FFu) *info |= SG645_INFO_LEN_FF;
     return 1;
 }

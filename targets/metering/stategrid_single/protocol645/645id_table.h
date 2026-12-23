@@ -4,13 +4,12 @@
 #include <stdint.h>
 
 #include "components/protocol/dl645/nd645_types.h"
-
-/* Target-side DI table and command handlers. The constants live in
- * nd645_types.h so the protocol and this table share one definition. */
+#include "components/profiles/stategrid_single/include/nd_sg645_access.h"
+#include "components/profiles/stategrid_single/include/nd_sg645_record.h"
+#include "components/profiles/stategrid_single/include/nd_sg_generated.h"
 
 extern int read_00(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx);
 extern int read_02(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx);
-extern int read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t *ctx);
 int dl645_table_get(uint32_t id, uintptr_t *addr, uint16_t *format,
                     uint32_t *info);
 int nd_sg645_lookup(uint32_t di, uintptr_t *addr, uint16_t *format,
@@ -24,13 +23,11 @@ extern unsigned long GetTotalSec(unsigned char *Addr);
 extern unsigned char ChangeTime_Format_Check(unsigned char *Addr);
 extern signed char ft_adj_set_meter(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len);
 extern unsigned char Comm485Baut_Check(unsigned char Baut);
-extern int response_x_byte_err_645(uint8_t *p_tx, uint16_t err, uint8_t errLen, uint8_t *tx_len);
 extern uint8_t Search_DL645_Prepay_IDTab(void *instance, uint32_t id, uint8_t cmd);
+uint8_t dl645_baud_code(uint8_t raw);
 extern unsigned char Date_645Format_Check(unsigned char *Addr);
 extern unsigned char Time_645Format_Check(unsigned char *Addr);
-extern uint8_t dl645wt_chg_data(void *instance, uint32_t addr, uint8_t format, uint8_t *pbuf, uint8_t *len);
 extern unsigned char GetWeek645(unsigned char *Addr);
-extern int read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len);
 extern int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len, struct context_645_t *ctx);
 
 #endif

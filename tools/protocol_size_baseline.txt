@@ -4,18 +4,19 @@
 # and `total` the sum of both.
 # Refresh with tools/checks/check_protocol_size.py --update; ceilings
 # only go down.
+# --allow-raise: D1b record-id RLE and 645 backend table compaction reduce ROM; aggregate object_total drops 4,052 -> 4,028 and total 9,743 -> 9,719
 components/profiles/stategrid_single/object/nd_obj_capture.c 2
 components/profiles/stategrid_single/object/nd_obj_control.c 141
 components/profiles/stategrid_single/object/nd_obj_demand.c 91
 components/profiles/stategrid_single/object/nd_obj_energy.c 139
 components/profiles/stategrid_single/object/nd_obj_event.c 831
-components/profiles/stategrid_single/object/nd_obj_freeze.c 444
+components/profiles/stategrid_single/object/nd_obj_freeze.c 451
 components/profiles/stategrid_single/object/nd_obj_freeze_key.c 2
 components/profiles/stategrid_single/object/nd_obj_meter_type.c 26
 components/profiles/stategrid_single/object/nd_obj_monitor.c 64
-components/profiles/stategrid_single/object/nd_obj_other.c 740
-components/profiles/stategrid_single/object/nd_obj_parameter.c 982
-components/profiles/stategrid_single/object/nd_obj_record.c 73
+components/profiles/stategrid_single/object/nd_obj_other.c 705
+components/profiles/stategrid_single/object/nd_obj_parameter.c 920
+components/profiles/stategrid_single/object/nd_obj_record.c 139
 components/profiles/stategrid_single/object/nd_obj_variable.c 403
 components/profiles/stategrid_single/object/nd_obj_variable_set.c 114
 components/protocol/dl645/nd645_command.c 131
@@ -38,5 +39,5 @@ components/protocol/dl698/nd698_session.c 478
 components/protocol/dl698/nd698_time.c 101
 components/protocol/dl698/nd698_wire.c 189
 protocol_total 5691
-object_total 4052
-total 9743
+object_total 4028
+total 9719

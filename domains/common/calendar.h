@@ -41,6 +41,23 @@ int nd_calendar_add_seconds(const nd_datetime_t *datetime, int32_t seconds,
 
 uint8_t nd_calendar_weekday(uint8_t day, uint8_t month, uint16_t year);
 
+/* Small runtime helpers for 64-bit by 32-bit division without libgcc.
+ * The compact helper path is selected for flash-tight product images; other
+ * builds use the compiler's native division with identical results. */
+uint64_t nd_div_u64_u32(uint64_t value, uint32_t divisor);
+int64_t nd_div_s64_u32(int64_t value, uint32_t divisor);
+#if defined(HFP_DOMAIN_FAST_DIV)
+#define ND_DIV_U64_U32(value, divisor) \
+    nd_div_u64_u32((uint64_t)(value), (uint32_t)(divisor))
+#define ND_DIV_S64_U32(value, divisor) \
+    nd_div_s64_u32((int64_t)(value), (uint32_t)(divisor))
+#else
+#define ND_DIV_U64_U32(value, divisor) \
+    ((uint64_t)(value) / (uint64_t)(divisor))
+#define ND_DIV_S64_U32(value, divisor) \
+    ((int64_t)(value) / (int64_t)(divisor))
+#endif
+
 void nd_calendar_to_rtc_hex(const nd_datetime_t *datetime, uint8_t out[ND_RTC_HEX_LEN]);
 
 void nd_calendar_to_rtc_bcd(const nd_datetime_t *datetime, uint8_t out[ND_RTC_BCD_LEN]);

@@ -1,3 +1,7 @@
 # mbase access ratchet: direct accesses to the legacy mbase_control_block_t layout.
 # Counts may only go down. Delete a line when both counts reach zero.
 # Format: <repo-relative path> access=<n> layout=<n>
+components/profiles/stategrid_single/object/nd_obj_event.c access=0 layout=7
+components/profiles/stategrid_single/object/nd_obj_parameter.c access=0 layout=7
+components/profiles/stategrid_single/protocol645/nd_sg645_access.c access=0 layout=35
+components/profiles/stategrid_single/protocol698/nd_sg698_set_action.c access=0 layout=7

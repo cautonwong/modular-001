@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "992cf0787244fda27ed49d51e727cb0da7970de1c9e88576804bb0aa34666707",
+  "elf_budgets_sha256": "fcc0145a59bc8dd66780d5a430bc9577962e1f0c9e8aff2ef1560ffe426611b8",
   "endstate": "v0.8",
   "gates": [
     {
@@ -55,7 +55,7 @@
       "sub_items": [
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 185,576 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,052 = 9,743 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,412 B = 26,212 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 170,947 B exceeds the 100 KiB budget and protocol LOC 5,691 + profile object 4,028 = 9,719 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,800 B + stack 1,400 B = 26,200 B = 80.0%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

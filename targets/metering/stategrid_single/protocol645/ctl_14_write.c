@@ -1,716 +1,88 @@
-#include "components/profiles/stategrid_single/object/nd_obj_model.h"
-#include "targets/metering/stategrid_single/app/metering/metering_applications.h"
-#include "targets/metering/stategrid_single/app/stategrid_context.h"
-#define MaxStepNum 6
-#include "domains/power_control/tariff/tariff.h"
-#include "components/profiles/stategrid_single/include/resource_ids.h"
-#include "resource_ids.h"
+#include "targets/metering/stategrid_single/protocol645/645id_table.h"
+
+#include <string.h>
+
 #include "components/core/utils/utils.h"
-#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+#include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/include/nd_sg645_access.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "components/profiles/stategrid_single/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/protocol/dl645/nd645_types.h"
-#include "645id_table.h"
-#include "targets/metering/stategrid_single/app/metering/rn8209_target.h"
-#include "cpu_surport.h"
-#include "components/profiles/stategrid_single/include/gs_record.h"
-#include "components/profiles/stategrid_single/include/tariff_applications.h"
-#include "components/services/time_format/time_format.h"
-#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/protocol/dl698/nd698_types.h"
+#include "targets/metering/stategrid_single/app/metering/metering_applications.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 
+#define PARAM1_BASE ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16))
 
-/**第一类参数（明文＋MAC）**/
-const  uint32_t DL645_Prepay_ParaSetTab[] = 
-{
-	0x04000108,/**两套分时费率切换时间**/
-	0x04000109,/**阶梯表切换时间**/
-	0x0400010a,/**阶梯时区切换时间**/
-	0x04001001,/**报警金额1**/
-	0x04001002,/**报警金额2**/
-	0x04001003,
-	0x04001004,
-	0x04001005,
-	0x04001006,
-	/** 0x040501ff,当前套费率电价**/
-	0x0405ffff,/**备用套费率电价**/
-	/** 0x040606ff, 当前套阶梯**/
-	0x0406ffff,/** 备用套阶梯**/
-	0x040700ff,/** 备用套阶梯时区**/
-	0x04000306,/** 电流互感起变比**/
-	0x04000307,/** 电压互感起变比**/
-	/** 0x0400040E,客户编号**/
-	0x04000207,
-};
-
-const  uint32_t DL645_Prepay_ParaRdTab[] = 
-{
-	0x000d00ff,  /** 年结算日结算时间 **/
-	0x00900200,  /** 剩余金额                       **/
-	0x00900201,  /** 透支金额                       **/
-    0x0280000B,
-	0x02800020,	
-	0x02800021,
-	0x03300fff,
-	0x033010ff,
-	0x0333ffff,
-	0x033400ff,
-	
-	0x0505ffff,
-	0x0507ffff,
-	0x050802ff,
-	0x050affff,	
-};
-
-uint8_t Search_DL645_Prepay_IDTab(void *instance, uint32_t id,uint8_t cmd)
-{
-    uint8_t i = 0,num;
-    union dlt645id
-    {
-        uint32_t idl; 
-        uint8_t  ide[4];
-    };
-
-    union dlt645id   dlt645id1,dlt645id2;
-
-    if(((cmd != 0x11)&&(cmd != 0x14)) || (nd_mbase_factor_mode(nd_mb_mbase(instance)) == true))
-    {
-        return true;
-    }
-
-
-
-    if(nd_mbase_metertype(nd_mb_mbase(instance)) & F_Crad_En)
-    {
-        return true;
-    }	
-
-    dlt645id1.idl = id;	
-    num = eleof(DL645_Prepay_ParaSetTab);
-    for(i =0 ; i <num ; i++)
-    {    
-        dlt645id2.idl = DL645_Prepay_ParaSetTab[i];		
-        if((dlt645id1.ide[3] == dlt645id2.ide[3])&&(dlt645id1.ide[2] == dlt645id2.ide[2])
-	     &&((dlt645id1.ide[1] == dlt645id2.ide[1])||(dlt645id2.ide[1] == 0xff))
-	     &&((dlt645id1.ide[0] == dlt645id2.ide[0])||(dlt645id2.ide[0] == 0xff)))
-        {
-            return false;
-        }
-    }
-
-    if(cmd == 0x11)
-    {
-        num = eleof(DL645_Prepay_ParaRdTab);
-        for (i =0 ; i <num ; i++)
-        {    
-          dlt645id2.idl = DL645_Prepay_ParaRdTab[i];
-
-          if((dlt645id1.ide[3] == dlt645id2.ide[3])&&(dlt645id1.ide[2] == dlt645id2.ide[2])
-  	     &&((dlt645id1.ide[1] == dlt645id2.ide[1])||(dlt645id2.ide[1] == 0xff))
-  	     &&((dlt645id1.ide[0] == dlt645id2.ide[0])||(dlt645id2.ide[0] == 0xff)))
-          {
-              return false;
-          }
-       }    
-    }   
-    
-    return true;
-}
-
-
-typedef struct
-{
-    unsigned short  Id; //显示项ID
-    unsigned long   Oad; //oad
-    unsigned char   Sequ;//序号
-} DISPLAYTAB645;
-
-//显示表格定义
-const  DISPLAYTAB645 DisplayTab_645[] =
-{
-    //当前时间
-    0xA001,     0x04000101,			0x00,   //日期
-    0xA002,     0x04000102,			0x00,   //时间
-    0xA003,     0x02010100,			0x00,   //电压
-    0xA006,     0x02020100,			0x00,   //火线电流
-    0xA009,     0x02800001,			0x00,   //零线电流
-    0xA00A,     0x02030000,			0x00,   //A相功率
-    0xA00B,     0x02030100,			0x00,   //A相功率
-    0xA012,     0x02060000,			0x00,   //A相功率因数
-    0xA013,     0x02060100,			0x00,   //A相功率因数
-    
-    0xB001,		0x04000401,			0x00,   //表地址高4位
-    0xB002,		0x04000401,			0x01,   //表地址低8位
-    0xB003,		0x04000402,			0x00,   //表号高4位
-    0xB004,		0x04000402,			0x01,   //表号低8位
-    0xB005,		0x0400040E,			0x00,   //客户编号高4位
-    0xB006,		0x0400040E,			0x01,   //客户编号低8位
-    0xB007,		0x04000409,			0x00,   //电表有功常数
-    
-};
-
-#define 	Display645TabNum		sizeof(DisplayTab_645)/sizeof(DISPLAYTAB645)
-
-uint8_t get_645displayid_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_t* Addr, uint8_t* Format, uint8_t* Info)
-{
-    uint8_t IDL1,IDL0,sque,i,fl;
-    uint16_t displayid = 0xA002,IDH=0,last_n;
-    uint32_t id_645=0,s_index;
-    
-    memcpy((uint8_t*)&id_645, prx+12, 4);
-    sque = *(prx+16);
-    
-    for(i=0; i<Display645TabNum; i++)
-    {
-        if((id_645 == DisplayTab_645[i].Oad) && (sque == DisplayTab_645[i].Sequ))
-        {
-            displayid = DisplayTab_645[i].Id;
-            break;
-        }
-    }
-    if(i >= Display645TabNum)
-    {
-        IDH = (id_645 & 0xFFFF0000) >> 16;
-        fl = (uint8_t)((id_645 & 0x0000FF00) >> 8);
-        last_n = (uint16_t)((id_645 & 0x000000FF)<<4);
-        if(last_n > 12) return RS_ERR_OTHERS;
-        if(fl > 12) return RS_ERR_OTHERS;
-        switch(IDH)
-        {
-            case 0x0000:
-              displayid = 0xE000 | fl | last_n;
-              break;
-            case 0x0001:
-              displayid = 0xC000 | fl | last_n;
-              break;
-            case 0x0002:
-              displayid = 0xD000 | fl | last_n;
-              break;
-            default:
-              return RS_ERR_OTHERS;
-        }
-    }
-    
-    IDL1 = (uint8_t)((ID & 0x0000FF00) >> 8);
-    IDL0 = (uint8_t)(ID & 0x000000FF);
-    if(IDL0 == 0)   return RS_ERR_OTHERS;
-    if(IDL1 == 0x01)    //循环显示
-        s_index = AutoDisplayList + IDL0 - 1;
-    else if(IDL1 == 0x02) //按键显示
-        s_index = KeyDisplayList + IDL0 - 1;
-    memcpy(Addr, (uint8_t*)&s_index, 4);
-    *Format = 0;
-    s_index = CommData_WR + CommData_HEX + CommData_E2PROM + CommData_SECONDLY + 2;
-    memcpy(Info, (uint8_t*)&s_index, 2);
-    mem_swap_cpy(prx+12, (uint8_t*)&displayid,2);
-    return 0;
-}
-
-uint8_t get_645daytable_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_t* Addr, uint8_t* Format, uint8_t* Info)
-{
-    uint8_t IDL0=0;
-    uint16_t IDH = 0;
-    uint32_t addr1 = 0;
-    
-    IDH = (uint16_t)((ID & 0xFFFF0000) >> 16);
-    IDL0 = (uint8_t)(ID & 0x000000FF);
-    if(IDL0 > ND_TARIFF_MAX_DAY_TABLES) return RS_ERR_OTHERS;
-    
-    switch(IDH)
-    {
-        case 0x0401:
-            if(IDL0 == 0)   //时区
-                addr1 = Season_Table0;
-            else            //时段
-                addr1 = Day_Table00;
-            break;
-        case 0x0402:
-            if(IDL0 == 0)   //时区
-                addr1 = Season_Table1;
-            else            //时段
-                addr1 = Day_Table10;
-            break;
-        default:
-            return RS_ERR_OTHERS;
-    }
-    memcpy(Addr, (uint8_t*)&addr1, 4);
-    *Format = FORMAT_0D;
-    addr1 = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 3*ND_TARIFF_MAX_SEASONS;
-    memcpy(Info, (uint8_t*)&addr1, 2);
-    return 0;
-}
-
-uint8_t get_645holiday_info( void *instance,  uint8_t* prx, uint32_t ID, uint8_t* Addr, uint8_t* Format, uint8_t* Info)
-{
-    uint8_t IDL0=0,temp[6]={0,};
-    uint32_t addr1 = 0;
-    uint16_t year=0;
-    
-    IDL0 = ID & 0x000000FF;
-    if((IDL0 > ND_TARIFF_MAX_HOLIDAYS) || (IDL0 == 0))    return RS_ERR_OTHERS;
-    
-    temp[5] = BCD_BYTE(*(prx+12));
-    temp[3] = BCD_BYTE(*(prx+13));     //日
-    temp[2] = BCD_BYTE(*(prx+14));     //月
-    temp[1] = BCD_BYTE(*(prx+15));     //年
-    temp[4] = GetWeek(&temp[3]);      //周
-    year = temp[1]+2000;
-    temp[1] = (uint8_t)year;
-    temp[0] = (uint8_t)(year>>8);
-
-    mem_swap_cpy(prx+12, temp, 6);
-    
-    addr1 = HoliDay_Table + IDL0 - 1;
-    memcpy(Addr, (uint8_t*)&addr1, 4);
-    *Format = FORMAT_00;
-    addr1 = CommData_WR + CommData_E2PROM + CommData_SECONDLY + 6;
-    memcpy(Info, (uint8_t*)&addr1, 2);
-    
-    return 0;
-}
-
-int8_t GetCommAddrInfo(void *instance, uint8_t *p_rx, uint32_t ID, uint8_t *Addr, uint8_t *Format, uint8_t *Info)
-{
-    switch ((uint16_t)(ID >> 16)) {
-    case 0x0404:
-        return get_645displayid_info(instance, p_rx, ID, Addr, Format, Info);
-    case 0x0401:
-#if (DEF_FIRST_ZONE_SET_EN == 0)
-        return RS_ERR_OTHERS;
-#endif
-    case 0x0402:
-        return get_645daytable_info(instance, p_rx, ID, Addr, Format, Info);
-    case 0x0403:
-        return get_645holiday_info(instance, p_rx, ID, Addr, Format, Info);
-    default:
-        return RS_ERR_OTHERS;
-    }
-}
-/***********************************************************************/
-/*  函数名称：CommWrite_SpecProc                                       */
-/*  函数功能：关于通讯写的特殊处理                                     */
-/*  输入参数：ID：通讯ID                                               */
-/*  输出参数：0为写EEPROM完成,其余为未写                              */
-/***********************************************************************/
-unsigned char CommWrite_SpecProc( void *instance,  unsigned char* prx, unsigned long ID )
+static unsigned char CommWrite_SpecProc(void *instance, unsigned char *prx,
+                                        unsigned long ID)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     stategrid_board_state_t *board = stategrid_board_root();
-    unsigned char buf[10] = {0,},settimebuf[7]={0,},day=0;
-    unsigned long s_index = 0,temp=0;
-    signed char ret = 0,err=0;
-    uint16_t IDH = 0;
-    
-    if(!nd_mb_valid(instance))
-    {
-        return -1;
-    }
-    
-    IDH = (uint16_t)((ID & 0xFFFF0000) >> 16);
-    
-	switch( ID )
-	{
-		case 0xA8000202:    //计量参数初始化
-                meteric_para_clr(instance, 0);
-                emu_calibration_clear(instance);
-                break;
-		case 0xA8000101://生产测试模式
-				break;
-		case 0xA8000201://电表计量参数(Un、Ib、Imax、CP)
-				break;
-		case 0xA8000105://默认参数初始化命令
-                ret = para_init( instance );
-                if((ret < 0) || (meter_clr(instance) == 0)) return -1;
-				break;
-		case 0xA8000203://校表参数
-		case 0xA8000204://校表参数
-				break;
-		case 0xA800020A://K系数
-				break;
-        case 0xA800020C://微调与补偿,计量相关万能写
-                //rn8209c_set(instance, prx);
-                break;
-		case 0xA6000305://启动阈值和脉冲速率
-                memcpy(buf, prx, 4);
-                s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ADJ_Other);//写入脉冲速率
-                nd_set_index_port(port, s_index, buf, 4);
-				break;
-        case 0xA8000208://单点校表
-                //0000C350 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 0000D742 0000C350 000055F0
-                memcpy((unsigned char*)&board->app.factory3.Ua, prx, 4); //电压220.00V，2位小数
-                memcpy((unsigned char*)&board->app.factory3.Ia, prx+4, 4); //电流5.0000A，4位小数
-                memcpy((unsigned char*)&board->app.factory3.Pa, prx+8, 4); //有功功率550.00W，2位小数
-                memcpy((unsigned char*)&board->app.factory3.Ian, prx+48, 4);//零线电流5.0000A，4位小数
-                if(board->app.factory3.Pa != 0)    //火线修正
-                  board->app.factory3.adjflag |= F_ALadj;
-                else
-                  board->app.factory3.adjflag &= ~F_ALadj;
-                
-                if(board->app.factory3.Ian != 0)   //零线修正
-                    board->app.factory3.adjflag |= F_ANadj;
-                else
-                    board->app.factory3.adjflag &= ~F_ANadj;
-                meterchip_adj_self(instance, &board->app.factory3);
-                break;
-        case 0xA800020B:    //小信号修正
-                board->app.adj_poffset.tick = 0;
-                board->app.adj_poffset.flag = 0xA55AA55A;
-                board->app.adj_poffset.power_avg = 0;
-                memcpy((uint8_t*)&board->app.adj_poffset.ps, prx, 4);
-                break;
-        case 0xA8F00053://模拟停电时间（补冻结用）
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_year = BCD_BYTE((*(prx+5))) + 2000 - 1900;
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_mon = BCD_BYTE((*(prx+4))) - 1;
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_mday = BCD_BYTE((*(prx+3)));
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_hour = BCD_BYTE((*(prx+2)));
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_min = BCD_BYTE((*(prx+1)));
-                nd_mbase_v_powerdown_tm(nd_mb_mbase(instance)).tm_sec = BCD_BYTE((*prx));
-                return 0;
-                break;                
-        case 0xA8FFFFF0:    //设置正向电能底度
-                memcpy((uint8_t*)&temp, prx, 4);
-                if (Energy_Set(instance, temp, 0) == 0) return -1;
-                break;
-        case 0xA8FFFFF1:    //设置反向电能底度
-                memcpy((uint8_t*)&temp, prx, 4);
-                if (Energy_Set(instance, temp, 1) == 0) return -1;
-                break;
-        default:
-                return 1;
-      
-	}
-	return 0;
-}
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t buf[4];
+    uint32_t temp = 0;
 
-/***********************************************************************/
-/*  函数名称：CommWrite_DataCheck                                      */
-/*  函数功能：通讯中数据合法性判断                                     */
-/*  输入参数：ID：通讯ID                                               */
-/*            Len：数据长度                                            */
-/*  输出参数：0为合法,其余为错误                                      */
-/***********************************************************************/
-uint8_t CommWrite_DataCheck( void *instance, uint32_t ID, uint8_t *p_rx, uint8_t * Len )
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    unsigned char Err_Byte = 0, Num = 0;
-    unsigned char IDL0, IDL1, IDH0, IDH1;
-    uint32_t Tmp = 0, s_index = 0, fee = 0;
-    uint16_t u16_tmp = 0;
-    uint8_t buftmp[50] = {0};
-
-    IDH1 = (unsigned char)((ID & 0xFF000000) >> 24);
-    IDH0 = (unsigned char)((ID & 0x00FF0000) >> 16);
-    IDL1 = (unsigned char)((ID & 0x0000FF00) >> 8);
-    IDL0 = (unsigned char)(ID & 0x000000FF);
+    if (!nd_mb_valid(instance)) return (unsigned char)-1;
     switch (ID) {
-    case 0x04000101:
-        Err_Byte = Date_645Format_Check(p_rx);
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    case 0xA8000202:
+        meteric_para_clr(instance, 0);
+        emu_calibration_clear(instance);
         break;
-    case 0x04000102:
-        Err_Byte = Time_645Format_Check(p_rx);
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    case 0xA8000101: case 0xA8000201: case 0xA8000203:
+    case 0xA8000204: case 0xA800020A: case 0xA800020C:
         break;
-    case 0x0400010C:
-        Err_Byte = Time_645Format_Check(p_rx) == 0 ? Date_645Format_Check(p_rx + 3) : 1;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    case 0xA8000105:
+        if (para_init(instance) < 0 || meter_clr(instance) == 0) return (unsigned char)-1;
         break;
-    case 0x04000601:
+    case 0xA6000305:
+        memcpy(buf, prx, 4);
+        nd_set_index_port(port, PARAM1_BASE + ADJ_Other, buf, 4);
         break;
-    case 0x04000201:
-        u16_tmp = BCD_BYTE(*p_rx);
-        if (u16_tmp > ND_TARIFF_MAX_SEASONS || u16_tmp == 0) Err_Byte = RS_ERR_SEAOV;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    case 0xA8000208:
+        memcpy(&board->app.factory3.Ua, prx, 4);
+        memcpy(&board->app.factory3.Ia, prx + 4, 4);
+        memcpy(&board->app.factory3.Pa, prx + 8, 4);
+        memcpy(&board->app.factory3.Ian, prx + 48, 4);
+        if (board->app.factory3.Pa != 0) board->app.factory3.adjflag |= F_ALadj;
+        else board->app.factory3.adjflag &= (uint8_t)~F_ALadj;
+        if (board->app.factory3.Ian != 0) board->app.factory3.adjflag |= F_ANadj;
+        else board->app.factory3.adjflag &= (uint8_t)~F_ANadj;
+        meterchip_adj_self(instance, &board->app.factory3);
         break;
-    case 0x04000202:
-        u16_tmp = BCD_BYTE(*p_rx);
-        if (u16_tmp > ND_TARIFF_MAX_DAY_TABLES || u16_tmp == 0) Err_Byte = RS_ERR_OTHERS;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
+    case 0xA800020B:
+        board->app.adj_poffset.tick = 0;
+        board->app.adj_poffset.flag = 0xA55AA55A;
+        board->app.adj_poffset.power_avg = 0;
+        memcpy(&board->app.adj_poffset.ps, prx, 4);
         break;
-    case 0x04000203:
-        u16_tmp = BCD_BYTE(*p_rx);
-        if (u16_tmp > ND_TARIFF_MAX_PERIODS || u16_tmp == 0) Err_Byte = RS_ERR_TOUOV;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-        break;
-    case 0x04000204:
-        if (BCD_BYTE(*p_rx) > 12) Err_Byte = RS_ERR_FEEOV;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-        break;
-    case 0x04000A02:
-    case 0x04000A03:
-    case 0x04000A04:
-    case 0x04000A05:
-        u16_tmp = buf_to_uint16_lsb(p_rx);
-        if (u16_tmp == 0 || u16_tmp > 0x60 || false == Isbcddataarray(p_rx, 2)) Err_Byte = RS_ERR_OTHERS;
-        break;
-#if FEIKONG_MODE == 0
-    case 0x04000207:
-        if (BCD_BYTE(*p_rx) > MaxStepNum) Err_Byte = RS_ERR_OTHERS;
-        break;
-#endif
-    case 0x04000205:
-        u16_tmp = buf_to_uint16_lsb(p_rx);
-        Tmp = word_bcd_to_hex(u16_tmp);
-        if (Tmp > ND_TARIFF_MAX_HOLIDAYS) Err_Byte = RS_ERR_OTHERS;
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-        break;
-    case 0x04000802:
-        if (*p_rx == 0 || *p_rx > ND_TARIFF_MAX_DAY_TABLES) Err_Byte = RS_ERR_OTHERS;
-        nd_sg698_read_oad(instance, 0x40130200, buftmp, 2);
-        s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
-        nd_set_index_port(port, s_index, buftmp, 2);
-        record_event_no_mesg_pro(instance, NULL, WeekTabWrS, NULL, 1);
-        fee = F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
-        break;
-    case 0x04000106:
-    case 0x04000107:
-#if FEIKONG_MODE == 0
-    case 0x04000108:
-    case 0x04000109:
-#endif
-        fee = F_ChangeTmOn;
-        break;
-    case 0x04001203:
-        if (*p_rx > 0x59 || *(p_rx + 1) > 0x23) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04000B01:
-    case 0x04000B02:
-    case 0x04000B03:
-        if (((*p_rx > 0x23) || (*(p_rx + 1) < 0x01) || (*(p_rx + 1) > 0x28)) && (*p_rx != 0x99) && (*(p_rx + 1) != 0x99)) {
-            Err_Byte = RS_ERR_OTHERS;
-        } else if (((p_rx[0] == 0x99) || (p_rx[1] == 0x99)) && ((p_rx[0] != 0x99) || (p_rx[1] != 0x99))) {
-            Err_Byte = RS_ERR_OTHERS;
-        }
-        break;
-    case 0x04000302:
-        if (*p_rx < 0x05 || *p_rx > 0x20) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04000308:
-        if (*p_rx < 0x05 || *p_rx > 0x30) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04000703:
-        Err_Byte = Comm485Baut_Check(*p_rx);
-        break;
-    case 0x04001404:
-        if (*p_rx == 0x00) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04000208:
-        if (*p_rx > 0x20) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04001201:
-        if (*p_rx != 0x00 && *p_rx != 0x30) Err_Byte = RS_ERR_OTHERS;
-        else Err_Byte = ChangeTime_Format_Check(p_rx);
-        break;
-    case 0x04001202:
-        if (*p_rx != 0x15 && *p_rx != 0x30 && *p_rx != 0x60) Err_Byte = RS_ERR_OTHERS;
-        break;
-    case 0x04000303:
-    case 0x04000304:
-        if (*p_rx > 4) Err_Byte = RS_ERR_OTHERS;
+    case 0xA8F00053:
+        m->v_powerdown_tm = (struct tm){
+            .tm_sec = BCD_BYTE(prx[0]), .tm_min = BCD_BYTE(prx[1]),
+            .tm_hour = BCD_BYTE(prx[2]), .tm_mday = BCD_BYTE(prx[3]),
+            .tm_mon = BCD_BYTE(prx[4]) - 1,
+            .tm_year = BCD_BYTE(prx[5]) + 100,
+        };
+        return 0;
+    case 0xA8FFFFF0:
+    case 0xA8FFFFF1:
+        memcpy(&temp, prx, 4);
+        if (Energy_Set(instance, temp, ID == 0xA8FFFFF0 ? 0u : 1u) == 0)
+            return (unsigned char)-1;
         break;
     default:
-        if (IDH1 == 0x04 && (IDH0 == 0x01 || IDH0 == 0x02) && IDL1 == 0x00) {
-            if (IDL0 == 0x00) Err_Byte = SeasonTab_Format_Check(instance, p_rx, Len);
-            else if (IDL0 <= ND_TARIFF_MAX_DAY_TABLES) Err_Byte = TouTab_Format_Check(instance, p_rx, Len);
-        } else if (ID >= 0x04030001 && ID <= 0x040300FE) {
-            s_index = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 4);
-            nd_get_index_port(port, s_index, (uint8_t *)&Num, 1);
-            if (Num > ND_TARIFF_MAX_DAY_TABLES) Num = ND_TARIFF_MAX_DAY_TABLES;
-            if (*p_rx == 0 && *(p_rx + 1) == 0 && *(p_rx + 2) == 0 && *(p_rx + 3) == 0 && *(p_rx + 4) == 0 && *(p_rx + 5) == 0) {
-                fee = F_TOUChange + F_DAYTABChange;
-            } else if (*p_rx == 0 || *p_rx > Num) {
-                Err_Byte = RS_ERR_OTHERS;
-            } else if ((*(p_rx + 2) < 1 || *(p_rx + 2) > 31) || (*(p_rx + 3) < 1 || *(p_rx + 3) > 12)) {
-                Err_Byte = RS_ERR_OTHERS;
-            } else if (*(p_rx + 2) > GetMonMaxDay(p_rx + 3)) {
-                Err_Byte = RS_ERR_OTHERS;
-            } else {
-                fee = F_TOUChange + F_DAYTABChange;
-            }
-        }
-        break;
+        return 1;
     }
-    if (fee != 0) nd_mbase_Fee(nd_mb_mbase(instance)) |= fee;
-    return Err_Byte;
+    return 0;
 }
 
-/***********************************************************************/
-/*  函数名称：Cmp_CommDataLen                                          */
-/*  函数功能：通讯中非定长数据长度合法性判断                           */
-/*  输入参数：ID：通讯ID                                               */
-/*            DataLen：实际数据长度                                    */
-/*            TableLenn：表格数据长度                                  */
-/*  输出参数：0为正确,其余为错误                                      */
-/***********************************************************************/
-unsigned char Cmp_CommDataLen( unsigned long ID, unsigned char DataLen, unsigned char TableLen )
+signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
+                       uint8_t *len, struct context_645_t *ctx)
 {
-    unsigned char IDL0 = (unsigned char)(ID & 0xFF), IDL1 = (unsigned char)((ID >> 8) & 0xFF);
-    unsigned char IDH0 = (unsigned char)((ID >> 16) & 0xFF), IDH1 = (unsigned char)((ID >> 24) & 0xFF);
-
-    if (IDH1 == 0x04 && (IDH0 == 0x01 || IDH0 == 0x02) && IDL1 == 0x00) {
-        if (IDL0 == 0x00) {
-            if ((DataLen % 3) != 0) return RS_ERR_LEN;
-            return DataLen > 3 * ND_TARIFF_MAX_SEASONS ? RS_ERR_SEAOV : 0;
-        }
-        if (IDL0 <= ND_TARIFF_MAX_DAY_TABLES) {
-            if ((DataLen % 3) != 0) return RS_ERR_LEN;
-            return DataLen > 3 * ND_TARIFF_MAX_PERIODS ? RS_ERR_TOUOV : 0;
-        }
-        return 0;
-    }
-    if (IDH1 == 0x04 && IDH0 == 0x04 && (IDL1 == 0x01 || IDL1 == 0x02)) return TableLen == 2 ? 0 : RS_ERR_LEN;
-    if (IDH1 == 0x04 && IDH0 == 0x03) return TableLen == 6 ? 0 : RS_ERR_LEN;
-    if (IDH1 == 0x04 && IDH0 == 0x00 && IDL1 == 0x02 && IDL0 == 0x05) return DataLen == 2 ? 0 : RS_ERR_LEN;
-    return DataLen == TableLen ? 0 : RS_ERR_LEN;
-}
-
-/***********************************************************************/
-/*  函数名称：Comm_Write                                               */
-/*  函数功能：红外通讯写                                               */
-/*  输出参数：读结果：0为正确,其余为错误                              */
-/***********************************************************************/
-signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len, struct context_645_t* ctx)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    signed char ret=0;
-	unsigned char Err_Byte=0,Format=0,rx_len=0,buf[32]={0,};
-	uint32_t s_index=0, Addr,Info,addr1,block=0,ID;
-    int16_t err = 0;
-    if(!nd_mb_valid(instance))
-    {
-        Err_Byte = RS_ERR_OTHERS;
-        return Err_Byte;
-    }
-    
-    err = Check_para_Pro(instance);
-
-	memcpy((unsigned char*)&ID, p_rx, 4);
-
-
-    if(false == Search_DL645_Prepay_IDTab(instance, ID, 0x14)) //表型相关
-    {
-        Err_Byte = RS_ERR_ID;
-        return Err_Byte;
-    }
-
-
-	//根据ID,获取相应的数据地址和信息
-    {
-        uintptr_t t_addr;
-        uint16_t t_format;
-        uint32_t t_info;
-
-        if (dl645_table_get((uint32_t)ID, &t_addr, &t_format, &t_info))
-        {
-            Addr = (uint32_t)t_addr;
-            Format = (unsigned char)t_format;
-            Info = t_info;
-        }
-        else if(GetCommAddrInfo(instance, p_rx, ID, (uint8_t*)&Addr, (uint8_t*)&Format, (uint8_t*)&Info) != 0)
-        {
-            Err_Byte = RS_ERR_OTHERS;
-            return Err_Byte;
-        }
-    }
-
-	if (( (Info & CommData_W) == 0 )    //不可写
-	|| ( (Info & CommData_FACTORY) && (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false) )) //非工厂模式
-    {
-        Err_Byte = RS_ERR_WR;
-        return Err_Byte;
-    }
-
-	*len = (unsigned char)(Info & CommDataLen);
-    
-    if(ID == 0xA8000100)
-    {
-        if((nd_mbase_CoverOpenS_status(nd_mb_mbase(instance)) != EVENT_SET) && (*(p_rx+12) == 0xAA) && (nd_mbase_key_state(nd_mb_mbase(instance)) == false))  return RS_ERR_PASS;
-        
-        if((*(p_rx+12) == 0xAA) || (*(p_rx+12) == 0xFB))
-            nd_mbase_factor_mode(nd_mb_mbase(instance)) = true;
-        else if(*(p_rx+12) == 0x00)
-            nd_mbase_factor_mode(nd_mb_mbase(instance)) = false;
-        else
-            Err_Byte = RS_ERR_OTHERS;
-        if(Err_Byte == 0)
-        {
-            s_index = ((uint32_t)(RES_DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16) + 
-                        nd_mb_offset_factor_mode());
-            nd_set_offset_port(port, s_index, (uint8_t*)&nd_mbase_factor_mode(nd_mb_mbase(instance)), 1);//存储至EE
-            return 0;
-        }
-        else
-        {
-            return Err_Byte;
-        }
-    }
-
-    //获取密码
-    memcpy((unsigned char*)&ctx->password[0], p_rx+4, 4);
-    
-    //安全验证
-    ret = security_judge_645(instance, p_rx, p_tx, len, ctx);
-    if(ret < 0)
-    {
-        return (uint8_t)-ret;
-    }
-    rx_len = *(p_rx-1); //重新获取长度
-	if(ret > 0)//工厂模式或明文模式下 
-	{
-		//数据长度判断
-		Err_Byte = Cmp_CommDataLen( ID, rx_len-12, *len );
-		if( Err_Byte != 0 )
-        {
-            return Err_Byte;
-        }
-		//*len = rx_len-12;
-
-		Err_Byte = CommWrite_DataCheck( instance, ID, p_rx+12, len );//特殊判断
-		if( Err_Byte != 0 )
-        {
-			return Err_Byte;
-        }
-        
-        if(Format != FORMAT_00)
-        {
-            if(dl645wt_chg_data(instance, Addr, Format, p_rx+12, len) == 0)     return 0;
-        }
-
-        ret = CommWrite_SpecProc( instance, p_rx+12, ID );
-		if( ret == 1 )//特殊写操作
-		{
-            if((Info & CommData_E2PROM_BP) == CommData_E2PROM_BP)
-            {
-                block = mbase_block_parameter_1;
-            }
-            else if((Info & CommData_E2PROM) == CommData_E2PROM)
-            {
-                block = mbase_block_parameter;
-            }
-            else
-            {
-                return RS_ERR_OTHERS;
-            }
-            if(*len > 32)   
-                return RS_ERR_OTHERS;
-            else
-                mem_swap_cpy(buf, p_rx+12, *len);
-			addr1 = ((RES_DEV_EEPROM << 24) + (block << 16) + Addr);
-			nd_set_index_port(port, addr1, buf, *len); 
-            return 0;
-		}
-        else if(ret == 0)
-        {
-            return 0;
-        }
-        else 
-        {
-            Err_Byte = RS_ERR_OTHERS;
-            return Err_Byte;
-        }
-	}
-	else
-    {
-        Err_Byte = RS_ERR_PASS;
-        return Err_Byte;
-    }
+    return (signed char)nd_sg645_comm_write(instance, p_rx, p_tx, len, ctx,
+                                            CommWrite_SpecProc);
 }

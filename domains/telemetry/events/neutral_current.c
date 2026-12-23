@@ -1,4 +1,5 @@
 #include "domains/telemetry/events/neutral_current.h"
+#include "domains/common/calendar.h"
 
 #include "domains/telemetry/events/state_defs.inc"
 
@@ -49,7 +50,8 @@ nd_event_transition_t nd_neutral_current_step(nd_neutral_current_state_t *state,
                           && neutral < rule->minimum_current);
     uint32_t rate = larger == 0
                         ? 0
-                        : (uint32_t)(((uint64_t)difference * 10000) / larger);
+                        : (uint32_t)ND_DIV_U64_U32(
+                              (uint64_t)difference * 10000u, larger);
     uint8_t condition = !invalid && rate > rule->rate_threshold;
 
     nd_event_transition_t transition =
