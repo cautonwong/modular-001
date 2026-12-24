@@ -5,6 +5,7 @@ The allowlist is the baseline. Counts may only go down; --update rewrites the
 baseline from the tree and is the only mode that writes.
 """
 
+import os
 from pathlib import Path
 import re
 import sys
@@ -38,16 +39,22 @@ HEADER = (
 
 
 def source_files():
-    for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or path.suffix not in (".c", ".h"):
-            continue
-        rel = path.relative_to(ROOT)
-        if any(part in SKIP_DIRS or part.startswith("build") for part in rel.parts[:-1]):
-            continue
-        name = rel.as_posix()
-        if name in SKIP_FILES:
-            continue
-        yield name, path
+    found = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = sorted(
+            name for name in dirnames
+            if name not in SKIP_DIRS
+            and not name.startswith("build")
+            and name != ".git")
+        for filename in sorted(filenames):
+            if Path(filename).suffix not in (".c", ".h"):
+                continue
+            path = Path(dirpath) / filename
+            name = path.relative_to(ROOT).as_posix()
+            if name in SKIP_FILES:
+                continue
+            found.append((name, path))
+    yield from sorted(found)
 
 
 def strip_comments(text):
@@ -111,8 +118,15 @@ def strip_comments(text):
     return "".join(out)
 
 
+QUICK_RE = re.compile(
+    r"\bmbase\w*|\bmb\s*\(|struct\s+mbase_control_block_t|offsetof\s*\(\s*struct\s+mbase_control_block_t")
+
+
 def count_file(path):
-    text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    if QUICK_RE.search(raw) is None:
+        return 0, 0
+    text = strip_comments(raw)
     patterns = list(ACCESS_PATTERNS)
     if BLOCK_DECL.search(text):
         patterns.append(BLOCK_ACCESS)

@@ -11,6 +11,9 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import fcntl
+import glob
+import hashlib
+import json
 import os
 import re
 import shlex
@@ -18,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -88,28 +92,401 @@ CONVERSION_FLAGS = ("-Wconversion -Wsign-conversion -Wcast-qual "
 SIM_SANITIZER_FLAGS = ("-fsanitize=address,undefined -fno-sanitize=alignment "
                        "-fno-sanitize-recover=all -fno-omit-frame-pointer")
 
+CACHE_SKIP_DIRS = {"__pycache__", ".git", ".mypy_cache", ".pytest_cache"}
+CACHE_ENV_KEYS = (
+    "FREERTOS_KERNEL_DIR", "THREADX_KERNEL_DIR", "UCOS3_KERNEL_DIR",
+    "RTTHREAD_KERNEL_DIR", "ZEPHYR_KERNEL_DIR", "ZEPHYR_BASE",
+    "ZEPHYR_TOOLCHAIN_VARIANT", "CROSS_COMPILE", "RISCV_TOOLCHAIN_DIR",
+    "HFP_REQUIRE_THREADX", "HFP_REQUIRE_ALL_RTOS", "CC", "PROFILE_S_CC",
+    "PROFILE_S_BUILD_DIR", "CLANG", "CLANG_RESOURCE_DIR", "FUZZ_BUILD_DIR",
+)
+CACHE_RULES = {
+    "check:board-modes": (
+        "domains", "components", "infra",
+        "targets/metering/stategrid_single/board",
+        "targets/metering/stategrid_single/app",
+        "targets/metering/idis_single/board",
+        "targets/metering/idis_single/app",
+        "tools/checks/check-board-modes.sh",
+    ),
+    "check:soc-matrix": (
+        "tests/platform", "domains/common", "components/core/fifo",
+        "infra/soc", "cmake/toolchains",
+        "tools/generators/build_soc_matrix.py",
+        "tools/checks/check_soc_elf.py",
+    ),
+    "check:perf-baseline": (
+        "tools/checks/check_perf_baseline.py", "tools/perf_baseline.toml",
+        "build/ci-host/firmware_sim",
+    ),
+    "check:fuzz-smoke": (
+        "tests/fuzz", "components", "domains", "infra",
+        "tools/checks/check_fuzz.sh",
+    ),
+    "host:sim-san-fuzz": (
+        "tests/fuzz", "components", "domains", "infra",
+        "tools/checks/check_fuzz.sh",
+    ),
+    "host:test": (
+        "tests", "build/ci-host/test_*", "build/ci-host/firmware_sim",
+        "build/ci-host/idis_host_runner",
+        "targets/metering/stategrid_single/tests/acceptance",
+    ),
+    "host:strict-test": (
+        "tests", "build/ci-strict/test_*", "build/ci-strict/firmware_sim",
+        "build/ci-strict/idis_host_runner",
+    ),
+    "host:sim-san-test": (
+        "tests", "tests/acceptance",
+        "targets/metering/stategrid_single/tests/acceptance",
+        "build/ci-sim-san/firmware_sim",
+        "build/ci-sim-san/idis_host_runner",
+    ),
+    "stategrid_single:arm": (
+        "domains", "components", "tools/checks/check-arm.sh",
+    ),
+    "stategrid_single:legacy": (
+        "domains", "components", "infra", "targets",
+        "tools/checks/check-legacy.sh", "tools/checks/check_units.py",
+        "tools/checks/check_platform_boundary.py",
+        "tools/checks/check_externs.py", "tools/extern_baseline.txt",
+    ),
+    "check:elf-budgets": (
+        "build/*.elf", "build/*.map",
+        "build/ci-*/*.elf", "build/ci-*/*.map",
+        "build/ci-*/*.bin",
+        "build/ci-*/*.su", "build/ci-*/*.ci",
+        "build/stategrid_single-*", "build/stategrid_single-analysis/*",
+        "tools/check_elf_budgets.py", "tools/elf_budgets.toml",
+        "tools/user_alloc_baseline.txt",
+        "tools/lib/dwarf_sources.py",
+        "tools/checks/check_idis_firmware.py",
+    ),
+}
+CACHE_OUTPUTS = {
+    "check:soc-matrix": ("build/soc-matrix/matrix.json",),
+    "check:elf-budgets": ("build/elf-budgets.json",),
+}
+
+
+def _cache_bytes(value: str) -> bytes:
+    return value.encode("utf-8", "surrogateescape")
+
+
+def _hash_file(hasher, root: Path, path: Path) -> None:
+    rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+    hasher.update(b"F\0" + _cache_bytes(rel) + b"\0")
+    stat = path.stat()
+    hasher.update(f"{stat.st_size}\0".encode())
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1 << 20)
+            if not chunk:
+                break
+            hasher.update(chunk)
+    hasher.update(b"\0")
+
+
+def _hash_path(hasher, root: Path, path: Path) -> None:
+    path = Path(path)
+    rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+    if path.is_symlink():
+        hasher.update(b"L\0" + _cache_bytes(rel) + b"\0")
+        hasher.update(_cache_bytes(os.readlink(path)) + b"\0")
+        return
+    if path.is_dir():
+        hasher.update(b"D\0" + _cache_bytes(rel) + b"\0")
+        for dirpath, dirnames, filenames in os.walk(path):
+            dirnames[:] = sorted(
+                name for name in dirnames if name not in CACHE_SKIP_DIRS)
+            base = Path(dirpath)
+            for name in dirnames:
+                child = base / name
+                child_rel = (child.relative_to(root).as_posix()
+                             if child.is_relative_to(root) else str(child))
+                hasher.update(b"D\0" + _cache_bytes(child_rel) + b"\0")
+            for name in sorted(filenames):
+                if name.endswith(".pyc"):
+                    continue
+                _hash_file(hasher, root, base / name)
+        return
+    if path.is_file():
+        _hash_file(hasher, root, path)
+        return
+    hasher.update(b"M\0" + _cache_bytes(rel) + b"\0")
+
+
+def _hash_spec(hasher, root: Path, spec: str) -> None:
+    spec = str(spec)
+    hasher.update(b"S\0" + _cache_bytes(spec) + b"\0")
+    if glob.has_magic(spec):
+        pattern = spec if os.path.isabs(spec) else str(root / spec)
+        matches = sorted(Path(item) for item in glob.glob(pattern))
+        hasher.update(f"{len(matches)}\0".encode())
+        for match in matches:
+            _hash_path(hasher, root, match)
+    else:
+        path = Path(spec)
+        if not path.is_absolute():
+            path = root / path
+        _hash_path(hasher, root, path)
+
+
+def workspace_digest(root: Path) -> str:
+    hasher = hashlib.sha256()
+    for dirpath, dirnames, filenames in os.walk(root):
+        base = Path(dirpath)
+        rel_dir = base.relative_to(root)
+        names = []
+        for name in sorted(dirnames):
+            if name in CACHE_SKIP_DIRS:
+                continue
+            if rel_dir == Path(".") and name == "build":
+                continue
+            names.append(name)
+            child_rel = (base / name).relative_to(root).as_posix()
+            hasher.update(b"D\0" + _cache_bytes(child_rel) + b"\0")
+        dirnames[:] = names
+        for name in sorted(filenames):
+            if name == ".ci.lock" or name.endswith((".pyc", ".bundle")):
+                continue
+            _hash_file(hasher, root, base / name)
+    return hasher.hexdigest()
+
+
+def _git_head(path: Path) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def environment_signature(root: Path) -> str:
+    parts = []
+    for key in CACHE_ENV_KEYS:
+        parts.append(f"{key}={os.environ.get(key, '')}")
+    for key in ("FREERTOS_KERNEL_DIR", "THREADX_KERNEL_DIR",
+                "UCOS3_KERNEL_DIR", "RTTHREAD_KERNEL_DIR"):
+        value = os.environ.get(key, "")
+        if value:
+            path = Path(value).resolve()
+            parts.append(f"{key}.real={path}")
+            parts.append(f"{key}.head={_git_head(path)}")
+    workspace_value = os.environ.get("ZEPHYR_KERNEL_DIR", "")
+    if workspace_value:
+        workspace = Path(workspace_value).resolve()
+        parts.append(f"ZEPHYR_KERNEL_DIR.real={workspace}")
+        manifest = ""
+        config = workspace / ".west/config"
+        if config.is_file():
+            match = re.search(
+                r"^\s*path\s*=\s*(\S+)\s*$",
+                config.read_text(encoding="utf-8", errors="replace"), re.M)
+            if match:
+                manifest = match.group(1)
+        zephyr_base = (workspace / manifest).resolve() if manifest else workspace
+        parts.append(f"ZEPHYR_BASE.real={zephyr_base}")
+        parts.append(f"ZEPHYR_BASE.head={_git_head(zephyr_base)}")
+    tools = [("arm-none-eabi-gcc", "arm-none-eabi-gcc"),
+             ("gcc", "gcc"),
+             ("cmake", "cmake"),
+             ("ninja", "ninja"),
+             ("python3", sys.executable)]
+    clang = os.environ.get("CLANG") or shutil.which("clang")
+    if not clang and Path("/opt/clang-14/usr/bin/clang-14").is_file():
+        clang = "/opt/clang-14/usr/bin/clang-14"
+    if clang:
+        tools.append(("clang", clang))
+    for name, executable in tools:
+        found = shutil.which(executable) or executable
+        try:
+            path = Path(found).resolve()
+            stat = path.stat()
+            parts.append(f"{name}={path}:{stat.st_size}:{stat.st_mtime_ns}")
+        except OSError:
+            parts.append(f"{name}=missing:{found}")
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def _step_cache_key(root: Path, env_sig: str, label: str,
+                    command: list[str], inputs) -> str:
+    hasher = hashlib.sha256()
+    hasher.update(_cache_bytes(env_sig) + b"\0")
+    hasher.update(_cache_bytes(label) + b"\0")
+    hasher.update(_cache_bytes(json.dumps(command, separators=(",", ":"))) + b"\0")
+    for spec in inputs:
+        _hash_spec(hasher, root, str(spec))
+    return hasher.hexdigest()
+
+
+def _stat_record(root: Path, path: Path) -> list[object]:
+    rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+    stat = path.stat()
+    return [rel, stat.st_size, stat.st_mtime_ns]
+
+
+def _output_records(root: Path, paths) -> list[list[object]]:
+    records = []
+    for item in paths:
+        path = Path(item)
+        if path.is_dir():
+            for child in sorted(path.rglob("*")):
+                if child.is_file():
+                    records.append(_stat_record(root, child))
+        elif path.is_file():
+            records.append(_stat_record(root, path))
+    return records
+
+
+def _outputs_intact(root: Path, records) -> bool:
+    for rel, size, mtime in records:
+        path = Path(rel) if os.path.isabs(str(rel)) else root / str(rel)
+        if not path.is_file():
+            return False
+        stat = path.stat()
+        if stat.st_size != size or stat.st_mtime_ns != mtime:
+            return False
+    return True
+
+
+def _run_cache_paths(root: Path) -> tuple[Path, Path]:
+    cache = root / "build" / "ci-cache"
+    return cache, cache / "last-success.json"
+
+
+def _verified_run_artifacts(root: Path) -> list[Path]:
+    build = root / "build"
+    paths = [build / "elf-budgets.json"]
+    for name in ("ci-host", "ci-strict", "ci-sim-san"):
+        directory = build / name
+        if directory.is_dir():
+            for entry in sorted(directory.iterdir()):
+                if entry.is_file() and (
+                        entry.name.startswith("test_")
+                        or entry.name in ("firmware_sim", "idis_host_runner")):
+                    paths.append(entry)
+    for pattern in ("*.elf", "ci-*/*.elf", "ci-*/*/*.elf", "ci-*/*/*/*.elf",
+                    "soc-matrix/*.elf", "stategrid_single-*",
+                    "stategrid_single-analysis/*"):
+        paths.extend(sorted(path for path in glob.glob(str(build / pattern))
+                            if Path(path).is_file()))
+    return paths
+
+
+def try_cached_run(root: Path, fingerprint: str) -> bool:
+    _, marker = _run_cache_paths(root)
+    if not marker.is_file():
+        return False
+    try:
+        record = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if record.get("fingerprint") != fingerprint:
+        return False
+    if not _outputs_intact(root, record.get("artifacts", [])):
+        return False
+    saved = record.get("saved_at", "previous run")
+    print(f"[cache] inputs unchanged since {saved}; reusing verified CI result",
+          flush=True)
+    return True
+
+
+def save_cached_run(root: Path, fingerprint: str) -> None:
+    cache, marker = _run_cache_paths(root)
+    cache.mkdir(parents=True, exist_ok=True)
+    record = {
+        "fingerprint": fingerprint,
+        "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "artifacts": _output_records(root, _verified_run_artifacts(root)),
+    }
+    temporary = marker.with_suffix(".tmp")
+    temporary.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, marker)
+
 
 class Matrix:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, use_cache: bool = True,
+                 env_sig: str = "") -> None:
         self.root = root
+        self.env_sig = env_sig
+        self.use_cache = use_cache and os.environ.get("CI_NO_CACHE", "") not in (
+            "1", "true", "TRUE", "ON", "on")
+        self.cache_root = root / "build" / "ci-cache"
+        self.step_cache = self.cache_root / "steps"
         self.failures: list[str] = []
-        self._batch: list[tuple[str, list[str]]] | None = None
+        self._batch: list[tuple[str, list[str], str | None, tuple]] | None = None
 
-    def run(self, label: str, command: list[str], cwd: Path | None = None) -> bool:
+    def _cache_inputs(self, cache_inputs, label: str):
+        if cache_inputs is None:
+            return CACHE_RULES.get(label)
+        return cache_inputs
+
+    def _cache_outputs(self, cache_outputs, label: str):
+        if not cache_outputs:
+            return tuple(self.root / item for item in CACHE_OUTPUTS.get(label, ()))
+        return cache_outputs
+
+    def _cache_hit(self, label: str, key: str, outputs) -> bool:
+        marker = self.step_cache / f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', label)}-{key}.json"
+        if not marker.is_file():
+            return False
+        try:
+            record = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not _outputs_intact(self.root, record.get("outputs", [])):
+            return False
+        print(f"[{label}] ok (cached)", flush=True)
+        return True
+
+    def _cache_store(self, label: str, key: str, outputs) -> None:
+        self.step_cache.mkdir(parents=True, exist_ok=True)
+        marker = self.step_cache / f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', label)}-{key}.json"
+        marker.write_text(json.dumps({
+            "label": label,
+            "outputs": _output_records(self.root, outputs),
+        }, indent=2) + "\n", encoding="utf-8")
+
+    def _execute(self, label: str, command: list[str], cwd: Path | None,
+                 key: str | None, outputs) -> bool:
         print(f"[{label}] {' '.join(command)}", flush=True)
         result = subprocess.run(command, cwd=cwd or self.root)
         if result.returncode != 0:
             self.failures.append(label)
             print(f"[{label}] FAILED ({result.returncode})", flush=True)
             return False
+        if key is not None:
+            self._cache_store(label, key, outputs)
         print(f"[{label}] ok", flush=True)
         return True
 
-    def check(self, label: str, command: list[str]) -> None:
+    def run(self, label: str, command: list[str], cwd: Path | None = None,
+            *, cache_inputs=None, cache_outputs=()) -> bool:
+        inputs = self._cache_inputs(cache_inputs, label)
+        outputs = self._cache_outputs(cache_outputs, label)
+        key = None
+        if self.use_cache and inputs is not None:
+            key = _step_cache_key(self.root, self.env_sig, label, command, inputs)
+            if self._cache_hit(label, key, outputs):
+                return True
+        return self._execute(label, command, cwd, key, outputs)
+
+    def check(self, label: str, command: list[str],
+              *, cache_inputs=None, cache_outputs=()) -> None:
+        inputs = self._cache_inputs(cache_inputs, label)
+        outputs = self._cache_outputs(cache_outputs, label)
+        key = None
+        if self.use_cache and inputs is not None:
+            key = _step_cache_key(self.root, self.env_sig, label, command, inputs)
+            if self._cache_hit(label, key, outputs):
+                return
         if self._batch is not None:
-            self._batch.append((label, command))
+            self._batch.append((label, command, key, tuple(outputs)))
             return
-        self.run(label, command)
+        self._execute(label, command, None, key, outputs)
 
     @contextmanager
     def parallel(self, max_workers: int | None = None):
@@ -122,15 +499,15 @@ class Matrix:
         if not batch:
             return
         workers = max_workers or min(4, os.cpu_count() or 1)
-        def _exec(item: tuple[str, list[str]]) -> tuple[str, list[str], int, str]:
-            label, command = item
+        def _exec(item: tuple[str, list[str], str | None, tuple]):
+            label, command, key, outputs = item
             res = subprocess.run(
                 command, cwd=self.root,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            return label, command, res.returncode, res.stdout
+            return label, command, res.returncode, res.stdout, key, outputs
         with ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(_exec, batch))
-        for label, command, rc, out in results:
+        for label, command, rc, out, key, outputs in results:
             print(f"[{label}] {' '.join(command)}", flush=True)
             if out:
                 print(out, end="" if out.endswith("\n") else "\n", flush=True)
@@ -138,6 +515,8 @@ class Matrix:
                 self.failures.append(label)
                 print(f"[{label}] FAILED ({rc})", flush=True)
             else:
+                if key is not None:
+                    self._cache_store(label, key, outputs)
                 print(f"[{label}] ok", flush=True)
 
 
@@ -294,8 +673,20 @@ def configure_build(matrix: Matrix, target: Path, root: Path,
         if value:
             configure.append(f"-D{variable}={value}")
     configure += list(defines)
-    if not matrix.run(f"{target.name}:configure{suffix}", configure):
-        return None
+    configure_label = f"{target.name}:configure{suffix}"
+    signature = hashlib.sha256(
+        (matrix.env_sig + "\0" + "\0".join(configure)).encode("utf-8")
+    ).hexdigest()
+    marker = build / ".ci-configure-signature"
+    if ((build / "build.ninja").is_file()
+            and (build / "CMakeCache.txt").is_file()
+            and marker.is_file()
+            and marker.read_text(encoding="utf-8").strip() == signature):
+        print(f"[{configure_label}] ok (cached)", flush=True)
+    else:
+        if not matrix.run(configure_label, configure):
+            return None
+        marker.write_text(signature + "\n", encoding="utf-8")
     if not matrix.run(f"{target.name}:build{suffix}", ["cmake", "--build", str(build)]):
         return None
     return build
@@ -364,16 +755,28 @@ def run_target_acceptance(matrix: Matrix, target: Path, host_build: Path,
     workdir = build_root / "acceptance/work" / (target.name + suffix)
     evidence = build_root / "acceptance/evidence" / (target.name + suffix)
     runner_path = runner if runner is not None else host_build / "idis_host_runner"
+
+    def _rel(path: Path) -> str:
+        try:
+            return path.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            return str(path)
+
     if any(cases.glob("test_*.py")):
+        acceptance_inputs = (
+            _rel(runner_path), _rel(cases), "tests/acceptance")
         matrix.run(f"{target.name}:accept{suffix}",
                    [sys.executable, str(root / "tests/acceptance/run.py"),
                     "--runner", str(runner_path),
                     "--cases", str(cases),
                     "--workdir", str(workdir),
-                    "--evidence-dir", str(evidence)])
+                    "--evidence-dir", str(evidence)],
+                   cache_inputs=acceptance_inputs)
     for script in sorted(acceptance.glob("*.sh")):
         matrix.run(f"{target.name}:accept{suffix}:{script.stem}",
-                   ["bash", str(script), str(runner_path)])
+                   ["bash", str(script), str(runner_path)],
+                   cache_inputs=(_rel(runner_path), _rel(script),
+                                 _rel(cases), "tests/acceptance"))
 
 
 def acquire_ci_lock(root: Path, quiet: bool = False):
@@ -441,6 +844,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--self-check", action="store_true",
                         help="verify the CI lock exclusivity and exit")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="ignore cached verification results")
     args = parser.parse_args()
     root = args.root.resolve()
     riscv = os.environ.get("RISCV_TOOLCHAIN_DIR")
@@ -466,7 +871,21 @@ def main() -> int:
             resolved = resolver(root)
             if resolved:
                 os.environ[variable] = resolved
-    matrix = Matrix(root)
+    env_sig = environment_signature(root)
+    cache_env_off = os.environ.get("CI_NO_CACHE", "") in (
+        "1", "true", "TRUE", "ON", "on")
+    use_cache = not args.no_cache and not cache_env_off
+    run_fingerprint = None
+    if use_cache:
+        run_fingerprint = hashlib.sha256(
+            (workspace_digest(root) + "\0" + env_sig).encode("utf-8")
+        ).hexdigest()
+        if try_cached_run(root, run_fingerprint):
+            print("== all targets ok ==", flush=True)
+            return 0
+        _, run_marker = _run_cache_paths(root)
+        run_marker.unlink(missing_ok=True)
+    matrix = Matrix(root, use_cache=use_cache, env_sig=env_sig)
 
     print("== host tests ==")
     build_root = root / "build"
@@ -646,12 +1065,22 @@ def main() -> int:
             objects_map = build_root / f"{target.name}-objects.tsv"
             link_map = build_root / f"{target.name}-link.map"
             analysis_dir = build_root / f"{target.name}-analysis"
+            sources_manifest = build_root / f"{target.name}-sources.txt"
+            sources_manifest.unlink(missing_ok=True)
             matrix.check(f"{target.name}:link", [sys.executable, str(root / "tools/checks/check-firmware-link.py"),
                                                 "--product", "meter_electricity_single_phase_cn",
                                                 "--elf", str(bindings_elf),
                                                 "--symbols", str(objects_map),
                                                 "--map", str(link_map),
-                                                "--analysis", str(analysis_dir)])
+                                                "--analysis", str(analysis_dir),
+                                                "--manifest", str(sources_manifest)],
+                         cache_inputs=("domains", "components", "infra",
+                                       "targets/metering/stategrid_single",
+                                       "tools/checks/check-firmware-link.py",
+                                       "tools/lib", "tools/product_manifest.py",
+                                       "cmake"),
+                         cache_outputs=(bindings_elf, objects_map, link_map,
+                                        analysis_dir, sources_manifest))
             matrix.check(f"{target.name}:user-alloc", [
                 sys.executable, str(root / "tools/checks/check_user_alloc.py"),
                 "--elf", str(bindings_elf),
@@ -696,9 +1125,16 @@ def main() -> int:
             built_any = True
             for elf in firmware_elves(build):
                 if target.name == "idis_single":
+                    try:
+                        elf_input = elf.resolve().relative_to(root.resolve()).as_posix()
+                    except ValueError:
+                        elf_input = str(elf)
                     matrix.check(f"{label}:firmware", [
                         sys.executable, str(root / "tools/checks/check_idis_firmware.py"),
-                        str(elf)])
+                        str(elf)],
+                        cache_inputs=(elf_input,
+                                      "tools/checks/check_idis_firmware.py",
+                                      "tools/checks/check_elf_budgets.py"))
                 if target.name in TRANSPORT_TARGETS:
                     check_transport_symbols(matrix, f"{label}:symbols", elf,
                                             irq=transport == "irq")
@@ -724,13 +1160,21 @@ def main() -> int:
     # The link evidence is the build tree, so this runs after the target matrix.
     matrix.check("check:product-link",
                  [sys.executable,
-                  str(root / "tools/checks/check_product_component_usage.py")])
+                  str(root / "tools/checks/check_product_component_usage.py"),
+                  "--stategrid-manifest",
+                  str(build_root / "stategrid_single-sources.txt")])
 
     if matrix.failures:
         print("== FAILED ==")
         for failure in matrix.failures:
             print(f"FAIL {failure}")
         return 1
+    if run_fingerprint is not None:
+        current = hashlib.sha256(
+            (workspace_digest(root) + "\0" + env_sig).encode("utf-8")
+        ).hexdigest()
+        if current == run_fingerprint:
+            save_cached_run(root, run_fingerprint)
     print("== all targets ok ==")
     return 0
 

@@ -157,6 +157,9 @@ class SimHarness:
         self.timeout = timeout
         self._run_index = 0
 
+    def fork(self) -> "SimHarness":
+        return SimHarness(self.binary, self.root, self.timeout)
+
     def context(self, case_dir: Path) -> "SimContext":
         return SimContext(self, case_dir)
 
