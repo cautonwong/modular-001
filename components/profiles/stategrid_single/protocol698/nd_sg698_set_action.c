@@ -65,8 +65,8 @@ static void set_static_bytes(void *port, uint16_t id, uint8_t *buf,
     (void)nd_set_offset_port(port, static_addr(id), buf, len);
 }
 
-static __attribute__((noinline)) void record_event_simple(void *instance,
-                                                          uint16_t event_id)
+static void record_event_simple(void *instance,
+                                uint16_t event_id)
 {
     record_event_no_mesg_pro(instance, NULL, event_id, NULL, 1);
 }

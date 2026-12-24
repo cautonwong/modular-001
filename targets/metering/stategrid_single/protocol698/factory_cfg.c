@@ -16,10 +16,6 @@ const  uint8_t FirmWareVersion[20] =
  * while storing identical initializer blobs once in ROM. */
 const uint8_t init_zero_pool[101] = { 0 };
 
-extern const uint8_t init_Report_channel[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_Event_ReportMode_0[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_MeterWrS_oad[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_SecurityMode_EXData[101] __attribute__((alias("init_zero_pool")));
 
 
 //参数配置 

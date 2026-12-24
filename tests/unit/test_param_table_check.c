@@ -107,6 +107,7 @@ const uint8_t init_WeekTabWrS_oad[1] = { 0u };
 const uint8_t init_Weekend[1] = { 0u };
 const uint8_t init_ZeroLineErrS_oad[1] = { 0u };
 const uint8_t init_EC_SaveDiff_E[1] = { 0u };
+const uint8_t init_zero_pool[1] = { 0u };
 
 void setUp(void)
 {

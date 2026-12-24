@@ -8,6 +8,7 @@
 #include <time.h>
 #include "components/profiles/stategrid_single/include/app_config.h"
 #include "components/profiles/stategrid_single/include/event_data_port.h"
+#include "components/profiles/stategrid_single/protocol698/factory_cfg.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
@@ -45,8 +46,6 @@ static struct mbase_control_block_t *mbase_of(void *instance)
 {
     return ((stategrid_context_t *)instance)->mbase;
 }
-
-static const uint8_t zero_bytes[6] = {0};
 
 static __attribute__((noinline)) uint8_t *flag_byte(void *instance, uint16_t id, int record)
 {
@@ -103,7 +102,7 @@ void send_recordflag_mesg(void *instance, void *task, uint16_t RecordId,
     nd_record_message_send(instance, RecordId);
 }
 
-static __attribute__((noinline)) uint16_t mode_id(uint16_t id, int mode)
+static uint16_t mode_id(uint16_t id, int mode)
 {
     return (mode == 1) ? id : (mode == -1 ? (uint16_t)(id + 1) : 0);
 }
@@ -193,7 +192,7 @@ static int clr_record_id(void *instance, uint16_t record_id)
     } else if ((uint16_t)(record_id - SwitchOffS) <= 1u) {
         (void)nd_event_report_switch_cleared(instance, record_id);
     } else if (record_id == RTCErrS) {
-        (void)param_set(instance, LastBroadcastTimeERR, zero_bytes, 3);
+        (void)param_set(instance, LastBroadcastTimeERR, init_zero_pool, 3);
         nd_mbase_RTCErrS_status(m) = 0;
     } else if ((uint16_t)(record_id - DayFreeze) <= 1u) {
         clr_last_bill_time(instance, record_id == DayFreeze
@@ -272,7 +271,7 @@ int meter_clr(void *instance)
     clr_last_bill_time(instance, LastDayFreezTime);
     if (nd_mbase_factor_mode(m) == true) {
         clr_record_id(instance, MeterClrS);
-        (void)param_set(instance, Bat_UseTime, zero_bytes, 4);
+        (void)param_set(instance, Bat_UseTime, init_zero_pool, 4);
     }
     nd_mbase_disp_borrow(m) = 0;
     nd_mbase_sta(m) &= F_RemoteRelayOn;
@@ -286,7 +285,7 @@ int meter_clr(void *instance)
 
 int clr_last_bill_time(void *instance, uint32_t ID)
 {
-    return param_set(instance, ID, zero_bytes, 6);
+    return param_set(instance, ID, init_zero_pool, 6);
 }
 
 int modify_capture_clr_pro(void *instance, uint32_t oad)
@@ -671,7 +670,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload)
 
 int sync_data_event(void *instance, uint16_t record_id)
 {
-    recv_record_process(instance, record_id, (uint8_t *)zero_bytes);
+    recv_record_process(instance, record_id, (uint8_t *)init_zero_pool);
     return 0;
 }
 

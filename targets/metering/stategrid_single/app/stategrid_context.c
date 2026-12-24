@@ -15,7 +15,9 @@ const struct tm *nd_sg_profile_time(const stategrid_context_t *ctx)
 }
 
 struct tm *nd_sg_profile_time_mut(stategrid_context_t *ctx)
-    __attribute__((alias("nd_sg_profile_time")));
+{
+    return &ctx->time;
+}
 
 uint8_t *nd_sg_profile_scratch(void *instance)
 {

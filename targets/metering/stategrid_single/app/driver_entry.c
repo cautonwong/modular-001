@@ -341,8 +341,6 @@ void rs485_send_timeout(void *CallBackSendPara)
     baud_update(CallBackSendPara);
 }
 
-void plc_send_timeout(void *CallBackSendPara) __attribute__((alias("baud_update")));
-void ir_send_timeout(void *CallBackSendPara) __attribute__((alias("baud_update")));   
 
 
 typedef struct {
