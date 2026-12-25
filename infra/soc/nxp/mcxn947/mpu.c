@@ -11,7 +11,23 @@
 #define ND_MPU_WORD_RNR 2u
 #define ND_MPU_WORD_RBAR 3u
 #define ND_MPU_WORD_RLAR 4u
-#define ND_MPU_WORD_MAIR0 5u
+#define ND_MPU_WORD_MAIR0 12u
+
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, CTRL) ==
+                   ND_MPU_WORD_CTRL * sizeof(uint32_t),
+               "MPU CTRL word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RNR) ==
+                   ND_MPU_WORD_RNR * sizeof(uint32_t),
+               "MPU RNR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RBAR) ==
+                   ND_MPU_WORD_RBAR * sizeof(uint32_t),
+               "MPU RBAR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RLAR) ==
+                   ND_MPU_WORD_RLAR * sizeof(uint32_t),
+               "MPU RLAR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, MAIR0) ==
+                   ND_MPU_WORD_MAIR0 * sizeof(uint32_t),
+               "MPU MAIR0 word offset drifted");
 
 #define ND_MPU_MAIR_NORMAL_WBWA 0xFFu
 #define ND_MPU_RLAR_DISABLED 0u

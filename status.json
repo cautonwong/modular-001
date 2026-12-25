@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "de5fa894a089707f0a8e1a4cbaff3b477ea4cfafaed4b6da6e98040f069224e3",
+  "elf_budgets_sha256": "37d0e01e747b13f4c69ed501f56e7a3331e6c87d52a076b840cbbebddbf57b73",
   "endstate": "v0.8",
   "gates": [
     {
@@ -30,10 +30,10 @@
       "evidence": [
         "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,080 / 92,652 / 95,908 / 97,736 B load span)",
         "tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources",
-        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,284 B with the Profile M slot table and ARMv8-M MPU linked",
-        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,824 B within budget",
-        "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,956 / 10,480 / 10,856 / 7,044 B load span within budget",
-        "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,432 / 6,024 / 6,592 / 2,128 B load span within budget",
+        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,288 B with the Profile M slot table and ARMv8-M MPU linked",
+        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,808 B, core0_rtthread 10,448 B and core1 1,812 B within budget",
+        "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,952 / 10,472 / 10,856 / 7,024 B load span within budget",
+        "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,428 / 6,016 / 6,584 / 2,104 B load span within budget",
         "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)",
         "IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"

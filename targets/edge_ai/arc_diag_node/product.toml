@@ -72,7 +72,7 @@ stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.arc_diag_node_core1]
-rom_bytes = 2304
+rom_bytes = 2288
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 1000

@@ -26,32 +26,32 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91380},
-    "idis_single_baremetal_irq": {"rom_span": 92936},
-    "idis_single_freertos_poll": {"rom_span": 96204},
-    "idis_single_freertos_irq": {"rom_span": 98024},
+    "idis_single_baremetal_poll": {"rom_span": 91080},
+    "idis_single_baremetal_irq": {"rom_span": 92652},
+    "idis_single_freertos_poll": {"rom_span": 95908},
+    "idis_single_freertos_irq": {"rom_span": 97736},
     "arc_diag_node_core0": {"rom_span": 14700},
-    "arc_diag_node_core1": {"rom_span": 2304},
-    "bms_pcs_dualcore_core0": {"rom_span": 6848},
-    "bms_pcs_dualcore_core1": {"rom_span": 1832},
-    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
+    "arc_diag_node_core1": {"rom_span": 2288},
+    "bms_pcs_dualcore_core0": {"rom_span": 6808},
+    "bms_pcs_dualcore_core1": {"rom_span": 1812},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10448},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 141800,
+        "rom_span": 141788,
         "static_ram": 24176,
         "worst_stack": 1288,
         "total_ram": 25464,
         "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6956},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6952},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10472},
     "rn8615_dualcore_core0_threadx": {"rom_span": 10856},
-    "rn8615_dualcore_core1": {"rom_span": 7044},
+    "rn8615_dualcore_core1": {"rom_span": 7024},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2432},
-    "rnc406_ref_core0_freertos": {"rom_span": 6024},
-    "rnc406_ref_core0_threadx": {"rom_span": 6592},
-    "rnc406_ref_core1_baremetal": {"rom_span": 2128},
+    "rnc406_ref_core0_baremetal": {"rom_span": 2428},
+    "rnc406_ref_core0_freertos": {"rom_span": 6016},
+    "rnc406_ref_core0_threadx": {"rom_span": 6584},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2104},
 }
 
 

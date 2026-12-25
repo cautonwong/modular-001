@@ -260,7 +260,6 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
 /*----------------------------------- P4 -------------------------------------*/
   if (nvr_pick_sums(NVR_RTC1_P4, 2, 1, &rtc_p4))
   {
-    rtc_p4 = *NVR_RTC1_P4;
     RTCTempData->RTCTempP4 = (int16_t)rtc_p4;
     rtc->ACP4 = rtc_p4;
   }

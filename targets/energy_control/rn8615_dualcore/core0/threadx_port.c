@@ -1,3 +1,4 @@
+#include "infra/soc/renergy/common/rv32_threadx_frame.h"
 #include "infra/soc/renergy/rn8615/soc.h"
 #include "infra/soc/renergy/rn8615/rn8615_regs.h"
 #include "targets/energy_control/rn8615_dualcore/board/board.h"

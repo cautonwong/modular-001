@@ -11,8 +11,11 @@ static void set_divider(uint32_t offset, uint32_t divide)
         reg32(ND_MCXN947_SYSCON0_BASE, ND_MCXN947_SYSCON_CLKUNLOCK_OFFSET);
     volatile uint32_t *divider = reg32(ND_MCXN947_SYSCON0_BASE, offset);
 
-    *unlock = ND_MCXN947_SYSCON_CLKUNLOCK_KEY;
+    *unlock = ND_MCXN947_SYSCON_CLKUNLOCK_UNLOCK;
+    __asm volatile("dsb 0xf" ::: "memory");
     *divider = divide;
+    __asm volatile("dsb 0xf" ::: "memory");
+    *unlock = ND_MCXN947_SYSCON_CLKUNLOCK_LOCK;
 }
 
 void nd_mcxn947_clock_init(void)

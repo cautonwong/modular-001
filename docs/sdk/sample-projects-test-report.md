@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `de5fa894a089707f0a8e1a4cbaff3b477ea4cfafaed4b6da6e98040f069224e3`
+- `elf_budgets_sha256`: `37d0e01e747b13f4c69ed501f56e7a3331e6c87d52a076b840cbbebddbf57b73`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,24 +40,24 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,080 | 91,252 + 128 = 91,380 | 37,916 | 4,632 | 42,548 | 64.9% | 72 |
-| `idis_single_baremetal_irq` | 92,652 | 92,808 + 128 = 92,936 | 39,460 | 4,632 | 44,092 | 67.3% | 72 |
-| `idis_single_freertos_poll` | 95,908 | 96,076 + 128 = 96,204 | 44,344 | 4,256 | 48,600 | 74.2% | 72 |
-| `idis_single_freertos_irq` | 97,736 | 97,896 + 128 = 98,024 | 46,896 | 4,256 | 51,152 | 78.1% | 72 |
-| `stategrid_gnu_linkcheck` | 141,788 | 141,672 + 128 = 141,800 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
-| `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
-| `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
-| `bms_pcs_dualcore_core1` | 1,824 | 2,088 + 0 = 2,088 | 0 | 440 | 440 | 0.3% | 0 |
+| `idis_single_baremetal_poll` | 91,080 | 90,952 + 128 = 91,080 | 37,916 | 4,632 | 42,548 | 64.9% | 72 |
+| `idis_single_baremetal_irq` | 92,652 | 92,524 + 128 = 92,652 | 39,460 | 4,632 | 44,092 | 67.3% | 72 |
+| `idis_single_freertos_poll` | 95,908 | 95,780 + 128 = 95,908 | 44,344 | 4,256 | 48,600 | 74.2% | 72 |
+| `idis_single_freertos_irq` | 97,736 | 97,608 + 128 = 97,736 | 46,896 | 4,256 | 51,152 | 78.1% | 72 |
+| `stategrid_gnu_linkcheck` | 141,788 | 141,660 + 128 = 141,788 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
+| `bms_pcs_dualcore_core0` | 6,808 | 6,808 + 0 = 6,808 | 2,444 | 536 | 2,980 | 2.3% | 3 |
+| `bms_pcs_dualcore_core0_rtthread` | 10,448 | 10,448 + 0 = 10,448 | 2,552 | 416 | 2,968 | 2.3% | 7 |
+| `bms_pcs_dualcore_core1` | 1,812 | 1,812 + 0 = 1,812 | 0 | 440 | 440 | 0.3% | 0 |
 | `arc_diag_node_core0` | 14,700 | 14,700 + 0 = 14,700 | 3,052 | 1,176 | 4,228 | 3.2% | 6 |
-| `arc_diag_node_core1` | 2,284 | 2,304 + 0 = 2,304 | 0 | 368 | 368 | 0.3% | 0 |
-| `rn8615_dualcore_core0_baremetal` | 6,956 | 6,956 + 0 = 6,956 | 104 | 352 | 456 | 0.6% | 0 |
-| `rn8615_dualcore_core0_freertos` | 10,480 | 10,480 + 0 = 10,480 | 2,052 | 352 | 2,404 | 2.9% | 0 |
+| `arc_diag_node_core1` | 2,288 | 2,288 + 0 = 2,288 | 0 | 368 | 368 | 0.3% | 0 |
+| `rn8615_dualcore_core0_baremetal` | 6,952 | 6,952 + 0 = 6,952 | 104 | 352 | 456 | 0.6% | 0 |
+| `rn8615_dualcore_core0_freertos` | 10,472 | 10,472 + 0 = 10,472 | 2,052 | 352 | 2,404 | 2.9% | 0 |
 | `rn8615_dualcore_core0_threadx` | 10,856 | 10,856 + 0 = 10,856 | 1,612 | 352 | 1,964 | 2.4% | 0 |
-| `rn8615_dualcore_core1` | 7,044 | 7,044 + 0 = 7,044 | 64 | 352 | 416 | 0.5% | 0 |
-| `rnc406_ref_core0_baremetal` | 2,432 | 2,432 + 0 = 2,432 | 16 | 224 | 240 | 0.0% | 0 |
-| `rnc406_ref_core0_freertos` | 6,024 | 6,024 + 0 = 6,024 | 3,992 | 224 | 4,216 | 0.8% | 0 |
-| `rnc406_ref_core0_threadx` | 6,592 | 6,592 + 0 = 6,592 | 2,544 | 224 | 2,768 | 0.5% | 0 |
-| `rnc406_ref_core1_baremetal` | 2,128 | 2,128 + 0 = 2,128 | 8 | 224 | 232 | 0.0% | 0 |
+| `rn8615_dualcore_core1` | 7,024 | 7,024 + 0 = 7,024 | 64 | 352 | 416 | 0.5% | 0 |
+| `rnc406_ref_core0_baremetal` | 2,428 | 2,428 + 0 = 2,428 | 16 | 224 | 240 | 0.0% | 0 |
+| `rnc406_ref_core0_freertos` | 6,016 | 6,016 + 0 = 6,016 | 3,992 | 224 | 4,216 | 0.8% | 0 |
+| `rnc406_ref_core0_threadx` | 6,584 | 6,584 + 0 = 6,584 | 2,544 | 224 | 2,768 | 0.5% | 0 |
+| `rnc406_ref_core1_baremetal` | 2,104 | 2,104 + 0 = 2,104 | 8 | 224 | 232 | 0.0% | 0 |
 
 ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B` 仅用于 IDIS（4 条镜像）与 `stategrid_gnu_linkcheck` 的 LTO 分区哈希 tolerance。间接调用计数来自 `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。
 
@@ -65,10 +65,10 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 - tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,080 / 92,652 / 95,908 / 97,736 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
-- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,284 B with the Profile M slot table and ARMv8-M MPU linked
-- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,824 B within budget
-- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,956 / 10,480 / 10,856 / 7,044 B load span within budget
-- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,432 / 6,024 / 6,592 / 2,128 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,288 B with the Profile M slot table and ARMv8-M MPU linked
+- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,808 B, core0_rtthread 10,448 B and core1 1,812 B within budget
+- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,952 / 10,472 / 10,856 / 7,024 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,428 / 6,016 / 6,584 / 2,104 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
 - IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
 - tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink

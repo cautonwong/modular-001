@@ -39,9 +39,9 @@ infra/boot/HD/HD_UART/hd_uart_typedef.h s_stUartx 49
 infra/boot/HD/HD_UART/hd_uart_typedef.h pUartXMap 51
 infra/boot/HD/hd_callback.c g_stCallbackReg 17
 infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table 13
-infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 843
-infra/soc/v85xxp/v8500/v8500_for_single.c test 857
-infra/soc/v85xxp/v8500/v8500_for_single.c test 891
+infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 846
+infra/soc/v85xxp/v8500/v8500_for_single.c test 860
+infra/soc/v85xxp/v8500/v8500_for_single.c test 894
 targets/edge_ai/arc_diag_node/board/board.c board_shared_ipc 8
 targets/edge_ai/arc_diag_node/core0/app_core.c core 46
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5

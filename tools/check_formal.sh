@@ -281,9 +281,10 @@ fi
 # POLISH-2: the stable-head ring snapshot adds 21 properties (186 -> 207).
 # INTERROGATE 2026-12-09 P2-F5: the warm-reset ring geometry validation adds
 # 27 properties (207 -> 234).
+# AUDIT-B1-SOC-IRQ: cache maintenance adds 45 properties (234 -> 279).
 echo "== cbmc: AMP dual-core SPSC ring =="
 if need cbmc; then
-    cbmc_check "AMP SPSC full/empty" 234 \
+    cbmc_check "AMP SPSC full/empty" 279 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_full_empty \
@@ -291,7 +292,7 @@ if need cbmc; then
         --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
-    cbmc_check "AMP SPSC wrap" 234 \
+    cbmc_check "AMP SPSC wrap" 279 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_wrap \
@@ -307,7 +308,8 @@ if need cbmc; then
     # add 31 properties (189 -> 220).
     # INTERROGATE 2026-12-09 P2-F1/F5: the idempotent request-gate branch and
     # the warm-reset validation add 27 properties (220 -> 247).
-    cbmc_check "AMP mailbox gate" 247 \
+    # AUDIT-B1-SOC-IRQ: cache maintenance adds 45 properties (247 -> 292).
+    cbmc_check "AMP mailbox gate" 292 \
         "$ROOT/formal/cbmc/amp_ipc_mailbox.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --unwind 9 \

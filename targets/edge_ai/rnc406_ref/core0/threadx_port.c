@@ -1,4 +1,5 @@
 #include "board/board.h"
+#include "infra/soc/renergy/common/rv32_threadx_frame.h"
 #include "infra/soc/renergy/rnc406/soc.h"
 
 #define REG32(address) (*(volatile uint32_t *)(uintptr_t)(address))

@@ -42,7 +42,7 @@ ENTRY(Reset_Handler)
  * table paths are slimmed with pure C11 tables and out-of-line stack
  * barriers; measure ROM 141,800 B (limit 141,672 + 128 B tolerance);
  * static RAM 24,176 B, worst-case stack 1,288 B, RAM+stack 25,464 B = 77.7%. */
-__w0_02_rom_budget = 141672;
+__w0_02_rom_budget = 141660;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -88,6 +88,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 141672 B ceiling + 128 B LTO tolerance (141800 B)")
+       "ROM budget exceeded: 141660 B ceiling + 128 B LTO tolerance (141788 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

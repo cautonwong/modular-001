@@ -32,18 +32,6 @@ _tx_initialize_low_level:
 __tx_free_memory_start:
     .space  64
 
-    .section .text
-    .balign 64
-    .globl nd_rn8615_threadx_trap_entry
-    .type nd_rn8615_threadx_trap_entry, @function
-nd_rn8615_threadx_trap_entry:
-    addi    sp, sp, -32*REGBYTES
-    STORE   ra, 28*REGBYTES(sp)
-    call    _tx_thread_context_save
-    csrr    a0, mcause
-    csrr    a1, mepc
-    csrr    a2, mtval
-    call    nd_rn8615_threadx_trap_handler
-    call    _tx_thread_context_restore
-    j       .
-    .size nd_rn8615_threadx_trap_entry, .-nd_rn8615_threadx_trap_entry
+#define ND_THREADX_TRAP_ENTRY nd_rn8615_threadx_trap_entry
+#define ND_THREADX_TRAP_HANDLER nd_rn8615_threadx_trap_handler
+#include "../../../../infra/soc/renergy/common/threadx_trap_entry.inc"

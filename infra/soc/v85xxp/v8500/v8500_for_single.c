@@ -687,6 +687,9 @@ uint8_t mcu_uart_set_baud(uint32_t baud, uint8_t uart_index)
 
 static __attribute__((noinline)) int mcu_uart_status(size_t uart_index, uint32_t mask)
 {
+    if (uart_index >= sizeof(UART_list) / sizeof(UART_list[0])) {
+        return false;
+    }
     UART_TypeDef *UARTx = UART_list[uart_index];
 
     if (UARTx->STATE & mask)
@@ -1153,19 +1156,28 @@ const uint8_t CODE mcu_seg_map [] =
 uint8_t lcd_mapping(uint32_t addr, uint8_t *buf, uint16_t len)
 {
     uint32_t lcd_tmp[MCU_BUF_MAX] = {0x00};
+    uint32_t last_word = 0u;
 
-    if((addr+len) > MAX_LCD_BUF)
+    if (buf == NULL || len == 0u || len > MAX_LCD_BUF
+        || addr >= MCU_BUF_MAX || len > MAX_LCD_BUF - addr)
     {
         return false;
     }
 
-    for (uint32_t i = 0; i < MAX_LCD_BUF; i++)
+    for (uint32_t i = 0; i < len; i++)
     {
         uint32_t pos = mcu_seg_map[i];
-        lcd_tmp[pos >> 2] |= ((uint32_t)buf[i] << ((pos & 3u) * 8u));
+        uint32_t word = pos >> 2;
+        lcd_tmp[word] |= ((uint32_t)buf[i] << ((pos & 3u) * 8u));
+        if (word > last_word) last_word = word;
+    }
+    if (addr + last_word + 1u > MCU_BUF_MAX)
+    {
+        return false;
     }
 
-    memcpy((uint8_t*)(&LCD->FB[addr]), (uint8_t *)&lcd_tmp[0], sizeof(lcd_tmp));
+    memcpy((uint8_t*)(&LCD->FB[addr]), (uint8_t *)&lcd_tmp[0],
+           (last_word + 1u) * sizeof(uint32_t));
 
     return true;
 }
