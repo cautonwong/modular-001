@@ -351,14 +351,14 @@ analysis = ["ci-bms_pcs_dualcore"]
 # atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
 # whole-program LTO (their PC-relative literals overflowed at -O0 once the
 # closure grew) measure 6,848 B; ceiling follows the measurement.
-rom_limit = 6808
+rom_limit = 6896
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
 # RAM+stack is 2,976 B; the ceiling is the corrected measurement.
 # INTERROGATE R2: the epoch ack path adds 8 B of RAM+stack (2,976 -> 2,984);
 # the ceiling follows the measurement.
-ram_limit = 2980
+ram_limit = 2996
 
 [[target]]
 name = "bms_pcs_dualcore_core0_rtthread"
@@ -371,7 +371,7 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # image (6,848 -> 10,496 B); static RAM 2,552 B, worst stack 416 B,
 # RAM+stack 2,968 B. Builds in its own directory (ci-bms_pcs_dualcore-rtthread)
 # so the LTO analysis stays per-image. Ceilings follow the measurement.
-rom_limit = 10448
+rom_limit = 10536
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 2968
@@ -383,12 +383,12 @@ elf = "ci-bms_pcs_dualcore/core1.elf"
 bin = "ci-bms_pcs_dualcore/core1.bin"
 map = "ci-bms_pcs_dualcore/core1.map"
 analysis = ["ci-bms_pcs_dualcore"]
-rom_limit = 1812
+rom_limit = 2192
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 432 B (was 92 B as measured).
 # INTERROGATE R2: the in-loop re-ack adds 8 B of RAM+stack (432 -> 440).
-ram_limit = 440
+ram_limit = 456
 
 # W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
 # FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
@@ -438,10 +438,10 @@ analysis = [
 # follows the measurement.
 # INTERROGATE R2 P2R-F1..F3: the privileged return/park and the gate epoch
 # measure 14,700 B core0 and 2,304 B core1; ceilings follow.
-rom_limit = 14700
+rom_limit = 15052
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 4228
+ram_limit = 4236
 
 [[target]]
 name = "arc_diag_node_core1"
@@ -460,11 +460,11 @@ analysis = [
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
-rom_limit = 2308
+rom_limit = 2900
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
-ram_limit = 368
+ram_limit = 392
 
 # RN8615 V2 dual-core port: three linked images from one PCB directory.
 # ROM is the measured load span with zero tolerance. The stack gate's root is

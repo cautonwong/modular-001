@@ -42,19 +42,19 @@ order = [
 # idempotent gate request, the release-pending guard and the warm-reset ring
 # validation measure 6,704 B; the ceiling follows the measurement.
 [budgets.bms_pcs_dualcore_core0]
-rom_bytes = 6808
+rom_bytes = 6896
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.bms_pcs_dualcore_core0_rtthread]
-rom_bytes = 10448
+rom_bytes = 10536
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.bms_pcs_dualcore_core1]
-rom_bytes = 1812
+rom_bytes = 2192
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 1000

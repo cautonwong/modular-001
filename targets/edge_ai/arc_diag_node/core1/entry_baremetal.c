@@ -15,6 +15,22 @@ static void fail_safe(void)
     }
 }
 
+static void handle_mailbox(protection_t *protection,
+                           const nd_ipc_msg_t *message)
+{
+    if (message->kind == BOARD_IPC_POLICY) {
+        protection_set_threshold(protection, (uint32_t)message->value);
+    } else if (message->kind == BOARD_IPC_COMMAND) {
+        nd_act_lease_t lease;
+        uint32_t now = board_monotonic_ticks();
+
+        if (nd_act_lease_arm(&lease, 1u, BOARD_TICK_HZ, now) == 0) {
+            (void)protection_command(protection, (uint8_t)message->value,
+                                     &lease, now);
+        }
+    }
+}
+
 int main(void)
 {
     nd_amp_ipc_t *ipc = NULL;
@@ -49,10 +65,7 @@ int main(void)
              * then park before Core 0 removes the domain power. Core 0 rings
              * the doorbell with SEV, which wakes WFE (not WFI). */
             while (nd_amp_core1_recv(ipc, &message) == 1) {
-                if (message.kind == BOARD_IPC_POLICY) {
-                    protection_set_threshold(&protection,
-                                             (uint32_t)message.value);
-                }
+                handle_mailbox(&protection, &message);
             }
             (void)nd_amp_core1_set_idle(ipc, 1);
             (void)nd_amp_core1_ack_gate(ipc);
@@ -62,10 +75,7 @@ int main(void)
                      * while this core sleeps; drain and re-ack that epoch
                      * before parking again. */
                     while (nd_amp_core1_recv(ipc, &message) == 1) {
-                        if (message.kind == BOARD_IPC_POLICY) {
-                            protection_set_threshold(&protection,
-                                                     (uint32_t)message.value);
-                        }
+                        handle_mailbox(&protection, &message);
                     }
                     (void)nd_amp_core1_set_idle(ipc, 1);
                     (void)nd_amp_core1_ack_gate(ipc);
@@ -78,9 +88,7 @@ int main(void)
         tick = board_monotonic_ticks();
         current = (int32_t)board_sample_current_milliamp(tick);
         while (nd_amp_core1_recv(ipc, &message) == 1) {
-            if (message.kind == BOARD_IPC_POLICY) {
-                protection_set_threshold(&protection, (uint32_t)message.value);
-            }
+            handle_mailbox(&protection, &message);
         }
         events = protection_step(&protection, tick, current);
 

@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `901c2888e9a351df323844bb2dc81847a684e2c5ad478adf65e8382f64cf0896`
+- `elf_budgets_sha256`: `a0614459a69a63c4b3d8ae8ad289e242d24910fda4fee400f20f6bccab659d0d`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -45,11 +45,11 @@
 | `idis_single_freertos_poll` | 95,856 | 95,728 + 128 = 95,856 | 44,720 | 3,584 | 48,304 | 73.7% | 72 |
 | `idis_single_freertos_irq` | 97,588 | 97,460 + 128 = 97,588 | 47,272 | 3,584 | 50,856 | 77.6% | 72 |
 | `stategrid_gnu_linkcheck` | 141,788 | 141,660 + 128 = 141,788 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
-| `bms_pcs_dualcore_core0` | 6,800 | 6,808 + 0 = 6,808 | 2,444 | 536 | 2,980 | 2.3% | 3 |
-| `bms_pcs_dualcore_core0_rtthread` | 10,448 | 10,448 + 0 = 10,448 | 2,552 | 416 | 2,968 | 2.3% | 7 |
-| `bms_pcs_dualcore_core1` | 1,808 | 1,812 + 0 = 1,812 | 0 | 440 | 440 | 0.3% | 0 |
-| `arc_diag_node_core0` | 14,700 | 14,700 + 0 = 14,700 | 3,052 | 1,176 | 4,228 | 3.2% | 6 |
-| `arc_diag_node_core1` | 2,308 | 2,308 + 0 = 2,308 | 0 | 368 | 368 | 0.3% | 0 |
+| `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 552 | 2,996 | 2.3% | 3 |
+| `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
+| `bms_pcs_dualcore_core1` | 2,192 | 2,192 + 0 = 2,192 | 0 | 456 | 456 | 0.3% | 0 |
+| `arc_diag_node_core0` | 15,052 | 15,052 + 0 = 15,052 | 3,052 | 1,184 | 4,236 | 3.2% | 6 |
+| `arc_diag_node_core1` | 2,900 | 2,900 + 0 = 2,900 | 0 | 392 | 392 | 0.3% | 0 |
 | `rn8615_dualcore_core0_baremetal` | 6,964 | 6,964 + 0 = 6,964 | 104 | 352 | 456 | 0.6% | 0 |
 | `rn8615_dualcore_core0_freertos` | 10,488 | 10,488 + 0 = 10,488 | 2,052 | 352 | 2,404 | 2.9% | 0 |
 | `rn8615_dualcore_core0_threadx` | 10,864 | 10,864 + 0 = 10,864 | 1,612 | 352 | 1,964 | 2.4% | 0 |
@@ -65,8 +65,8 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 - tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,044 / 92,632 / 95,856 / 97,588 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
-- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,308 B with the Profile M slot table and ARMv8-M MPU linked
-- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,800 B, core0_rtthread 10,448 B and core1 1,808 B within budget
+- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 2,900 B with the Profile M slot table and ARMv8-M MPU linked
+- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,192 B within budget
 - tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget
 - tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)

@@ -11,6 +11,7 @@ typedef struct {
     uint16_t label;          /* model class index, advisory only */
     int16_t confidence_q15;  /* 0..32767 */
     uint8_t valid;           /* 0 on any fail-safe path */
+    uint32_t obs_epoch;      /* monotonic observation epoch of the input */
 } nd_ai_diag_result_t;
 
 typedef struct nd_ai_diag_log nd_ai_diag_log_t;

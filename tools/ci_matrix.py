@@ -1007,6 +1007,7 @@ def main() -> int:
         ("check:target-kernel", [sys.executable, str(root / "tools/checks/check_target_kernel.py")]),
         ("check:platform", [sys.executable, str(root / "tools/checks/check_platform_boundary.py")]),
         ("check:multi-soc", [sys.executable, str(root / "tools/checks/check_multi_soc_matrix.py")]),
+        ("check:safety-ai-boundary", [sys.executable, str(root / "tools/checks/check_safety_ai_boundary.py")]),
         ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
         ("check:soc-bounded-waits", [sys.executable, str(root / "tools/checks/check_soc_bounded_waits.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),
