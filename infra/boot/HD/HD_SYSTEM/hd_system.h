@@ -13,6 +13,7 @@
 /* Macro ------------------------------------------------------------------------*/
 #define APP_START_ADDR         (0x00006000)
 #define APP_CODE_START_ADDR    (0x00006000)
+#define APP_END_ADDR           (0x00040000)
 /* type prototype ---------------------------------------------------------------*/
 typedef enum
 {

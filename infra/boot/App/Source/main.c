@@ -2,30 +2,25 @@
  * \file      main.c
  *
  * \brief     main implementation
- *
- * \endcode
- *
- * \author	  
  */
 /* Include ----------------------------------------------------------------------*/
 #include "Includes.H"
+#include "boot_guard.h"
 
 /* type prototype ---------------------------------------------------------------*/
 #define UPDATE_SUCCESS         (0x5aa55aa5)
 #define UPDATE_DONE            (0xa55aa55a)
 
-
-#define EEADDR_UpDataFlg       0                      // Éý¼¶ÐÅÏ¢µØÖ· ///* Éý¼¶±êÖ¾Î» *///
-
+#define EEADDR_UpDataFlg       0
 
 enum image_transfer_mode_t
 {
-	mode_01 = 0x01,/*0x01å‡çº§æ¨¡å¼ åœ¨çº¿å‡çº§ï¼Œplc imageBlockSizeå›ºå®šä¸º128å­—èŠ‚*/
-	mode_02 = 0x02,/*0x02å‡çº§æ¨¡å¼ åœ¨çº¿å‡çº§ï¼Œrs485 imageBlockSizeå›ºå®šä¸º196å­—èŠ‚*/ 
-	mode_03 = 0x03,/*0x03å‡çº§æ¨¡å¼     åœ¨çº¿å‡çº§ï¼ŒIR imageBlockSizeå›ºå®šä¸º128å­—èŠ‚*/
-	mode_81 = 0x81,/*0x01å‡çº§æ¨¡å¼ æœ¬åœ°å‡çº§ï¼Œplc imageBlockSizeå›ºå®šä¸º128å­—èŠ‚*/
-	mode_82 = 0x82,/*0x02å‡çº§æ¨¡å¼ æœ¬åœ°å‡çº§ï¼Œrs485 imageBlockSizeå›ºå®šä¸º196å­—èŠ‚*/ 
-	mode_83 = 0x83,/*0x03å‡çº§æ¨¡å¼     æœ¬åœ°å‡çº§ï¼ŒIR imageBlockSizeå›ºå®šä¸º128å­—èŠ‚*/
+	mode_01 = 0x01,
+	mode_02 = 0x02,
+	mode_03 = 0x03,
+	mode_81 = 0x81,
+	mode_82 = 0x82,
+	mode_83 = 0x83,
 };
 
 extern unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsigned int write_crc);
@@ -46,90 +41,151 @@ uint8_t CodeBuff[256];
 /* Const ------------------------------------------------------------------------*/
 struct image_transfer_state_t
 {
-	unsigned char   transfer_enable;	/*	0x5a: Ê¹ÄÜ´ò¿ª  0x00:Ê¹ÄÜ¹Ø±Õ 						*/
-	unsigned char   transfer_mode;		/*	0x01Éý¼¶Ä£Ê½Ò»ÎªÕë¶ÔÔØ²¨¡¢RFµÈÍ¨ÐÅ·½Ê½£¬imageBlockSize
-                                            ¹Ì¶¨Îª64×Ö½Ú£»0x02Éý¼¶Ä£Ê½¶þÎªÕë¶Ô¹âµç¡¢RS485¡¢GPRSµÈÍ¨
-                                            ÐÅ·½Ê½£¬imageBlockSize¹Ì¶¨Îª192×Ö½Ú¡£*/
-	unsigned char   block_size;			/*	block³¤¶È					  						*/
-	unsigned char   last_blocksize;		/*	×îºóÒ»Ö¡³¤¶È										*/
+	unsigned char   transfer_enable;
+	unsigned char   transfer_mode;
+	unsigned char   block_size;
+	unsigned char   last_blocksize;
 
-	unsigned char   file_type;			/*	ÎÄ¼þÀàÐÍ											*/
-	unsigned char   encryption_type;	/*	¼ÓÃÜÀàÐÍ											*/
-	unsigned char   check_type;			/*	Ð£ÑéÀàÐÍ											*/
-	unsigned char   version[20];		/*	°æ±¾ÐÅÏ¢£¬¸ß×Ö½ÚÔÚºó								*/
-	unsigned char   code_crc[16];		/*	³ÌÐòÐ£ÑéÂë£¬¸ß×Ö½ÚÔÚºó								*/
+	unsigned char   file_type;
+	unsigned char   encryption_type;
+	unsigned char   check_type;
+	unsigned char   version[20];
+	unsigned char   code_crc[16];
 
-	unsigned char   enable_rst[4];		/*	ÊÇ·ñ¿ªÊ¼Éý¼¶±êÖ¾£¬0x5aa5Ð£ÑéÍ¨¹ý¿ªÊ¼Éý¼¶£¬0000²»Éý¼¶*/
-	unsigned char   block_num[4];		/*	block×ÜÊý											*/
+	unsigned char   enable_rst[4];
+	unsigned char   block_num[4];
 
-	unsigned char   datatime[4];		/*	¼¤»îÊ±¼ä£¬×ª»»ÎªÃë*/
-	unsigned char   image_enable[4];	/*´¦ÓÚÉý¼¶Ä£Ê½*/
+	unsigned char   datatime[4];
+	unsigned char   image_enable[4];
 };
 /* End --------------------------------------------------------------------------*/
 
+static int image_transfer_state_valid(const struct image_transfer_state_t *state)
+{
+    unsigned char mode = (unsigned char)(state->transfer_mode & 0x7Fu);
+
+    return (state->transfer_enable == 0x09u)
+           && (state->file_type == 0xFDu)
+           && ((state->block_size == 128u) || (state->block_size == 196u))
+           && ((mode == 0x01u) || (mode == 0x02u) || (mode == 0x03u));
+}
+
+static void image_transfer_state_clear(struct image_transfer_state_t *state)
+{
+    memset((unsigned char *)state, 0x00, sizeof(*state));
+    (void)HD_Storage_Access(EEADDR_UpDataFlg, (uint8_t *)state,
+                            sizeof(*state), STORAGE_WRITE);
+}
+
 int main(void)
 {
-    unsigned char fsl_status=0;
-    unsigned short    write_crc=0;
+    unsigned char fsl_status = 1u;
+    unsigned short write_crc = 0u;
     struct image_transfer_state_t image_transfer_state;
+    const boot_guard_port_t *guard = boot_guard_hw_port();
+    uint32_t payload_addr = 0u;
+    uint32_t image_size = 0u;
+    unsigned char program_channel = 0u;
+    unsigned char update_pending = 0u;
     
     HD_CLK_InitPwrOn();
     g_stSystemApi.pInitPwrOn();
     g_stSystemApi.WDT_Clear();
     g_stSystemApi.Delay_ms(100);
           
-    memset( (unsigned char*)&image_transfer_state, 0x00, sizeof(image_transfer_state));
-    HD_Storage_Access(EEADDR_UpDataFlg, (unsigned char*)&image_transfer_state, 61, STORAGE_READ);
-    if((image_transfer_state.transfer_enable == 0x09) && (image_transfer_state.file_type == 0xFD) && ((image_transfer_state.block_size == 128) || (image_transfer_state.block_size == 196))
-       && (((image_transfer_state.transfer_mode & 0x7F) == 0x03) || ((image_transfer_state.transfer_mode & 0x7F) == 0x02) || ((image_transfer_state.transfer_mode & 0x7F) == 0x01)))
+    memset((unsigned char *)&image_transfer_state, 0x00, sizeof(image_transfer_state));
+    if (HD_Storage_Access(EEADDR_UpDataFlg,
+                          (uint8_t *)&image_transfer_state,
+                          sizeof(image_transfer_state), STORAGE_READ) == 0u)
     {
-        /******************** ½ÓÊÕ±¨ÎÄ£¬¿ªÊ¼Éý¼¶ *****************/ 
-        if (0x01 == (image_transfer_state.transfer_mode & 0x7F))
+        memset((unsigned char *)&image_transfer_state, 0x00,
+               sizeof(image_transfer_state));
+    }
+
+    if (image_transfer_state_valid(&image_transfer_state))
+    {
+        program_channel = (unsigned char)(image_transfer_state.transfer_mode & 0x7Fu);
+        if (program_channel == 0x01u)
         {
-            Uart4Init();    //PLC
+            Uart4Init();
         }
-        else if (0x02 == (image_transfer_state.transfer_mode & 0x7F))
+        else if (program_channel == 0x02u)
         {
-            Uart0Init();    //485Í¨µÀ
+            Uart0Init();
         }
-		else if (0x03 == (image_transfer_state.transfer_mode & 0x7F))
-		{
-			Uart5Init();    //ºìÍâÍ¨µÀ
-		}
-        
-        HBF_LOOP_LBF((unsigned char*)&write_crc, (unsigned char*)&image_transfer_state.code_crc[0], 2);
-        fsl_status = DLT97Prog((image_transfer_state.transfer_mode & 0x7F), image_transfer_state.block_size, write_crc);
-        
-        //Éý¼¶³É¹¦£¬Çå³ýÉý¼¶Ê¹ÄÜ¡¢Éý¼¶Ä£Ê½¡¢Éý¼¶ÅäÖÃÎÄ¼þ
-        if(fsl_status == 0)
+        else
         {
-            memset( (unsigned char*)&image_transfer_state, 0x00, sizeof(image_transfer_state));
-            HD_Storage_Access(EEADDR_UpDataFlg, (unsigned char*)&image_transfer_state, sizeof(image_transfer_state), STORAGE_WRITE);
+            Uart5Init();
         }
-        
-        g_stSystemApi.Jump2App(APP_START_ADDR);
-        
+
+        HBF_LOOP_LBF((unsigned char *)&write_crc,
+                     (unsigned char *)&image_transfer_state.code_crc[0], 2);
+        if (boot_guard_prepare_update(guard, BOOT_APP_START_ADDR,
+                                      BOOT_APP_CAPACITY) == 0)
+        {
+            fsl_status = DLT97Prog(program_channel,
+                                   image_transfer_state.block_size, write_crc);
+        }
+        if (fsl_status == 0u)
+        {
+            image_transfer_state_clear(&image_transfer_state);
+            update_pending = 0u;
+        }
+        else
+        {
+            update_pending = 1u;
+        }
     }
     else
     {
-        if(   (image_transfer_state.transfer_enable != 0) || (image_transfer_state.file_type != 0) 
-           || ((image_transfer_state.block_size == 128) || (image_transfer_state.block_size == 196))   || (image_transfer_state.transfer_mode != 0) ){
-
-            memset( (unsigned char*)&image_transfer_state, 0x00, sizeof(image_transfer_state));
-            HD_Storage_Access(EEADDR_UpDataFlg, (unsigned char*)&image_transfer_state, sizeof(image_transfer_state), STORAGE_WRITE);
+        if ((image_transfer_state.transfer_enable != 0u)
+            || (image_transfer_state.file_type != 0u)
+            || ((image_transfer_state.block_size != 0u)
+                && (image_transfer_state.block_size != 128u)
+                && (image_transfer_state.block_size != 196u))
+            || (image_transfer_state.transfer_mode != 0u))
+        {
+            image_transfer_state_clear(&image_transfer_state);
         }
-        g_stSystemApi.Jump2App(APP_START_ADDR);
     }
-    while(1);
 
+    if (boot_guard_boot(guard, BOOT_APP_START_ADDR, BOOT_APP_CAPACITY,
+                        &payload_addr, &image_size) == 0)
+    {
+        g_stSystemApi.Jump2App(payload_addr);
+    }
+
+    while (1)
+    {
+        g_stSystemApi.WDT_Clear();
+        if (update_pending != 0u)
+        {
+            if (boot_guard_prepare_update(guard, BOOT_APP_START_ADDR,
+                                          BOOT_APP_CAPACITY) == 0)
+            {
+                fsl_status = DLT97Prog(program_channel,
+                                       image_transfer_state.block_size,
+                                       write_crc);
+            }
+            if (fsl_status == 0u)
+            {
+                image_transfer_state_clear(&image_transfer_state);
+                update_pending = 0u;
+                if (boot_guard_boot(guard, BOOT_APP_START_ADDR,
+                                    BOOT_APP_CAPACITY, &payload_addr,
+                                    &image_size) == 0)
+                {
+                    g_stSystemApi.Jump2App(payload_addr);
+                }
+            }
+        }
+    }
 }
 
 void assert_errhandler(uint8_t* file, uint32_t line)
 {
-  /* User can add his own implementation to report the file name and line number,
-     ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
-
-  /* Infinite loop */
+  (void)file;
+  (void)line;
   while (1)
   {
   }

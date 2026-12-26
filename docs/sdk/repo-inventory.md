@@ -37,7 +37,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | domain | `domain.common`、`domain.common.security`、`domain.metering`、`domain.power_control.load_control`、`domain.power_control.tariff`、`domain.telemetry.ai`、`domain.telemetry.events`、`domain.telemetry.freeze` |
 | core | `ai.runner`、`core.buf`、`core.bus`、`core.fifo`、`core.ports`、`core.types`、`core.utils` |
 | driver | `driver.metering_rn8209`、`driver.npu_virtual_npu`、`driver.security_esam`、`driver.storage_block`、`driver.storage_eeprom`、`driver.storage_mx25l3206e` |
-| infra | `infra.boot.app`、`infra.boot.drivers`、`infra.boot.hd`、`infra.boot.updata`、`infra.soc` |
+| infra | `infra.boot.app`、`infra.boot.hd`、`infra.boot.updata`、`infra.soc` |
 | ipc / mod_abi | `ipc.amp`、`mod_abi` |
 | security | `security.ed25519`、`security.esam` |
 | services | `services.block_transfer`、`services.ip`、`services.maintenance`、`services.mbus`、`services.metering`、`services.ota_verify`、`services.push`、`services.time_format` |

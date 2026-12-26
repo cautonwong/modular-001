@@ -38,6 +38,7 @@ typedef struct
 
     uint8_t (*read)(uint32_t addr, uint8_t *p_data, uint16_t data_len);
 }HD_SPI_HARD_API_t;
+uint8_t DF_Storage_Access(uint32_t ulAddr, uint8_t *pucDataBuf, uint32_t ulLen, uint8_t ucOperate);
 /* Public Variables -------------------------------------------------------------*/
 extern const HD_SPI_HARD_API_t spi_hw_api;
 /* End --------------------------------------------------------------------------*/

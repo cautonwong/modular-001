@@ -12,7 +12,7 @@
 //定义常量, 常数
 #include "stdint.h"
 #include "stdio.h"		//打印
-#include "stdlib.h"		//malloc
+#include "stdlib.h"		// standard helpers
 #include "string.h"		//memcpy、memset等
 
 typedef unsigned char    u8;      // 无符号8位整型变量

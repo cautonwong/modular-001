@@ -59,14 +59,44 @@ void hd_spi_hw_init_pwroff(void)
     SPI_Cmd(SPI1, DISABLE);
 }
 
+static uint8_t hd_spi_hw_wait(uint32_t mask)
+{
+    uint32_t timeout = 0x3FFFFu;
+
+    while ((SPI1->MISC_ & mask) == 0u)
+    {
+        if (timeout == 0u)
+        {
+            return 0u;
+        }
+        timeout--;
+    }
+    return 1u;
+}
+
+static int hd_spi_hw_range_ok(uint32_t addr, uint16_t data_len)
+{
+    if (addr > EX_FLASH_DVK_LEN)
+    {
+        return 0;
+    }
+    return ((uint32_t)data_len <= ((EX_FLASH_DVK_LEN + 1u) - addr));
+}
+
 uint8_t hd_spi_hw_wr_word(uint8_t data)
 {
     uint8_t data_read;
     
     data_read = 0;
-    while(0 == (SPI1->MISC_ & SPI_STS_TFE));
+    if (hd_spi_hw_wait(SPI_STS_TFE) == 0u)
+    {
+        return 0xFFu;
+    }
     SPI1->TXDAT = data;
-    while(0 == (SPI1->MISC_ & SPI_MISC_RNE));
+    if (hd_spi_hw_wait(SPI_MISC_RNE) == 0u)
+    {
+        return 0xFFu;
+    }
     data_read = SPI1->RXDAT;
     
     return (data_read);
@@ -75,6 +105,12 @@ uint8_t hd_spi_hw_wr_word(uint8_t data)
 uint8_t hd_spi_hw_write_n_bytes(uint8_t *p_data, uint32_t addr, uint16_t data_len)
 {
     uint16_t cnt;
+
+    if (!hd_spi_hw_range_ok(addr, data_len)
+        || ((p_data == NULL) && (data_len != 0u)))
+    {
+        return (0);
+    }
     
     /*step 1. enable write-----------------------*/
     SPI_CS_LOW();
@@ -104,6 +140,12 @@ uint8_t hd_spi_hw_write_n_bytes(uint8_t *p_data, uint32_t addr, uint16_t data_le
 int8_t hd_spi_hw_read_n_bytes(uint8_t *p_data, uint32_t addr, uint16_t data_len)
 {
     uint16_t cnt;
+
+    if (!hd_spi_hw_range_ok(addr, data_len)
+        || ((p_data == NULL) && (data_len != 0u)))
+    {
+        return (0);
+    }
     
     SPI_CS_LOW();
     hd_spi_hw_wr_word(CMD_READ);
@@ -121,7 +163,8 @@ int8_t hd_spi_hw_read_n_bytes(uint8_t *p_data, uint32_t addr, uint16_t data_len)
 
 uint8_t hd_spi_hw_sector_erase(uint32_t addr)
 {
-    if(addr % EX_FLASH_SECTOR_SIZE)
+    if (((addr % EX_FLASH_SECTOR_SIZE) != 0u)
+        || (addr > ((EX_FLASH_DVK_LEN + 1u) - EX_FLASH_SECTOR_SIZE)))
     {
         return (0);
     }
@@ -148,7 +191,8 @@ uint8_t hd_spi_hw_sector_erase(uint32_t addr)
 
 uint8_t hd_spi_hw_block_erase(uint32_t addr)
 {
-    if(addr % EX_FLASH_SECTOR_SIZE)
+    if (((addr % EX_FLASH_BLOCK_64K_SIZE) != 0u)
+        || (addr > ((EX_FLASH_DVK_LEN + 1u) - EX_FLASH_BLOCK_64K_SIZE)))
     {
         return (0);
     }
@@ -177,7 +221,8 @@ uint8_t hd_spi_hw_write(uint32_t addr, uint8_t *p_data, uint16_t data_len, HD_Sp
 {
     uint16_t page_left_len, offset, write_len;
     
-    if(addr > EX_FLASH_DVK_LEN)
+    if (!hd_spi_hw_range_ok(addr, data_len)
+        || ((p_data == NULL) && (data_len != 0u)))
     {
         return (0);
     }
@@ -206,7 +251,8 @@ uint8_t hd_spi_hw_write(uint32_t addr, uint8_t *p_data, uint16_t data_len, HD_Sp
 
 uint8_t hd_spi_hw_read(uint32_t addr, uint8_t *p_data, uint16_t data_len)
 {
-    if(addr > EX_FLASH_DVK_LEN)
+    if (!hd_spi_hw_range_ok(addr, data_len)
+        || ((p_data == NULL) && (data_len != 0u)))
     {
         return (0);
     }
@@ -220,13 +266,17 @@ uint8_t hd_spi_hw_read(uint32_t addr, uint8_t *p_data, uint16_t data_len)
 uint8_t DF_Storage_Access(uint32_t ulAddr, uint8_t *pucDataBuf, uint32_t ulLen, uint8_t ucOperate)
 {
     uint32_t addr_phy = STOR_GET_PHY_ADDR(ulAddr);
+    if ((ulLen > 0xFFFFu) || ((pucDataBuf == NULL) && (ulLen != 0u)))
+    {
+        return 0;
+    }
     if(STORAGE_READ == ucOperate) //read
     {
-        return spi_hw_api.read(addr_phy, pucDataBuf, ulLen);
+        return spi_hw_api.read(addr_phy, pucDataBuf, (uint16_t)ulLen);
     }
     else  //write 0x02
     {
-        return spi_hw_api.write(addr_phy, pucDataBuf, ulLen, HD_FLASH_ERASE);
+        return spi_hw_api.write(addr_phy, pucDataBuf, (uint16_t)ulLen, HD_FLASH_ERASE);
     }
 }
 #endif

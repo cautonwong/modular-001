@@ -183,14 +183,16 @@ signed long FlashMem_WriteDisable(void)
 signed long FlashMem_ReadStaReg_1(unsigned char *data)
 {
   unsigned char wBuffer[2] = { FM25Q_ReadStatusReg_1, 0x00 };
-  unsigned char rBuffer[2];
+  unsigned char rBuffer[2] = { 0x00, 0xFF };
   signed long retval;
 
+  if (data == 0)
+    return -1;
   FlashMem_SPI_SetCSN(0);
   retval = FlashMem_SPI_Transfer(wBuffer, rBuffer, 2, 2);
   FlashMem_SPI_SetCSN(1);
 
-  *data = rBuffer[1];
+  *data = (retval == 0) ? rBuffer[1] : 0xFF;
   return retval;
 }
 
@@ -204,14 +206,16 @@ signed long FlashMem_ReadStaReg_1(unsigned char *data)
 signed long FlashMem_ReadStaReg_2(unsigned char *data)
 {
   unsigned char wBuffer[2] = { FM25Q_ReadStatusReg_2, 0x00 };
-  unsigned char rBuffer[2];
+  unsigned char rBuffer[2] = { 0x00, 0xFF };
   signed long retval;
 
+  if (data == 0)
+    return -1;
   FlashMem_SPI_SetCSN(0);
   retval = FlashMem_SPI_Transfer(wBuffer, rBuffer, 2, 2);
   FlashMem_SPI_SetCSN(1);
 
-  *data = rBuffer[1];
+  *data = (retval == 0) ? rBuffer[1] : 0xFF;
   return retval;
 } 
 
@@ -220,39 +224,39 @@ signed long FlashMem_ReadStaReg_2(unsigned char *data)
   */
 signed long FlashMem_WaitForIdle(unsigned long Tickstart, unsigned long Timeout)
 {
-  unsigned char data;
+  unsigned char data = 0x01;
   unsigned long tick_cur;
 
-  do 
+  for (;;)
   {
-    FlashMem_ReadStaReg_1(&data);
-
+    if (FlashMem_ReadStaReg_1(&data) != 0)
+    {
+      return -1;
+    }
+    if ((data & 0x01u) == 0u)
+    {
+      return 0;
+    }
     if (Timeout == 0UL)
     {
       return -1;
     }
-    else
+    tick_cur = System_GetTick();
+    if (tick_cur >= Tickstart)
     {
-      tick_cur = System_GetTick();
-      if (tick_cur >= Tickstart)
+      if ((tick_cur-Tickstart) > Timeout)
       {
-        if ((tick_cur-Tickstart) > Timeout)
-        {
-          return -1;
-        }
-      }
-      else
-      {
-        if ((0xFFFFFFFFUL-Tickstart+tick_cur) > Timeout)
-        {
-          return -1;
-        }
+        return -1;
       }
     }
-
-  } while((data & 0x01) == 0x01);
-
-  return 0;
+    else
+    {
+      if ((0xFFFFFFFFUL-Tickstart+tick_cur) > Timeout)
+      {
+        return -1;
+      }
+    }
+  }
 }
 
 /**
@@ -467,9 +471,11 @@ signed long FlashMem_PageWrite(unsigned char *data, unsigned long addr, uint16_t
 }
 signed long FlashMem_Write(unsigned char *data, unsigned long addr, uint16_t num, unsigned long Timeout)
 {
-	signed long retval;
+	signed long retval = 0;
 	unsigned char tmp;
   unsigned long cnt;
+  if (data == 0)
+    return -1;
   while (num)
   {
 			tmp = addr & (256 - 1);  /* ????????? */
@@ -535,7 +541,7 @@ void FlashMemory_Test(void)
 
     for (j=0; j<1024; j++)
     {
-      if (rData[i] != 0xFF)
+      if (rData[j] != 0xFF)
         err = 1;
     }  
   }
@@ -575,7 +581,7 @@ void FlashMemory_Test(void)
 
     for (j=0; j<1024; j++)
     {
-      if (rData[i] != 0xFF)
+      if (rData[j] != 0xFF)
         err = 1;
     }  
   }

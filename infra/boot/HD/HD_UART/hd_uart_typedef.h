@@ -36,8 +36,10 @@ typedef enum
 
 typedef struct
 {
-    uint16_t HPtr;     
+    uint16_t HPtr;
     uint16_t Len;
+    uint16_t RxPtr;
+    uint16_t RxLen;
     uint8_t  pBuff[HD_UART_BUFF_LENGTH];
     uint16_t Timeout;
     uint8_t  RXDly;
@@ -51,11 +53,11 @@ HD_UARTx_Def_t s_stUartx[PHY_CHNL_MAX];
 const UART_TypeDef *pUartXMap[PHY_CHNL_MAX] = 
 {
     UART0,
+    0,
+    0,
+    0,
     UART4,
-};
-const uint32_t UartBaud[] = 
-{
-    9600,
+    0,
 };
 /* Function ---------------------------------------------------------------------*/
 /*!

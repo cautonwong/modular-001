@@ -13,6 +13,7 @@ typedef unsigned int FLASH_ADDRESS;
 typedef struct{
     FLASH_ADDRESS file_address;
     EEPROM_ADDRESS fileinfo_address;
+    FLASH_ADDRESS page_base;
     uint8_t mode;
     off_t len;
     off_t offset;
