@@ -16,6 +16,8 @@ hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/startup.S)
 hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/system.c)
 hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/uart.c)
 hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/rn8615/watchdog.c)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/common/rv32_threadx_frame.h)
+hfp_module_source(soc.renergy_rn8615 infra/soc/renergy/common/threadx_trap_entry.inc)
 
 hfp_module_unit(soc.renergy_rnc406 platform)
 hfp_module_source(soc.renergy_rnc406 infra/soc/renergy/rnc406/dma.c)

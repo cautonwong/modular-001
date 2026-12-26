@@ -1,6 +1,7 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_extended_register.h"
 
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/storage/memory/blobstore.h"
 
 #define ND_IDIS_EXTENDED_MAGIC 0x45585431u
 
@@ -140,18 +141,29 @@ int nd_idis_extended_update(nd_idis_extended_state_t *states, uint8_t group,
     return 1;
 }
 
+static int extended_record_valid(const uint8_t *payload, size_t length,
+                                 void *ctx)
+{
+    (void)ctx;
+    (void)length;
+    const nd_idis_extended_record_t *record =
+        (const nd_idis_extended_record_t *)(const void *)payload;
+    return record->magic == ND_IDIS_EXTENDED_MAGIC ? 0 : -1;
+}
+
 int nd_ic_extended_save(const nd_idis_extended_state_t *states,
                         nd_store_t *store, uint32_t offset)
 {
     if (states == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_extended_record_t record = {.magic = ND_IDIS_EXTENDED_MAGIC};
+    nd_idis_extended_record_t record = {0};
+    record.magic = ND_IDIS_EXTENDED_MAGIC;
     for (uint8_t index = 0; index < ND_IDIS_MAX_DEMAND; index++) {
         record.items[index] = states[index];
     }
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    return nd_blobstore_save(store, offset, (const uint8_t *)&record,
+                             sizeof(record));
 }
 
 int nd_ic_extended_load(nd_idis_extended_state_t *states, nd_store_t *store,
@@ -161,8 +173,8 @@ int nd_ic_extended_load(nd_idis_extended_state_t *states, nd_store_t *store,
         return -1;
     }
     nd_idis_extended_record_t record;
-    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
-        || record.magic != ND_IDIS_EXTENDED_MAGIC) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
+                          extended_record_valid, NULL) != 0) {
         return -1;
     }
     for (uint8_t index = 0; index < ND_IDIS_MAX_DEMAND; index++) {

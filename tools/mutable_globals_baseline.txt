@@ -84,4 +84,4 @@ tests/host/host_main.c season0 17
 tests/host/host_main.c day0 18
 tests/host/host_main.c records 19
 tests/host/host_main.c energy_memory 82
-tests/host/idis_host_main.c buffer 1230
+tests/host/idis_host_main.c buffer 1258

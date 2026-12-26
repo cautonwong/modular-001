@@ -171,15 +171,14 @@
         "board_uart_init": [
           "fifoBuf_init",
           "fifoBuf_init",
-          "fifoBuf_init",
           "uart_channel_init",
           "uart_channel_init",
           "uart_channel_init"
         ]
       },
-      "invariant": "Same three UART channel configs and indices (RS4851, module, IR) and the same initialization effect; no cross-target sharing.",
+      "invariant": "Same three UART channel configs and indices (RS4851, module, IR), with split RX/TX FIFOs; no cross-target sharing.",
       "key": "init.board_uart",
-      "reason": "IDIS board_ports board_uart_init initializes three local FIFOs then calls uart_channel_init per channel; stategrid communication_chlx_init passes link FIFOs to uart_chl_initialize per channel.",
+      "reason": "IDIS board_ports board_uart_init initializes separate RX and TX FIFOs then calls uart_channel_init per channel; stategrid communication_chlx_init passes link FIFOs to uart_chl_initialize per channel.",
       "stategrid": {
         "communication_chlx_init": [
           "uart_chl_initialize"

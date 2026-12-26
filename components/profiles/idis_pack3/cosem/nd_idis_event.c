@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "components/storage/memory/blobstore.h"
+
 void nd_idis_event_init(nd_idis_event_state_t *state,
                         const nd_idis_event_rule_t *rules, uint16_t count)
 {
@@ -264,21 +266,34 @@ void nd_idis_event_communication(nd_idis_event_state_t *state,
                                    0, 1, 0, 0);
 }
 
+static int event_record_valid(const uint8_t *payload, size_t length, void *ctx)
+{
+    (void)ctx;
+    (void)length;
+    const nd_idis_event_record_t *record =
+        (const nd_idis_event_record_t *)(const void *)payload;
+    if (record->magic != ND_IDIS_EVENT_MAGIC
+        || record->log_count > ND_EVENT_LOG_MAX
+        || record->log_head >= ND_EVENT_LOG_MAX) {
+        return -1;
+    }
+    return 0;
+}
+
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset)
 {
     if (state == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_event_record_t record = {
-        .magic = ND_IDIS_EVENT_MAGIC,
-        .latest_event_code = state->latest_event_code,
-        .profile_status = state->profile_status,
-        .log_count =
-            (uint8_t)nd_event_log_count(nd_event_log_of_const(&state->log)),
-        .log_head =
-            (uint8_t)nd_event_log_head(nd_event_log_of_const(&state->log)),
-    };
+    nd_idis_event_record_t record = {0};
+    record.magic = ND_IDIS_EVENT_MAGIC;
+    record.latest_event_code = state->latest_event_code;
+    record.profile_status = state->profile_status;
+    record.log_count =
+        (uint8_t)nd_event_log_count(nd_event_log_of_const(&state->log));
+    record.log_head =
+        (uint8_t)nd_event_log_head(nd_event_log_of_const(&state->log));
     nd_event_log_export(nd_event_log_of_const(&state->log), record.log);
     memcpy(record.log_codes, state->log_codes, sizeof(record.log_codes));
     memcpy(record.counters, state->counters, sizeof(record.counters));
@@ -288,8 +303,8 @@ int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
     memcpy(record.descriptors, state->descriptors,
            sizeof(record.descriptors));
     record.error_register = state->error_register;
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    return nd_blobstore_save(store, offset, (const uint8_t *)&record,
+                             sizeof(record));
 }
 
 int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
@@ -299,8 +314,8 @@ int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
         return -1;
     }
     nd_idis_event_record_t record;
-    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
-        || record.magic != ND_IDIS_EVENT_MAGIC) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
+                          event_record_valid, NULL) != 0) {
         return -1;
     }
     state->latest_event_code = record.latest_event_code;

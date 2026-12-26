@@ -48,11 +48,18 @@ static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
             result = -1;
             break;
         }
-        while (!nd_board_uart_tx_done(state, index) && timeout > 1) {
+        while (!nd_board_uart_tx_done(state, index)) {
             if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) {
                 return ND_RN8209_BUS_POWER_DOWN;
             }
+            if (timeout <= 1) {
+                result = -1;
+                break;
+            }
             timeout--;
+        }
+        if (result != 0) {
+            break;
         }
     }
     if (!hold_tx) {
@@ -76,9 +83,12 @@ static int bus_read(void *ctx, uint8_t *buf, uint16_t len)
     for (i = 0; i < len; i++) {
         long timeout = 5000;
 
-        while (!nd_board_uart_rx_done(state, index) && timeout > 1) {
+        while (!nd_board_uart_rx_done(state, index)) {
             if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) {
                 return ND_RN8209_BUS_POWER_DOWN;
+            }
+            if (timeout <= 1) {
+                return -1;
             }
             timeout--;
         }

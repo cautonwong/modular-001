@@ -75,6 +75,7 @@ MODELS = {
         "base": ["ProfileGet.tla"],
         "sources": [
             "domains/common/store.c",
+            "components/storage/memory/blobstore.c",
             "components/profiles/idis_pack3/cosem/nd_profile_store.c",
             "components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c",
         ],

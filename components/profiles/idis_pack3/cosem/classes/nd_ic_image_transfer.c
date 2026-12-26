@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
+#include "components/storage/memory/blobstore.h"
 
 #define ND_IDIS_IMAGE_MAGIC 0x494D4731u
 
@@ -249,18 +250,38 @@ int nd_ic_image_action(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
     return ND_ERR_OPERATION_NOT_POSSIBLE;
 }
 
+static int image_record_valid(const uint8_t *payload, size_t length, void *ctx)
+{
+    (void)ctx;
+    if (length != sizeof(nd_idis_image_record_t)) {
+        return -1;
+    }
+    const nd_idis_image_record_t *record =
+        (const nd_idis_image_record_t *)(const void *)payload;
+    const nd_image_state_t *state = &record->state;
+    if (record->magic != ND_IDIS_IMAGE_MAGIC
+        || state->block_count > ND_IDIS_IMAGE_BLOCKS_MAX
+        || state->id_len > sizeof(state->id)
+        || (state->block_count != 0u
+            && (state->block_size == 0u || state->image_size == 0u))) {
+        return -1;
+    }
+    return 0;
+}
+
 int nd_idis_image_save(const nd_image_state_t *state, nd_store_t *store,
                        uint32_t offset)
 {
     if (state == NULL || store == NULL) {
         return -1;
     }
-    nd_idis_image_record_t record = {.magic = ND_IDIS_IMAGE_MAGIC,
-                                     .state = *state};
+    nd_idis_image_record_t record = {0};
+    record.magic = ND_IDIS_IMAGE_MAGIC;
+    record.state = *state;
     record.state.store = NULL;
     record.state.store_offset = 0;
-    return nd_store_write(store, offset, (const uint8_t *)&record,
-                          sizeof(record));
+    return nd_blobstore_save(store, offset, (const uint8_t *)&record,
+                             sizeof(record));
 }
 
 int nd_idis_image_load(nd_image_state_t *state, nd_store_t *store,
@@ -270,8 +291,8 @@ int nd_idis_image_load(nd_image_state_t *state, nd_store_t *store,
         return -1;
     }
     nd_idis_image_record_t record;
-    if (nd_store_read(store, offset, (uint8_t *)&record, sizeof(record)) != 0
-        || record.magic != ND_IDIS_IMAGE_MAGIC) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
+                          image_record_valid, NULL) != 0) {
         return -1;
     }
     *state = record.state;

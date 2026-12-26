@@ -163,22 +163,33 @@ static void spi_dma_stop(void)
 static void spi_dma_isr(void *para)
 {
     nd_idis_board_state_t *state = (nd_idis_board_state_t *)para;
+    nd_board_spi_dma_t *dma;
 
-    if (state == NULL) {
+    if (state == NULL || state->active_dma == NULL) {
         return;
     }
+    dma = state->active_dma;
     if (DMA_GetINTStatus(DMA_INTSTS_C2DA)) {
         DMA_ClearINTStatus(DMA_INTSTS_C2DA);
         DMA_INTConfig(DMA_INT_C2DA, DISABLE);
-        nd_board_spi_dma_tx_done(&state->spi_dma);
+        nd_board_spi_dma_tx_done(dma);
     }
     if (DMA_GetINTStatus(DMA_INTSTS_C3DA)) {
         DMA_ClearINTStatus(DMA_INTSTS_C3DA);
         DMA_INTConfig(DMA_INT_C3DA, DISABLE);
-        nd_board_spi_dma_rx_done(&state->spi_dma);
+        nd_board_spi_dma_rx_done(dma);
     }
-    if (state->spi_dma.tx_active == 0 && state->spi_dma.rx_active == 0) {
+    if (dma->tx_active == 0 && dma->rx_active == 0) {
         spi_dma_stop();
+    }
+}
+
+void nd_board_spi_dma_hw_active(void *ctx, nd_board_spi_dma_t *dma)
+{
+    nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
+
+    if (state != NULL) {
+        state->active_dma = dma;
     }
 }
 

@@ -159,6 +159,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/drivers/storage/block/block_ops.c
     ${BLADE_ROOT}/infra/drivers/metering/rn8209/rn8209.c
     ${BLADE_ROOT}/infra/drivers/security/esam/esam.c
+    ${BLADE_ROOT}/components/storage/memory/blobstore.c
     ${BLADE_ROOT}/components/storage/memory/byte_store.c
     ${BLADE_ROOT}/components/storage/memory/sector_store.c
     ${BLADE_ROOT}/components/storage/memory/file_store.c

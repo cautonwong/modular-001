@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `37d0e01e747b13f4c69ed501f56e7a3331e6c87d52a076b840cbbebddbf57b73`
+- `elf_budgets_sha256`: `901c2888e9a351df323844bb2dc81847a684e2c5ad478adf65e8382f64cf0896`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,35 +40,35 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,080 | 90,952 + 128 = 91,080 | 37,916 | 4,632 | 42,548 | 64.9% | 72 |
-| `idis_single_baremetal_irq` | 92,652 | 92,524 + 128 = 92,652 | 39,460 | 4,632 | 44,092 | 67.3% | 72 |
-| `idis_single_freertos_poll` | 95,908 | 95,780 + 128 = 95,908 | 44,344 | 4,256 | 48,600 | 74.2% | 72 |
-| `idis_single_freertos_irq` | 97,736 | 97,608 + 128 = 97,736 | 46,896 | 4,256 | 51,152 | 78.1% | 72 |
+| `idis_single_baremetal_poll` | 91,044 | 90,916 + 128 = 91,044 | 38,292 | 3,944 | 42,236 | 64.4% | 72 |
+| `idis_single_baremetal_irq` | 92,632 | 92,504 + 128 = 92,632 | 39,836 | 3,944 | 43,780 | 66.8% | 72 |
+| `idis_single_freertos_poll` | 95,856 | 95,728 + 128 = 95,856 | 44,720 | 3,584 | 48,304 | 73.7% | 72 |
+| `idis_single_freertos_irq` | 97,588 | 97,460 + 128 = 97,588 | 47,272 | 3,584 | 50,856 | 77.6% | 72 |
 | `stategrid_gnu_linkcheck` | 141,788 | 141,660 + 128 = 141,788 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
-| `bms_pcs_dualcore_core0` | 6,808 | 6,808 + 0 = 6,808 | 2,444 | 536 | 2,980 | 2.3% | 3 |
+| `bms_pcs_dualcore_core0` | 6,800 | 6,808 + 0 = 6,808 | 2,444 | 536 | 2,980 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,448 | 10,448 + 0 = 10,448 | 2,552 | 416 | 2,968 | 2.3% | 7 |
-| `bms_pcs_dualcore_core1` | 1,812 | 1,812 + 0 = 1,812 | 0 | 440 | 440 | 0.3% | 0 |
+| `bms_pcs_dualcore_core1` | 1,808 | 1,812 + 0 = 1,812 | 0 | 440 | 440 | 0.3% | 0 |
 | `arc_diag_node_core0` | 14,700 | 14,700 + 0 = 14,700 | 3,052 | 1,176 | 4,228 | 3.2% | 6 |
-| `arc_diag_node_core1` | 2,288 | 2,288 + 0 = 2,288 | 0 | 368 | 368 | 0.3% | 0 |
-| `rn8615_dualcore_core0_baremetal` | 6,952 | 6,952 + 0 = 6,952 | 104 | 352 | 456 | 0.6% | 0 |
-| `rn8615_dualcore_core0_freertos` | 10,472 | 10,472 + 0 = 10,472 | 2,052 | 352 | 2,404 | 2.9% | 0 |
-| `rn8615_dualcore_core0_threadx` | 10,856 | 10,856 + 0 = 10,856 | 1,612 | 352 | 1,964 | 2.4% | 0 |
-| `rn8615_dualcore_core1` | 7,024 | 7,024 + 0 = 7,024 | 64 | 352 | 416 | 0.5% | 0 |
-| `rnc406_ref_core0_baremetal` | 2,428 | 2,428 + 0 = 2,428 | 16 | 224 | 240 | 0.0% | 0 |
-| `rnc406_ref_core0_freertos` | 6,016 | 6,016 + 0 = 6,016 | 3,992 | 224 | 4,216 | 0.8% | 0 |
-| `rnc406_ref_core0_threadx` | 6,584 | 6,584 + 0 = 6,584 | 2,544 | 224 | 2,768 | 0.5% | 0 |
-| `rnc406_ref_core1_baremetal` | 2,104 | 2,104 + 0 = 2,104 | 8 | 224 | 232 | 0.0% | 0 |
+| `arc_diag_node_core1` | 2,308 | 2,308 + 0 = 2,308 | 0 | 368 | 368 | 0.3% | 0 |
+| `rn8615_dualcore_core0_baremetal` | 6,964 | 6,964 + 0 = 6,964 | 104 | 352 | 456 | 0.6% | 0 |
+| `rn8615_dualcore_core0_freertos` | 10,488 | 10,488 + 0 = 10,488 | 2,052 | 352 | 2,404 | 2.9% | 0 |
+| `rn8615_dualcore_core0_threadx` | 10,864 | 10,864 + 0 = 10,864 | 1,612 | 352 | 1,964 | 2.4% | 0 |
+| `rn8615_dualcore_core1` | 7,036 | 7,036 + 0 = 7,036 | 64 | 352 | 416 | 0.5% | 0 |
+| `rnc406_ref_core0_baremetal` | 2,440 | 2,440 + 0 = 2,440 | 16 | 224 | 240 | 0.0% | 0 |
+| `rnc406_ref_core0_freertos` | 6,032 | 6,032 + 0 = 6,032 | 3,992 | 224 | 4,216 | 0.8% | 0 |
+| `rnc406_ref_core0_threadx` | 6,600 | 6,600 + 0 = 6,600 | 2,544 | 224 | 2,768 | 0.5% | 0 |
+| `rnc406_ref_core1_baremetal` | 2,120 | 2,120 + 0 = 2,120 | 8 | 224 | 232 | 0.0% | 0 |
 
 ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B` 仅用于 IDIS（4 条镜像）与 `stategrid_gnu_linkcheck` 的 LTO 分区哈希 tolerance。间接调用计数来自 `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,080 / 92,652 / 95,908 / 97,736 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,044 / 92,632 / 95,856 / 97,588 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
-- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,288 B with the Profile M slot table and ARMv8-M MPU linked
-- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,808 B, core0_rtthread 10,448 B and core1 1,812 B within budget
-- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,952 / 10,472 / 10,856 / 7,024 B load span within budget
-- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,428 / 6,016 / 6,584 / 2,104 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,308 B with the Profile M slot table and ARMv8-M MPU linked
+- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,800 B, core0_rtthread 10,448 B and core1 1,808 B within budget
+- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
 - IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
 - tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink
@@ -93,10 +93,10 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
 | stategrid target | 193 | 29,359 |
-| IDIS target | 95 | 17,257 |
+| IDIS target | 95 | 17,299 |
 | stategrid profile | 63 | 14,510 |
-| IDIS profile | 88 | 14,832 |
-| **合计** | **439** | **75,958** |
+| IDIS profile | 88 | 14,900 |
+| **合计** | **439** | **76,068** |
 
 - D2 冻结：**78 文件 / 13,456 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。

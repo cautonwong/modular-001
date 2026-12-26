@@ -1,4 +1,5 @@
 #include "components/profiles/idis_pack3/cosem/nd_profile_store.h"
+#include "components/storage/memory/blobstore.h"
 
 #include <string.h>
 
@@ -65,15 +66,7 @@ static uint32_t get_u32(const uint8_t *in)
 static uint16_t crc16_update(uint16_t crc, const uint8_t *data,
                              size_t length)
 {
-    for (size_t i = 0; i < length; i++) {
-        crc ^= (uint16_t)data[i] << 8;
-        for (uint8_t bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x8000u)
-                ? (uint16_t)((((uint32_t)crc << 1) ^ 0x1021u) & 0xFFFFu)
-                : (uint16_t)(((uint32_t)crc << 1) & 0xFFFFu);
-        }
-    }
-    return crc;
+    return nd_blobstore_crc16(crc, data, length);
 }
 
 static uint16_t crc16(const uint8_t *data, size_t length)

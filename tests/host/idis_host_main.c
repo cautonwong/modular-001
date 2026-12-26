@@ -1060,6 +1060,7 @@ int main(int argc, char **argv)
             memcpy(secure_dlms.security.gak, test_key, sizeof(test_key));
             for (size_t i = 0; i < sizeof(secure_dlms.security.client_system_title); i++) {
                 secure_dlms.security.client_system_title[i] = (uint8_t)(0x20u + i);
+                secure_dlms.security.server_system_title[i] = (uint8_t)(0x40u + i);
             }
             secure_dlms.security.policy = 1;
             (void)nd_idis_dlms_bind_crypto(&secure_dlms, crypto);
@@ -1074,41 +1075,68 @@ int main(int argc, char **argv)
             } else if (nd_idis_dlms_get(&secure_dlms, 1u, 16, 8, &ND_OBIS_CLOCK,
                                         1, NULL, &writer) != ND_OK) {
                 secure = 3;
-            } else if (nd_idis_dlms_protect(&secure_dlms, 2u, response,
+            } else if (nd_idis_dlms_protect(&secure_dlms, response,
                                             writer.len, frame, sizeof(frame),
                                             &frame_len) != ND_OK) {
                 secure = 4;
-            } else if (nd_idis_dlms_unprotect(&secure_dlms, frame, frame_len,
-                                              decoded, sizeof(decoded),
-                                              &decoded_len) != ND_OK
-                       || decoded_len != writer.len
-                       || memcmp(decoded, response, writer.len) != 0) {
-                secure = 5;
-            } else if (nd_idis_dlms_unprotect(&secure_dlms, frame, frame_len,
-                                              decoded, sizeof(decoded),
-                                              &decoded_len)
-                           != ND_ERR_ACCESS_DENIED) {
-                secure = 6;
             } else {
-                nd_idis_dlms_init(&tamper_dlms, &objects);
-                tamper_dlms.security = secure_dlms.security;
-                (void)nd_idis_dlms_bind_crypto(&tamper_dlms, crypto);
-                uint8_t tampered[256];
-                size_t tampered_len = 0;
-                if (nd_idis_dlms_protect(&tamper_dlms, 3u, response, writer.len,
-                                         tampered, sizeof(tampered),
-                                         &tampered_len) != ND_OK) {
-                    secure = 7;
+                nd_idis_dlms_t wrong_iv;
+                nd_idis_dlms_t opener;
+                nd_idis_dlms_init(&wrong_iv, &objects);
+                wrong_iv.security = secure_dlms.security;
+                wrong_iv.security.fc_rx_unicast = 0u;
+                wrong_iv.security.fc_rx_broadcast = 0u;
+                wrong_iv.security.fc_rx_unicast_valid = 0u;
+                wrong_iv.security.fc_rx_broadcast_valid = 0u;
+                (void)nd_idis_dlms_bind_crypto(&wrong_iv, crypto);
+                if (nd_idis_dlms_unprotect(&wrong_iv, frame, frame_len,
+                                           decoded, sizeof(decoded),
+                                           &decoded_len) == ND_OK) {
+                    secure = 9;
                 } else {
-                    tampered[tampered_len - 1u] ^= 0x01u;
-                    if (nd_idis_dlms_unprotect(&tamper_dlms, tampered,
-                                               tampered_len, decoded,
-                                               sizeof(decoded), &decoded_len)
-                        == ND_ERR_ACCESS_DENIED) {
-                        secure = 0;
-                        tamper = 0;
+                    nd_idis_dlms_init(&opener, &objects);
+                    opener.security = secure_dlms.security;
+                    memcpy(opener.security.client_system_title,
+                           secure_dlms.security.server_system_title, 8u);
+                    opener.security.fc_rx_unicast = 0u;
+                    opener.security.fc_rx_broadcast = 0u;
+                    opener.security.fc_rx_unicast_valid = 0u;
+                    opener.security.fc_rx_broadcast_valid = 0u;
+                    (void)nd_idis_dlms_bind_crypto(&opener, crypto);
+                    if (nd_idis_dlms_unprotect(&opener, frame, frame_len,
+                                               decoded, sizeof(decoded),
+                                               &decoded_len) != ND_OK
+                        || decoded_len != writer.len
+                        || memcmp(decoded, response, writer.len) != 0) {
+                        secure = 5;
+                    } else if (nd_idis_dlms_unprotect(&opener, frame, frame_len,
+                                                      decoded, sizeof(decoded),
+                                                      &decoded_len)
+                                   != ND_ERR_ACCESS_DENIED) {
+                        secure = 6;
                     } else {
-                        secure = 8;
+                        nd_idis_dlms_init(&tamper_dlms, &objects);
+                        tamper_dlms.security = secure_dlms.security;
+                        (void)nd_idis_dlms_bind_crypto(&tamper_dlms, crypto);
+                        uint8_t tampered[256];
+                        size_t tampered_len = 0;
+                        if (nd_idis_dlms_protect(&tamper_dlms, response, writer.len,
+                                                 tampered, sizeof(tampered),
+                                                 &tampered_len) != ND_OK) {
+                            secure = 7;
+                        } else {
+                            tampered[tampered_len - 1u] ^= 0x01u;
+                            if (nd_idis_dlms_unprotect(&opener, tampered,
+                                                       tampered_len, decoded,
+                                                       sizeof(decoded),
+                                                       &decoded_len)
+                                == ND_ERR_ACCESS_DENIED) {
+                                secure = 0;
+                                tamper = 0;
+                            } else {
+                                secure = 8;
+                            }
+                        }
                     }
                 }
             }

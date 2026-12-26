@@ -64,8 +64,8 @@ void nd_mcxn947_mpu_setup(void)
 {
     volatile uint32_t *mpu = mpu_regs();
 
-    mpu[ND_MPU_WORD_MAIR0] = ND_MPU_MAIR_NORMAL_WBWA;
     mpu[ND_MPU_WORD_CTRL] = 0u;
+    mpu[ND_MPU_WORD_MAIR0] = ND_MPU_MAIR_NORMAL_WBWA;
     ND_SCB_SHCSR |= ND_SHCSR_MEMFAULTENA;
     mpu_enable();
 }

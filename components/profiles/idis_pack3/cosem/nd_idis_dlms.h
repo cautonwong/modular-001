@@ -52,7 +52,7 @@ int nd_idis_dlms_action(nd_idis_dlms_t *dlms, uint32_t frame_counter,
  * counter, so tampered or replayed frames return ND_ERR_ACCESS_DENIED. */
 int nd_idis_dlms_bind_crypto(nd_idis_dlms_t *dlms,
                              const nd_crypto_port_t *crypto);
-int nd_idis_dlms_protect(nd_idis_dlms_t *dlms, uint32_t frame_counter,
+int nd_idis_dlms_protect(nd_idis_dlms_t *dlms,
                          const uint8_t *plain, size_t plain_len,
                          uint8_t *out, size_t capacity, size_t *out_len);
 int nd_idis_dlms_unprotect(nd_idis_dlms_t *dlms,

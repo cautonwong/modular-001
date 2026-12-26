@@ -1,5 +1,7 @@
 #include "components/profiles/idis_pack3/cosem/classes/nd_ic_demand.h"
 
+#include "components/storage/memory/blobstore.h"
+
 #include <string.h>
 
 #include "domains/common/calendar.h"
@@ -25,15 +27,7 @@ _Static_assert(sizeof(nd_idis_demand_state_t) == 44u,
 
 static uint16_t crc16_update(uint16_t crc, const uint8_t *data, size_t length)
 {
-    for (size_t index = 0; index < length; index++) {
-        crc ^= (uint16_t)((uint16_t)data[index] << 8);
-        for (uint8_t bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x8000u)
-                ? (uint16_t)((uint16_t)(crc << 1) ^ 0x1021u)
-                : (uint16_t)(crc << 1);
-        }
-    }
-    return crc;
+    return nd_blobstore_crc16(crc, data, length);
 }
 
 static void put_datetime_octets(nd_axdr_writer_t *out,

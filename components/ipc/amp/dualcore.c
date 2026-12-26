@@ -153,8 +153,9 @@ int nd_amp_ring_push(nd_amp_ring_t *ring, const nd_ipc_msg_t *message)
     }
     slot = &ring->slots[head & ring->mask];
     slot->value = *message;
+    cache_clean_line(&slot->value, sizeof(slot->value));
     store_release(&ring->head, head + 1u);
-    cache_clean_line(&ring->head, sizeof(*ring));
+    cache_clean_line(&ring->head, ND_AMP_IPC_CACHE_LINE);
     nd_port_ipc_doorbell_ring();
     return 0;
 }
@@ -169,13 +170,13 @@ int nd_amp_ring_pop(nd_amp_ring_t *ring, nd_ipc_msg_t *message)
         return 0;
     }
     tail = ring->tail;
-    slot = &ring->slots[tail & ring->mask];
-    cache_inv_line(&ring->head, sizeof(*ring));
+    cache_inv_line(&ring->head, ND_AMP_IPC_CACHE_LINE);
     head = load_acquire(&ring->head);
     if (head == tail) {
         return 0;
     }
-    barrier_dmb();
+    slot = &ring->slots[tail & ring->mask];
+    cache_inv_line(&slot->value, sizeof(slot->value));
     *message = slot->value;
     store_release(&ring->tail, tail + 1u);
     cache_clean_line(&ring->tail, ND_AMP_IPC_CACHE_LINE);

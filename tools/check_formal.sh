@@ -148,8 +148,10 @@ if need cbmc; then
     # its blank check branches (894 -> 936); the proof still reports 0 failed.
     # INTERROGATE 2026-12-09 P1-F4: the reset guard reuses the blank check on
     # a second buffer (936 -> 946); the proof still reports 0 failed.
-    cbmc_check "profile record slot reader" 946 \
+    # Shared CRC16 blob store link adds the checked CRC loop (946 -> 1088).
+    cbmc_check "profile record slot reader" 1088 \
         "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
+        "$ROOT/components/storage/memory/blobstore.c" \
         -I "$ROOT" \
         --nondet-static --unwind 129 --unwinding-assertions \
         --bounds-check --pointer-check \
@@ -282,9 +284,10 @@ fi
 # INTERROGATE 2026-12-09 P2-F5: the warm-reset ring geometry validation adds
 # 27 properties (207 -> 234).
 # AUDIT-B1-SOC-IRQ: cache maintenance adds 45 properties (234 -> 279).
+# B1-fix: slot value clean adds 4 properties (279 -> 283).
 echo "== cbmc: AMP dual-core SPSC ring =="
 if need cbmc; then
-    cbmc_check "AMP SPSC full/empty" 279 \
+    cbmc_check "AMP SPSC full/empty" 283 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_full_empty \
@@ -292,7 +295,7 @@ if need cbmc; then
         --bounds-check --pointer-check \
         --div-by-zero-check --signed-overflow-check --conversion-check \
         || FAILED=1
-    cbmc_check "AMP SPSC wrap" 279 \
+    cbmc_check "AMP SPSC wrap" 283 \
         "$ROOT/formal/cbmc/amp_ipc_spsc.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --function check_wrap \
@@ -309,7 +312,8 @@ if need cbmc; then
     # INTERROGATE 2026-12-09 P2-F1/F5: the idempotent request-gate branch and
     # the warm-reset validation add 27 properties (220 -> 247).
     # AUDIT-B1-SOC-IRQ: cache maintenance adds 45 properties (247 -> 292).
-    cbmc_check "AMP mailbox gate" 292 \
+    # B1-fix: slot value clean adds 4 properties (292 -> 296).
+    cbmc_check "AMP mailbox gate" 296 \
         "$ROOT/formal/cbmc/amp_ipc_mailbox.c" \
         "$ROOT/components/ipc/amp/dualcore.c" \
         -I "$ROOT" -DND_AMP_NO_ATOMICS --unwind 9 \

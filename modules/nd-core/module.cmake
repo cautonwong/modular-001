@@ -364,6 +364,8 @@ hfp_module_source(storage.engine components/storage/engine/pulse_store_ops.h)
 hfp_module_uses(storage.engine domain.metering)
 
 hfp_module_unit(storage.memory storage)
+hfp_module_source(storage.memory components/storage/memory/blobstore.c)
+hfp_module_source(storage.memory components/storage/memory/blobstore.h)
 hfp_module_source(storage.memory components/storage/memory/byte_store.h)
 hfp_module_source(storage.memory components/storage/memory/file_store.h)
 hfp_module_source(storage.memory components/storage/memory/parameter_store.h)

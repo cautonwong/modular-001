@@ -63,6 +63,8 @@ def soc_families() -> dict[str, list[Path]]:
             parts = source.split("/")
             if parts[:2] != ["infra", "soc"] or len(parts) < 4:
                 continue
+            if parts[3] == "common":
+                continue
             directory = SOC_ROOT / parts[2] / parts[3]
             if directory not in found.setdefault(parts[2], []):
                 found[parts[2]].append(directory)
