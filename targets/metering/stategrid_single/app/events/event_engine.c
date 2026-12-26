@@ -298,9 +298,9 @@ int modify_capture_clr_pro(void *instance, uint32_t oad)
     }
     if ((record_id >= MinuteFreeze1) && (record_id <= MinuteFreeze8)) {
         uint8_t scheme = (uint8_t)(record_id - MinuteFreeze1);
-        for (uint8_t i = 0; i < 8; i++) {
+        for (uint8_t i = scheme; i < 8; i++) {
             ret = clr_record_id(instance,
-                                (uint16_t)(MinuteFreeze1 + (scheme | i)));
+                                (uint16_t)(MinuteFreeze1 + i));
         }
     } else {
         ret = clr_record_id(instance, record_id);

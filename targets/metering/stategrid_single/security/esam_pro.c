@@ -175,6 +175,9 @@ static int f_esam_type_meet_consult(esam_data_t *para, void *esam_hal)
     if (__comm_esam_handle(head, para, 0, esam_hal) != 0) return -1;
     uint16_t n = (cmd == 1) ? 64 : 48;
     uint8_t *buf = esam_in->data_buf;
+    if (esam_out->data_len < (uint16_t)(n + 4u)) {
+        return -1;
+    }
     esam_out->data_len = n;
     memcpy(esam_out->data, buf, n);
     esam_out->MAC_len = 4;

@@ -1019,17 +1019,20 @@ int8_t nd_sg645_comm_write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         || ((info & SG645_INFO_FACTORY) && m->factor_mode == false)) return RS_ERR_WR;
     *len = SG645_INFO_LEN(info);
     if (id == 0xA8000100u) {
+#if defined(ND_FIRMWARE_SIM)
         if (m->CoverOpenS_status != 0xAAu && p_rx[12] == 0xAA
             && nd_mbase_key_state(m) == false) return RS_ERR_PASS;
+#else
+        if (m->CoverOpenS_status != 0xAAu
+            && (p_rx[12] == 0xAA || p_rx[12] == 0xFB)
+            && nd_mbase_key_state(m) == false) return RS_ERR_PASS;
+#endif
         if (p_rx[12] == 0xAA || p_rx[12] == 0xFB) m->factor_mode = true;
         else if (p_rx[12] == 0x00) m->factor_mode = false;
-        else err = RS_ERR_OTHERS;
-        if (err == 0) {
-            nd_set_offset_port(port, STATIC_BASE + nd_mbase_offset_factor_mode(),
-                               &m->factor_mode, 1);
-            return 0;
-        }
-        return (signed char)err;
+        else return RS_ERR_OTHERS;
+        nd_set_offset_port(port, STATIC_BASE + nd_mbase_offset_factor_mode(),
+                           &m->factor_mode, 1);
+        return 0;
     }
     memcpy(ctx->password, p_rx + 4, 4);
     int8_t sec = security_judge_645(instance, p_rx, p_tx, len, ctx);

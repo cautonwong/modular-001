@@ -5,6 +5,8 @@
 #include "components/protocol/dl645/nd645_types.h"
 #include "targets/metering/stategrid_single/protocol645/ctl_03_SafeAuthen.h"
 
+#include "components/core/types/nd_span.h"
+
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
@@ -27,6 +29,7 @@ static void swap_blocks(uint8_t *p, uint8_t count, uint8_t width)
 
 static void step_fee_swap(uint8_t *p, uint8_t len)
 {
+    if (len < 18u) return;
     uint8_t groups = (uint8_t)((len - 18u) / 4u);
     swap_blocks(p, groups, 4);
     for (uint8_t i = 0; i < 6; i++) swap_buffer(p + 4 * groups + 3 * i, 3);
@@ -93,7 +96,10 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     apdu += 4;
     uint16_t tail = (ctrl == 0x14) ? 4u : 0u;
     uint16_t payload_len = (uint16_t)(apdu_len - hdr - tail);
+    nd_wslice_t out = nd_wslice_make(buf, (uint16_t)sizeof(buf));
+    if (nd_wslice_reserve(&out, (uint16_t)(payload_len + tail)) != 0) return -RS_ERR_OTHERS;
     mem_swap_cpy(buf, apdu, payload_len);
+
     if (tail) {
         apdu += payload_len;
         mem_swap_cpy(buf + payload_len, apdu, 4);
@@ -101,6 +107,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     }
     int ret = write_esam(instance, esam_addr, buf, payload_len);
     if (ret < 0) return -SC_ERR_ESAM;
+    if (ret > (int)sizeof(buf)) return -RS_ERR_OTHERS;
     uint8_t decode_len = (uint8_t)ret;
     if (ctrl == 0x1b) {
         mem_swap_cpy(&p_rx[8], buf, decode_len);
@@ -162,6 +169,7 @@ static int dl645_remote_authenticate(void *instance,
     int ret;
 
     MeterWr645_obj_list_clear(instance, NULL, NULL);
+    if (ctx->apdu_rx_len < 24) return SC_ERR_OTHER;
     if (ctx->channel == FR_698_CHL_IR
         && nd_mbase_infrared_auth_timeout(m) == 0)
         return SC_ERR_AUTHEN;
@@ -238,6 +246,7 @@ static int dl645_ir_atuh_request_step1(void *instance,
 {
     uint8_t *p_tx_cache = p_tx;
     uint8_t buf[64] = { 0 }, tmp[16];
+    if (ctx->apdu_rx_len < 16) return SC_ERR_OTHER;
     if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
     nd_mbase_infrared_auth_timeout(m) = 0;
     (void)read_esam_no(instance, buf, sizeof(buf));
@@ -270,6 +279,7 @@ static int dl645_ir_atuh_request_step2(void *instance,
     uint8_t buf[8];
     uint32_t temp;
     (void)p_tx;
+    if (ctx->apdu_rx_len < 16) return SC_ERR_OTHER;
     if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
     nd_mbase_infrared_auth_timeout(m) = 0;
     mem_swap_cpy(buf, &p_rx[8], 8);

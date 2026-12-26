@@ -20,49 +20,43 @@ uint16_t fifoBuf_getSize(struct fifo_t *buf)
 }
 
 uint16_t fifoBuf_update_wr(struct fifo_t* buf, uint16_t len)
-{  
-    uint16_t wr = buf->wr;
+{
     uint16_t buf_size = buf->buf_size;
-
-    wr += len;
-    if (wr >= buf_size)
+    if (buf_size == 0u)
+        return buf->wr;
+    uint32_t wr = (uint32_t)buf->wr + len;
+    while (wr >= buf_size)
         wr -= buf_size;
-    buf->wr = wr;
-    return wr;
+    buf->wr = (uint16_t)wr;
+    return (uint16_t)wr;
 }
 
 uint16_t fifoBuf_update_rd(struct fifo_t* buf, uint16_t len, uint8_t type)
 {
-    uint16_t rd = buf->rd;
     uint16_t buf_size = buf->buf_size;
-    
-    if(type){
-        rd += len;
-        if (rd >= buf_size)
+    if (buf_size == 0u)
+        return buf->rd;
+    uint32_t rd = len;
+    if (type) {
+        rd += buf->rd;
+    } else {
+        while (rd >= buf_size)
             rd -= buf_size;
-    }else{
-        if(rd >= len)
-            rd -= len;
-        else
-            rd = (uint16_t)(buf_size - (len - rd));
+        rd = (uint32_t)buf->rd + buf_size - rd;
     }
-
-    buf->rd = rd;
-    return rd;
+    while (rd >= buf_size)
+        rd -= buf_size;
+    buf->rd = (uint16_t)rd;
+    return (uint16_t)rd;
 }
 
-uint16_t fifoBuf_getUsed(struct fifo_t *buf)
+__attribute__((noinline)) uint16_t fifoBuf_getUsed(struct fifo_t *buf)
 {       // return the number of bytes available in the rx buffer
-
-    uint16_t rd = buf->rd;
-    uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-
-    uint16_t num_bytes = wr - rd;
-    if (wr < rd)
-        num_bytes = (uint16_t)((buf_size - rd) + wr);
-
-    return num_bytes;
+    uint32_t rd = buf->rd;
+    uint32_t wr = buf->wr;
+    uint32_t used = (uint16_t)(wr - rd);
+    if (wr < rd) used += buf->buf_size;
+    return (uint16_t)used;
 }
 uint16_t fifoBuf_getFree(struct fifo_t *buf)
 {       // return the free space size in the buffer
@@ -108,11 +102,9 @@ static uint8_t *fifo_offset_ptr(struct fifo_t *buf, uint16_t offset)
     uint16_t buf_size = buf->buf_size;
     uint16_t num_bytes = fifoBuf_getUsed(buf);
 
-    if (num_bytes < 1)
+    if (offset >= num_bytes)
         return NULL;
-    if (num_bytes > offset)
-        num_bytes = offset;
-    rd += num_bytes;
+    rd += offset;
     if (rd >= buf_size)
         rd -= buf_size;
     return buf->buf_ptr + rd;
@@ -155,6 +147,7 @@ uint16_t fifo_popData(struct fifo_t* buf,uint16_t len, int (*callback)(void* ctx
             callback(ctx, buff + rd);
         }
         //*p++ = buff[rd];
+        i++;
         num_bytes--;
         if (++rd >= buf_size)
             rd = 0;
@@ -296,9 +289,16 @@ int16_t fifoBuf_getBytePeek(struct fifo_t *buf)
 
 int16_t fifoBuf_getByte(struct fifo_t *buf)
 {       // get a data byte from the buffer
-    uint8_t b;
-
-    return ringbuffer_popU8(buf, &b) == 1 ? (int16_t)b : -1;
+    uint16_t rd = buf->rd;
+    if (rd == buf->wr) {
+        return -1;
+    }
+    uint8_t b = buf->buf_ptr[rd];
+    if (++rd >= buf->buf_size) {
+        rd = 0;
+    }
+    buf->rd = rd;
+    return (int16_t)b;
 }
 
 static uint16_t fifo_copy_ring(struct fifo_t *buf, const void *data, uint16_t len,
@@ -361,11 +361,9 @@ static int ringbuffer_get_be(struct fifo_t* buf, uint32_t* data,
     uint8_t* buff = buf->buf_ptr;
     uint16_t num_bytes = fifoBuf_getUsed(buf);
 
-    if (num_bytes > width)
-        num_bytes = width;
-
-    if (num_bytes < 1)
+    if (width == 0u || num_bytes < width)
         return -1;
+    num_bytes = width;
 
     *data = 0;
 
@@ -388,11 +386,9 @@ static int ringbuffer_put_be(struct fifo_t* buf, uint32_t data, uint16_t width)
     uint8_t* buff = buf->buf_ptr;
     uint16_t num_bytes = fifoBuf_getFree(buf);
 
-    if (num_bytes > width)
-        num_bytes = width;
-
-    if (num_bytes < 1)
+    if (width == 0u || num_bytes < width)
         return -1;
+    num_bytes = width;
 
     while (num_bytes > 0)
     {
@@ -449,16 +445,14 @@ int fifoBuf_pushU8(struct fifo_t* buf, uint8_t b)
 uint16_t fifoBuf_putByte(struct fifo_t *buf, const uint8_t b)
 {       // add a data byte to the buffer
     uint16_t wr = buf->wr;
-    uint16_t buf_size = buf->buf_size;
-    uint8_t *buff = buf->buf_ptr;
-
-    /* Full FIFO overwrites the oldest byte; legacy behavior is preserved. */
-    buff[wr] = b;
-    if (++wr >= buf_size)
-        wr = 0;
-
-    buf->wr = wr;
-
+    uint16_t size = buf->buf_size;
+    uint16_t next = (uint16_t)(wr + 1u);
+    if (next >= size)
+        next = 0;
+    if (next == buf->rd)
+        buf->rd = (uint16_t)(next + 1u == size ? 0u : next + 1u);
+    buf->buf_ptr[wr] = b;
+    buf->wr = next;
     return 1;                   // return number of bytes copied
 }
 
@@ -498,6 +492,7 @@ uint16_t append_data(struct fifo_t* buf, const void* data, uint16_t len, int (*c
         {
             callback(ctx, buff+wr);
         }
+        i++;
         if (++wr >= buf_size)
             wr = 0;
         num_bytes--;

@@ -227,9 +227,14 @@ int get_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 
     CaptureId = record_id_info.capture_index;
     CaptureLen = record_id_info.capture_len;// 
-    maxnum = (CaptureLen - 1) / 4;
+    maxnum = (CaptureLen <= 1u) ? 0u : (uint8_t)((CaptureLen - 1u) / 4u);
+    if (maxnum > (sizeof(tempbuf) - 1u) / 4u)
+        maxnum = (uint8_t)((sizeof(tempbuf) - 1u) / 4u);
 
-    nd_get_index_port(port, CaptureId, &tempbuf[0], sizeof(tempbuf));
+    if (nd_get_index_port(port, CaptureId, &tempbuf[0], sizeof(tempbuf)) <= 0) {
+        *dar = DAR_OTHERS_ERROR;
+        return -DAR_OTHERS_ERROR;
+    }
     oadlist = tempbuf;
     num = *oadlist++;
 
@@ -982,7 +987,7 @@ int get_time_status_record_ic_24(void *instance, uint32_t oad, uint8_t* buf, uin
         if (num == 4)
         {
             oad_temp += index * (0x00000001 << 13);
-            ret = get_time_status_record_ic_24(instance, oad_temp, p, dar);
+            ret = get_time_status_record_one_element_ic_24(instance, oad_temp, p, dar);
 
             if (ret < 0)
             {
@@ -1002,7 +1007,7 @@ int get_time_status_record_ic_24(void *instance, uint32_t oad, uint8_t* buf, uin
             else
             {
                 oad_temp += index * (0x00000001 << 13);
-                ret = get_time_status_record_ic_24(instance, oad_temp, p, dar);
+                ret = get_time_status_record_one_element_ic_24(instance, oad_temp, p, dar);
 
                 if (ret < 0)
                 {

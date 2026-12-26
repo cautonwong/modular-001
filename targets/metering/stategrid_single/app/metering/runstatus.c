@@ -57,7 +57,7 @@ int16_t Check_para_Pro(void *instance)
 {
     struct mbase_control_block_t* mbase_cb;
     uint32_t check_sum;
-    uint32_t addr = 0x00;
+    uint32_t addr;
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
 
     mbase_cb = ((stategrid_context_t *)instance)->mbase;
@@ -86,6 +86,8 @@ int16_t Check_para_Pro(void *instance)
         {
             return 1;
         }
+        nd_get_block(instance, get_res(DEV_EEPROM, mbase_block_static_eprom),
+                     (uint8_t *)(uintptr_t)addr, mbase_block_static_size);
         nd_set_block(instance, get_res(DEV_EEPROM, mbase_block_static_eprom_bp),
                      (uint8_t *)(uintptr_t)addr, mbase_block_static_size);
         return 0;

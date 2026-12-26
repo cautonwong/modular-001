@@ -722,7 +722,6 @@ static int set_support_protocol_list(void *instance, uint32_t id, uint8_t *buf)
         }
         uint16_t out_len = (uint16_t)(tmp - tmp_cache);
         set_param_bytes(port, Protocol_List, tmp_cache, out_len);
-        p += out_len;
     } else {
         len = p[1];
         if (!proto_len_ok(p, maxlen)) {
@@ -1078,7 +1077,8 @@ static int set_4007_lcd(void *instance, uint32_t id, uint8_t *buf)
             mem_swap_cpy((uint8_t *)m + fields[i].off, p, fields[i].len);
             p += fields[i].len;
         }
-        set_static_bytes(port, fields[0].off, (uint8_t *)m,
+        set_static_bytes(port, fields[0].off,
+                         (uint8_t *)m + fields[0].off,
                          (uint16_t)(nd_mbase_offset_lcd_autodis_list_num()
                                     - fields[0].off));
         return 19;
@@ -1609,12 +1609,20 @@ int nd_obj_set_other(void *ctx, const nd_obj_row_t *row,
         value = *p;
         if (value == 0) {
             nd_mbase_factor_mode(m) = false;
-        } else if (value == 0xFB
-                   || (value == 0xAA
-                       && nd_mbase_CoverOpenS_status(m) == ND_SG_EVENT_SET)) {
-            nd_mbase_factor_mode(m) = true;
         } else {
-            return -DAR_OTHERS_ERROR;
+#if defined(ND_FIRMWARE_SIM)
+            if (value == 0xFB
+                || (value == 0xAA
+                    && nd_mbase_CoverOpenS_status(m) == ND_SG_EVENT_SET)) {
+#else
+            if ((value == 0xAA
+                 || (value == 0xFB && nd_mbase_key_state(m)))
+                && nd_mbase_CoverOpenS_status(m) == ND_SG_EVENT_SET) {
+#endif
+                nd_mbase_factor_mode(m) = true;
+            } else {
+                return -DAR_OTHERS_ERROR;
+            }
         }
         set_static_bytes(port, nd_mbase_offset_factor_mode(),
                          (uint8_t *)&m->factor_mode, 1);

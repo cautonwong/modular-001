@@ -514,8 +514,8 @@ static int other_security(void *ctx, nd_dl698_object_rsp_t *rsp, uint16_t src,
     nd_get_index_port(port, other_eeprom_addr(SecurityMode_EXData), exdata,
                       (uint16_t)sizeof(exdata));
     count = exdata[0];
-    if (((uint32_t)count * 4u) > SecurityMode_EXData_LEN) {
-        count = (uint8_t)(SecurityMode_EXData_LEN / 4);
+    if (((uint32_t)count * 4u) > (SecurityMode_EXData_LEN - 1u)) {
+        count = (uint8_t)((SecurityMode_EXData_LEN - 1u) / 4u);
     }
     need = 2u + (uint32_t)count * 8u;
     if (!other_fits(rsp, need)) {

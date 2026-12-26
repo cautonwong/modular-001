@@ -79,7 +79,7 @@ static unsigned char tariff_table_check(void *instance, unsigned char *Addr,
 
     nd_get_index_port(port, base, buf, 5);
     if (buf[slot] > cap) buf[slot] = cap;
-    if (num > max) return RS_ERR_OTHERS;
+    if (num == 0 || num > max) return RS_ERR_OTHERS;
     for (uint8_t i = 0; i < num; i++) {
         if (!is_day && *(Addr + 3 * i) == 0) return RS_ERR_OTHERS;
         rows[i].value = *(Addr + 3 * i);

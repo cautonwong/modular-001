@@ -204,73 +204,39 @@ void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
     return p;
 }
 
-static int do_sum(uint8_t *buff, uint16_t length)
-{
-    uint16_t result = 0;
-    while (length--) result += *buff++;
-    return result;
-}
-
 static int16_t verify_data_common(stategrid_context_t *instance,
                                   uint8_t device_name, uint32_t addr,
                                   uint16_t offset, uint8_t *buf, uint16_t size,
                                   uint16_t len, int update)
 {
     uint32_t checksum = 0xA5A5, rchecksum = 0;
-    uint16_t i, u_len, s, m, n, k, cnt;
-    uint8_t *s_buf;
+    uint16_t n, k, cnt;
 
     if (instance == NULL || len < 2) return -1;
-    s_buf = instance->work.verify;
-    if (len <= 128) {
-        uint16_t copy = 0;
-        if (0x00 > nd_storage_read(instance, device_name, addr, s_buf, len)) return -1;
-        if (update) {
-            if (offset < sizeof(instance->work.verify)) {
-                copy = (uint16_t)(sizeof(instance->work.verify) - offset);
-                if (copy > size) copy = size;
-                memcpy(s_buf + offset, buf, copy);
-            }
-        } else {
-            if (offset < len) {
-                copy = (uint16_t)(len - offset);
-                if (copy > size) copy = size;
-                memcpy(buf, s_buf + offset, copy);
-            }
-            if (copy < size) memset(buf + copy, 0, (size_t)(size - copy));
+    uint8_t *s_buf = instance->work.verify;
+    if (!update) memset(buf, 0, size);
+    cnt = (uint16_t)((len + 127u) / 128u);
+    for (k = 0; k < cnt; k++) {
+        uint32_t base = (uint32_t)k * 128u;
+        uint16_t u_len = (uint16_t)((len - base) > 128u ? 128u : (len - base));
+        if (0x00 > nd_storage_read(instance, device_name, addr + base, s_buf, u_len)) return -1;
+        uint32_t lo = offset > base ? offset : base;
+        uint32_t hi = (uint32_t)offset + size;
+        if (hi > base + u_len) hi = base + u_len;
+        if (hi > lo) {
+            uint16_t i = (uint16_t)(lo - base);
+            uint16_t j = (uint16_t)(lo - offset);
+            uint16_t copy = (uint16_t)(hi - lo);
+            if (update) memcpy(s_buf + i, buf + j, copy);
+            else memcpy(buf + j, s_buf + i, copy);
         }
-        checksum += do_sum(s_buf, len - 0x02);
-        if (update) {
-            s_buf[len - 0x02] = (uint8_t)(checksum >> 8);
-            s_buf[len - 0x01] = (uint8_t)checksum;
-            return 0x00 > nd_storage_write(instance, device_name, addr, s_buf, len) ? -1 : 1;
-        }
-        rchecksum = ((uint16_t)s_buf[len - 0x02] << 8);
-        rchecksum += s_buf[len - 0x01];
-        return (uint16_t)checksum != rchecksum ? -1 : 1;
-    }
-
-    cnt = len / 128;
-    s = 0; n = 0; m = (uint16_t)(offset & 0x7Fu);
-    uint16_t k0 = (uint16_t)(offset >> 7);
-    uint16_t k1 = (uint16_t)((offset + size) >> 7);
-    for (k = 0; k < cnt + 1; k++) {
-        u_len = (k == cnt) ? (uint16_t)(len % 128) : 128;
-        if (0x00 > nd_storage_read(instance, device_name, addr + k * 128, s_buf, u_len)) return -1;
-        if ((k >= k0) && (k <= k1)) {
-            while (s < size) {
-                if (update) s_buf[m++] = buf[s++];
-                else buf[s++] = s_buf[m++];
-                if (m == u_len) { m = 0; break; }
-            }
-        }
-        uint16_t pos = (uint16_t)(k * 128);
-        for (n = 0; n < u_len; n++, pos++) {
-            if (pos < len - 0x02) checksum += s_buf[n];
+        for (n = 0; n < u_len; n++) {
+            uint16_t pos = (uint16_t)(base + n);
+            if (pos + 2u < len) checksum += s_buf[n];
             else if (update) s_buf[n] = (uint8_t)(pos == len - 0x02 ? checksum >> 8 : checksum);
             else rchecksum += (uint16_t)s_buf[n] << (pos == len - 0x02 ? 8 : 0);
         }
-        if (update && 0x00 > nd_storage_write(instance, device_name, addr + k * 128, s_buf, u_len)) return -1;
+        if (update && 0x00 > nd_storage_write(instance, device_name, addr + base, s_buf, u_len)) return -1;
     }
     if (update) return 1;
     return (uint16_t)checksum == rchecksum ? 1 : -1;
@@ -315,13 +281,11 @@ static int16_t block_transfer(stategrid_context_t *instance, uint32_t res,
     if (find_device(instance, dev) == NULL) return -1;
     const resource_block_desc_t *b = find_block(instance, dev,
                                                 (uint8_t)(res >> 16), NULL);
-    if (b != NULL && buf_size <= b->size) {
-        uint32_t addr = block_base(instance, b);
-        int rc = write ? nd_storage_write(instance, dev, addr, buf, b->size)
-                       : nd_storage_read(instance, dev, addr, buf, b->size);
-        return rc == 0 ? 1 : -1;
-    }
-    return 1;
+    if (b == NULL || buf == NULL || buf_size == 0u || buf_size > b->size) return -1;
+    uint32_t addr = block_base(instance, b);
+    int rc = write ? nd_storage_write(instance, dev, addr, buf, (uint16_t)buf_size)
+                   : nd_storage_read(instance, dev, addr, buf, (uint16_t)buf_size);
+    return rc == 0 ? 1 : -1;
 }
 
 int16_t nd_get_block(stategrid_context_t *instance, uint32_t res,
@@ -496,9 +460,12 @@ static int16_t search_circular(stategrid_context_t *instance, uint8_t device_nam
 #ifndef WIN32
 static int application_norflash_erase(stategrid_context_t *instance, uint8_t device_name, uint32_t addr, uint32_t len)
 {
-    uint32_t temp = ((addr + len) / 4096) * 4096;
-    if ((addr <= temp) && (addr + len > temp)) {
-        return nd_storage_erase(instance, device_name, temp) == 0 ? 1 : -1;
+    uint32_t end = addr + len;
+    uint32_t sector = (addr + 0xFFFu) & ~0xFFFu;
+
+    while (sector < end) {
+        if (nd_storage_erase(instance, device_name, sector) != 0) return -1;
+        sector += 0x1000u;
     }
     return 1;
 }
@@ -566,6 +533,9 @@ static int16_t log_append_engine(stategrid_context_t *instance, uint32_t index, 
     log_pair_t pair;
     if (log_prepare(instance, index, &pair, unit_size) < 0) return -1;
     struct log_manager_t *manager = &pair.manager;
+    uint32_t count = pair.over_num != 0u ? pair.over_num : 1u;
+    if (unit_size == 0u || manager->w_ptr >= count
+        || unit_size > manager->unit_size) return -1;
     uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size;
 #ifndef WIN32
     if (pair.b1->dev == RES_DEV_FLASH) {
@@ -591,12 +561,14 @@ static int16_t log_append_revise_engine(stategrid_context_t *instance, uint32_t 
     log_pair_t pair;
     if (log_prepare(instance, index, &pair, unit_size) < 0) return -1;
     struct log_manager_t *manager = &pair.manager;
+    if (pair.over_num == 0u) return -1;
     if ((manager->num >= manager->max_num) && (manager->w_ptr == 0x00)) {
         manager->w_ptr = (uint16_t)(pair.over_num - 0x01);
     } else {
         if (manager->w_ptr == 0x00) return -1;
         manager->w_ptr--;
     }
+    if ((uint32_t)offset + unit_size > manager->unit_size) return -1;
     uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size + offset;
     if (0x00 > nd_storage_write(instance, pair.b1->dev, addr, buf, unit_size)) return -1;
     return (int16_t)unit_size;
@@ -704,6 +676,7 @@ uint16_t nd_log_append_rollback(void *ctx, uint32_t index, uint8_t public_flash_
     struct log_manager_t *manager = &pair.manager;
     if ((manager->num == 0x00) || (manager->unit_size == 0x00)) return 0x00;
     uint32_t over_num = pair.len1 / manager->unit_size;
+    if (over_num == 0u) return 0x00;
     struct circular_info_t info;
     info.mode = 0x02;
     info.unit_size = manager->unit_size;

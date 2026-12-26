@@ -20,36 +20,6 @@ static const uint32_t dl645_ir_readable_id[] = {
     0x00900200, /* remaining balance */
 };
 
-static uint8_t password_matches(const uint8_t entered[4],
-                                const uint8_t stored[4])
-{
-    uint8_t i;
-
-    for (i = 1; i < 4; i++) {
-        if (entered[i] != stored[i]) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static uint8_t password_check(void *instance, const uint8_t entered[4])
-{
-    void *port =
-        stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t stored[4] = { 0, 0, 0, 0 };
-
-    if (port == NULL) {
-        return 1;
-    }
-    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
-                     + ((uint32_t)mbase_block_parameter << 16);
-    if (entered[0] == 0x02u) index += Meter_02Password;
-    else if (entered[0] == 0x04u) index += Meter_04Password;
-    nd_get_index_port(port, index, stored, 4);
-    return password_matches(entered, stored);
-}
-
 uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
 {
     uint8_t i;
@@ -97,7 +67,22 @@ uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
     if (*cnt >= 3u) {
         return 1;
     }
-    if (password_check(instance, entered) == 1u) {
+    void *port = stategrid_resource_port(ctx);
+    uint8_t stored[4] = { 0, 0, 0, 0 };
+    uint8_t ok = 0;
+    if (port != NULL) {
+        uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
+            + ((uint32_t)mbase_block_parameter << 16)
+            + (level == 0x02u ? Meter_02Password : Meter_04Password);
+        if (nd_get_index_port(port, index, stored, 4) > 0
+            || (stored[0] & stored[1] & stored[2] & stored[3]) == 0xFFu) {
+            ok = 1;
+            for (uint8_t i = 1; i < 4; i++) {
+                if (entered[i] != stored[i]) { ok = 0; break; }
+            }
+        }
+    }
+    if (!ok) {
         (*cnt)++;
         return 1;
     }

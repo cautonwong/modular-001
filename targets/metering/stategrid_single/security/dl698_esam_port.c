@@ -72,8 +72,8 @@ static int verify_sid(nd_dl698_esam_ctx_t *esam,
     }
     output.data = req->out;
     output.data_len = req->capacity;
-    (void)fr_698_handle_esam(esam->instance, &input, &output);
-    if (output.esam_err_no != ESAM_STATUS_OK) {
+    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
+        || (output.esam_err_no != ESAM_STATUS_OK)) {
         nd_secure_wipe(req->out, req->capacity);
         rsp->result = -1;
         return 0;
@@ -308,12 +308,12 @@ static int esam_report_sign(void *ctx,
         || (req->mac_capacity < 4u)) {
         return -1;
     }
-    (void)get_upreport_esam_rn_mac(esam->instance, (uint8_t *)req->data,
-                                   req->data_len, mac);
-    memcpy(req->mac_out, mac, 4);
+    uint8_t ok = (get_upreport_esam_rn_mac(esam->instance, (uint8_t *)req->data,
+                                           req->data_len, mac) == 0u);
+    if (ok) memcpy(req->mac_out, mac, 4);
     nd_secure_wipe(mac, sizeof(mac));
-    rsp->result = 1;
-    rsp->mac_len = 4;
+    rsp->result = ok ? 1 : -1;
+    rsp->mac_len = ok ? 4 : 0;
     return 0;
 }
 

@@ -138,12 +138,9 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
             }
         }
     } else {
-        if (data_len > cap) {
-            return ND698_SEG_DROP;
-        }
-        memcpy(base, data, data_len);
-        seg_reset(seg);
-        seg->segment_no = 0;
+        /* Out-of-order segment: drop without overwriting the open APDU or
+         * acknowledging bytes that were not appended. */
+        return ND698_SEG_DROP;
     }
 
     if (ND698_SEGMENT_TYPE(seg->field) == ND698_SEGMENT_LAST) {

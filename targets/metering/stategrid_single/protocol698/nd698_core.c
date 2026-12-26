@@ -878,8 +878,8 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t 
 
     if (mode & 0x02)
     {
-        nd_get_index_port(instance, addr.capture, &num, 1);
-        if (num > REQ_RCSD_MAXNUM)
+        if (nd_get_index_port(instance, addr.capture, &num, 1) <= 0
+            || num > REQ_RCSD_MAXNUM)
         {
             if (head_count != 0)
             {
@@ -891,8 +891,11 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t 
         if (num != 0)
         {
             uint8_t *raw = (uint8_t *)rcsd_list;
-            nd_get_index_port(instance, addr.capture, raw,
-                              (uint16_t)(1 + 4 * num));
+            if (nd_get_index_port(instance, addr.capture, raw,
+                                  (uint16_t)(1 + 4 * num)) <= 0)
+            {
+                return -1;
+            }
             uint8_t *q = raw + 1 + 4 * (num - 1);
             for (uint8_t i = num; i != 0; i--)
             {
@@ -918,6 +921,10 @@ int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t 
             }
             if (head_count != 0)
             {
+                if (head_count + kept > REQ_RCSD_MAXNUM)
+                {
+                    kept = (uint8_t)(REQ_RCSD_MAXNUM - head_count);
+                }
                 memmove(&rcsd_list[1 + head_count], &rcsd_list[1],
                         (size_t)kept * sizeof(uint32_t));
                 capture_head_append(rcsd_list, record_head, scheme, head_count);
@@ -1069,8 +1076,8 @@ static int rec_energy_convert(uint8_t dialect, void *instance,
     } else {
         for (uint8_t i = 0; i < count; i++) {
             int64_t v = nd_div_s64_u32(rec_energy_value(src, sign_flag), 100u);
-            if (sign_flag) HEX_BCD(p, (uint32_t)v);
-            else HEX_BCD_Signed((int32_t)v, p, 4);
+            if (sign_flag) HEX_BCD_Signed((int32_t)v, p, 4);
+            else HEX_BCD(p, (uint32_t)v);
             p += 4;
             src += 5;
         }

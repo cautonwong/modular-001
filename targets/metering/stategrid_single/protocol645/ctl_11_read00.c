@@ -30,8 +30,9 @@ int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         oad698 |= (uint32_t)(IDL1 + 1);
     }
     if (IDL0 != 0) return 0;
-    nd_sg698_read_oad(instance, oad698, data, 9);
+    if (nd_sg698_read_oad(instance, oad698, data, 9) < 0) return -1;
     uint8_t count = (IDL1 == 0xFF) ? data[1] : 1;
+    if (count > 19u) return -1;
     for (uint8_t i = 0; i < count; i++) {
         uint32_t temp;
         uint8_t *src = (IDL1 == 0xFF) ? data + 3 + 5 * i : data + 1;

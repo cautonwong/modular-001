@@ -334,7 +334,7 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
     circular_info.mode = 0;
     uint32_t rcsd_src[ND_DL698_RECORD_MAX_RCSD];
     uint16_t i, read_num, number = 0;
-    uint16_t judge_size, one_len = 0, len = 0;
+    uint16_t one_len = 0, prev_len = 0, len = 0;
     uint8_t count = 0, rcsd_schem = 0, non_period = 0, check_result = 0;
     uint32_t oad_schem = 0, value = 0;
     uint32_t interval = req->interval;
@@ -412,11 +412,7 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
                                  ctx->apdu_cache, circular_info.unit_size,
                                  &circular_info);
         if (ret < 0) return -ND_DL698_RECORD_DAR_OTHERS_ERROR;
-        if (one_len == 0)
-            one_len = (uint16_t)record_data_package_01(&call, p + len, 0);
-        judge_size = (uint16_t)((p - buf) + (check_result == 1 ? one_len
-                                                               : len + one_len));
-        if (judge_size > buf_size) break;
+        one_len = (uint16_t)record_data_package_01(&call, p + len, 0);
         int emit = 0;
         if (interval > 0) {
             value = record_interval_basic_value(ctx->apdu_cache, req, interval_special);
@@ -432,21 +428,28 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
             check_result = record_select_time_check(ctx->apdu_cache, non_period, req);
             if (check_result > 0) {
                 if ((check_result == 1) && (number >= 1)) {
-                    len = (uint16_t)(len - one_len);
+                    len = (uint16_t)(len - prev_len);
                     number = 0;
                 }
                 emit = 1;
             }
         }
         if (emit) {
+            if ((uint32_t)(p - buf) + len + one_len > buf_size) {
+                break;
+            }
             one_len = (uint16_t)record_data_package_01(&call, p + len, 1);
             len = (uint16_t)(len + one_len);
+            prev_len = one_len;
             number++;
         }
     }
 
     if (d645) return (int)len;
     count = axdr_len_encode(buf, number);
+    if ((uint32_t)(p - buf) + len + count > buf_size) {
+        return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+    }
     if (count < 3) ndv_move_buffer(p, buf + count, len);
     len = (uint16_t)(len + count);
     return (int)len;
@@ -480,7 +483,7 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
     req.rcsd = columns;
     req.rcsd_n = rcsd_n;
     req.out = out;
-    req.capacity = 0xFFFFu;
+    req.capacity = (uint16_t)(cache_max - 500u);
     rcsd_req[0] = rcsd_n;
     if (rcsd_n > 0) {
         memcpy(&rcsd_req[1], columns, (size_t)rcsd_n * sizeof(rcsd_req[0]));

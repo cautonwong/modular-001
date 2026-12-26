@@ -126,10 +126,10 @@ static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     struct image_transfer_state_t st;
     (void)p_tx;
     nd_mbase_UpGrade_max_block_count(m) = 0;
+    nd_rslice_t rx = nd_rslice_make(p_rx, ctx->apdu_rx_len); if (nd_rslice_consume(&rx, 4u) < 0 || rx.len < 2u) return 0;
     if (!read_state_port(port, &st)) return 0;
-    uint16_t n = (uint16_t)(ctx->apdu_rx_len - 6);
-    if (n > sizeof(st) - 4) n = (uint16_t)(sizeof(st) - 4);
-    memcpy(&st.file_type, p_rx + 4, n);
+    uint16_t n = (uint16_t)(rx.len - 2u); if (n > sizeof(st) - 4u) n = (uint16_t)(sizeof(st) - 4u);
+    memcpy(&st.file_type, rx.ptr, n);
     st.transfer_enable = image_identify;
     if (!write_state_port(port, &st)) return 0;
     if ((st.transfer_mode & 0x80) == 0) {
@@ -192,9 +192,14 @@ static uint8_t image_crc_check(void *instance, uint8_t *buff)
 
     if (!read_state_port(port, &st) || st.transfer_enable < transfer_image_data)
         return check_other_reason;
-    data_len = buf_to_uint32_msb(st.block_num);
-    if (data_len < 1) return check_other_reason;
-    data_len = (data_len - 1) * st.block_size + st.last_blocksize;
+    uint32_t blocks = buf_to_uint32_msb(st.block_num);
+    if (blocks < 1 || st.block_size == 0
+        || st.last_blocksize > st.block_size
+        || (uint64_t)(blocks - 1u) * st.block_size + st.last_blocksize
+               > 0xFFFFFFFFu) {
+        return check_other_reason;
+    }
+    data_len = (blocks - 1u) * st.block_size + st.last_blocksize;
     count = 0;
     while (count < data_len) {
         mcu_clear_watchdog();
@@ -326,7 +331,7 @@ static uint8_t process_id_0xcb57(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     uint32_t image_size = (blocks - 1) * st.block_size + st.last_blocksize;
     (void)uint32_to_buf_msb(image_size, p_tx);
     memcpy(p_tx + 8, st.version, 36);
-    *tx_len = 40;
+    *tx_len = 44;
     return 1;
 }
 

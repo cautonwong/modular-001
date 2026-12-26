@@ -19,48 +19,43 @@ static inline __attribute__((always_inline)) uint16_t cursor_remaining(const nd6
                : (uint16_t)(cur->len - cur->offset);
 }
 
-/* axdr_get_len reads the component tag before the payload; parse a stack
- * copy so the received APDU stays read-only. */
-__attribute__((noinline))
-static uint16_t record_component_len(const uint8_t *data, uint16_t remaining,
-                                     uint8_t tag)
-{
-    uint8_t buf[64];
-    uint16_t take = (remaining < (uint16_t)(sizeof(buf) - 1u))
-                        ? remaining
-                        : (uint16_t)(sizeof(buf) - 1u);
-
-    buf[0] = tag;
-    memcpy(buf + 1, data, take);
-    return axdr_get_len(buf, (uint16_t)(take + 1u));
-}
-
 uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
                                    uint16_t *rsd_len, uint16_t *rcsd_len)
 {
-    uint16_t total;
-    uint16_t len;
-
-    total = record_component_len(data, remaining, ND698_TYPE_RSD);
-    if ((total == 0u) || (total > remaining)) {
-        return 0;
+    uint16_t pos, total;
+    uint8_t count;
+    if (remaining == 0u) return 0;
+    if (data[0] == 0u) total = 1u;
+    else if (data[0] == 9u) { if (remaining < 2u) return 0; total = 2u; }
+    else if (data[0] != 1u && data[0] != 2u) return 0;
+    else {
+        count = data[0] == 1u ? 1u : 3u;
+        pos = 5u;
+        while (count--) {
+            if (pos >= remaining) return 0;
+            uint16_t part = axdr_get_len(data + pos, (uint16_t)(remaining - pos));
+            if (part == 0u) return 0;
+            pos = (uint16_t)(pos + part);
+        }
+        total = pos;
     }
-    if (rsd_len != NULL) {
-        *rsd_len = total;
-    }
-    data += total;
+    if (rsd_len != NULL) *rsd_len = total;
     remaining = (uint16_t)(remaining - total);
-    len = record_component_len(data, remaining, ND698_TYPE_RCSD);
-    /* The helper prepends a synthetic tag; the tagless wire field carries
-     * one byte less than the tagged A-XDR value. */
-    if ((len == 0u) || ((uint16_t)(len - 1u) > remaining)) {
-        return 0;
+    data += total;
+    if (remaining == 0u) return 0;
+    count = data[0];
+    pos = 1u;
+    while (count--) {
+        if ((uint16_t)(remaining - pos) < 5u) return 0;
+        uint8_t csd = data[pos]; pos = (uint16_t)(pos + 5u);
+        if (csd != 1u) continue;
+        if (pos >= remaining) return 0;
+        uint16_t need = (uint16_t)(1u + data[pos] * 4u);
+        if (need > (uint16_t)(remaining - pos)) return 0;
+        pos = (uint16_t)(pos + need);
     }
-    len = (uint16_t)(len - 1u);
-    if (rcsd_len != NULL) {
-        *rcsd_len = len;
-    }
-    return (uint16_t)(total + len);
+    if (rcsd_len != NULL) *rcsd_len = pos;
+    return (uint16_t)(total + pos);
 }
 
 uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,

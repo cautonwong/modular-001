@@ -237,8 +237,7 @@ static __attribute__((noinline)) void write_rollback_flag(void *instance, uint32
     struct mbase_control_block_t *m = mbase_of(instance);
     nd_mbase_record_rollback_flag(m) = (uint8_t)value;
     nd_set_offset_port(port, persistent_addr(nd_mbase_offset_record_rollback_flag()),
-                       (uint8_t *)&nd_mbase_record_rollback_flag(m),
-                       sizeof(value));
+                       (uint8_t *)&nd_mbase_record_rollback_flag(m), 1u);
 }
 
 int record_rollback_after_set_time(void *instance, uint8_t finish_check)

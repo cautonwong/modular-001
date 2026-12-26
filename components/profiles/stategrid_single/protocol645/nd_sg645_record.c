@@ -264,12 +264,12 @@ static int record_data_package645_packageAA(void *instance, uint8_t *dest,
     for (uint8_t i = 0; i < info->package_num; i++) {
         uint16_t raw = nd_sg645_lens_at(info->rd_645obj_package_len, i);
         uint16_t slen = get_645record_rate_obj_len(instance, raw);
-        uint16_t dlen = slen;
-        if (!(mode & get_freeze_shift_value(i)) || (raw & BIT14)) dlen = 0;
-        ndv_memcopy(p, ps, dlen);
-        p += dlen; ps += slen; *p++ = 0xAA;
         if (datalen < slen) return -1;
         datalen = (uint16_t)(datalen - slen);
+        uint16_t dlen = (!(mode & get_freeze_shift_value(i))
+                         || (raw & BIT14)) ? 0 : slen;
+        ndv_memcopy(p, ps, dlen);
+        p += dlen; ps += slen; *p++ = 0xAA;
     }
     return (int)(p - dest);
 }
@@ -343,7 +343,7 @@ static int record_package_common(void *instance, uint32_t ID, uint8_t *buf,
         }
         ci.curr_num = 0; ci.valid_num = 0;
     }
-    if (ctx && number) {
+    if (ctx && number && one_len > 0) {
         uint8_t first = (uint8_t)(((MAX_READ_DATAFILED_LEN - 9) / one_len) * one_len + 9);
         uint8_t follow = (uint8_t)(((MAX_READ_DATAFILED_LEN - 5) / one_len) * one_len + 5);
         if (first < 100 || follow < 100
