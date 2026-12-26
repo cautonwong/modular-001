@@ -129,21 +129,24 @@ static void import_arrays(metering_state_t *state,
     metering_import(state, &snapshot);
 }
 
-static void export_arrays(metering_state_t *state,
+static void export_arrays(nd_energy_ledger_t *handle, metering_state_t *state,
                           struct mbase_control_block_t *mbase_cb)
 {
-    nd_metering_snapshot_t snapshot;
+    nd_metering_snapshot_t *snapshot =
+        &handle->instance->work.work.energy.ws.snapshot;
 
-    metering_export(state, &snapshot);
-    legacy_energy_encode(&snapshot, legacy_record(mbase_cb));
+    metering_export(state, snapshot);
+    legacy_energy_encode(snapshot, legacy_record(mbase_cb));
 }
 
 /* Keep the legacy RAM view and its checksums consistent with the book so the
  * legacy recovery path does not pull stale EEPROM values back in. */
-static void sync_legacy_view(metering_state_t *state,
-                             struct mbase_control_block_t *mbase_cb)
+static void sync_legacy_view(nd_energy_ledger_t *handle,
+                             metering_state_t *state)
 {
-    export_arrays(state, mbase_cb);
+    struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
+
+    export_arrays(handle, state, mbase_cb);
     nd_mbase_Energy_chksum(mbase_cb) =
         do_checksum((uint8_t *)nd_mbase_active_p(mbase_cb),
                     (uint16_t)legacy_energy_checksum_span());
@@ -273,7 +276,7 @@ metering_energy_service(stategrid_context_t *instance)
     }
     handle->restore_pending = 0;
     int applied = apply_pending(handle, state);
-    sync_legacy_view(state, handle->mbase_cb);
+    sync_legacy_view(handle, state);
     if (applied) {
         /* The window crossed at least one save threshold; commit the merged
          * book so those pulses are durable before the next window. */
@@ -326,7 +329,7 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
     configure(state, mbase_cb);
     update = metering_add_pulses(state, direction, tariff, pulses);
     if (update.energy_changed || update.month_changed) {
-        export_arrays(state, mbase_cb);
+        export_arrays(ledger_handle, state, mbase_cb);
     }
     if (update.energy_save_due || update.month_save_due) {
         if (persist(ledger_handle, state) != 0) {
@@ -338,7 +341,7 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
 
 static int energy_finish(nd_energy_ledger_t *handle, metering_state_t *state)
 {
-    sync_legacy_view(state, handle->mbase_cb);
+    sync_legacy_view(handle, state);
     if (persist(handle, state) != 0) {
         note_fault(handle);
         return -1;

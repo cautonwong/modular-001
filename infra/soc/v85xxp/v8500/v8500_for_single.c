@@ -1264,7 +1264,7 @@ uint8_t mcu_adc_start_once(uint8_t chl_type)
 
 uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
 {
-    float value = 0, Vbatcap;
+    int32_t value = 0;
     int32_t ad = 0;
 #if ND_ADC_TEMPERATURE_SUPPORT
     int32_t P0,P1,P2;
@@ -1279,21 +1279,20 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
     {
 
         /* Get NVR BAT offset information */
-        if (NVR_GetBATOffset(&BAT_OffsetInfo))
         {
-            return false;
+            uint32_t bat_r = 0, bat_c = 0;
+            if (NVR_GetBATOffsetRaw(&bat_r, &bat_c))
+            {
+                return false;
+            }
+            if (ADC_BAT_CAPDIV & ADC_BAT_CAPDIV)
+            {
+                int32_t d1 = (int32_t)(((int64_t)ad * 1000 - 49588) >> 10);
+                value = (int32_t)(((int64_t)d1 * 5917) >> 12)
+                        + (int32_t)bat_c * 10;
+            }
         }
-        else  
-        {
-            Vbatcap = BAT_OffsetInfo.BATCAPResult; 
-        }
-
-        if (ADC_BAT_CAPDIV & ADC_BAT_CAPDIV)
-        {
-            value = ((float)ad  - 49.588f)/7088.91575f + Vbatcap;
-            value *= 10000;
-        }
-        *adc_measure = (int32_t)value;
+        *adc_measure = value;
 
     }
 #if ND_ADC_TEMPERATURE_SUPPORT
@@ -1313,10 +1312,11 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
             P2 = RTC_DataStruct.RTCTempP2;
         }  
 
-        value = (float)((((P0 * ((ad*ad)>>16)) + P1*ad + P2) >> 8)*10 / 256.0f);
-        value *= 100;
-        
-        *adc_measure = (int32_t)value;
+        {
+            int32_t n = (((P0 * ((ad*ad)>>16)) + P1*ad + P2) >> 8);
+            value = (int32_t)(((int64_t)n * 125) / 32);
+        }
+        *adc_measure = value;
     }
 #endif
 

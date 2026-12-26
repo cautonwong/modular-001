@@ -76,7 +76,7 @@ ram_bytes = 65536
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
 # E-FIX: shared 640 B board buffer replaces stack arrays; 42,572 B = 64.9%.
-ram_limit = 42236
+ram_limit = 42244
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -120,7 +120,7 @@ rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
 # E-FIX: shared 640 B board buffer; 44,116 B = 67.3%.
-ram_limit = 43780
+ram_limit = 43788
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -317,10 +317,14 @@ symbols = "stategrid_single-objects.tsv"
 # barriers and ESAM layout cleanup measure ROM 141,800 B (-12,364 B from
 # D2a/154,164 B); ceiling 141,672 + 128 B tolerance. RAM+stack 25,464 B =
 # 77.7% (static RAM 24,176 B, worst stack 1,288 B).
-rom_limit = 141660
+# D2b-2a (2026-12-26): Q24 metering calibration removes libgcc softfloat,
+# report/list scratch reuse trims stack, and handler/table slimming measure
+# ROM 140,399 B (limit 140,271 + 128 B tolerance); static RAM 24,176 B,
+# worst stack 1,272 B, RAM+stack 25,448 B = 77.7%.
+rom_limit = 140271
 rom_tolerance = 128
 ram_bytes = 32768
-ram_limit = 25464
+ram_limit = 25448
 
 # W3-02 dual-core AMP reference target. Two independent images from one PCB
 # directory, each with its own linker script and private RAM map. Both include

@@ -30,15 +30,6 @@
 
 static unsigned char Cmp_RemoteCtlTime(void *instance, uint8_t *Addr);
 
-static void save_time_entry(void *instance, int32_t id)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t temp[7], buffer[7];
-    rtc_get_from_tm(instance, temp);
-    mem_swap_cpy(buffer, temp, 7);
-    nd_set_index_port(port, PARAM_BASE + id, buffer, 7);
-}
-
 static signed char addr_result(uint8_t maddr_type, signed char status)
 {
     if (maddr_type == SA_TYPE_BROADECAST645) return -1;
@@ -134,15 +125,10 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
     lng2 = ((int32_t)t[2] * 60 + t[1]) * 60 + t[0] - now_sec;
     if (lng2 & 0x80000000) lng2 = ~lng2 + 1;
     if (lng2 > 300 || nd_mbase_boardadjtime(m) == 0xAA) goto out;
-    save_time_entry(instance, BeforSetT_Time);
     nd_mbase_boardadjtime(m) = 0xAA;
     memcpy(buf, p_rx + 10, 6);
     buf[6] = week;
-    write_mcu_rtc(0, buf, 7);
-    read_mcu_rtc(0x00, &ctx->time);
-    save_time_entry(instance, AfterSetT_Time);
-    record_event_no_mesg_pro(instance, NULL, BroadcastTimeS, NULL, 1);
-    after_Time_set_hook(instance);
+    (void)nd_sg_apply_rtc(instance, buf, BroadcastTimeS, 0);
     status = 0;
 out:
     return addr_result(maddr_type, status);

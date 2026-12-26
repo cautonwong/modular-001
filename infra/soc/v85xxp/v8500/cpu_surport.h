@@ -70,6 +70,7 @@ extern uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len);
 
 extern uint8_t mcu_adc_start_once(uint8_t chl_type);
 extern uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure);
+uint32_t NVR_GetBATOffsetRaw(uint32_t *bat_r, uint32_t *bat_c);
 extern void opreate_second_pluse(uint8_t mode);
 
 #define  DISABLE_ALL_INT()     __disable_irq();

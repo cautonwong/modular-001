@@ -203,7 +203,8 @@ static void rtc_set_from_wire(void *instance, uint8_t *prx, uint8_t format)
         memcpy(set, prx, 3);
         memcpy(set + 3, prx + 4, 3);
         set[6] = GetWeek645(&set[3]);
-        write_mcu_rtc(0, set, 7);
+        (void)nd_sg_apply_rtc(instance, set, SetTimeS, 1);
+        return;
     }
     read_mcu_rtc(0x00, now);
     if (format != FORMAT_02 && day != (uint8_t)now->tm_mday)
@@ -233,7 +234,7 @@ static void chgtime_io(void *instance, uint32_t addr, uint8_t *buf, int write)
     nd_set_index_port(port, PARAM_BASE + addr, (uint8_t *)&b, 7);
 }
 
-static __attribute__((noinline)) uint8_t hex_bcd_storage_len(uint32_t addr, uint8_t length)
+static uint8_t hex_bcd_storage_len(uint32_t addr, uint8_t length)
 {
     static const uint32_t k_len4[] = {
         ImaxProtectValue, Meter_CT, Meter_PT, IrAuthenTime, Meter_Const1
@@ -331,7 +332,7 @@ static const ram_rw_t k_ram_rw[] = {
     { 0xA8F00055u, (uint16_t)nd_mbase_offset_EC_SaveDiff(), 0x83, 0x02 },
 };
 
-static __attribute__((noinline)) const ram_rw_t *ram_find(uint32_t id)
+static const ram_rw_t *ram_find(uint32_t id)
 {
     for (uint8_t i = 0; i < sizeof(k_ram_rw) / sizeof(k_ram_rw[0]); i++) {
         if (k_ram_rw[i].di == id) {
@@ -744,7 +745,7 @@ static uint8_t prepay_match(uint32_t di, uint32_t pattern)
            && (p0 == 0xFFu || (uint8_t)di == p0);
 }
 
-__attribute__((noinline)) uint8_t nd_sg645_prepay_ok(void *instance, uint32_t id, uint8_t cmd)
+uint8_t nd_sg645_prepay_ok(void *instance, uint32_t id, uint8_t cmd)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if ((cmd != 0x14u && cmd != 0x11u) || nd_mbase_factor_mode(m) == true

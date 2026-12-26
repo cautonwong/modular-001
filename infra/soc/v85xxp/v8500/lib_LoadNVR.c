@@ -150,6 +150,11 @@ uint32_t NVR_GetADCVoltageParameter(uint32_t Mode, NVR_ADCVOLPARA *Parameter)
   * @retval 0: Function succeeded.
             1: Function failed(Checksum error).
   */
+uint32_t NVR_GetBATOffsetRaw(uint32_t *bat_r, uint32_t *bat_c)
+{
+  return nvr_pick_pair(NVR_BAT_R1, 4, bat_r, bat_c) ? 0u : 1u;
+}
+
 uint32_t NVR_GetBATOffset(NVR_BATMEARES *MEAResult)
 {
   uint32_t bat_r;
@@ -188,7 +193,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   uint32_t rtc_ack[5];
   uint32_t rtc_acti;
   uint32_t rtc_acktemp;
-  float pclk_mul;
+  uint32_t pclk_div100;
   int16_t TempDelta = 0;
   uint32_t retval = 0;
 
@@ -213,7 +218,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
 
   /* Get PCLK */
   RTCTempData->APBClock = CLK_GetPCLKFreq();
-  pclk_mul = RTCTempData->APBClock / 6553600.0f;
+  pclk_div100 = RTCTempData->APBClock / 100u;
 
   {
     int16_t p0, p1, p5, p6, p7;
@@ -225,7 +230,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
       p1 = (int16_t)(rtc_data[0] >> 16);
       p2 = (int32_t)((int32_t)rtc_data[1] + (((int32_t)TempDelta)*256));
       p5 = (int16_t)(rtc_data[2] >> 16);
-      p6 = (int16_t)(rtc_data[3] * pclk_mul);
+      p6 = (int16_t)(((int64_t)rtc_data[3] * pclk_div100) >> 16);
       p7 = (int16_t)(rtc_data[3] >> 16);
     }
     else
@@ -234,7 +239,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
       p1 = 1060;
       p2 = -19746971 + (TempDelta*256);
       p5 = 6444;
-      p6 = (int16_t)((int32_t)(1342*pclk_mul));
+      p6 = (int16_t)(((int64_t)1342 * pclk_div100) >> 16);
       p7 = 0;
       retval |= BIT1;
     }
@@ -321,7 +326,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   rtc->ACKTEMP = rtc_acktemp;
 /*--------------------------------- ACF200 -----------------------------------*/
   {
-    uint32_t acf200 = (uint32_t)((int32_t)(pclk_mul*0x320000));
+    uint32_t acf200 = RTCTempData->APBClock >> 1;
     RTCTempData->RTCACF200 = acf200;
     rtc->ACF200 = acf200;
   }

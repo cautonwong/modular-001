@@ -56,7 +56,7 @@ enum {
 };
 
 /* Read the item OAD from the request body and echo it on the wire. */
-static int item_oad(nd698_walk_t *walk, uint32_t *oad)
+static inline __attribute__((always_inline)) int item_oad(nd698_walk_t *walk, uint32_t *oad)
 {
     if ((walk->cursor > walk->body_len)
         || ((uint16_t)(walk->body_len - walk->cursor) < 4)) {
@@ -86,7 +86,6 @@ static nd_dl698_object_fn object_method(const nd_dl698_object_port_t *port,
         (uint8_t)offsetof(nd_dl698_object_port_t, monitor),
         (uint8_t)offsetof(nd_dl698_object_port_t, other)
     };
-    nd_dl698_object_fn method;
     uint8_t off;
     if ((port == NULL) || (oia1 >= 16u)) {
         return NULL;
@@ -97,11 +96,11 @@ static nd_dl698_object_fn object_method(const nd_dl698_object_port_t *port,
             && (access != ND_DL698_ACCESS_GET))) {
         return NULL;
     }
-    memcpy(&method, (const uint8_t *)port + off, sizeof(method));
-    return method;
+    return *(const nd_dl698_object_fn *)(const void *)((const uint8_t *)port
+                                                       + off);
 }
 
-static void fill_object_request(nd_dl698_object_req_t *dst,
+static inline __attribute__((always_inline)) void fill_object_request(nd_dl698_object_req_t *dst,
                                 const nd698_request_t *req, uint8_t channel,
                                 uint32_t oad, uint8_t access,
                                 const uint8_t *data, uint16_t data_len,
@@ -303,7 +302,7 @@ done:
 }
 
 /* Encode one SET/ACTION item result: DAR, plus the ACTION result byte. */
-static void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
+static inline __attribute__((always_inline)) void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
 {
     nd_w_u8(w, dar);
     if (is_action != 0u) {
@@ -312,7 +311,7 @@ static void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
 }
 
 /* The legacy broadcast whitelist for ACTION-Request on broadcast SA. */
-static uint8_t broadcast_action_allowed(uint32_t oad)
+static inline __attribute__((always_inline)) uint8_t broadcast_action_allowed(uint32_t oad)
 {
     switch (oad) {
     case 0x40007f00: /* broadcast time sync */
@@ -406,7 +405,6 @@ nd698_result_t object_walk(const nd698_engine_bind_t *bind,
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     nd698_walk_t walk;
-    nd_wire_w_t w;
     uint8_t count = 1;
     uint8_t ok = 0;
     uint8_t is_get = (uint8_t)(access == ND_DL698_ACCESS_GET);
@@ -427,8 +425,7 @@ nd698_result_t object_walk(const nd698_engine_bind_t *bind,
         result.dar = DAR_RW_REJECT;
         return result;
     }
-    nd_w_init(&w, out);
-    w.len = 0;
+    nd_wire_w_t w = { out.ptr, out.cap, 0, 0 };
     walk.bind = bind;
     walk.req = req;
     walk.w = &w;

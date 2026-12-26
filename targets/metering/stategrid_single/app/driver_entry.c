@@ -19,7 +19,7 @@
 #include "targets/metering/stategrid_single/app/driver_entry.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
-#define over_Imax (stategrid_board_root()->app.over_Imax)
+#define over_Imax (stategrid_board.app.over_Imax)
 
 const UART_InitType  Uart_InitType_485 =
 {
@@ -44,6 +44,31 @@ const UART_InitType  Uart_InitType_ir =
     UART_WORDLEN_9B,
     UART_FIRSTBIT_LSB,
     1200,
+};
+
+typedef struct {
+    volatile uint32_t *reg;
+    uint32_t and_mask;
+    uint32_t or_mask;
+} gpio_reg_op_t;
+
+static void gpio_apply_ops(const gpio_reg_op_t *ops, uint8_t n)
+{
+    for (uint8_t i = 0; i < n; i++) {
+        volatile uint32_t *r = ops[i].reg;
+        *r = (*r & ops[i].and_mask) | ops[i].or_mask;
+    }
+}
+
+static const gpio_reg_op_t k_eeprom_on_ops[] = {
+    { &GPIOC->OEN, ~(BIT4 | BIT5 | BIT6), 0 },
+    { &GPIOC->IE, ~(BIT4 | BIT5 | BIT6), 0 },
+    { &GPIOC->DAT, ~0u, BIT6 },
+};
+
+static const gpio_reg_op_t k_forbid_bc_ops[] = {
+    { &GPIOB->OEN, ~0u, GPIO_Pin_All }, { &GPIOB->IE, ~GPIO_Pin_All, 0 },
+    { &GPIOC->OEN, ~0u, GPIO_Pin_All }, { &GPIOC->IE, ~GPIO_Pin_All, 0 },
 };
 
 
@@ -81,100 +106,39 @@ void IO_Interrupt(void *para)
 
     if(GPIOA->INT & BIT2)  // 按键
     {
-        
-//        key_keep_flag = 0x5a;
-//        key_keep_width = 0;
-        
-        //// 停电下按键消抖
+        uint8_t push = 0;
         if(ANA->COMPOUT & ANA_STATUS_VDCINDROP)
         {
-//             key_keep_flag = 0; // 避免停电下 tick被打开 发两次 按键消息
-             if(ANA->COMPOUT & BIT2)//有电池
-             {
-                 for(cnt = 0; cnt< 3; cnt++)  
-                 {
+            if(ANA->COMPOUT & BIT2)//有电池
+            {
+                for(cnt = 0; cnt< 3; cnt++)
+                {
                     if(((GPIOA->STS & BIT2) != 0))
                     {
                         break;
                     }
-                 }
-                 if (cnt >= 3)
-                 {
-                    fifoBuf_putByte(&state->irq_fifo, IRQ_PMU);
-                 }
-             }
+                }
+                if (cnt >= 3) push = 1;
+            }
         }
         else
         {
-            fifoBuf_putByte(&state->irq_fifo, IRQ_PMU);
+            push = 1;
         }
+        if (push) fifoBuf_putByte(&state->irq_fifo, IRQ_PMU);
         PMU->IOAINTSTS = BIT2;
     }
 }
 
 
-static __attribute__((noinline)) void gpio_clear3_att(void *port, uint32_t mask)
-{
-    volatile uint32_t *g = port;
-    g[0] &= ~mask; g[1] &= ~mask; g[3] &= ~mask;
-}
-
-static __attribute__((noinline)) void gpio_clear3_dat(void *port, uint32_t mask)
-{
-    volatile uint32_t *g = port;
-    g[0] &= ~mask; g[1] &= ~mask; g[2] &= ~mask;
-}
-
-static __attribute__((noinline)) void gpio_set2(void *port, uint32_t mask)
-{
-    volatile uint32_t *g = port;
-    g[0] |= mask; g[1] |= mask;
-}
-
-static __attribute__((noinline)) void gpio_power_eeprom_on(void *port)
-{
-    volatile uint32_t *g = port;
-    g[0] &= ~(BIT4 | BIT5 | BIT6);
-    g[1] &= ~(BIT4 | BIT5 | BIT6);
-    g[2] |= BIT6;
-}
-
 static void pulse_pin_write(uint8_t dat)
 {
-    gpio_clear3_att(GPIOF, BIT1);
+    static const gpio_reg_op_t ops[] = {
+        { &GPIOF->OEN, ~BIT1, 0 }, { &GPIOF->IE, ~BIT1, 0 },
+        { &GPIOF->ATT, ~BIT1, 0 },
+    };
+    gpio_apply_ops(ops, 3);
     IO_DAT(GPIOF_DAT, 1) = dat;
-}
-
-static __attribute__((noinline)) void create_timer(uint8_t id, uint8_t timeout,
-                                                    uint8_t stoped, void *para,
-                                                    uint8_t (*fn)(void *))
-{
-    struct tm_list_init_t tm;
-    tm.timeout = timeout;
-    tm.tickpara = para;
-    tm.tickfunc = fn;
-    tm.tm_id = id;
-    tm.stoped = stoped;
-    ndv_timer_create(&ndv_time_link_instance, &tm);
-}
-
-static __attribute__((noinline)) void bind_irq(stategrid_board_state_t *state,
-                                               void (*fn)(void *), uint8_t irq)
-{
-    struct isr_reg_ctx_t reg;
-    reg.IsrFunctionRegister = fn;
-    reg.para = state;
-    Isr_handle_regsit(&reg, irq);
-}
-
-static __attribute__((noinline)) void gpio_forbid(void *port)
-{
-    volatile uint32_t *g = port;
-    uint32_t mask = (port == (void *)GPIOF)
-                        ? (uint32_t)(GPIO_Pin_All & ~GPIO_Pin_2)
-                        : (uint32_t)GPIO_Pin_All;
-    g[0] |= mask;
-    g[1] &= ~mask;
 }
 
 static void wakeup_pin2_enable(void)
@@ -188,29 +152,9 @@ static void wakeup_pin8_disable(void)
     PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_DISABLE);
 }
 
-static void tmr_int_off(TMR_TypeDef *tmr)
-{
-    TMR_INTConfig(tmr, DISABLE);
-}
-
-static void tmr_off(TMR_TypeDef *tmr)
-{
-    TMR_Cmd(tmr, DISABLE);
-}
-
-static __attribute__((noinline)) void uart_int_off(UART_TypeDef *uart)
-{
-    UART_INTConfig(uart, UART_INT_RX | UART_INT_TXDONE, DISABLE);
-}
-
 static void gpio_clock_enable(void)
 {
     CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
-}
-
-static void gpio_clock_disable(void)
-{
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), DISABLE);
 }
 
 void timing_ftr(void *para)
@@ -235,14 +179,8 @@ void timing_ftr(void *para)
       /******************** 消抖 ********************/
       if(state->wpulse_light_open == 0x5a)
       {
-          if((GPIOA->STS & BIT8) == BIT8)//消抖
-          {
-                state->wpulse_light_open_flag++;
-          }
-          else
-          {
-                state->wpulse_light_open_flag=0;
-          }
+          state->wpulse_light_open_flag = (GPIOA->STS & BIT8)
+              ? (uint8_t)(state->wpulse_light_open_flag + 1) : 0;
           if(state->wpulse_light_open_flag >= dly1)//20ms
           {
 
@@ -311,27 +249,22 @@ static __attribute__((noinline)) uint32_t baud_for(uint32_t baud, uint8_t code)
 
 void baud_update(void *CallBackSendPara)
 {
-    uint32_t baud=115200; 
+    static const struct { uint8_t mask; uint16_t field; uint8_t uart; } k[] = {
+        { 0x01, nd_mbase_offset_Baut_rs485(), 0 },
+        { 0x02, nd_mbase_offset_Baut_plc(), 4 },
+        { 0x06, nd_mbase_offset_Baut_plc_neg(), 4 },
+    };
+    uint32_t baud = 115200;
     stategrid_context_t * instance = (stategrid_context_t *)CallBackSendPara;
-    struct mbase_control_block_t* mbase_control_block = ((stategrid_context_t *)instance)->mbase;
-    uint8_t chg = nd_mbase_baud_chg(mbase_control_block);
-
-    if(chg & 0x01)    //485
-    {
-        baud = baud_for(baud, nd_mbase_Baut_rs485(mbase_control_block));
-        mcu_uart_set_baud(baud, 0);
+    struct mbase_control_block_t* m = instance->mbase;
+    uint8_t chg = nd_mbase_baud_chg(m);
+    for (uint8_t i = 0; i < 3u; i++) {
+        if (chg & k[i].mask) {
+            baud = baud_for(baud, *((uint8_t *)m + k[i].field));
+            mcu_uart_set_baud(baud, k[i].uart);
+        }
     }
-    if(chg & 0x02)    //plc
-    {
-        baud = baud_for(baud, nd_mbase_Baut_plc(mbase_control_block));
-        mcu_uart_set_baud(baud, 4);
-    }
-    if(chg & (0x04 + 0x02))    //plc协商    只要协商存在，始终以协商为准
-    {
-        baud = baud_for(baud, nd_mbase_Baut_plc_neg(mbase_control_block));
-        mcu_uart_set_baud(baud, 4);
-    }
-    nd_mbase_baud_chg(mbase_control_block) = 0; 
+    nd_mbase_baud_chg(m) = 0;
 }
 
 void rs485_send_timeout(void *CallBackSendPara)
@@ -374,18 +307,21 @@ void communication_chlx_init(struct fifo_t* txfifo , struct fifo_t* rxfifo , uin
 }
 void board_irq_bind(stategrid_board_state_t *state)
 {
+    static const struct { uint8_t irq; void (*fn)(void *); } k[] = {
+        { IRQ_RTC, RTC_Second }, { IRQ_PMU, IO_Interrupt },
+        { IRQ_TMR3, timing_ftr },
+    };
     if (state == NULL) {
         return;
     }
-
     fifoBuf_init(&state->irq_fifo, state->irq_fifo_buf, 32);
-
-    bind_irq(state, RTC_Second, IRQ_RTC);
-    bind_irq(state, IO_Interrupt, IRQ_PMU);
-    bind_irq(state, timing_ftr, IRQ_TMR3);
-
+    for (uint8_t i = 0; i < 3u; i++) {
+        struct isr_reg_ctx_t reg;
+        reg.IsrFunctionRegister = k[i].fn;
+        reg.para = state;
+        Isr_handle_regsit(&reg, k[i].irq);
+    }
     __enable_irq();
-
 }
 
 void irq_transform_to_instance(stategrid_context_t * instance)
@@ -491,58 +427,57 @@ void report_port_open(stategrid_context_t * instance)
     CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE);
     CLK_APBPeriphralCmd(CLK_APBPERIPHRAL_UART4, ENABLE);
 
-    GPIOB->ATT |= BIT0 | BIT6;//plcrx/plctx
+    static const gpio_reg_op_t ops[] = {
+        { &GPIOB->ATT, ~0u, BIT0 | BIT6 },
+    };
+    gpio_apply_ops(ops, 1);
     cm0_systick_init(1);
     uart_chl_open(instance->board, UART_MODULE_CHL);
 
     code = nd_mbase_Baut_plc_neg(mbase_cb);
-    uint32_t baud = baud_for(baud_table[DEF_BAUT_PLC], code);
+    uint32_t baud = baud_table[DEF_BAUT_PLC];
     if (code > 10) {
-        baud = baud_for(baud_table[DEF_BAUT_PLC], nd_mbase_Baut_plc(mbase_cb));
+        code = nd_mbase_Baut_plc(mbase_cb);
     }
-    mcu_uart_set_baud(baud, 4);
+    mcu_uart_set_baud(baud_for(baud, code), 4);
 }
 
 //关闭用电大户外设的电源，比如背光，LED，串口，高速定时器，tick
 static __attribute__((noinline)) void board_tick_io_off(void)
- {
+{
+    static TMR_TypeDef *const k_tmrs[] = { TMR0, TMR3 };
+    static UART_TypeDef *const k_uarts[] = { UART0, UART3, UART4, UART5 };
     cm0_systick_init(0);
     MISC_IRCmd(MISC_IREN_TX5, DISABLE);
-    tmr_int_off(TMR0);
-    tmr_int_off(TMR3);
-    tmr_off(TMR0);
-    tmr_off(TMR3);
-    uart_int_off(UART0);
-    uart_int_off(UART3);
-    uart_int_off(UART4);
-    uart_int_off(UART5);
- }
+    for (uint8_t i = 0; i < 2u; i++) TMR_INTConfig(k_tmrs[i], DISABLE);
+    for (uint8_t i = 0; i < 2u; i++) TMR_Cmd(k_tmrs[i], DISABLE);
+    for (uint8_t i = 0; i < 4u; i++) {
+        UART_INTConfig(k_uarts[i], UART_INT_RX | UART_INT_TXDONE, DISABLE);
+    }
+}
 
 static __attribute__((noinline)) void lcd_blank_off(void)
  {
-    LCD->CTRL |= LCD_CTRL_EN;
-    MISC2->HCLKEN |= (uint32_t)BIT6;
+    static const gpio_reg_op_t ops[] = {
+        { &LCD->CTRL, ~0u, LCD_CTRL_EN }, { &MISC2->HCLKEN, ~0u, BIT6 },
+    };
+    gpio_apply_ops(ops, 2);
     memset((uint8_t *)(&LCD->FB[0]), 0,
            sizeof(((LCD_TypeDef *)0)->FB));
     lcd_init(AC_POWER_OFF);
  }
 
-static __attribute__((noinline)) void wakeup_pin_init(void)
+static void wakeup_pin_init(void)
  {
-    gpio_set2(GPIOA, BIT14);
-    GPIOA->DAT |= BIT2;
+    static const gpio_reg_op_t ops[] = {
+        { &GPIOA->OEN, ~0u, BIT14 }, { &GPIOA->IE, ~0u, BIT14 },
+        { &GPIOA->DAT, ~0u, BIT2 },
+    };
+    gpio_apply_ops(ops, 3);
     wakeup_pin2_enable();
     PMU_INTConfig(PMU_INT_IOAEN, ENABLE);
     wakeup_pin8_disable();
     CORTEX_SetPriority_ClearPending_EnableIRQ(PMU_IRQn, 0); //优先级高
- }
-
-static __attribute__((noinline)) void gpio_a_all_outputs(void)
- {
-    GPIOA->OEN |= (BIT0|BIT1|BIT2|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
-    GPIOA->IE &= ~(BIT0|BIT1|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);
  }
 
  static void rtc_comp_init(void)
@@ -551,28 +486,20 @@ static __attribute__((noinline)) void gpio_a_all_outputs(void)
     MComp1Init();//电池状态监测初始化   
  }
 
- void device_power_close(stategrid_context_t * instance)
+void device_power_close(stategrid_context_t * instance)
  {
-
-    wakeup_pin8_disable(); //先关闭脉冲输出 中断
+    static const gpio_reg_op_t ops[] = {
+        { &GPIOB->OEN, ~0u, GPIO_Pin_All }, { &GPIOB->IE, ~GPIO_Pin_All, 0 },
+        { &GPIOD->OEN, ~0u, GPIO_Pin_All }, { &GPIOD->IE, ~GPIO_Pin_All, 0 },
+        { &GPIOE->OEN, ~0u, GPIO_Pin_All }, { &GPIOE->IE, ~GPIO_Pin_All, 0 },
+        { &GPIOF->OEN, ~0u, GPIO_Pin_All & ~GPIO_Pin_2 },
+        { &GPIOF->IE, ~(GPIO_Pin_All & ~GPIO_Pin_2), 0 },
+        { &GPIOA->OEN, ~0u, 0xFFFF }, { &GPIOA->IE, ~0xFFFB, 0 },
+    };
+    wakeup_pin8_disable();
     board_tick_io_off();
-    
-    /*------------------ Forbidden all GPIOs ------------------*/
-    //GPIOA_Init(GPIOA, &GPIO_InitStruct);
-    gpio_forbid(GPIOB);
-/*  if (system_state.power_off_sencond > 5)
-    {
-        gpio_forbid(GPIOC);
-    }*/
-    gpio_forbid(GPIOD);
-    gpio_forbid(GPIOE);
-    gpio_forbid(GPIOF);
-    
-/*  GPIOA->DAT &= ~(BIT0|BIT1|BIT3|BIT4|BIT5|BIT6|BIT7|
-                BIT8|BIT9|BIT10|BIT11|BIT12|BIT13|BIT14|BIT15);*/
-    gpio_a_all_outputs();
+    gpio_apply_ops(ops, sizeof(ops) / sizeof(ops[0]));
     wakeup_pin_init();
-    
     lcd_blank_off();
     rtc_comp_init();
  }
@@ -586,7 +513,11 @@ uint8_t shut_multifunction_pluse(void *ptr)
 
 uint8_t multifunction_port_Init(void)
 {
-   create_timer(MULTIFUNCTION_PORT, 8, true, 0, shut_multifunction_pluse);
+   struct tm_list_init_t tm = {
+       .timeout = 8, .tickpara = 0, .tickfunc = shut_multifunction_pluse,
+       .tm_id = MULTIFUNCTION_PORT, .stoped = true,
+   };
+   ndv_timer_create(&ndv_time_link_instance, &tm);
    return true;
 }
 
@@ -627,8 +558,8 @@ void reset_all_channel_baud(stategrid_context_t * instance)
     
     rs485_init(instance, pipeline);
 
-    uart_chl_open(instance->board, UART_IR_CHL);
-    uart_chl_open(instance->board, UART_MODULE_CHL);
+    static const uint8_t k_uart[] = { UART_IR_CHL, UART_MODULE_CHL };
+    for (uint8_t i = 0; i < 2u; i++) uart_chl_open(instance->board, k_uart[i]);
 
     opreate_second_pluse(1);
     
@@ -641,105 +572,73 @@ void reset_all_channel_baud(stategrid_context_t * instance)
 //此处放sleep函数，以及唤醒后的系统基本处理
 void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
 {
-    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
+    static const PMU_LowPWRTypeDef k_cfg[2] = {
+        { PMU_COMP1PWR_ON, PMU_COMP2PWR_OFF, PMU_TADCPWR_OFF, PMU_BGPPWR_OFF,
+          PMU_AVCCPWR_ON, PMU_LCDPWER_OFF, PMU_VDCINDET_ENABLE,
+          PMU_VDDDET_DISABLE, PMU_AHB_ALL, PMU_APB_ALL },
+        { PMU_COMP1PWR_ON, PMU_COMP2PWR_OFF, PMU_TADCPWR_OFF, PMU_BGPPWR_OFF,
+          PMU_AVCCPWR_ON, PMU_LCDPWER_ON, PMU_VDCINDET_ENABLE,
+          PMU_VDDDET_DISABLE,
+          MISC2_HCLKEN_DMA | MISC2_HCLKEN_GPIO | MISC2_HCLKEN_CRYPT,
+          PMU_APB_ALL },
+    };
+    static const gpio_reg_op_t k_mid_ops[] = {
+        { &GPIOD->OEN, ~0u, GPIO_Pin_All }, { &GPIOD->IE, ~GPIO_Pin_All, 0 },
+        { &GPIOE->OEN, ~0u, GPIO_Pin_All }, { &GPIOE->IE, ~GPIO_Pin_All, 0 },
+        { &GPIOF->OEN, ~0u, GPIO_Pin_All & ~GPIO_Pin_2 },
+        { &GPIOF->IE, ~(GPIO_Pin_All & ~GPIO_Pin_2), 0 },
+        { &GPIOA->OEN, ~0u, 0xFFFF }, { &GPIOA->IE, ~0xFFFB, 0 },
+    };
+    static const gpio_reg_op_t k_tail_ops[] = {
+        { &GPIOA->OEN, ~BIT13, 0 }, { &GPIOA->IE, ~BIT13, 0 }, { &GPIOA->DAT, ~BIT13, 0 },
+        { &GPIOB->OEN, ~BIT3, 0 }, { &GPIOB->IE, ~BIT3, 0 }, { &GPIOB->DAT, ~BIT3, 0 },
+        { &GPIOF->OEN, ~BIT0, 0 }, { &GPIOF->IE, ~BIT0, 0 }, { &GPIOF->DAT, ~BIT0, 0 },
+        { &GPIOE->OEN, ~(BIT4 | BIT8), 0 }, { &GPIOE->IE, ~(BIT4 | BIT8), 0 },
+        { &GPIOE->DAT, ~(BIT4 | BIT8), 0 },
+    };
+    stategrid_context_t *ctx = instance;
     struct mbase_control_block_t* mbase_cb = ctx->mbase;
-
     (void)pipeline;
-    PMU_LowPWRTypeDef LowPower_InitStruct;
-    
-    if(((nd_mbase_Key(mbase_cb) & F_KeyAwake) == 0))
+    uint8_t awake = (nd_mbase_Key(mbase_cb) & F_KeyAwake) != 0;
+    if (!awake)
     {
         board_tick_io_off();
         lcd_blank_off();
-
-        /*------------------ Forbidden all GPIOs ------------------*/
-        //GPIOA_Init(GPIOA, &GPIO_InitStruct);
-        gpio_forbid(GPIOB);
-
-        gpio_forbid(GPIOC);
-
-        if(( ctx->ac_power_off_sec_cnt <= 5 )) // 电源异常检测、上报等。   e2p电源打开，电源上升完整大约需要50ms
+        gpio_apply_ops(k_forbid_bc_ops, 4);
+        if (ctx->ac_power_off_sec_cnt <= 5)
         {
-            gpio_power_eeprom_on(GPIOC);  //e2p 电源打开
+            gpio_apply_ops(k_eeprom_on_ops, 3);
         }
-        
-        gpio_forbid(GPIOD);
-        gpio_forbid(GPIOE);
-        gpio_forbid(GPIOF);
-        
-        gpio_a_all_outputs();
- 
-        lcd_port_config(AC_POWER_OFF);// 液晶置低   mcu芯片要求   避免电荷残存
-
-        //卡表功能引脚不启用，做输出低状态
-        gpio_clear3_dat(GPIOA, BIT13);
-        
-        gpio_clear3_dat(GPIOB, BIT3);
-        
-        gpio_clear3_dat(GPIOF, BIT0);
-        
-        gpio_clear3_dat(GPIOE, BIT4 | BIT8);
-      
+        gpio_apply_ops(k_mid_ops, 8);
+        lcd_port_config(AC_POWER_OFF);
+        gpio_apply_ops(k_tail_ops, 12);
         wakeup_pin_init();
-
-        LowPower_InitStruct.AHBPeriphralDisable = PMU_AHB_ALL;
-        LowPower_InitStruct.LCDPower            = PMU_LCDPWER_OFF;
     }
-    else 
-    {
-        LowPower_InitStruct.AHBPeriphralDisable = (MISC2_HCLKEN_DMA     \
-                                                |MISC2_HCLKEN_GPIO    \
-                                                |MISC2_HCLKEN_CRYPT);
-        LowPower_InitStruct.LCDPower            = PMU_LCDPWER_ON;
-    }
-    LowPower_InitStruct.APBPeriphralDisable = PMU_APB_ALL;
-    LowPower_InitStruct.BGPPower            = PMU_BGPPWR_OFF;
-    LowPower_InitStruct.COMP1Power          = PMU_COMP1PWR_ON;//PMU_COMP1PWR_OFF;
-    LowPower_InitStruct.COMP2Power          = PMU_COMP2PWR_OFF;
-    LowPower_InitStruct.AVCCPower           = PMU_AVCCPWR_ON;
-    LowPower_InitStruct.TADCPower           = PMU_TADCPWR_OFF;
-    LowPower_InitStruct.VDCINDetector       = PMU_VDCINDET_ENABLE;
-    LowPower_InitStruct.VDDDetector         = PMU_VDDDET_DISABLE;
     rtc_comp_init();
     WDT_Disable();
-    PMU_EnterSleep_LowPower(&LowPower_InitStruct);
-
- 
-        //待调整 开E2P
+    PMU_EnterSleep_LowPower((PMU_LowPWRTypeDef *)&k_cfg[awake ? 1 : 0]);
     gpio_clock_enable();
-    gpio_power_eeprom_on(GPIOC);
-    
+    gpio_apply_ops(k_eeprom_on_ops, 3);
 }
 
 void gpio_configuration_AC(void)
 {
-    //PMU_INTConfig(PMU_INT_IOAEN, DISABLE);
-    
-    gpio_clear3_att(GPIOC, BIT6); // V_EEP
-    GPIOC->DAT |= BIT6;
-    
-    gpio_clear3_att(GPIOB, BIT8); // V_FLASH
-    GPIOB->DAT &= ~BIT8;
-
-    gpio_set2(GPIOA, BIT15 | BIT14); // 计量串口输入 / 开盖输入
-   
-    GPIOC->OEN &= ~BIT9;//plc_rst
-    GPIOC->IE &= ~BIT9;
-    GPIOC->ATT |= (BIT9 | BIT10);
-    GPIOC->DAT |= BIT9;//RST 高
-    gpio_set2(GPIOC, BIT10);//plc_event，高阻态
-    
-    gpio_set2(GPIOF, BIT1);//plc_STA，高组态
-    GPIOF->ATT |= BIT1;
-    
-    GPIOB->ATT |= BIT0 | BIT6 | BIT9 | BIT10 | BIT11 | BIT12;//plcrx,plctx,FLASH开漏
-    
-
-    
-    gpio_set2(GPIOA, BIT2);
+    static const gpio_reg_op_t ops[] = {
+        { &GPIOC->OEN, ~BIT6, 0 }, { &GPIOC->IE, ~BIT6, 0 },
+        { &GPIOC->ATT, ~BIT6, 0 }, { &GPIOC->DAT, ~0u, BIT6 },
+        { &GPIOB->OEN, ~BIT8, 0 }, { &GPIOB->IE, ~BIT8, 0 },
+        { &GPIOB->ATT, ~BIT8, 0 }, { &GPIOB->DAT, ~BIT8, 0 },
+        { &GPIOA->OEN, ~0u, BIT15 | BIT14 }, { &GPIOA->IE, ~0u, BIT15 | BIT14 },
+        { &GPIOC->OEN, ~BIT9, 0 }, { &GPIOC->IE, ~BIT9, 0 },
+        { &GPIOC->ATT, ~0u, BIT9 | BIT10 }, { &GPIOC->DAT, ~0u, BIT9 },
+        { &GPIOC->OEN, ~0u, BIT10 }, { &GPIOC->IE, ~0u, BIT10 },
+        { &GPIOF->OEN, ~0u, BIT1 }, { &GPIOF->IE, ~0u, BIT1 },
+        { &GPIOF->ATT, ~0u, BIT1 },
+        { &GPIOB->ATT, ~0u, BIT0 | BIT6 | BIT9 | BIT10 | BIT11 | BIT12 },
+        { &GPIOA->OEN, ~0u, BIT2 }, { &GPIOA->IE, ~0u, BIT2 },
+    };
+    gpio_apply_ops(ops, sizeof(ops) / sizeof(ops[0]));
     wakeup_pin2_enable();
-    
-    
 }
 
 static uint8_t IOState(void *ptr)
@@ -783,8 +682,11 @@ void IOStateCheckInit(stategrid_board_state_t *state)
    if (state == NULL) {
        return;
    }
-
-   create_timer(METER_COVER_TM, 2, false, state, IOState);
+   struct tm_list_init_t tm = {
+       .timeout = 2, .tickpara = state, .tickfunc = IOState,
+       .tm_id = METER_COVER_TM, .stoped = false,
+   };
+   ndv_timer_create(&ndv_time_link_instance, &tm);
    state->meter_cover_cnt = 0;
 }
 
@@ -795,28 +697,24 @@ void IOStateCheck(stategrid_context_t * instance, void * pipeline)
     
     
     nd_board_cover_input_enable();
-
-
-    if( ((stategrid_context_t *)instance)->ac_power_status == AC_POWER_OFF )
+    uint8_t *cover = &nd_mbase_CoverOpenS_status(mbase_control_block);
+    if( instance->ac_power_status == AC_POWER_OFF )
     {
         //开盖
-        if(nd_board_cover_closed())
+        *cover = nd_board_cover_closed() ? EVENT_RESET : EVENT_SET;
+        uint8_t tick = nd_mbase_power_abnormal_tick(mbase_control_block);
+        if(tick <= 5)
         {
-            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_RESET;
-        }
-        else
-        {
-            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_SET;
-        }
-        
-        if(nd_mbase_power_abnormal_tick(mbase_control_block) <= 5)
-        {
-            nd_mbase_power_abnormal_tick(mbase_control_block)++;
-            
-            //开启电源异常检测
+            static const gpio_reg_op_t ops[] = {
+                { &GPIOC->OEN, ~(BIT4 | BIT5 | BIT6), 0 },
+                { &GPIOC->IE, ~(BIT4 | BIT5 | BIT6), 0 },
+                { &GPIOC->DAT, ~0u, BIT6 },
+                { &GPIOC->OEN, ~0u, BIT8 }, { &GPIOC->IE, ~0u, BIT8 },
+            };
+            tick++;
+            nd_mbase_power_abnormal_tick(mbase_control_block) = tick;
             gpio_clock_enable();
-            gpio_power_eeprom_on(GPIOC);
-            gpio_set2(GPIOC, BIT8);
+            gpio_apply_ops(ops, 5);
             
             //mcu_delay_us(TEST_tmpU32);
             
@@ -837,23 +735,20 @@ void IOStateCheck(stategrid_context_t * instance, void * pipeline)
                 nd_mbase_PowerAbnormalS_status(mbase_control_block) = EVENT_RESET;
             }
             
-            if(nd_mbase_power_abnormal_tick(mbase_control_block) >= 5)
+            if(tick >= 5)
             {
 //                GPIOC->DAT &= ~BIT6;
-                gpio_forbid(GPIOC);
-                gpio_clock_disable();
+                gpio_apply_ops(k_forbid_bc_ops + 2, 2);
+                CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), DISABLE);
             }
         }
     }
     else
     {
-        if(instance->board->meter_cover_cnt==50)
+        uint8_t cover_cnt = instance->board->meter_cover_cnt;
+        if (cover_cnt == 0 || cover_cnt == 50)
         {
-            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_RESET;
-        }
-        else if(instance->board->meter_cover_cnt==0)
-        {
-            nd_mbase_CoverOpenS_status(mbase_control_block) = EVENT_SET;
+            *cover = cover_cnt == 0 ? EVENT_SET : EVENT_RESET;
         }
     }
     

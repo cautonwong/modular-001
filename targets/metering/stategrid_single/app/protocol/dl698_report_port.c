@@ -30,26 +30,26 @@
 #define ND_REPORT_2015_RTC_BATTERY_LOW (1u << 28)
 #define ND_REPORT_2015_MEMORIZER_ERR (1u << 26)
 
-static void report_retry_load(void *instance, nd_report_retry_t *retry)
+static void report_retry_io(void *instance, nd_report_retry_t *retry, int store)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    retry->cmdtype = nd_mbase_active_report_CMDtype(m);
-    retry->piid = nd_mbase_report_piid(m);
-    memcpy(retry->retry_dly, nd_mbase_active_report_retry_dly(m),
-           ND_REPORT_RETRY_COUNT);
-    memcpy(retry->retry_cnt, nd_mbase_active_report_retry_cnt(m),
-           ND_REPORT_RETRY_COUNT);
-}
-
-static void report_retry_store(void *instance, const nd_report_retry_t *retry)
-{
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    nd_mbase_active_report_CMDtype(m) = retry->cmdtype;
-    nd_mbase_report_piid(m) = retry->piid;
-    memcpy(nd_mbase_active_report_retry_dly(m), retry->retry_dly,
-           ND_REPORT_RETRY_COUNT);
-    memcpy(nd_mbase_active_report_retry_cnt(m), retry->retry_cnt,
-           ND_REPORT_RETRY_COUNT);
+    uint8_t *dly = nd_mbase_active_report_retry_dly(m);
+    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
+    if (store) {
+        nd_mbase_active_report_CMDtype(m) = retry->cmdtype;
+        nd_mbase_report_piid(m) = retry->piid;
+        for (uint8_t i = 0; i < ND_REPORT_RETRY_COUNT; i++) {
+            dly[i] = retry->retry_dly[i];
+            cnt[i] = retry->retry_cnt[i];
+        }
+    } else {
+        retry->cmdtype = nd_mbase_active_report_CMDtype(m);
+        retry->piid = nd_mbase_report_piid(m);
+        for (uint8_t i = 0; i < ND_REPORT_RETRY_COUNT; i++) {
+            retry->retry_dly[i] = dly[i];
+            retry->retry_cnt[i] = cnt[i];
+        }
+    }
 }
 
 static int power_state_on(void *instance)
@@ -59,32 +59,18 @@ static int power_state_on(void *instance)
            ND_POWER_ON;
 }
 
-static void report_retry_input(nd_dl698_report_ctx_t *ctx,
-                               nd_report_retry_input_t *input)
-{
-    stategrid_context_t *sg = ctx->instance;
-    struct mbase_control_block_t *m = nd_mb_mbase(sg);
-    input->power_on = power_state_on(sg) ? 1u : 0u;
-    input->reset_flag = ctx->reset_flag != NULL ? *ctx->reset_flag : 0u;
-    input->ac_power_off_sec =
-        ctx->ac_power_off_sec_cnt != NULL
-            ? (uint8_t)*ctx->ac_power_off_sec_cnt : 0u;
-    input->power_on_sec = nd_mbase_power_on_sec_accum(m);
-    input->power_on_sec_limit = nd_mbase_active_report_sec_limit(m);
-    input->power_on_report_delay = nd_mbase_poweron_active_report_dly(m);
-}
-
 void dl698_report_retry_clear(void *instance, uint8_t type)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    nd_mbase_active_report_retry_dly(m)[type] = 0;
-    nd_mbase_active_report_retry_cnt(m)[type] = 0;
+    uint8_t first = type, last = type;
     if ((type == ND_REPORT_RETRY_3011_START) ||
         (type == ND_REPORT_RETRY_3011_END)) {
-        nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_3011_START] = 0;
-        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_START] = 0;
-        nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_3011_END] = 0;
-        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_END] = 0;
+        first = ND_REPORT_RETRY_3011_END;
+        last = ND_REPORT_RETRY_3011_START;
+    }
+    for (uint8_t i = first; i <= last; i++) {
+        nd_mbase_active_report_retry_dly(m)[i] = 0;
+        nd_mbase_active_report_retry_cnt(m)[i] = 0;
     }
 }
 
@@ -97,8 +83,10 @@ static void active_report_normal_CMD_set(void *instance, uint8_t chn,
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint16_t add = setType ? ND_REPORT_CMD_3320 : ND_REPORT_CMD_2015;
     nd_mbase_active_report_CMDtype(m) |= add;
-    dl698_report_retry_clear(instance, ND_REPORT_RETRY_3320);
-    dl698_report_retry_clear(instance, ND_REPORT_RETRY_2015);
+    nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_3320] = 0;
+    nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_2015] = 0;
+    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3320] = 0;
+    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0;
     if (!power_state_on(instance)) {
         nd_mb_save_active_report_state(instance);
     }
@@ -123,11 +111,6 @@ static int report_parameter_flag(nd_dl698_report_ctx_t *ctx, uint16_t id)
         return -1;
     }
     return flag;
-}
-
-static int active_report_enabled(nd_dl698_report_ctx_t *ctx)
-{
-    return report_parameter_flag(ctx, ActiveReport_en) > 0 ? 1 : 0;
 }
 
 static int report_channel_enabled(void *ctxp, uint16_t channel)
@@ -173,27 +156,7 @@ static uint32_t follow_2015_mask(void *ctxp, uint16_t channel)
     return nd_mbase_report_2015state(nd_mb_mbase(ctx->instance))[channel];
 }
 
-static uint8_t select_items(void *instance,
-                            const nd_dl698_report_list_t *list,
-                            uint32_t *out, uint8_t capacity)
-{
-    uint8_t count = 0;
-    if (list == NULL) {
-        return 0;
-    }
-    for (uint8_t i = 0; (i < list->count) && (count < capacity); i++) {
-        uint8_t rptmode =
-            read_event_report_flag_mode(instance, list->oad[i], 1);
-        if ((rptmode == ND_REPORT_MODE_FOLLOW) ||
-            (list->oad[i] == ND_REPORT_3011_OAD)) {
-            continue;
-        }
-        out[count++] = list->oad[i];
-    }
-    return count;
-}
-
-static int report_state_update(void *ctxp, uint32_t mask)
+static void report_state_update(void *ctxp, uint32_t mask)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
     stategrid_context_t *instance = ctx->instance;
@@ -208,16 +171,14 @@ static int report_state_update(void *ctxp, uint32_t mask)
                                          ND_DL698_REPORT_CHANNEL_PLC, 0);
         }
     }
-    return 1;
 }
 
 static void report_poll_state(void *ctxp, struct mbase_control_block_t *m,
-                              uint32_t *cache, uint32_t mask, int active)
+                              uint32_t mask, int active)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    uint32_t old = *cache;
+    uint32_t old = nd_mbase_report_2015state_cache(m);
     uint32_t cur = active ? (old | mask) : (old & ~mask);
-    *cache = cur;
     nd_mbase_report_2015state_cache(m) = cur;
     if (active && old != cur) {
         report_645state_judge(ctx->instance, mask);
@@ -228,160 +189,33 @@ static void report_poll_state(void *ctxp, struct mbase_control_block_t *m,
 static int report_poll(void *ctxp)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    stategrid_context_t *instance = ctx->instance;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
     uint8_t *rtc_cnt = ctx->rtc_cnt;
     void *platform = ctx->platform;
     if (rtc_cnt == NULL) {
         return 0;
     }
-    uint32_t cache = nd_mbase_report_2015state_cache(m);
     uint16_t battery = nd_mbase_voltage_battery(m);
+    int bat = -1;
     if (battery < 300) {
-        if (*rtc_cnt > 2) {
-            report_poll_state(ctxp, m, &cache, ND_REPORT_2015_RTC_BATTERY_LOW, 1);
-        } else {
-            (*rtc_cnt)++;
-        }
+        if (*rtc_cnt > 2) bat = 1;
+        else (*rtc_cnt)++;
     } else if (battery > 305) {
         *rtc_cnt = 0;
-        report_poll_state(ctxp, m, &cache, ND_REPORT_2015_RTC_BATTERY_LOW, 0);
+        bat = 0;
     }
-    if (nd_wire_status_to_semantic(nd_mbase_esam_chip_abnormal(m)) ==
-        ND_STATUS_SET) {
-        report_poll_state(ctxp, m, &cache, ND_REPORT_2015_ESAM_ERR, 1);
-    } else {
-        report_poll_state(ctxp, m, &cache, ND_REPORT_2015_ESAM_ERR, 0);
+    if (bat >= 0) {
+        report_poll_state(ctxp, m, ND_REPORT_2015_RTC_BATTERY_LOW, bat);
     }
-    if (nd_platform_device_error(platform)) {
-        report_poll_state(ctxp, m, &cache, ND_REPORT_2015_MEMORIZER_ERR, 1);
+    int esam = nd_wire_status_to_semantic(nd_mbase_esam_chip_abnormal(m)) ==
+               ND_STATUS_SET;
+    report_poll_state(ctxp, m, ND_REPORT_2015_ESAM_ERR, esam);
+    int memerr = nd_platform_device_error(platform);
+    report_poll_state(ctxp, m, ND_REPORT_2015_MEMORIZER_ERR, memerr);
+    if (memerr) {
         nd_platform_device_error_reported(platform);
-    } else {
-        report_poll_state(ctxp, m, &cache, ND_REPORT_2015_MEMORIZER_ERR, 0);
     }
     return 0;
-}
-
-static int report_event_out(void *ctxp, const nd_dl698_report_list_t *list)
-{
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    stategrid_context_t *instance = ctx->instance;
-    void *platform = ctx->platform;
-    if (platform == NULL) {
-        return 0;
-    }
-    if (!follow_report_enabled(ctx) ||
-        !report_channel_enabled(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
-        nd_platform_event_output_set(platform, false);
-        return 0;
-    }
-    uint32_t latest = 0;
-    (void)follow_latest(ctxp, list, &latest);
-    uint32_t mask = nd_mbase_report_2015state(nd_mb_mbase(instance))
-                        [ND_DL698_REPORT_CHANNEL_PLC];
-    if (read_event_report_flag_mode(instance, ND_REPORT_2015_OAD, 1) !=
-        ND_REPORT_MODE_FOLLOW) {
-        mask = 0;
-    }
-    nd_platform_event_output_set(platform, (latest != 0) || (mask != 0));
-    return 0;
-}
-
-static int report_list_add(void *ctxp, uint8_t channel, uint32_t oad,
-                           nd_dl698_report_list_t *list)
-{
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    stategrid_context_t *instance = ctx->instance;
-    uint32_t masked_oad = oad & 0xffff1fffu;
-    uint8_t scheme = (uint8_t)(0x07u & (uint8_t)(oad >> 13));
-    uint8_t rptflag = read_event_report_flag_mode(instance, oad, 0);
-    if (!nd_report_flag_matches(rptflag, scheme)) {
-        return 0;
-    }
-    if (((uint16_t)(oad >> 16) == 0x3013u) &&
-        (nd_mbase_key_state(nd_mb_mbase(instance)))) {
-        return 0;
-    }
-    if (nd_report_list_find(list, masked_oad) >= 0) {
-        return 0;
-    }
-    nd_report_list_insert_front(list, masked_oad);
-    if (read_event_report_flag_mode(instance, masked_oad, 1) ==
-            ND_REPORT_MODE_ACTIVE &&
-        masked_oad != ND_REPORT_3011_OAD) {
-        active_report_normal_CMD_set(instance, channel, 1);
-    }
-    return 1;
-}
-
-static int report_list_remove(void *ctxp, uint32_t oad,
-                              uint8_t remove_variants,
-                              nd_dl698_report_list_t *list)
-{
-    uint32_t masked_oad = oad & 0xffff1fffu;
-    uint8_t variants = remove_variants != 0 ? remove_variants : 1u;
-    uint8_t changed = 0;
-    (void)ctxp;
-    for (uint8_t k = 0; k < variants; k++) {
-        if (nd_report_list_remove(
-                list, nd_report_3320_variant(masked_oad, k))) {
-            changed = 1;
-        }
-    }
-    return changed;
-}
-
-static int report_active_confirm(void *ctxp, nd_dl698_report_list_t *list)
-{
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    uint8_t i = 0, removed = 0;
-    while (i < list->count) {
-        if (read_event_report_flag_mode(ctx->instance, list->oad[i], 1) ==
-                ND_REPORT_MODE_ACTIVE &&
-            list->oad[i] != ND_REPORT_3011_OAD) {
-            report_stat_reset_from_3320_698(ctx->instance, list->oad[i]);
-            (void)nd_report_list_remove_at(list, i);
-            removed = 1;
-        } else {
-            i++;
-        }
-    }
-    return removed;
-}
-
-
-static int report_confirm_variant(void *ctxp, uint32_t oad,
-                                  uint32_t *out_oad, uint8_t *out_sub)
-{
-    uint32_t base = oad & 0xffff0000u;
-    (void)ctxp;
-    if (get_event_oad_class(base) == 24) {
-        *out_oad = base + 0x00000600u;
-        *out_sub = 0xFF;
-    } else {
-        *out_oad = base + 0x00000200u;
-        *out_sub = 0;
-    }
-    return 1;
-}
-
-static int report_3011_allowed(void *instance, uint8_t event_type,
-                               const nd_dl698_report_list_t *list)
-{
-    int has_start_record = 1;
-    if (event_type) {
-        if (list == NULL) {
-            return 0;
-        }
-        has_start_record = nd_report_list_find(list, ND_REPORT_3011_OAD) >= 0;
-        if (!has_start_record) {
-            return 0;
-        }
-    }
-    uint8_t rptflag = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 0);
-    uint8_t rptmode = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 1);
-    return nd_report_3011_active_allowed(event_type, rptflag, rptmode,
-                                         has_start_record);
 }
 
 static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
@@ -393,8 +227,16 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
     if ((ctx == NULL) || (query == NULL) || (job == NULL)) {
         return -1;
     }
-    report_retry_load(ctx->instance, &retry);
-    report_retry_input(ctx, &input);
+    report_retry_io(ctx->instance, &retry, 0);
+    stategrid_context_t *sg = ctx->instance;
+    struct mbase_control_block_t *m = nd_mb_mbase(sg);
+    input.power_on = power_state_on(sg) ? 1u : 0u;
+    input.reset_flag = ctx->reset_flag != NULL ? *ctx->reset_flag : 0u;
+    input.ac_power_off_sec = ctx->ac_power_off_sec_cnt != NULL
+                                 ? (uint8_t)*ctx->ac_power_off_sec_cnt : 0u;
+    input.power_on_sec = nd_mbase_power_on_sec_accum(m);
+    input.power_on_sec_limit = nd_mbase_active_report_sec_limit(m);
+    input.power_on_report_delay = nd_mbase_poweron_active_report_dly(m);
     if (query->skip_3011_start) {
         retry.cmdtype &= (uint16_t)~ND_REPORT_CMD_3011_START;
     }
@@ -427,7 +269,7 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
     src->item_count = 0;
     src->rcsd_n = 0;
     src->mask_2015 = 0;
-    if (!active_report_enabled(ctx) ||
+    if ((report_parameter_flag(ctx, ActiveReport_en) <= 0) ||
         !report_channel_enabled(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
         return 0;
     }
@@ -435,9 +277,17 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if ((job->kind == ND_DL698_REPORT_3011_START) ||
         (job->kind == ND_DL698_REPORT_3011_END)) {
-        if (!report_3011_allowed(instance,
-                                 job->kind == ND_DL698_REPORT_3011_END,
-                                 list)) {
+        uint8_t event_type = job->kind == ND_DL698_REPORT_3011_END;
+        int has_start_record = 1;
+        if (event_type) {
+            if (list == NULL) return 0;
+            has_start_record = nd_report_list_find(list, ND_REPORT_3011_OAD) >= 0;
+            if (!has_start_record) return 0;
+        }
+        uint8_t rptflag = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 0);
+        uint8_t rptmode = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 1);
+        if (!nd_report_3011_active_allowed(event_type, rptflag, rptmode,
+                                           has_start_record)) {
             return 0;
         }
         if ((src->rcsd == NULL) ||
@@ -461,9 +311,20 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
     uint16_t cmdtype = nd_mbase_active_report_CMDtype(m);
     int has_3320 = 0, has_2015 = 0;
     if ((cmdtype & ND_REPORT_CMD_3320) != 0) {
-        src->item_count = select_items(instance, list, src->items,
-                                       src->items_capacity);
-        has_3320 = src->item_count != 0;
+        uint8_t n = 0;
+        if (list != NULL) {
+            for (uint8_t i = 0; (i < list->count) && (n < src->items_capacity); i++) {
+                uint8_t rptmode =
+                    read_event_report_flag_mode(instance, list->oad[i], 1);
+                if ((rptmode == ND_REPORT_MODE_FOLLOW) ||
+                    (list->oad[i] == ND_REPORT_3011_OAD)) {
+                    continue;
+                }
+                src->items[n++] = list->oad[i];
+            }
+        }
+        src->item_count = n;
+        has_3320 = n != 0;
     }
     if ((cmdtype & ND_REPORT_CMD_2015) != 0) {
         if (read_event_report_flag_mode(instance, ND_REPORT_2015_OAD, 1) ==
@@ -474,12 +335,12 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
         has_2015 = src->mask_2015 != 0;
     }
     nd_report_retry_t retry;
-    report_retry_load(instance, &retry);
+    report_retry_io(instance, &retry, 0);
     int include_3320, include_2015;
     (void)nd_report_retry_normal_prepare(&retry, query->get_data,
                                          has_3320, has_2015,
                                          &include_3320, &include_2015);
-    report_retry_store(instance, &retry);
+    report_retry_io(instance, &retry, 1);
     src->include_3320 = (uint8_t)include_3320;
     src->include_2015 = (uint8_t)include_2015;
     return (include_3320 != 0) || (include_2015 != 0);
@@ -493,7 +354,7 @@ static int report_commit(void *ctxp, const nd_dl698_report_job_t *job,
     if ((ctx == NULL) || (job == NULL) || (query == NULL)) {
         return 0;
     }
-    report_retry_load(ctx->instance, &retry);
+    report_retry_io(ctx->instance, &retry, 0);
     switch (job->kind) {
     case ND_DL698_REPORT_3011_START:
         if (power_state_on(ctx->instance)) {
@@ -518,7 +379,7 @@ static int report_commit(void *ctxp, const nd_dl698_report_job_t *job,
     default:
         break;
     }
-    report_retry_store(ctx->instance, &retry);
+    report_retry_io(ctx->instance, &retry, 1);
     return 0;
 }
 
@@ -540,12 +401,20 @@ static int report_follow(void *ctxp, nd_dl698_report_follow_action_t action,
         }
         value->mask = follow_2015_mask(ctxp, channel);
         return 1;
-    case ND_DL698_REPORT_CONFIRM_VARIANT:
+    case ND_DL698_REPORT_CONFIRM_VARIANT: {
         if (value == NULL) {
             return 0;
         }
-        return report_confirm_variant(ctxp, value->oad, &value->oad,
-                                      &value->sub);
+        uint32_t base = value->oad & 0xffff0000u;
+        if (get_event_oad_class(base) == 24) {
+            value->oad = base + 0x00000600u;
+            value->sub = 0xFF;
+        } else {
+            value->oad = base + 0x00000200u;
+            value->sub = 0;
+        }
+        return 1;
+    }
     default:
         return 0;
     }
@@ -557,18 +426,60 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
                        nd_dl698_report_list_t *list)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    int result;
     switch (action) {
-    case ND_DL698_REPORT_LIST_ADD:
-        return report_list_add(ctxp, (uint8_t)channel, oad, list);
-    case ND_DL698_REPORT_LIST_REMOVE:
-        return report_list_remove(ctxp, oad, remove_variants, list);
-    case ND_DL698_REPORT_LIST_ACTIVE_CONFIRM:
-        result = report_active_confirm(ctxp, list);
-        if ((result != 0) && (ctx != NULL)) {
+    case ND_DL698_REPORT_LIST_ADD: {
+        stategrid_context_t *instance = ctx->instance;
+        uint32_t masked_oad = oad & 0xffff1fffu;
+        uint8_t scheme = (uint8_t)(0x07u & (uint8_t)(oad >> 13));
+        if (!nd_report_flag_matches(
+                read_event_report_flag_mode(instance, oad, 0), scheme)) {
+            return 0;
+        }
+        if (((uint16_t)(oad >> 16) == 0x3013u) &&
+            (nd_mbase_key_state(nd_mb_mbase(instance)))) {
+            return 0;
+        }
+        if (nd_report_list_find(list, masked_oad) >= 0) {
+            return 0;
+        }
+        nd_report_list_insert_front(list, masked_oad);
+        if (read_event_report_flag_mode(instance, masked_oad, 1) ==
+                ND_REPORT_MODE_ACTIVE &&
+            masked_oad != ND_REPORT_3011_OAD) {
+            active_report_normal_CMD_set(instance, (uint8_t)channel, 1);
+        }
+        return 1;
+    }
+    case ND_DL698_REPORT_LIST_REMOVE: {
+        uint32_t masked_oad = oad & 0xffff1fffu;
+        uint8_t variants = remove_variants != 0 ? remove_variants : 1u;
+        uint8_t changed = 0;
+        for (uint8_t k = 0; k < variants; k++) {
+            if (nd_report_list_remove(
+                    list, nd_report_3320_variant(masked_oad, k))) {
+                changed = 1;
+            }
+        }
+        return changed;
+    }
+    case ND_DL698_REPORT_LIST_ACTIVE_CONFIRM: {
+        uint8_t i = 0, removed = 0;
+        while (i < list->count) {
+            if (read_event_report_flag_mode(ctx->instance, list->oad[i], 1) ==
+                    ND_REPORT_MODE_ACTIVE &&
+                list->oad[i] != ND_REPORT_3011_OAD) {
+                report_stat_reset_from_3320_698(ctx->instance, list->oad[i]);
+                (void)nd_report_list_remove_at(list, i);
+                removed = 1;
+            } else {
+                i++;
+            }
+        }
+        if ((removed != 0) && (ctx != NULL)) {
             ctx->piid_pending = 1;
         }
-        return result;
+        return removed;
+    }
     case ND_DL698_REPORT_LIST_CONFIRM_DONE: {
         int is_3011 = (uint16_t)(oad >> 16) == 0x3011u;
         report_stat_reset_from_3320_698(ctx->instance, oad);
@@ -585,37 +496,48 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
     }
 }
 
-static int report_confirm_2015(void *ctxp)
-{
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
-    if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0) {
-        return 0;
-    }
-    nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0;
-    nd_mbase_active_report_CMDtype(m) &= ~ND_REPORT_CMD_2015;
-    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0;
-    report_stat_reset_from_698(ctx->instance, 0xFFFFFFFFu);
-    ctx->piid_pending = 1;
-    return 1;
-}
-
 static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
                         uint32_t mask, const nd_dl698_report_list_t *list)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
     switch (action) {
     case ND_DL698_REPORT_STATE_UPDATE_2015:
-        return report_state_update(ctxp, mask);
-    case ND_DL698_REPORT_STATE_CONFIRM_2015:
-        return report_confirm_2015(ctxp);
-    case ND_DL698_REPORT_STATE_EVENT_OUT:
+        report_state_update(ctxp, mask);
+        return 1;
+    case ND_DL698_REPORT_STATE_CONFIRM_2015: {
+        struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
+        if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0) {
+            return 0;
+        }
+        nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0;
+        nd_mbase_active_report_CMDtype(m) &= ~ND_REPORT_CMD_2015;
+        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0;
+        report_stat_reset_from_698(ctx->instance, 0xFFFFFFFFu);
+        ctx->piid_pending = 1;
+        return 1;
+    }
+    case ND_DL698_REPORT_STATE_EVENT_OUT: {
         if ((ctx != NULL) && (ctx->piid_pending != 0)) {
             ctx->piid_pending = 0;
             struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
             nd_mbase_report_piid(m)++;
         }
-        return report_event_out(ctxp, list);
+        void *platform = ctx->platform;
+        if (platform == NULL) {
+            return 0;
+        }
+        if (!follow_report_enabled(ctx) ||
+            !report_channel_enabled(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
+            nd_platform_event_output_set(platform, false);
+            return 0;
+        }
+        uint32_t latest = 0;
+        (void)follow_latest(ctxp, list, &latest);
+        uint32_t mask2015 = follow_2015_mask(ctxp, ND_DL698_REPORT_CHANNEL_PLC);
+        nd_platform_event_output_set(platform,
+                                     (latest != 0) || (mask2015 != 0));
+        return 0;
+    }
     default:
         return 0;
     }
@@ -635,7 +557,7 @@ static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
     }
     uint32_t address = ((uint32_t)RES_DEV_EEPROM << 24)
                        + ((uint32_t)mbase_block_parameter << 16)
-                       + report_3320_list_ids[channel];
+                       + (uint16_t)(Report3320_OADList1 + channel);
     if (action == ND_DL698_REPORT_STORAGE_READ) {
         return nd_get_index_port(ctx->resource, address, buffer, length) < 0
                    ? -1 : 0;

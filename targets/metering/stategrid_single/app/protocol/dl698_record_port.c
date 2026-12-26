@@ -31,36 +31,11 @@ typedef struct record_pkg_extra {
 #define ND_RECORD_MAX_UNIT_SIZE 2048u
 
 /* OAD field extraction; the OAD stays the wire key in the request. */
-static uint8_t record_oad_class(uint32_t oad)
-{
-    return (uint8_t)((oad & 0xF0000000u) >> 28);
-}
-
-static uint8_t record_oad_attribute(uint32_t oad)
-{
-    return (uint8_t)((oad & 0x00001F00u) >> 8);
-}
-
-static uint8_t record_oad_index(uint32_t oad)
-{
-    return (uint8_t)(oad & 0x000000FFu);
-}
-
-static uint16_t record_oad_oi(uint32_t oad)
-{
-    return (uint16_t)((oad & 0xFFFF0000u) >> 16);
-}
-
-static uint8_t record_oad_schem(uint32_t oad)
-{
-    return (uint8_t)(0x07u & (uint8_t)(oad >> 13));
-}
-
-
-static uint8_t frz_non_period_type_judge(uint16_t oi)
-{
-    return (oi < 0x5001u) || (oi > 0x5007u) || (oi == 0x5005u);
-}
+#define record_oad_class(oad) ((uint8_t)(((oad) & 0xF0000000u) >> 28))
+#define record_oad_attribute(oad) ((uint8_t)(((oad) & 0x00001F00u) >> 8))
+#define record_oad_index(oad) ((uint8_t)((oad) & 0x000000FFu))
+#define record_oad_oi(oad) ((uint16_t)(((oad) & 0xFFFF0000u) >> 16))
+#define record_oad_schem(oad) ((uint8_t)(0x07u & (uint8_t)((oad) >> 13)))
 
 //检查搜索的关联对象是否存在
 uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
@@ -119,18 +94,23 @@ typedef struct record_pkg_call {
     uint8_t d645;
 } record_pkg_call_t;
 
+static int record_format_call(record_pkg_call_t *a, uint8_t *tmpbuf,
+                              uint8_t *src, uint32_t req, uint32_t src_oad,
+                              enum format_conversion_mode op)
+{
+    if (a->d645) {
+        return record_change_format_645(a->instance, tmpbuf, src, req,
+                                        src_oad, op);
+    }
+    return nd_record_storage_change_format(a->ctx->record_storage, tmpbuf,
+                                           src, req, src_oad, op);
+}
+
 static int record_value_len(record_pkg_call_t *a, uint8_t *tmpbuf,
                             uint8_t *src, uint32_t req)
 {
-    int len;
-    if (a->d645) {
-        len = record_change_format_645(a->instance, tmpbuf, src, req, 0,
-                                       ND_RECORD_GET_STORE_LEN);
-    } else {
-        len = nd_record_storage_change_format(a->ctx->record_storage, tmpbuf,
-                                              src, req, 0,
-                                              ND_RECORD_GET_STORE_LEN);
-    }
+    int len = record_format_call(a, tmpbuf, src, req, 0,
+                                 ND_RECORD_GET_STORE_LEN);
     if (len < 0) {
         len = a->d645 ? nd_size(a->instance, tmpbuf, req)
                       : a->ctx->object_size(a->instance, tmpbuf, req);
@@ -170,16 +150,9 @@ static int record_data_package_01(record_pkg_call_t *a, uint8_t *des,
                         p_src += single_len;
                     } else {
                         const uint8_t *srcbuf = tmpbuf;
-                        int orig_len;
-                        if (d645) {
-                            orig_len = record_change_format_645(a->instance,
-                                tmpbuf, p_src, a->rcsd_req[i], a->rcsd_src[k],
-                                ND_RECORD_READ);
-                        } else {
-                            orig_len = nd_record_storage_change_format(
-                                a->ctx->record_storage, tmpbuf, p_src,
-                                a->rcsd_req[i], a->rcsd_src[k], ND_RECORD_READ);
-                        }
+                        int orig_len = record_format_call(
+                            a, tmpbuf, p_src, a->rcsd_req[i], a->rcsd_src[k],
+                            ND_RECORD_READ);
                         if (orig_len < 0) {
                             orig_len = single_len;
                             srcbuf = p_src;
@@ -239,8 +212,9 @@ static __attribute__((noinline)) uint8_t rcsd_req_schem_pro(uint32_t oad, uint32
     uint8_t i, schemNo = 0;
     if((oad&0xFFFF0000) != 0x50020000)
         return 0;
+    uint32_t n = *rcsd_req;
     uint8_t idx = 1;
-    for(i = 2; i <= *(rcsd_req); i++ )
+    for(i = 2; i <= n; i++ )
     {
         uint16_t oi = record_oad_oi(*(rcsd_req + i));
         if((0x2021 != oi) && (0x2023 != oi))
@@ -250,7 +224,7 @@ static __attribute__((noinline)) uint8_t rcsd_req_schem_pro(uint32_t oad, uint32
         }
     }
     schemNo = record_oad_schem(*(rcsd_req + idx));
-    for(i = 1; i <= *(rcsd_req); i++ )
+    for(i = 1; i <= n; i++ )
     {
         uint16_t oi = record_oad_oi(*(rcsd_req + i));
         if((0x2021 == oi) || (0x2023 == oi))
@@ -364,7 +338,7 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
         (void)stategrid_report_3320_list_confirmed(ctx->instance, ctx->channel,
                                                    req->oad, 0);
     }
-    non_period = frz_non_period_type_judge((uint16_t)(req->oad >> 16));
+    non_period = (oi < 0x5001u) || (oi > 0x5007u) || (oi == 0x5005u);
     circular_info.start_mark = req->start_mark;
     circular_info.end_mark = req->end_mark;
     circular_info.mode = req->mode;
@@ -459,31 +433,17 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
                           uint16_t last_no, const uint32_t *columns,
                           uint8_t rcsd_n, const uint16_t *caplen, uint8_t *out)
 {
-    nd_dl698_record_ctx_t ctx;
-    nd_dl698_record_req_t req;
     uint32_t rcsd_req[51];
     record_pkg_extra_t ex = { 1, caplen };
 
     if (rcsd_n > 50) return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
-    ctx.instance = instance;
-    ctx.record_storage = instance;
-    ctx.resource = instance;
-    ctx.platform = instance;
-    ctx.apdu_cache = scratch;
-    ctx.channel = 0;
-    ctx.object_size = NULL;
-    req.oad = oad;
-    req.selector = 9;
-    req.mode = 0;
-    req.last_no = last_no;
-    req.start_mark = 0;
-    req.end_mark = 0xFFFFFFFFu;
-    req.interval = 0;
-    req.interval_special = 0;
-    req.rcsd = columns;
-    req.rcsd_n = rcsd_n;
-    req.out = out;
-    req.capacity = (uint16_t)(cache_max - 500u);
+    nd_dl698_record_ctx_t ctx = {
+        instance, instance, instance, instance, scratch, 0, NULL
+    };
+    nd_dl698_record_req_t req = {
+        oad, 9, 0, last_no, 0, 0xFFFFFFFFu, 0, 0, columns, rcsd_n, out,
+        (uint16_t)(cache_max - 500u)
+    };
     rcsd_req[0] = rcsd_n;
     if (rcsd_n > 0) {
         memcpy(&rcsd_req[1], columns, (size_t)rcsd_n * sizeof(rcsd_req[0]));

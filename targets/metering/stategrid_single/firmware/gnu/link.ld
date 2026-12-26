@@ -41,12 +41,16 @@ ENTRY(Reset_Handler)
  * D2b-1 (2026-12-24): the 698/645, dispatch, display, metering, security and
  * table paths are slimmed with pure C11 tables and out-of-line stack
  * barriers; measure ROM 141,800 B (limit 141,672 + 128 B tolerance);
- * static RAM 24,176 B, worst-case stack 1,288 B, RAM+stack 25,464 B = 77.7%. */
-__w0_02_rom_budget = 141660;
+ * static RAM 24,176 B, worst-case stack 1,288 B, RAM+stack 25,464 B = 77.7%.
+ * D2b-2a (2026-12-26): Q24 metering calibration drops softfloat, table and
+ * handler slimming plus shared scratch cut the ROM; measure ROM 140,399 B
+ * (limit 140,271 + 128 B tolerance); static RAM 24,176 B, worst-case stack
+ * 1,272 B, RAM+stack 25,448 B = 77.7%. */
+__w0_02_rom_budget = 140271;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
- * static ceiling is 24,176 B (stack 1,288 B, RAM+stack 25,464 B = 77.7%);
+ * static ceiling is 24,176 B (stack 1,272 B, RAM+stack 25,448 B = 77.7%);
  * tools/check_elf_budgets.py owns RAM+stack. */
 __w0_02_static_ram_budget = 24176;
 
@@ -88,6 +92,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 141660 B ceiling + 128 B LTO tolerance (141788 B)")
+       "ROM budget exceeded: 140271 B ceiling + 128 B LTO tolerance (140399 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

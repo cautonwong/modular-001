@@ -74,8 +74,8 @@ targets/metering/idis_single/app/entry_freertos.c idle_tcb 26
 targets/metering/idis_single/app/entry_freertos.c save_queue_buffer 27
 targets/metering/idis_single/app/entry_freertos.c save_done_buffer 28
 targets/metering/idis_single/app/wiring_state.c g_idis_storage_state 4
-targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 534
-targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 536
+targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 500
+targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 502
 tests/host/host_main.c parameters 14
 tests/host/host_main.c weekend 15
 tests/host/host_main.c weekend_fee 16
