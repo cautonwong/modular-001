@@ -148,8 +148,9 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
 - `tests/fuzz/` 和 `tools/checks/check_fuzz.sh`
-  - 九个 libFuzzer target（dl698、dl645、dlms、ESAM、Modbus、OTA header、模块 header、
-    EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
+  - 十三个 libFuzzer target（dl698、dl645、dlms、ESAM、Modbus、OTA header、模块 header、
+    EEPROM/Flash recovery、AI 模型 header、DLMS security、boot bspatch/file_handler、
+    645 ctl_03 安全认证、698 set_action 与 capture 辅助）在 ASan+UBSan 下各跑 seed corpus 加
     10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
     和二进制只落在 `<scratch>`。缺 clang 时打印
     `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行

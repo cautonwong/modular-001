@@ -175,7 +175,7 @@ def document(elf_budgets: dict | None = None,
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
-                    "9 libFuzzer targets",
+                    "13 libFuzzer targets",
                 ],
                 "sub_items": [
                     {

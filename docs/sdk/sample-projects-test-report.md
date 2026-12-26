@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `dcf109a73e253cc17131a0945d16f216520a464b26ecfd3f6abca11f13529f6d`
+- `elf_budgets_sha256`: `032ea9b1405b213adf099a829f1ed8cfb37b16a7c26e74ba96e3ae66f66c518f`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -44,7 +44,7 @@
 | `idis_single_baremetal_irq` | 92,588 | 92,460 + 128 = 92,588 | 39,836 | 3,944 | 43,780 | 66.8% | 68 |
 | `idis_single_freertos_poll` | 95,812 | 95,684 + 128 = 95,812 | 44,720 | 3,584 | 48,304 | 73.7% | 68 |
 | `idis_single_freertos_irq` | 97,544 | 97,416 + 128 = 97,544 | 47,272 | 3,584 | 50,856 | 77.6% | 68 |
-| `stategrid_gnu_linkcheck` | 141,788 | 141,660 + 128 = 141,788 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
+| `stategrid_gnu_linkcheck` | 141,768 | 141,660 + 128 = 141,788 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
 | `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 544 | 2,988 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
@@ -80,7 +80,7 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 - tools/check_formal.sh --strict: CBMC 17 verification items (16 harnesses)
 - tools/check_formal_negatives.sh --strict: 18/18 mutation negatives fail as expected
 - formal/tla: 6 models and 6 trace replays
-- tools/checks/check_fuzz.sh --strict --runs 10000: 9 libFuzzer targets
+- tools/checks/check_fuzz.sh --strict --runs 10000: 13 libFuzzer targets
 
 - 持久化：`tools/checks/check-persistence.sh` 校验 legacy probe（size 1368，persistent 849，active_p 852，active_n 904）。
 - 持久化 golden：IDIS `test_idis_profile_table`、`test_profile_store`，State Grid `test_legacy_energy_codec` 与 `test_schema_generated` 纳入回归。
@@ -92,11 +92,11 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 193 | 29,341 |
+| stategrid target | 194 | 29,391 |
 | IDIS target | 95 | 17,280 |
 | stategrid profile | 63 | 14,521 |
 | IDIS profile | 88 | 14,896 |
-| **合计** | **439** | **76,038** |
+| **合计** | **440** | **76,088** |
 
 - D2 冻结：**78 文件 / 13,449 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
@@ -113,7 +113,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 141,788 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,288 B = 25,464 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 141,768 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,288 B = 25,464 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

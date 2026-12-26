@@ -68,6 +68,8 @@ def _static(control_offset: int, size: int, block: int, kind: str | None = None)
 # kinds: u8, be16, be32 (protocol/A-XDR order), le16/le32 (runtime copies
 # written by memcpy from a host value), bytes (raw field).
 PARAMETERS: dict[str, Parameter] = {
+    "password02": Parameter("bytes", (_parameter(7230, 4, 7230, 4),)),
+    "password04": Parameter("bytes", (_parameter(7236, 4, 7236, 4),)),
     "meter_const": Parameter(
         "be32",
         (

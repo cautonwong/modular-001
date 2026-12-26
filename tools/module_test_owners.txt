@@ -97,6 +97,9 @@ nd-proto-modbus|tests/fuzz/fuzz_modbus.c
 nd-core|tests/fuzz/fuzz_model_header.c
 nd-core|tests/fuzz/fuzz_ota_header.c
 nd-core|tests/fuzz/fuzz_recovery.c
+nd-proto-dlms|tests/fuzz/fuzz_nd_dlms_security.c
+product-metering-stategrid|tests/fuzz/fuzz_ctl_03_SafeAuthen.c
+product-metering-stategrid|tests/fuzz/fuzz_nd_sg698_set_action.c
 nd-core|tests/gen/obis_audit_methods.h
 nd-core|tests/gen/obis_audit_table.h
 nd-core|tests/platform/adapters/mcxn947_port.c
@@ -253,6 +256,7 @@ nd-core|tests/unit/test_neutral_current.c
 nd-core|tests/unit/test_nor_flash.c
 nd-core|tests/unit/test_npu_virtual.c
 nd-core|tests/unit/test_ota_verify.c
+nd-core|tests/unit/test_boot_guard.c
 nd-core|tests/unit/test_over_current.c
 nd-core|tests/unit/test_parameter_store.c
 nd-core|tests/unit/test_power_event.c

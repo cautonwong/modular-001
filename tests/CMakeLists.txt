@@ -267,6 +267,15 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_ota_verify")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()
+    if(name STREQUAL "test_boot_guard")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/infra/boot/App/Source/boot_guard.c)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/infra/boot/App/Inc)
+        target_compile_definitions(${name} PRIVATE
+            BOOT_ALLOW_TEST_PUBLIC_KEY=1)
+        target_link_libraries(${name} PRIVATE blade_ota blade_ed25519)
+    endif()
     if(name STREQUAL "test_core1_safety")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core1/protection.c)

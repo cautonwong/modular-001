@@ -74,8 +74,7 @@ uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
         uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
             + ((uint32_t)mbase_block_parameter << 16)
             + (level == 0x02u ? Meter_02Password : Meter_04Password);
-        if (nd_get_index_port(port, index, stored, 4) > 0
-            || (stored[0] & stored[1] & stored[2] & stored[3]) == 0xFFu) {
+        if (nd_get_index_port(port, index, stored, 4) > 0) {
             ok = 1;
             for (uint8_t i = 1; i < 4; i++) {
                 if (entered[i] != stored[i]) { ok = 0; break; }

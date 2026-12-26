@@ -1,31 +1,35 @@
 --------------------------- MODULE DualCoreIpc ----------------------------
 (***************************************************************************)
 (* Abstract model of the W3-02 dual-core AMP mailbox and power gate.        *)
-(*                                                                          *)
-(* Two asymmetric cores share one SPSC ring pair in a caller-owned SRAM     *)
-(* blob. Core 0 initializes the blob and releases Core 1; Core 1 marks      *)
-(* ready; Core 0 requests the gate; Core 1 drains both rings, parks and     *)
-(* acknowledges. Core 0 may gate the Core 1 power domain only after that    *)
-(* ack, and only while Core 1 is ready, idle and both rings are empty. A    *)
-(* brownout or wake changes the power state but never bypasses the gate.    *)
+(* Two asymmetric cores share two SPSC rings in a caller-owned SRAM blob.   *)
+(* Core 0 initializes the blob and releases Core 1; Core 1 marks ready.     *)
+(* Core 0 sends on ring01, Core 1 sends on ring10. Core 0 requests the     *)
+(* gate, Core 1 drains both rings, parks and acknowledges. Core 0 may gate  *)
+(* the Core 1 power domain only after that ack, while Core 1 is ready,      *)
+(* idle and both rings are empty. A brownout requests the same gate and     *)
+(* may hold Core 1 gated while power is "BROWNOUT"; restore releases the    *)
+(* gate before returning to "RUN".                                         *)
 (*                                                                          *)
 (* Invariants checked by TLC:                                              *)
-(*   MessageIntegrity  received \o ring = sent (no lost, duplicated or     *)
-(*                     reordered message)                                  *)
+(*   MessageIntegrity  both received \o ring = sent (no lost/duplicated)   *)
 (*   GateSafe         gated => Core 1 ready, idle and both rings empty     *)
 (*   GateAck          gated => acked                                       *)
-(*   BrownoutPreempts power = "BROWNOUT" => ~gated                         *)
+(*   BrownoutPreempts power = "BROWNOUT" => gateReq                        *)
 (*   NoGateBeforeReady gated => boot = "READY"                             *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, TLC
 
 CONSTANTS Messages, Capacity, MaxMessages
 
-VARIABLES boot, core1Idle, power, gateReq, acked, sent, ring, received,
-          gated
+VARIABLES boot, core1Idle, power, gateReq, acked,
+          sent01, ring01, received01, sent10, ring10, received10, gated
 
-vars == <<boot, core1Idle, power, gateReq, acked, sent, ring, received,
-          gated>>
+vars == <<boot, core1Idle, power, gateReq, acked,
+          sent01, ring01, received01, sent10, ring10, received10, gated>>
+
+Ring01Empty == Len(ring01) = 0
+Ring10Empty == Len(ring10) = 0
+BothRingsEmpty == Ring01Empty /\ Ring10Empty
 
 Init ==
     /\ boot = "INITED"
@@ -33,38 +37,67 @@ Init ==
     /\ power = "RUN"
     /\ gateReq = FALSE
     /\ acked = FALSE
-    /\ sent = <<>>
-    /\ ring = <<>>
-    /\ received = <<>>
+    /\ sent01 = <<>>
+    /\ ring01 = <<>>
+    /\ received01 = <<>>
+    /\ sent10 = <<>>
+    /\ ring10 = <<>>
+    /\ received10 = <<>>
     /\ gated = FALSE
 
 Release ==
     /\ boot = "INITED"
     /\ boot' = "RELEASED"
-    /\ UNCHANGED <<core1Idle, power, gateReq, acked, sent, ring, received,
+    /\ UNCHANGED <<core1Idle, power, gateReq, acked,
+                   sent01, ring01, received01, sent10, ring10, received10,
                    gated>>
 
 Ready ==
     /\ boot = "RELEASED"
     /\ boot' = "READY"
-    /\ UNCHANGED <<core1Idle, power, gateReq, acked, sent, ring, received,
+    /\ UNCHANGED <<core1Idle, power, gateReq, acked,
+                   sent01, ring01, received01, sent10, ring10, received10,
                    gated>>
 
-Send(m) ==
+Send01(m) ==
     /\ boot \in {"RELEASED", "READY"}
+    /\ ~gated
     /\ m \in Messages
-    /\ Len(sent) < MaxMessages
-    /\ Len(ring) < Capacity
-    /\ power \in {"RUN", "RUN_LOW"}
-    /\ sent' = Append(sent, m)
-    /\ ring' = Append(ring, m)
-    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked, received, gated>>
+    /\ Len(sent01) < MaxMessages
+    /\ Len(ring01) < Capacity
+    /\ power \in {"RUN", "RUN_LOW", "BROWNOUT"}
+    /\ sent01' = Append(sent01, m)
+    /\ ring01' = Append(ring01, m)
+    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked,
+                   received01, sent10, ring10, received10, gated>>
 
-Recv ==
-    /\ Len(ring) > 0
-    /\ received' = Append(received, Head(ring))
-    /\ ring' = Tail(ring)
-    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked, sent, gated>>
+Recv01 ==
+    /\ ~gated
+    /\ Len(ring01) > 0
+    /\ received01' = Append(received01, Head(ring01))
+    /\ ring01' = Tail(ring01)
+    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked,
+                   sent01, sent10, ring10, received10, gated>>
+
+Send10(m) ==
+    /\ boot \in {"RELEASED", "READY"}
+    /\ ~gated
+    /\ m \in Messages
+    /\ Len(sent10) < MaxMessages
+    /\ Len(ring10) < Capacity
+    /\ power \in {"RUN", "RUN_LOW", "BROWNOUT"}
+    /\ sent10' = Append(sent10, m)
+    /\ ring10' = Append(ring10, m)
+    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked,
+                   sent01, ring01, received01, received10, gated>>
+
+Recv10 ==
+    /\ ~gated
+    /\ Len(ring10) > 0
+    /\ received10' = Append(received10, Head(ring10))
+    /\ ring10' = Tail(ring10)
+    /\ UNCHANGED <<boot, core1Idle, power, gateReq, acked,
+                   sent01, ring01, received01, sent10, gated>>
 
 RequestGate ==
     /\ boot = "READY"
@@ -72,45 +105,59 @@ RequestGate ==
     /\ ~gated
     /\ gateReq' = TRUE
     /\ acked' = FALSE
-    /\ UNCHANGED <<boot, core1Idle, power, sent, ring, received, gated>>
+    /\ UNCHANGED <<boot, core1Idle, power,
+                   sent01, ring01, received01, sent10, ring10, received10,
+                   gated>>
 
 Idle ==
+    /\ ~gated
     /\ gateReq
-    /\ power = "RUN"
+    /\ power \in {"RUN", "BROWNOUT"}
     /\ core1Idle' = TRUE
-    /\ UNCHANGED <<boot, power, gateReq, acked, sent, ring, received, gated>>
+    /\ UNCHANGED <<boot, power, gateReq, acked,
+                   sent01, ring01, received01, sent10, ring10, received10,
+                   gated>>
 
 Busy ==
-    /\ power = "RUN"
+    /\ ~gated
+    /\ power \in {"RUN", "BROWNOUT"}
     /\ core1Idle' = FALSE
     /\ acked' = FALSE
-    /\ UNCHANGED <<boot, power, gateReq, sent, ring, received, gated>>
+    /\ UNCHANGED <<boot, power, gateReq,
+                   sent01, ring01, received01, sent10, ring10, received10,
+                   gated>>
 
 AckGate ==
     /\ gateReq
     /\ core1Idle
-    /\ Len(ring) = 0
+    /\ BothRingsEmpty
     /\ acked' = TRUE
-    /\ UNCHANGED <<boot, core1Idle, power, gateReq, sent, ring, received,
+    /\ UNCHANGED <<boot, core1Idle, power, gateReq,
+                   sent01, ring01, received01, sent10, ring10, received10,
                    gated>>
 
 ReleaseGate ==
+    /\ power = "RUN"
     /\ gateReq
     /\ ~gated
     /\ gateReq' = FALSE
     /\ acked' = FALSE
-    /\ UNCHANGED <<boot, core1Idle, power, sent, ring, received, gated>>
+    /\ UNCHANGED <<boot, core1Idle, power,
+                   sent01, ring01, received01, sent10, ring10, received10,
+                   gated>>
 
 Gate ==
     /\ boot = "READY"
+    /\ ~gated
     /\ gateReq
     /\ acked
     /\ core1Idle
-    /\ Len(ring) = 0
-    /\ power = "RUN"
-    /\ power' = "DEEP_SLEEP"
+    /\ BothRingsEmpty
+    /\ power \in {"RUN", "BROWNOUT"}
+    /\ power' = IF power = "RUN" THEN "DEEP_SLEEP" ELSE "BROWNOUT"
     /\ gated' = TRUE
-    /\ UNCHANGED <<boot, core1Idle, gateReq, acked, sent, ring, received>>
+    /\ UNCHANGED <<boot, core1Idle, gateReq, acked,
+                   sent01, ring01, received01, sent10, ring10, received10>>
 
 Wake ==
     /\ power = "DEEP_SLEEP"
@@ -118,27 +165,34 @@ Wake ==
     /\ gated' = FALSE
     /\ gateReq' = FALSE
     /\ acked' = FALSE
-    /\ UNCHANGED <<boot, core1Idle, sent, ring, received>>
+    /\ UNCHANGED <<boot, core1Idle,
+                   sent01, ring01, received01, sent10, ring10, received10>>
 
 Brownout ==
     /\ power = "RUN"
     /\ power' = "BROWNOUT"
-    /\ gated' = FALSE
-    /\ gateReq' = FALSE
+    /\ gateReq' = TRUE
     /\ acked' = FALSE
-    /\ UNCHANGED <<boot, core1Idle, sent, ring, received>>
+    /\ gated' = FALSE
+    /\ UNCHANGED <<boot, core1Idle,
+                   sent01, ring01, received01, sent10, ring10, received10>>
 
 Restore ==
     /\ power = "BROWNOUT"
     /\ power' = "RUN"
-    /\ UNCHANGED <<boot, core1Idle, gateReq, acked, sent, ring, received,
-                   gated>>
+    /\ gated' = FALSE
+    /\ gateReq' = FALSE
+    /\ acked' = FALSE
+    /\ UNCHANGED <<boot, core1Idle,
+                   sent01, ring01, received01, sent10, ring10, received10>>
 
 Next ==
     \/ Release
     \/ Ready
-    \/ \E m \in Messages: Send(m)
-    \/ Recv
+    \/ \E m \in Messages: Send01(m)
+    \/ Recv01
+    \/ \E m \in Messages: Send10(m)
+    \/ Recv10
     \/ RequestGate
     \/ Idle
     \/ Busy
@@ -151,10 +205,13 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-MessageIntegrity == received \o ring = sent
-GateSafe == gated => /\ boot = "READY" /\ core1Idle /\ Len(ring) = 0
+MessageIntegrity ==
+    /\ received01 \o ring01 = sent01
+    /\ received10 \o ring10 = sent10
+GateSafe ==
+    gated => /\ boot = "READY" /\ core1Idle /\ BothRingsEmpty
 GateAck == gated => acked
-BrownoutPreempts == power = "BROWNOUT" => ~gated
+BrownoutPreempts == power = "BROWNOUT" => gateReq
 NoGateBeforeReady == gated => boot = "READY"
 
 =============================================================================

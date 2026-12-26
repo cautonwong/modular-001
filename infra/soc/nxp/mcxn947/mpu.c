@@ -33,7 +33,9 @@ _Static_assert(offsetof(nd_armv8m_mpu_regs_t, MAIR0) ==
 #define ND_MPU_RLAR_DISABLED 0u
 
 /* ARMv8-M SCB: only SHCSR is used here (MEMFAULTENA, bit 16). */
+#ifndef ND_SCB_SHCSR
 #define ND_SCB_SHCSR (*(volatile uint32_t *)(uintptr_t)0xE000ED24u)
+#endif
 #define ND_SHCSR_MEMFAULTENA ((uint32_t)1u << 16)
 
 static volatile uint32_t *mpu_regs(void)

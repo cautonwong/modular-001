@@ -78,6 +78,29 @@ build_target() {
     fi
 }
 
+build_cxx_target() {
+    local name="$1"
+    shift
+    local cxx="${CLANG_BIN}"
+
+    if [ -x "${CLANG_BIN}++" ]; then
+        cxx="${CLANG_BIN}++"
+    elif command -v clang++ >/dev/null 2>&1; then
+        cxx="$(command -v clang++)"
+    elif [ -x /usr/bin/clang++-14 ]; then
+        cxx=/usr/bin/clang++-14
+    fi
+    echo "fuzz: building $name"
+    if ! "$cxx" "${RESOURCE_FLAGS[@]}" -std=c++11 \
+            -fsanitize=fuzzer,address,undefined -fno-exceptions -fno-rtti \
+            -fno-sanitize-recover=all -fno-omit-frame-pointer -g -O1 \
+            -I "$ROOT" "$ROOT/tests/fuzz/fuzz_$name.cpp" "$@" \
+            -o "$BUILD_DIR/fuzz_$name"; then
+        echo "fuzz: build failed: $name" >&2
+        return 1
+    fi
+}
+
 build_target dl698 \
     "$ROOT/components/protocol/dl698/nd698_request.c" \
     "$ROOT/components/protocol/dl698/nd698_frame.c" \
@@ -127,4 +150,39 @@ build_target model_header \
 build_target modbus \
     "$ROOT/components/protocol/modbus/src/modbus.c"
 
-echo "fuzz: built 9 targets in $BUILD_DIR"
+build_target nd_dlms_security \
+    "$ROOT/components/protocol/dlms/src/nd_dlms_security.c" \
+    "$ROOT/domains/common/secure_wipe.c"
+
+build_cxx_target bspatch \
+    "$ROOT/infra/boot/Updata/file_handler.cpp" \
+    "$ROOT/infra/boot/Updata/bspatch.cpp" \
+    -I "$ROOT/infra/boot/Updata"
+
+build_target ctl_03_SafeAuthen \
+    "$ROOT/targets/metering/stategrid_single/protocol645/ctl_03_SafeAuthen.c" \
+    "$ROOT/components/core/utils/utils.c" \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections
+
+build_target nd_sg698_set_action \
+    "$ROOT/components/profiles/stategrid_single/protocol698/nd_sg698_set_action.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_freeze.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_freeze_key.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_record.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_meter_type.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_other.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_parameter.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_event.c" \
+    "$ROOT/components/profiles/stategrid_single/object/nd_obj_variable_set.c" \
+    "$ROOT/components/core/utils/utils.c" \
+    "$ROOT/components/core/utils/rtc.c" \
+    "$ROOT/components/services/time_format/time_format.c" \
+    "$ROOT/domains/common/calendar.c" \
+    "$ROOT/domains/power_control/tariff/validate.c" \
+    "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
+    "$ROOT/tests/third_party/unity/src/unity.c" \
+    -I "$ROOT/components/profiles/stategrid_single/object/generated/meta" \
+    -I "$ROOT/tests/third_party/unity/src" \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections
+
+echo "fuzz: built 13 targets in $BUILD_DIR"

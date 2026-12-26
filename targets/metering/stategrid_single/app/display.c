@@ -1,4 +1,7 @@
 #include "target.h"
+#ifdef TEST_HIL
+#include "test_hil_snapshot.h"
+#endif
 #include "domains/power_control/tariff/tariff.h"
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
@@ -531,6 +534,9 @@ static void Send_DisplayData(void *instance, void *pipeline, uint8_t *lcd,
         }
         LCD->FB[group->word] = word;
     }
+#ifdef TEST_HIL
+    (void)nd_test_hil_lcd_crc32(&LCD->FB[0], ND_TEST_HIL_LCD_WORDS);
+#endif
 }
 
 /***********************************************************************/

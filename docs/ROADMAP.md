@@ -18,7 +18,7 @@
 
 - 13 个 module（`modules/*/module.cmake`）、74 个 unit；6 个固件产品（`targets/*/*/product.toml`）；186 个 `test_*.c` 单测文件。
 - `./ci.sh`：192 个 host ctest（190 单测 + 2 仿真）、strict 189；IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
-- 形式化：16 到 17 个 CBMC 证明入口、18 个变异负例、6 个 TLA+ 模型、6 个 trace replay、9 个 libFuzzer 目标（各 10,000 runs），`formal: ok`。
+- 形式化：16 到 17 个 CBMC 证明入口、18 个变异负例、6 个 TLA+ 模型、6 个 trace replay、13 个 libFuzzer 目标（各 10,000 runs），`formal: ok`。
 - 棘轮：可变全局 `domains/` 与 `components/` 均为 `0`，全仓基线 86 条（`infra/` 43、`targets/` 35、`tests/` 8）；转换告警 0；unused-result 丢弃 0；product-link 源例外 0；reachability 例外 0。
 - IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 硬上限）：裸机 POLL `91,380`、裸机 IRQ `92,936`、FreeRTOS POLL `96,204`、FreeRTOS IRQ `98,024 B`，最紧余量 `4,376 B`；`app/` 装配代码 `1,497 LOC`。
 - State Grid ROM（`stategrid_gnu_linkcheck`）：实测 `141,800 B`（较 `170,887 B` 净降 `29,031 B`；其中干净架构层加双协议帧引擎与运行库约 `50 KiB`）；RAM 加最坏栈 `25,464 B`（`77.7%`）；`app/` 占 `14,040 LOC`。

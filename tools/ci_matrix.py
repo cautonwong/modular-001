@@ -962,6 +962,7 @@ def main() -> int:
     # Run stateful/multi-core checks serially; run the read-only static checks in parallel.
     for label, command in [
         ("check:board-modes", [str(root / "tools/checks/check-board-modes.sh")]),
+        ("check:qemu-smoke", [str(root / "tools/checks/check_qemu_smoke.sh")]),
         ("check:audit", [sys.executable, str(root / "tools/checks/check_idis_audit.py"),
                          str(host_build / "idis_host_runner")]),
         ("check:soc-matrix", [sys.executable, str(root / "tools/generators/build_soc_matrix.py"),

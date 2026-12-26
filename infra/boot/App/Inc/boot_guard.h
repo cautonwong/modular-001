@@ -21,7 +21,7 @@ typedef struct
     uint32_t max_attempts;
     uint32_t anti_rollback_counter;
     uint32_t backup_valid;
-    uint32_t reserved;
+    uint32_t confirmed;
     uint32_t crc32;
 } boot_attempt_record_t;
 
@@ -49,6 +49,7 @@ int boot_guard_abort_update(const boot_guard_port_t *port, uint32_t app_addr,
 int boot_guard_boot(const boot_guard_port_t *port, uint32_t app_addr,
                     uint32_t app_capacity, uint32_t *payload_addr,
                     uint32_t *image_size);
+int boot_guard_confirm_boot(const boot_guard_port_t *port);
 
 const boot_guard_port_t *boot_guard_hw_port(void);
 int boot_esam_verify_image(void *ctx, const uint8_t public_key[32],

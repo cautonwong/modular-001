@@ -227,9 +227,10 @@ if need cbmc; then
     # The real arc_diag_node reservation is included by the harness; the
     # four-slot loops need --unwind 5 for the unwinding assertions. The
     # mutation negative breaks the active-bit clear on a module fault.
-    # POLISH-2: the overlap/wrap table validation adds 91 properties
-    # (404 -> 495).
-    cbmc_check "Profile M MPU slot isolation" 495 \
+    # AUDIT-B6-VERIFY-BASE: the harness now links the real MCXN947 and
+    # STM32U5 mpu.c drivers against mock MMIO word arrays and pins CTRL/RNR/
+    # RBAR/RLAR/MAIR0 offsets and values (495 -> 718).
+    cbmc_check "Profile M MPU slot isolation" 718 \
         "$ROOT/formal/cbmc/mpu_slot_isolation.c" \
         "$ROOT/components/mod_abi/nd_mod_slot.c" \
         -I "$ROOT" \

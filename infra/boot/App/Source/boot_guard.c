@@ -58,6 +58,16 @@ typedef struct
       0x87, 0x57, 0x04, 0x20, 0x14, 0x4d, 0x04, 0x0c, \
       0x1b, 0xa2, 0x3f, 0xdd, 0xc5, 0xd6, 0x4e, 0xfe, \
       0x1f, 0x6f, 0xea, 0x76, 0x84, 0xf0, 0x7b, 0x33 }
+#define BOOT_PUBLIC_KEY_IS_TEST_VECTOR 1
+#else
+#define BOOT_PUBLIC_KEY_IS_TEST_VECTOR 0
+#endif
+
+#if defined(BOOT_PRODUCTION_BUILD) && BOOT_PUBLIC_KEY_IS_TEST_VECTOR
+#error "BOOT_PUBLIC_KEY_BYTES must be provisioned for production boot images"
+#endif
+#if BOOT_PUBLIC_KEY_IS_TEST_VECTOR && !defined(BOOT_ALLOW_TEST_PUBLIC_KEY)
+#pragma message("boot_guard: BOOT_PUBLIC_KEY_BYTES is the repository test vector; override for production")
 #endif
 
 static const uint8_t boot_public_key[32] = BOOT_PUBLIC_KEY_BYTES;
@@ -352,6 +362,7 @@ int boot_guard_commit_update(const boot_guard_port_t *port, uint32_t app_addr,
     }
     record.anti_rollback_counter = info.anti_rollback_counter;
     record.boot_attempt_counter = 0u;
+    record.confirmed = 0u;
     return boot_record_save(port, &record);
 }
 
@@ -375,9 +386,23 @@ int boot_guard_abort_update(const boot_guard_port_t *port, uint32_t app_addr,
     {
         record.anti_rollback_counter = info.anti_rollback_counter;
         record.boot_attempt_counter = 0u;
+        record.confirmed = 1u;
         return boot_record_save(port, &record);
     }
     return -1;
+}
+
+int boot_guard_confirm_boot(const boot_guard_port_t *port)
+{
+    boot_attempt_record_t record;
+
+    if (boot_record_load(port, &record) != 0)
+    {
+        return -1;
+    }
+    record.boot_attempt_counter = 0u;
+    record.confirmed = 1u;
+    return boot_record_save(port, &record);
 }
 
 int boot_guard_boot(const boot_guard_port_t *port, uint32_t app_addr,
@@ -399,24 +424,59 @@ int boot_guard_boot(const boot_guard_port_t *port, uint32_t app_addr,
     if (boot_verify_image(port, app_addr, app_capacity,
                           record.anti_rollback_counter, &info) == 0)
     {
-        uint32_t changed = 0u;
-        if (record.boot_attempt_counter != 0u)
-        {
-            record.boot_attempt_counter = 0u;
-            changed = 1u;
-        }
+        int changed = 0;
+
         if (record.anti_rollback_counter != info.anti_rollback_counter)
         {
             record.anti_rollback_counter = info.anti_rollback_counter;
-            changed = 1u;
+            changed = 1;
         }
-        if (changed != 0u && boot_record_save(port, &record) != 0)
+        if (record.confirmed != 0u)
         {
-            return -1;
+            if (record.boot_attempt_counter != 0u)
+            {
+                record.boot_attempt_counter = 0u;
+                changed = 1;
+            }
+            if (changed != 0 && boot_record_save(port, &record) != 0)
+            {
+                return -1;
+            }
+            *payload_addr = app_addr + BOOT_SIGNED_HEADER_SIZE;
+            *image_size = BOOT_SIGNED_HEADER_SIZE + info.payload_len;
+            return 0;
         }
-        *payload_addr = app_addr + BOOT_SIGNED_HEADER_SIZE;
-        *image_size = BOOT_SIGNED_HEADER_SIZE + info.payload_len;
-        return 0;
+        if (record.boot_attempt_counter < 0xFFFFFFFFu)
+        {
+            record.boot_attempt_counter++;
+        }
+        if (record.boot_attempt_counter < record.max_attempts)
+        {
+            if (boot_record_save(port, &record) != 0)
+            {
+                return -1;
+            }
+            *payload_addr = app_addr + BOOT_SIGNED_HEADER_SIZE;
+            *image_size = BOOT_SIGNED_HEADER_SIZE + info.payload_len;
+            return 0;
+        }
+        if (record.backup_valid != 0u
+            && boot_restore_backup(port, app_addr, app_capacity, &info) == 0)
+        {
+            record.boot_attempt_counter = 0u;
+            record.confirmed = 1u;
+            record.anti_rollback_counter = info.anti_rollback_counter;
+            if (boot_record_save(port, &record) != 0)
+            {
+                return -1;
+            }
+            *payload_addr = app_addr + BOOT_SIGNED_HEADER_SIZE;
+            *image_size = BOOT_SIGNED_HEADER_SIZE + info.payload_len;
+            return 0;
+        }
+        record.confirmed = 0u;
+        (void)boot_record_save(port, &record);
+        return -1;
     }
     if (record.boot_attempt_counter < 0xFFFFFFFFu)
     {
@@ -429,6 +489,7 @@ int boot_guard_boot(const boot_guard_port_t *port, uint32_t app_addr,
             && boot_restore_backup(port, app_addr, app_capacity, &info) == 0)
         {
             record.boot_attempt_counter = 0u;
+            record.confirmed = 1u;
             record.anti_rollback_counter = info.anti_rollback_counter;
             if (boot_record_save(port, &record) != 0)
             {
