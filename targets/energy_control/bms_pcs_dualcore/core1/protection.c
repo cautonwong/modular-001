@@ -94,6 +94,17 @@ static int act_gate_tick(protection_t *protection, uint32_t tick)
     return 0;
 }
 
+static void act_lockout_trip(protection_t *protection)
+{
+    protection->lockout = 1u;
+    protection->hw_trip = 1u;
+    protection->active_cmd = ND_ACT_CMD_NONE;
+    protection->active_priority = ND_ACT_PRIO_LOW;
+    protection->lease.active = 0u;
+    load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
+    protection->tripped = 1u;
+}
+
 nd_act_refusal_t protection_command(protection_t *protection, uint8_t command,
                                     const nd_act_lease_t *lease, uint32_t tick)
 {
@@ -103,14 +114,21 @@ nd_act_refusal_t protection_command(protection_t *protection, uint8_t command,
         return ND_ACT_REFUSAL_UNKNOWN;
     }
     if (act_gate_tick(protection, tick) != 0) {
-        protection->lockout = 1u;
-        protection->tripped = 1u;
-        load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
+        act_lockout_trip(protection);
     }
     rule = act_rule_for(command);
     if (rule == NULL) {
         protection->refusal = ND_ACT_REFUSAL_UNKNOWN;
         return protection->refusal;
+    }
+    if (command == ND_ACT_CMD_TRIP_RESET) {
+        nd_over_current_state_view_t view;
+
+        nd_over_current_state_get(protection->over, &view);
+        if (view.active != 0u) {
+            protection->refusal = ND_ACT_REFUSAL_LOCKOUT;
+            return protection->refusal;
+        }
     }
     if ((protection->lockout != 0u) && (rule->allow_lockout == 0u)) {
         protection->refusal = ND_ACT_REFUSAL_LOCKOUT;
@@ -160,13 +178,8 @@ nd_act_refusal_t protection_command(protection_t *protection, uint8_t command,
         load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
         break;
     case ND_ACT_CMD_EMERGENCY_STOP:
+        act_lockout_trip(protection);
         protection->estop = 1u;
-        protection->tripped = 1u;
-        protection->lockout = 1u;
-        protection->active_cmd = ND_ACT_CMD_NONE;
-        protection->active_priority = ND_ACT_PRIO_LOW;
-        protection->lease.active = 0u;
-        load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
         break;
     default:
         break;
@@ -242,23 +255,24 @@ int protection_step(protection_t *protection, uint32_t tick,
         return 0;
     }
     if (act_gate_tick(protection, tick) != 0) {
-        protection->lockout = 1u;
-        protection->tripped = 1u;
-        load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
+        act_lockout_trip(protection);
         events |= PROTECTION_TRIPPED | PROTECTION_LOCKOUT;
     }
     rule.threshold = protection->threshold_ma;
     rule.debounce_seconds = 0u;
     transition = nd_over_current_step(protection->over, &rule, current_ma);
     if (transition == ND_EVENT_STARTED) {
-        protection->lockout = 1u;
-        protection->hw_trip = 1u;
-        protection->active_cmd = ND_ACT_CMD_NONE;
-        protection->active_priority = ND_ACT_PRIO_LOW;
-        protection->lease.active = 0u;
-        load_control_set_command(protection->load, ND_LOAD_REMOTE_OFF);
-        protection->tripped = 1u;
+        act_lockout_trip(protection);
         events |= PROTECTION_TRIPPED | PROTECTION_LOCKOUT;
+    }
+    {
+        nd_over_current_state_view_t view;
+
+        nd_over_current_state_get(protection->over, &view);
+        if ((view.active != 0u) && (protection->lockout == 0u)) {
+            act_lockout_trip(protection);
+            events |= PROTECTION_TRIPPED | PROTECTION_LOCKOUT;
+        }
     }
 
     second = tick / BOARD_TICK_HZ;

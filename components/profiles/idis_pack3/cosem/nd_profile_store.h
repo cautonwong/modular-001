@@ -20,6 +20,10 @@ typedef struct {
     void (*feed)(void *ctx);
 } nd_profile_watchdog_t;
 
+/* Feed the watchdog through one out-of-line callback site shared by every
+ * profile and release-marker scan. */
+void nd_profile_watchdog_feed(const nd_profile_watchdog_t *watchdog);
+
 /* Init policy that is not part of the persisted layout. */
 typedef struct {
     /* Pre-v4 base, probed only while the v4 ring is empty. */

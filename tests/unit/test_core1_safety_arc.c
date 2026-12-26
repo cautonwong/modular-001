@@ -35,6 +35,7 @@ static void test_lease_gates_commands_and_clears_lockout(void)
 
     protection_init(&protection, 60000u);
     (void)protection_step(&protection, 0u, 70000);
+    (void)protection_step(&protection, 1u, 1000);
 
     TEST_ASSERT_EQUAL_INT(ND_ACT_REFUSAL_LEASE,
                           protection_command(&protection, ND_ACT_CMD_TRIP_RESET,
@@ -121,6 +122,25 @@ static void test_lease_expiry_is_deadman_trip(void)
                                              &lease, 16u));
 }
 
+static void test_trip_reset_is_refused_while_overcurrent_active(void)
+{
+    protection_t protection;
+    nd_act_lease_t lease = {0};
+    int events;
+
+    protection_init(&protection, 60000u);
+    events = protection_step(&protection, 0u, 70000);
+    TEST_ASSERT_TRUE((events & PROTECTION_LOCKOUT) != 0);
+    TEST_ASSERT_EQUAL_INT(0, nd_act_lease_arm(&lease, 9u, 100u, 1u));
+    TEST_ASSERT_EQUAL_INT(ND_ACT_REFUSAL_LOCKOUT,
+                          protection_command(&protection, ND_ACT_CMD_TRIP_RESET,
+                                             &lease, 1u));
+    TEST_ASSERT_EQUAL_UINT8(1u, protection_locked_out(&protection));
+    TEST_ASSERT_EQUAL_UINT8(1u, protection_tripped(&protection));
+    TEST_ASSERT_EQUAL_UINT8(ND_LOAD_REMOTE_OFF,
+                            load_control_command(protection.load));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -128,5 +148,6 @@ int main(void)
     RUN_TEST(test_lease_gates_commands_and_clears_lockout);
     RUN_TEST(test_priority_preemption_and_emergency_stop);
     RUN_TEST(test_lease_expiry_is_deadman_trip);
+    RUN_TEST(test_trip_reset_is_refused_while_overcurrent_active);
     return UNITY_END();
 }

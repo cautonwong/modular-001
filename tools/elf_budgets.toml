@@ -69,7 +69,7 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 91,504 B; ceiling 91,376 + 128 B tolerance.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 91,380 B; ceiling 91,252 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 90916
+rom_limit = 90872
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -115,7 +115,7 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 92,936 B; ceiling 92,808 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 92504
+rom_limit = 92460
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -168,7 +168,7 @@ analysis = ["ci-idis_single-freertos-poll"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 96,356 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 96,204 B; ceiling 96,076 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 95728
+rom_limit = 95684
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
@@ -226,7 +226,7 @@ analysis = ["ci-idis_single-freertos-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 98,124 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 98,024 B; ceiling 97,896 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 97460
+rom_limit = 97416
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
@@ -383,12 +383,12 @@ elf = "ci-bms_pcs_dualcore/core1.elf"
 bin = "ci-bms_pcs_dualcore/core1.bin"
 map = "ci-bms_pcs_dualcore/core1.map"
 analysis = ["ci-bms_pcs_dualcore"]
-rom_limit = 2192
+rom_limit = 2524
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 432 B (was 92 B as measured).
 # INTERROGATE R2: the in-loop re-ack adds 8 B of RAM+stack (432 -> 440).
-ram_limit = 456
+ram_limit = 448
 
 # W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
 # FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
@@ -460,11 +460,11 @@ analysis = [
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
-rom_limit = 2900
+rom_limit = 3180
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
-ram_limit = 392
+ram_limit = 384
 
 # RN8615 V2 dual-core port: three linked images from one PCB directory.
 # ROM is the measured load span with zero tolerance. The stack gate's root is

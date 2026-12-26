@@ -70,8 +70,7 @@ int nd_blobstore_save(nd_store_t *store, uint32_t offset,
 }
 
 int nd_blobstore_load(const nd_store_t *store, uint32_t offset,
-                      uint8_t *payload, size_t length,
-                      nd_blobstore_validator_t validate, void *ctx)
+                      uint8_t *payload, size_t length)
 {
     uint16_t crc;
     uint16_t stored;
@@ -83,13 +82,7 @@ int nd_blobstore_load(const nd_store_t *store, uint32_t offset,
         return -1;
     }
     crc = nd_blobstore_crc16(ND_BLOBSTORE_CRC16_INIT, payload, length);
-    if (crc != stored) {
-        return -1;
-    }
-    if (validate != NULL && validate(payload, length, ctx) != 0) {
-        return -1;
-    }
-    return 0;
+    return crc == stored ? 0 : -1;
 }
 
 int nd_blobstore_verify_prefix(const nd_store_t *store, uint32_t offset,

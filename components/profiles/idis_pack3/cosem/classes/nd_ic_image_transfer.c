@@ -291,8 +291,9 @@ int nd_idis_image_load(nd_image_state_t *state, nd_store_t *store,
         return -1;
     }
     nd_idis_image_record_t record;
-    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
-                          image_record_valid, NULL) != 0) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || image_record_valid((const uint8_t *)&record, sizeof(record),
+                              NULL) != 0) {
         return -1;
     }
     *state = record.state;

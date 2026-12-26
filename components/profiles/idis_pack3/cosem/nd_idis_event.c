@@ -314,8 +314,9 @@ int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
         return -1;
     }
     nd_idis_event_record_t record;
-    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
-                          event_record_valid, NULL) != 0) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || event_record_valid((const uint8_t *)&record, sizeof(record),
+                              NULL) != 0) {
         return -1;
     }
     state->latest_event_code = record.latest_event_code;

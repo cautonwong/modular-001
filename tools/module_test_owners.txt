@@ -301,3 +301,6 @@ nd-profiles-stategrid|tests/fixtures/sg698_order_overlay/overlay_check.c
 nd-profiles-stategrid|tests/unit/test_stategrid_698_regression.c
 nd-profiles-idis|tests/host/host_idis_esam.c
 nd-profiles-idis|tests/host/host_idis_esam.h
+nd-core|tests/unit/test_ai_parity.c
+product-energy-bms-pcs|tests/unit/test_core1_safety.c
+product-edge-arc-diag|tests/unit/test_core1_safety_arc.c

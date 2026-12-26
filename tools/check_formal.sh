@@ -130,7 +130,9 @@ if need cbmc; then
     # memcpy, the read-modify-write chunk loops and the erase loop.
     # D2b-1: shared sector-window helper refactor changes the branch count;
     # the proof still reports 0 failed.
-    cbmc_check "sector store window and read-modify-write" 1078 \
+    # Step 1 BUG-B2-3 helper consolidation shrinks the branch count
+    # (1078 -> 1005); the proof still reports 0 failed.
+    cbmc_check "sector store window and read-modify-write" 1005 \
         "$ROOT/formal/cbmc/sector_store.c" "$ROOT/domains/common/store.c" \
         -I "$ROOT" \
         --nondet-static --unwind 9 --unwinding-assertions \
@@ -148,8 +150,9 @@ if need cbmc; then
     # its blank check branches (894 -> 936); the proof still reports 0 failed.
     # INTERROGATE 2026-12-09 P1-F4: the reset guard reuses the blank check on
     # a second buffer (936 -> 946); the proof still reports 0 failed.
-    # Shared CRC16 blob store link adds the checked CRC loop (946 -> 1088).
-    cbmc_check "profile record slot reader" 1088 \
+    # Shared CRC16 blob store link adds the checked CRC loop (946 -> 1088);
+    # the shared watchdog feed helper folds one branch (1088 -> 1080).
+    cbmc_check "profile record slot reader" 1080 \
         "$ROOT/formal/cbmc/profile_slot.c" "$ROOT/domains/common/store.c" \
         "$ROOT/components/storage/memory/blobstore.c" \
         -I "$ROOT" \

@@ -111,10 +111,11 @@ struct slot_view {
     uint16_t length;
 };
 
-static void feed(const nd_profile_store_t *profile)
+__attribute__((noinline)) void nd_profile_watchdog_feed(
+    const nd_profile_watchdog_t *watchdog)
 {
-    if (profile->watchdog.feed != NULL) {
-        profile->watchdog.feed(profile->watchdog.ctx);
+    if (watchdog != NULL && watchdog->feed != NULL) {
+        watchdog->feed(watchdog->ctx);
     }
 }
 
@@ -131,7 +132,7 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
     uint8_t bytes[PROFILE_SLOT_SIZE_MAX];
     int status = nd_store_read(profile->store, slot_offset(profile, slot),
                                bytes, profile->slot_size);
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (status != 0 || bytes[4] != PROFILE_VERSION) {
         return status != 0 ? SLOT_DEVICE_ERROR : SLOT_INVALID;
     }
@@ -180,10 +181,10 @@ static int slot_blank(const nd_profile_store_t *profile, uint16_t slot,
     }
     if (nd_store_read(profile->store, slot_offset(profile, slot), bytes,
                       profile->slot_size) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return -1;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     for (uint16_t index = 0; index < profile->slot_size; index++) {
         if (bytes[index] != 0xFFu) {
             return 0;
@@ -199,7 +200,7 @@ static int legacy_record_valid(const nd_profile_store_t *profile,
     uint8_t header[PROFILE_RECORD_HEADER_SIZE];
     uint8_t record[256];
     int status = nd_store_read(profile->store, offset, header, sizeof(header));
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (status != 0) {
         return SLOT_DEVICE_ERROR;
     }
@@ -215,10 +216,10 @@ static int legacy_record_valid(const nd_profile_store_t *profile,
     }
     if (nd_store_read(profile->store, offset + sizeof(header), record,
                       length) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return SLOT_DEVICE_ERROR;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     return get_u16(&header[18])
                == crc16_update(crc16(header, 18), record, length)
            ? SLOT_OK
@@ -232,10 +233,10 @@ static int legacy_image_present(const nd_profile_store_t *profile,
     uint8_t meta[LEGACY_META_SIZE];
     if (nd_store_read(profile->store, legacy_base_offset, meta,
                       sizeof(meta)) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return SLOT_DEVICE_ERROR;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (get_u32(&meta[0]) == LEGACY_META_MAGIC
         && meta[4] >= LEGACY_VERSION_MIN && meta[4] <= LEGACY_VERSION_MAX
         && get_u16(&meta[30]) == crc16(meta, 30)) {

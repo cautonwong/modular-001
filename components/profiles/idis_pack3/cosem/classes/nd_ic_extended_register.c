@@ -173,8 +173,9 @@ int nd_ic_extended_load(nd_idis_extended_state_t *states, nd_store_t *store,
         return -1;
     }
     nd_idis_extended_record_t record;
-    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record),
-                          extended_record_valid, NULL) != 0) {
+    if (nd_blobstore_load(store, offset, (uint8_t *)&record, sizeof(record)) != 0
+        || extended_record_valid((const uint8_t *)&record, sizeof(record),
+                                 NULL) != 0) {
         return -1;
     }
     for (uint8_t index = 0; index < ND_IDIS_MAX_DEMAND; index++) {

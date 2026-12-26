@@ -54,7 +54,7 @@ stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.bms_pcs_dualcore_core1]
-rom_bytes = 2192
+rom_bytes = 2524
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 1000
