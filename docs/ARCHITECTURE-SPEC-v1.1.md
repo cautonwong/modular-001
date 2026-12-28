@@ -388,11 +388,11 @@ v1.1 补入的四件套治理：
 | C72 | 第三方栈隔离区，禁类型漏进 `domains/`，边界是端口 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_domain_contracts.py` |
 | C73 | 无锚点硬件禁宣称产品；四级证据分开写 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/check_doc_evidence.py` |
 | C74 | 功能安全/法制/独立评估域有界宣称 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_risk_register.py` |
-| C75 | `[safety] tier` 进 `product.toml`，L0–L3 门禁随级升级 | PLANNED-M3 | `tools/checks/check_safety_tier.py` |
+| C75 | `[safety] tier` 进 `product.toml`，L0–L3 门禁随级升级 | ENFORCED | `tools/checks/check_safety_tier.py`、`tools/product_manifest.py`、`tools/checks/check_default_password.py`、`tools/checks/check_constant_time_compare.py` |
 | C76a | 禁硬编码默认口令；口令/MAC/HLS 常数时间比较 | ENFORCED | `tools/checks/check_default_password.py`、`tools/checks/check_constant_time_compare.py` |
 | C76b | 禁自研密码信封替代审计库 | PLANNED-M3 | `tools/checks/check_crypto_envelope.py` |
-| C77 | EU CRA 绑定 market+tier；L0 无默认口令/常量时间/签名启动 OTA 底线 | PLANNED-M3 | `tools/checks/check_safety_tier.py`、`tools/generators/gen_evidence_pack.py` |
-| C78 | 证据包随 CI 生成，证据是产品一部分 | PLANNED-M3 | `tools/generators/gen_evidence_pack.py` |
+| C77 | EU CRA 绑定 market+tier；L0 无默认口令/常量时间/签名启动 OTA 底线 | ENFORCED | `tools/checks/check_safety_tier.py`、`tools/generators/gen_sbom.py`、`tools/generators/gen_evidence_pack.py` |
+| C78 | 证据包随 CI 生成，证据是产品一部分 | ENFORCED | `tools/generators/gen_evidence_pack.py` |
 | C79 | 永远单主干，禁产品线分支/长期 release；RC 例外 `<= 2` 周 | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
 | C80 | 差异阶梯，共享层禁 `#ifdef 客户X` | PLANNED-M1 | `tools/checks/check_customer_ifdefs.py` |
 | C81 | 未选 component 不进镜像，零 ROM 成本 | ENFORCED | `tools/checks/check_product_component_usage.py`、`tools/checks/check_product_callers.py`、`tools/product_manifest.py --check-all` |
@@ -408,7 +408,7 @@ v1.1 补入的四件套治理：
 | C91 | 文档是任务手册；状态数字必须与代码一致，过期即缺陷 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py`、`tools/generators/gen_catalog.py` |
 | C92 | 验证资产共享；新增领域必须带不变量证明或不可证说明 | ENFORCED | `tools/checks/check_formal_docs.py`、`tools/check_formal.sh`、`tools/checks/check_fuzz.sh`、`tools/checks/check_acceptance_matrix.py` |
 | C93a | 必须有 Proved / Not Proved 声明 | ENFORCED | `tools/check_doc_evidence.py`、`docs/PROVED-NOT-PROVED.md` |
-| C93b | 覆盖率门禁必须有 | PLANNED-M3 | `tools/checks/check_coverage.py`（gcov/lcov） |
+| C93b | 覆盖率门禁必须有（真实 gcc --coverage + gcov 自检） | ENFORCED | `tools/checks/check_coverage.py`、`.github/workflows/static-analysis.yml` |
 | C94 | 门禁分级（L0–L3 计划）与受影响测试选择 | ENFORCED | `tools/nd.py`（`nd check --affected`）、`tools/lib/affected.py`、`tools/checks/check_affected_ci.py`、`tools/ci_matrix.py`、`.github/workflows/ci.yml` |
 | C95 | 验证资产分 `REFERENCE`/`LEGACY` 两档共享 | PLANNED-M1 | `tools/checks/check_verification_tiers.py` |
 | C96 | HIL 是发布门，pending 禁宣称量产就绪 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/checks/check_risk_register.py`、`status.json`（G5 6 项 pending） |

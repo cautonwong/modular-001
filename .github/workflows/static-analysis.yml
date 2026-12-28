@@ -1,0 +1,66 @@
+name: static-analysis
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cppcheck:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+      - name: Run cppcheck on domains, components and infra/drivers
+        run: |
+          cppcheck --enable=warning,performance,portability \
+            --error-exitcode=1 --suppress=missingIncludeSystem \
+            -I . domains components infra/drivers
+
+  clang-tidy:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-tidy and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy cmake ninja-build
+      - name: Configure compile database
+        run: |
+          cmake -S tests -B build/static-analysis -G Ninja \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DBLADE_BUILD_SIM=OFF
+      - name: Run clang-tidy on domains, components and infra/drivers
+        run: |
+          git ls-files 'domains/*.c' 'domains/*.h' 'components/*.c' 'components/*.h' \
+            'infra/drivers/*.c' 'infra/drivers/*.h' \
+            | xargs -r clang-tidy -p build/static-analysis --quiet
+
+  codeql:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL (C/C++)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: c-cpp
+      - name: Configure C/C++ database
+        run: |
+          cmake -S tests -B build/codeql -G Ninja -DBLADE_BUILD_SIM=OFF
+      - name: Build C/C++ database
+        run: cmake --build build/codeql --target blade_domain blade_components blade_infra blade_idis_skeleton
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
