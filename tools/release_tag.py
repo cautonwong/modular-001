@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^[a-z0-9_]+$")
 PRODUCT = re.compile(r"^[a-z0-9_]+$")
-VERSION = re.compile(r"^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+VERSION = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -123,6 +123,7 @@ def self_check() -> list[str]:
             ("missing product path", "rel/metering/missing/v1.2.3", "HEAD",
              "target manifest not found"),
             ("invalid version", "rel/metering/demo/v01.2.3", "HEAD", "invalid version"),
+            ("missing v prefix", "rel/metering/demo/1.2.3", "HEAD", "invalid version"),
             ("non-rel prefix", "release/metering/demo/v1.2.3", "HEAD", "non-rel/ prefix"),
             ("unresolvable commit", good, "deadbeefdeadbeef", "commit cannot be resolved"),
         ]
@@ -136,28 +137,46 @@ def self_check() -> list[str]:
         _expect("dirty worktree", errors, "working tree is dirty", failures)
         errors, _ = validate_tag(good, root, "HEAD", allow_dirty=True)
         _expect("allow-dirty override", errors, None, failures)
-    print("release_tag self-check did: 2 positive cases + 6 negative cases ("
-          "format, missing product, invalid version, non-rel prefix, "
-          "unresolvable commit, dirty worktree) + allow-dirty override")
+
+        # Historical rel/* tags validate with allow_dirty=True (untracked files
+        # in the evaluation workspace must not fail --ci); invalid tags still fail.
+        tagged = git(root, "tag", good, "HEAD")
+        if tagged.returncode != 0:
+            failures.append(f"repo_check positive fixture tag failed: {tagged.stderr.strip()}")
+        (root / "untracked-extra.md").write_text("scratch\n", encoding="utf-8")
+        errors = repo_check(root, quiet=True)
+        _expect("repo_check valid tag with untracked file", errors, None, failures)
+        bad_tag = "rel/metering/missing/v9.9.9"
+        git(root, "tag", bad_tag, "HEAD")
+        errors = repo_check(root, quiet=True)
+        _expect("repo_check invalid historical tag", errors, "target manifest not found",
+                failures)
+    print("release_tag self-check did: 2 positive cases + 7 negative cases ("
+          "format, missing product, invalid version, missing-v version, non-rel prefix, "
+          "unresolvable commit, dirty worktree) + allow-dirty override + repo_check "
+          "positive/negative")
     return failures
 
 
-def repo_check(root: Path) -> list[str]:
+def repo_check(root: Path, quiet: bool = False) -> list[str]:
     errors: list[str] = []
     tags = git(root, "tag", "--list", "rel/*")
     if tags.returncode != 0:
         return ["git tag --list failed"]
     names = [line.strip() for line in tags.stdout.splitlines() if line.strip()]
     for name in names:
-        tag_errors, _ = validate_tag(name, root, commit=name, allow_dirty=False)
+        tag_errors, _ = validate_tag(name, root, commit=name, allow_dirty=True)
         errors.extend(tag_errors)
-    print(f"release_tag repo check ok ({len(names)} rel/* tags)")
+    if not quiet:
+        print(f"release_tag repo check ok ({len(names)} rel/* tags)")
     return errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", nargs="?", help="rel/<line>/<product>/v<major>.<minor>.<patch>")
+    parser.add_argument("--tag", dest="tag_option",
+                        help="same as positional tag; matches GOVERNANCE.md examples")
     parser.add_argument("--line")
     parser.add_argument("--product")
     parser.add_argument("--version")
@@ -190,11 +209,14 @@ def main() -> int:
             print(f"error: {error}", file=sys.stderr)
         return 1 if errors else 0
 
-    if args.tag:
-        tag = args.tag
+    if args.tag_option and args.tag and args.tag_option != args.tag:
+        parser.error("positional tag and --tag disagree")
+    chosen_tag = args.tag_option or args.tag
+    if chosen_tag:
+        tag = chosen_tag
     else:
         if not (args.line and args.product and args.version):
-            parser.error("provide a tag or --line/--product/--version")
+            parser.error("provide a tag (positional or --tag) or --line/--product/--version")
         tag = make_tag(args.line, args.product, args.version)
     errors, info = validate_tag(tag, root, args.commit,
                                 allow_dirty=args.allow_dirty)

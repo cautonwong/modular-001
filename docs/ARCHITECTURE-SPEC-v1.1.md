@@ -42,7 +42,7 @@ targets/<线>/<产品>/   组合根：一块 PCB 一个 target，product.toml �
 ```
 
 1. 依赖**必须**单向无环并由门禁强制。**【C08】**`infra/` 与 `domains/`、`components/`
-   **禁止**互不 include（即两者与 `domains/`/`components/` 完全正交，互不 include）。**【C09】**
+   **禁止**互相 include（即与 `domains/`/`components/` 完全正交）。**【C09】**
 2. `domains/` **必须**纯：**禁止** include 协议头、厂商头、RTOS 头；**禁止**做 IO；
    时间、随机、存储**必须**经消费者端口注入。**【C10】**
 3. 共享层**禁止**可变全局；状态**必须**放在定长不透明 storage 里，调用方分配（`.bss`），
@@ -186,7 +186,7 @@ v1.1 补入的四件套治理：
    `BOARD_HOLDUP_MS=20 ms` 列为 M0 优先闭环项。**【C57】**
 6. 磨损寿命账进 `product.toml`（写频次 × 寿命 × 扇区数），超账红灯。**【C58】**
 7. sim **必须**注入器件时序模型（页写/擦除/总线速率）；存储抖动直方图进发布门。**【C59】**
-8. 消费者存储端口**必须**异步（submit/step）；同步端口只允许 §6.10 的例外路径。**【C60】**
+8. 消费者存储端口**必须**异步（submit/step）；同步端口只允许 §6.7 的例外路径。**【C60】**
 
 ## 8. 实时性
 
@@ -414,5 +414,5 @@ v1.1 补入的四件套治理：
 | C96 | HIL 是发布门，pending 禁宣称量产就绪 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/checks/check_risk_register.py`、`status.json`（G5 6 项 pending） |
 | C97 | 文档宣称与代码不一致是缺陷；计数类可脚本复现 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_acceptance_matrix.py` |
 | C98 | 例外必须登记条款/理由/范围/失效条件 | PLANNED-M1 | `tools/checks/check_exception_registry.py` |
-| C99 | 待定项由负责人拍板，拍板前只记录后果 | ENFORCED | `tools/checks/check_doc_evidence.py`（禁止预设结论性过期宣称） |
+| C99 | 待定项由负责人拍板，拍板前只记录后果 | ENFORCED | `tools/check_doc_evidence.py`（禁止预设结论性过期宣称） |
 | C100 | 规范修订必须走主干 PR 与代码同仓同审 | ENFORCED | `tools/checks/check_ci_registry.py`、`GOVERNANCE.md` 合并流程 |
