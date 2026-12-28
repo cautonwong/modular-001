@@ -69,7 +69,9 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 91,504 B; ceiling 91,376 + 128 B tolerance.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 91,380 B; ceiling 91,252 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 90872
+# P10-M0-1 (2026-12-28): D2b-2a softfloat removal measures 89,460 B;
+# ceiling re-pinned down to 89,332 + 128 B tolerance.
+rom_limit = 89332
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -115,7 +117,7 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 92,936 B; ceiling 92,808 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 92460
+rom_limit = 90920
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -168,7 +170,7 @@ analysis = ["ci-idis_single-freertos-poll"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 96,356 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 96,204 B; ceiling 96,076 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 95684
+rom_limit = 94152
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
@@ -226,7 +228,7 @@ analysis = ["ci-idis_single-freertos-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 98,124 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 98,024 B; ceiling 97,896 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 97416
+rom_limit = 95880
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
@@ -321,7 +323,10 @@ symbols = "stategrid_single-objects.tsv"
 # report/list scratch reuse trims stack, and handler/table slimming measure
 # ROM 140,399 B (limit 140,271 + 128 B tolerance); static RAM 24,176 B,
 # worst stack 1,272 B, RAM+stack 25,448 B = 77.7%.
-rom_limit = 140271
+# P10-M0-1 (2026-12-28): constant-time credential/MAC compares add 56 B
+# for the three security fixes; limit 140,327 + 128 B tolerance = 140,455 B
+# (stays under the 140,527 B security-fix cap).
+rom_limit = 140327
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

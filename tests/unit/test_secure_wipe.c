@@ -37,11 +37,27 @@ static void test_null_is_ignored(void)
     TEST_PASS();
 }
 
+static void test_consttime_eq_matches_and_rejects(void)
+{
+    const uint8_t expected[4] = { 1, 2, 3, 4 };
+    const uint8_t actual[4] = { 1, 2, 3, 4 };
+    const uint8_t first[4] = { 9, 2, 3, 4 };
+    const uint8_t last[4] = { 1, 2, 3, 9 };
+
+    TEST_ASSERT_EQUAL_INT(1, nd_consttime_eq(expected, actual, 4));
+    TEST_ASSERT_EQUAL_INT(0, nd_consttime_eq(expected, first, 4));
+    TEST_ASSERT_EQUAL_INT(0, nd_consttime_eq(expected, last, 4));
+    TEST_ASSERT_EQUAL_INT(1, nd_consttime_eq(expected, last, 0));
+    TEST_ASSERT_EQUAL_INT(0, nd_consttime_eq(NULL, actual, 4));
+    TEST_ASSERT_EQUAL_INT(0, nd_consttime_eq(expected, NULL, 4));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_wipes_only_the_requested_range);
     RUN_TEST(test_zero_length_leaves_the_buffer);
     RUN_TEST(test_null_is_ignored);
+    RUN_TEST(test_consttime_eq_matches_and_rejects);
     return UNITY_END();
 }

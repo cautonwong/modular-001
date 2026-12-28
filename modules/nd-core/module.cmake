@@ -77,6 +77,7 @@ hfp_module_source(domain.common.security domains/common/security/security_mode.c
 hfp_module_source(domain.common.security domains/common/security/security_mode.h)
 hfp_module_source(domain.common.security domains/common/security/security_request.c)
 hfp_module_source(domain.common.security domains/common/security/security_request.h)
+hfp_module_uses(domain.common.security domain.common)
 
 hfp_module_unit(domain.metering domain)
 hfp_module_source(domain.metering domains/metering/demand.c)

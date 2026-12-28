@@ -483,6 +483,7 @@ target_sources(test_nd698_axdr PRIVATE
 target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
     ${BLADE_ROOT}/components/core/utils/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.c
 )
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c

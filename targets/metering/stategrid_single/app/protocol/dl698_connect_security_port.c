@@ -26,7 +26,7 @@ static nd_dl698_connect_status_t connect_password_check(
         nd_secure_wipe(stored, sizeof(stored));
         return ND_DL698_CONNECT_BAD_PASSWORD;
     }
-    status = (memcmp(req->password.ptr, stored, sizeof(stored)) == 0)
+    status = nd_consttime_eq(req->password.ptr, stored, sizeof(stored))
                  ? ND_DL698_CONNECT_OK
                  : ND_DL698_CONNECT_BAD_PASSWORD;
     nd_secure_wipe(stored, sizeof(stored));

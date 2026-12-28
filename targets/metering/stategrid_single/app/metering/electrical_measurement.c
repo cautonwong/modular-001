@@ -45,22 +45,15 @@
 static int32_t nd_bits_to_q24(uint32_t u)
 {
     int32_t exp = (int32_t)((u >> 23) & 0xFFu);
-    uint32_t m;
-    int32_t sh;
-    uint32_t v;
+    uint32_t m = (u & 0x7FFFFFu) | 0x800000u;
+    int32_t sh = exp - 126;
+    uint32_t mag = exp >= 134 ? 0x7FFFFFFFu
+        : sh >= 0 ? (m << sh) : (-sh >= 32 ? 0u : (m >> -sh));
 
-    if (exp == 0 || exp >= 150) {
+    if (exp == 0) {
         return 0;
     }
-    m = (u & 0x7FFFFFu) | 0x800000u;
-    sh = exp - 126;
-    if (sh >= 0) {
-        v = m << sh;
-    } else {
-        int s = -sh;
-        v = (s >= 32) ? 0u : (m >> s);
-    }
-    return (u & 0x80000000u) ? -(int32_t)v : (int32_t)v;
+    return (u & 0x80000000u) ? -(int32_t)mag : (int32_t)mag;
 }
 
 static uint32_t nd_q24_to_bits(int32_t value)
