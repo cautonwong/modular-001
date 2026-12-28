@@ -13,7 +13,7 @@ import argparse
 import json
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 try:
@@ -59,9 +59,12 @@ def duplicate_map(root: Path) -> tuple[dict[str, list[str]], list[str]]:
         entries = by_soc[soc]
         if len(entries) < 2:
             continue
-        common = set.intersection(*(files for _, files in entries))
+        counts: Counter[str] = Counter()
+        for _, files in entries:
+            counts.update(files)
+        common = sorted(name for name, count in counts.items() if count >= 2)
         if common:
-            duplicates[soc] = sorted(common)
+            duplicates[soc] = common
     return duplicates, errors
 
 
@@ -195,6 +198,23 @@ def self_check() -> list[str]:
         unchanged = json.loads(baseline_path.read_text(encoding="utf-8"))
         expect(not unchanged["socs"].get(soc),
                f"rejected ratchet-down modified baseline: {unchanged}")
+
+    # Three targets on one SoC: new duplicate between A/B still caught even when
+    # C has different board files; existing dup.c is not zeroed by intersection.
+    with tempfile.TemporaryDirectory(prefix="board-duplicate-3-") as tmp:
+        root = Path(tmp)
+        soc = "v/c"
+        _write_product(root, "line", "a", soc, ["dup.c", "new_dup.c"])
+        _write_product(root, "line", "b", soc, ["dup.c", "new_dup.c"])
+        _write_product(root, "line", "c", soc, ["only_c.c"])
+        baseline = {"schema": SCHEMA, "socs": {soc: ["dup.c"]}}
+        errors, reductions, duplicates = evaluate(root, baseline)
+        expect(any("new_dup.c" in error for error in errors),
+               f"3-target new duplicate not rejected: {errors}")
+        expect(duplicates.get(soc) == ["dup.c", "new_dup.c"],
+               f"3-target duplicates changed: {duplicates}")
+        expect(not any("dup.c" in line for line in reductions),
+               f"3-target misreported dup.c reduction: {reductions}")
     return failures
 
 

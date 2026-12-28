@@ -80,6 +80,12 @@ MODULES = CORE_MODULES
 # Layer sets that a domain-only module may never depend on.
 DOMAIN_ONLY_FORBIDDEN_DEP_LAYERS = {"profiles", "protocol", "infra",
                                     "platform", "product"}
+# An infra/platform-only module may never depend on upper layers.
+INFRA_PLATFORM_LAYERS = {"infra", "platform"}
+INFRA_PLATFORM_FORBIDDEN_DEP_LAYERS = {
+    "core", "domain", "protocol", "services", "profiles", "storage",
+    "security", "ipc", "ai", "mod_abi", "product",
+}
 
 YAML_KEYS = {"name", "build", "blobs"}
 BUILD_KEYS = {"cmake", "kconfig", "depends"}
@@ -589,6 +595,12 @@ def module_errors(root: Path = ROOT) -> list[str]:
                 errors.append(
                     f"{module['_file']}: domain-only module {name} may not "
                     f"depend on {dependency} ({', '.join(sorted(dependency_layers))})")
+            if (mine and mine <= INFRA_PLATFORM_LAYERS and
+                    dependency_layers & INFRA_PLATFORM_FORBIDDEN_DEP_LAYERS):
+                errors.append(
+                    f"{module['_file']}: infra/platform-only module {name} may "
+                    f"not depend on {dependency} "
+                    f"({', '.join(sorted(dependency_layers))})")
     adjacency = {name: set(module["depends"]) for name, module in named.items()}
     state: dict[str, int] = {}
     stack: list[str] = []

@@ -334,6 +334,16 @@ def self_check():
                    "hfp_module_unit(domain.drive domain)\n"
                    "hfp_module_source(domain.drive domains/drive/foc.c)\n"),
             _write(root, "domains/drive/foc.c", "")),
+        "infra/platform-only module": lambda root: (
+            _write(root, "modules/nd-hal-gd32/hfp-module.yml",
+                   "name: nd-hal-gd32\nbuild:\n"
+                   "  cmake: modules/nd-hal-gd32/module.cmake\n"
+                   "  depends:\n    - nd-core\n"),
+            _write(root, "modules/nd-hal-gd32/module.cmake",
+                   "hfp_module_unit(platform.hal_gd32 infra)\n"
+                   "hfp_module_source(platform.hal_gd32 "
+                   "infra/soc/gd32/hal.c)\n"),
+            _write(root, "infra/soc/gd32/hal.c", "")),
         "not owned by any unit": lambda root: _write(
             root, "components/stray/x.c", ""),
         "unknown descriptor statement": lambda root: _write(
@@ -441,7 +451,7 @@ def self_check():
             return False
     print("modules self-check ok: clean tree, 13-core floor, synthetic "
           "nd-domain-drive + bldc_pump zero-center-change discovery, empty index, "
-          "cycle, unknown dependency, domain-only reverse dependency, module and "
+          "cycle, unknown dependency, domain-only/infra-only reverse dependency, module and "
           "unit layer, nd-core -> profiles, used-but-undeclared, "
           "declared-but-unused, coverage orphan, unknown statement and unknown "
           "reason token all behave; strict HFP codes for unknown key, unknown "
