@@ -354,6 +354,12 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_sample_block_dwt")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE

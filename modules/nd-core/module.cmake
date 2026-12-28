@@ -38,6 +38,15 @@ hfp_module_unit(core.rt_sched core)
 hfp_module_source(core.rt_sched components/core/rt_sched/nd_rt_sched.c)
 hfp_module_source(core.rt_sched components/core/rt_sched/nd_rt_sched.h)
 
+hfp_module_unit(core.rt_timing core)
+hfp_module_source(core.rt_timing components/core/rt_timing/nd_cycle_counter.h)
+hfp_module_source(core.rt_timing components/core/rt_timing/nd_rt_timing.c)
+hfp_module_source(core.rt_timing components/core/rt_timing/nd_rt_timing.h)
+
+hfp_module_unit(core.sample_block core)
+hfp_module_source(core.sample_block components/core/sample_block/nd_sample_block.c)
+hfp_module_source(core.sample_block components/core/sample_block/nd_sample_block.h)
+
 hfp_module_unit(core.types core)
 hfp_module_source(core.types components/core/types/measurement_scale.h)
 hfp_module_source(core.types components/core/types/nd_span.h)

@@ -1184,6 +1184,8 @@ def main() -> int:
         ("check:customer-overlay", [sys.executable, str(root / "tools/checks/check_customer_overlay.py")]),
         ("check:verification-tiers", [sys.executable, str(root / "tools/checks/check_verification_tiers.py")]),
         ("check:rt-blocking", [sys.executable, str(root / "tools/checks/check_rt_blocking.py")]),
+        ("check:sample-block", [sys.executable, str(root / "tools/checks/check_sample_block.py")]),
+        ("check:wcet-evidence", [sys.executable, str(root / "tools/checks/check_wcet_evidence.py")]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),

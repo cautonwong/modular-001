@@ -1,6 +1,6 @@
 # Proved / Not Proved（seL4 风格诚实声明）
 
-状态：2026-12-28，基于当前 `main`（`f6b038a3`）与 `P10-M2-2` 工作分支的仓库实测证据整理。
+状态：2026-12-28，基于当前 `main`（`ce2e66c6`）与 `P10-M2-3` 工作分支的仓库实测证据整理。
 原则：只写能由仓库脚本复现的事实；已实现不等于已证明，host 孪生不等于硬件实测。
 本清单随每个里程碑更新，任何“已验证/已量产就绪”的宣称必须同时列出未证明项。
 
@@ -9,11 +9,11 @@
 | 项目 | 当前实测证据 | 复现入口 |
 | --- | --- | --- |
 | 掉电能量账（M0-4） | 掉电预算静态门禁与能量账断言落地；`PowerOff_Save_data` 页写下界纳入门禁 | `tools/checks/check_brownout_budget.py` |
-| CBMC 源码级有界证明 | `formal/cbmc/*.c` **18** 个 harness；新增 `rt_sched.c` 证明调度索引、准入双账、老化防饿死、generation 拒绝与进度看门狗缺位拒绝；`tools/check_formal.sh` 共 **19** 个 CBMC 验证项 | `tools/check_formal.sh --strict` |
+| CBMC 源码级有界证明 | `formal/cbmc/*.c` **19** 个 harness；新增 `rt_sched.c` 与 `sample_block.c`，证明调度索引/准入双账/老化防饿死/generation 拒绝/看门狗缺位拒绝，以及采样块环边界/显式丢弃计数/32-bit 周期回绕无溢出；`tools/check_formal.sh` 共 **20** 个 CBMC 验证项 | `tools/check_formal.sh --strict` |
 | CBMC 变异负例 | `formal/cbmc/negative/cases.txt` **19** 条可执行负例，control 必过、mutant 必失败 | `tools/check_formal_negatives.sh --strict` |
 | TLA+ 模型与真实 C Trace 回放 | `formal/tla/*.tla` **6** 个模型；`formal/tla/replay/*Trace.tla` **6** 个 trace replay | `tools/check_formal.sh --strict`、`tools/checks/check_tla_replay.sh` |
 | libFuzzer 模糊测试 | `tests/fuzz/fuzz_*` 目标（含 `fuzz_bspatch.cpp`），ASan+UBSan，每目标 seed corpus + 10,000 runs | `tools/checks/check_fuzz.sh --strict --runs 10000` |
-| 单元测试资产 | `tests/unit/test_*.c` **137** 个（含新增 `test_rt_sched_events.c`，6 项异步故障注入场景 + 70% 利用率/准入拒绝）；全仓 `test_*.c` **195** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
+| 单元测试资产 | `tests/unit/test_*.c` **138** 个（含新增 `test_rt_sched_events.c` 与 `test_sample_block_dwt.c`，覆盖调度/事件故障注入、DWT 周期回绕、临界区未配对/超预算、采样块环满策略与 20 B POD 往返）；全仓 `test_*.c` **196** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
 | 国网验收矩阵子集 | 矩阵 **169** 行，其中 **143** 个 `@case` 已覆盖（A=139），`X=30` 为已登记缺口 | `tools/checks/check_acceptance_matrix.py`、`tools/checks/check_risk_register.py` |
 | IDIS 验收 | 17/17 验收用例；`nd_idis_dlms_*` 只在 host 孪生/单测链路验证（见未证明栏） | `targets/metering/idis_single/tests/acceptance/`、`tools/checks/check_idis_audit.py` |
 | 多架构与多 RTOS 构建 | 6 个产品 target，覆盖 ARM Cortex-M0、Cortex-M33、RISC-V RV32；裸机 + 5 种 RTOS 薄入口实构建 | `tools/checks/check_multi_soc_matrix.py`、`check-arm.sh`、`check:elf-budgets` |
@@ -22,6 +22,7 @@
 | M1 工具链五件套 | 受影响 CI 图闭包与分级、目录发现与新 target/board/driver 脚手架、配置求解器与 `product.toml` v2、目录文档与最小示例、治理门禁（客户 ifdef/例外/板级静态资源/分支策略/端口/上下文/overlay/验证分层） | `tools/checks/check_affected_ci.py`、`check_scaffold_kpi.py`、`check_product_toml_schema.py`、`gen_catalog.py --check`、`check_minimal_example.py`、`check_ci_registry.py`、`check_doc_evidence.py`、`nd release tag --ci` |
 | M2-1 异步存储队列 | `components/storage/queue/nd_store_queue.{h,c}` 静态异步提交队列，S0–S4/满策略/合并/预擦池，5/3/200 ms 时序模型，CBMC 与单测门禁 | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c`、`tests/unit/test_store_queue.c` |
 | M2-2 实时调度 / 事件可见性 / 阻塞门禁 | `nd_rt_task_desc_t` 纯索引描述符 0 函数指针；`nd_rt_sched` 准入双账/动态老化/衰减实测/overrun+slip/70% 线；`nd_rt_events` 事件五分类 + generation；`nd_rt_diag_dump` 全量队列/handler dump；`nd_progress_wdog_t` 进度证据看门狗；`check_rt_blocking.py` 24 行卡顿点自查表与冷路径白名单 | `tools/checks/check_rt_blocking.py`、`components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_events/nd_rt_events.c`、`tests/unit/test_rt_sched_events.c`、`formal/cbmc/rt_sched.c` |
+| M2-3 采样块 / DWT 周期 / 临界区审计 | `nd_cycle_counter.h` 按 ISA 选择 ARM DWT `CYCCNT`/RISC-V `mcycle`，host/M0 显式 `ND_CYCLE_COUNTER_HW_SUPPORTED=0` 且 `hw_backed` 诚实镜像；`nd_rt_timing` 32-bit 周期回绕安全减法、临界区 enter/exit/超预算/未配对统计；`nd_sample_block` 20 B 固定小端 POD、无锁 SPSC 块环、DROP_NEW/DROP_OLD 显式 `dropped` + `deadline_miss_count`、`nd_sample_block_port_t` 2 方法并登记端口台账；`check_sample_block.py` 与 `check_wcet_evidence.py` 门禁落地 | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c`、`formal/cbmc/sample_block.c` |
 | 存量字节兼容 | 172 B EEPROM 能量 golden 逐字节锁定 | `tools/checks/check_legacy_compat.py` |
 | 安全分级 / SBOM / 覆盖率 / 证据包（M3-2） | `[safety]` tier/market/WELMEC 校验、CycloneDX 1.5 SBOM/SOUP 清单（含许可未核实标注）、`gcc --coverage`+`gcov` 按目录覆盖率门禁、WELMEC L 单位校验、证据包生成与自校验、静态分析工作流 | `tools/checks/check_safety_tier.py`、`tools/generators/gen_sbom.py --check`、`tools/checks/check_coverage.py`、`tools/checks/check_welmec_ln.py`、`tools/generators/gen_evidence_pack.py --check`、`.github/workflows/static-analysis.yml` |
 | CI 内存限流与治理一致性 | 低内存容器按可用内存自动单路/限并发；文档证据、CI 注册表、分支策略、发布 tag 工具自检 | `tools/checks/check_ci_registry.py`、`tools/checks/check_branch_policy.py`、`tools/check_doc_evidence.py`、`tools/nd.py release tag --ci` |
@@ -33,7 +34,7 @@
 | IDIS 生产 DLMS 装配 | `targets/metering/idis_single/app/` 对 `nd_idis_dlms` **0 命中**；`nd_idis_dlms_*` 尚未接入生产收发主路径，仅在 host 孪生/单测中验证 | 生产路径不得宣称标准 DLMS Suite 0 已闭环；需后续接入 `wiring_comm` 并做一致性/篡改/重放验证 |
 | 国网掉电窗口与保持电容 | 静态/仿真能量账门禁已落地，`PowerOff_Save_data` 完整同步保存窗口与 `BOARD_HOLDUP_MS=20 ms` 的真实保持电容仍未 HIL 实测闭环 | 掉电一致性与硬件保持电容未证明；需 HIL 实测 |
 | 国网功能矩阵缺口 | 169 行中 `X=30`（P0/P1 缺口均登记于 `docs/risk-register.md`）；含月结/阶梯结算未实现、698 CONNECT 连接状态未实现、升级流程为桩等 | 不得宣称全业务量产覆盖；按风险登记逐项关闭或由产品批准接受 |
-| DWT / 硬件实测 WCET | 仓库无 DWT `CYCCNT` 或 RV32 `mcycle` 实测桩；调度器 `elapsed_us` 由宿主/测试注入，handler max/us 是软件记账而非硬件周期实测；临界区关中断预算未实测 | Host 仿真与 CBMC 只证明算法与边界，不证明墙钟实时性；需 M2 后续 / G5 台架闭环 |
+| DWT / 硬件实测 WCET（G5 HIL-PENDING） | 软件测量桩已落地：M33/M7 DWT `CYCCNT`、RV32 `mcycle`，host/M0 返回虚拟值或 0 且 `hw_backed=0`；host/CBMC 仅证明算法、回绕与预算统计，G5 真芯片 DWT 周期与关中断临界区实测仍 `pending_hil`，当前 6 个 `product.toml` 均未声明 `[realtime]` 实测数据 | 不得把 host 注入的虚拟周期或 CBMC 结论当作真实硅片 WCET；需 G5 台架实测并接入产品 `[realtime]` 正整数预算后闭环 |
 | G5 HIL 台架 | `status.json` G5 共 **6** 项全部 `pending_hil`（掉电保持、睡眠 µA、LSE/CSS、ESAM 时序、STM32U5/MCXN947 外设、计量台架校准） | 未接台架，不得宣称量产就绪或物理指标达标 |
 | 全产品主环异步迁移与调度接入 | M2-1 存储队列只在共享组件/单测/host 试点，M2-2 调度/事件/阻塞核心为共享 C11 资产；各产品组合根尚未整体改为异步存储队列 + A 档预算准入主循环 | 全产品主环无阻塞与实时预算尚未逐产品证明；后续按产品组合根接入并补验收 |
 | V8500 17 个同名 `board.c` 副本 | 存量 17 个副本 + `nxp/mcxn947` 1 个已由重复源基线锁定，禁止新增；存量上收未完成 | 重复漂移风险仍存在，需后续上收 |

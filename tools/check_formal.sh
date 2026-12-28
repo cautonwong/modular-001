@@ -295,6 +295,17 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: sample block ring and cycle timing =="
+if need cbmc; then
+    cbmc_check "sample block ring and cycle timing" 999 \
+        "$ROOT/formal/cbmc/sample_block.c" \
+        -I "$ROOT" \
+        --unwind 20 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: SPSC ring =="
 if need cbmc; then
     cbmc_check "SPSC ring" 132 \
