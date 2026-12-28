@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -68,11 +69,32 @@ def self_check() -> list[str]:
     check(domain["affected_targets"] == expected,
           f"domain closure: {domain['affected_targets']} != {expected}")
 
-    # 5. graph metadata / common core paths must force conservative full mode.
-    for path in ("tools/lib/modules.py", "CMakeLists.txt", "domains/common/clock.c"):
+    # 5. graph metadata / common core / unmapped non-doc paths force full mode.
+    for path in ("tools/lib/modules.py", "CMakeLists.txt", "domains/common/clock.c",
+                 "tools/elf_budgets.toml", "modules/nd-core/module.cmake",
+                 "status.json"):
         full = _plan([path])
         check(full["mode"] == "full", f"{path} did not force full: {full['mode']}")
         check(bool(full["full_reasons"]), f"{path} has empty full_reasons")
+
+    # 5b. shared infra/soc/<vendor>/common path hits every target of that vendor.
+    vendor_common = _plan(["infra/soc/renergy/common/threadx_trap_entry.inc"])
+    check(vendor_common["mode"] == "affected",
+          f"vendor common mode: {vendor_common['mode']}")
+    for target in ("energy_control/rn8615_dualcore", "edge_ai/rnc406_ref"):
+        check(target in vendor_common["affected_targets"],
+              f"vendor common missed {target}: {vendor_common['affected_targets']}")
+    unknown_soc = _plan(["infra/soc/unknownvendor/foo.c"])
+    check(unknown_soc["mode"] == "full",
+          f"unknown vendor soc did not force full: {unknown_soc['mode']}")
+    check(bool(unknown_soc["full_reasons"]), "unknown vendor soc empty full_reasons")
+
+    # 5c. shell checks must not be wrapped with python3.
+    for sample in (docs, single, dlms, domain, _plan(["tools/elf_budgets.toml"])):
+        for key in ("l0_checks", "l1_checks", "l2_checks", "l3_checks"):
+            for command in sample[key]:
+                check(not re.search(r"python3\s+\S+\.sh\b", command),
+                      f"{key} wraps a shell script with python3: {command}")
 
     # 6. branch age fixtures: 1-day passes, 5-day exceeds >3-day threshold.
     branch_failures = affected.branch_self_check()

@@ -256,8 +256,8 @@ def _build_checks(mode: str, doc_only: bool, affected_targets: list[str],
         l1.append(f"ctest --test-dir build/ci-host -R {unit_test_regex} --output-on-failure")
     for target in affected_targets:
         l1.append(f"target build + ELF budget: {target}")
-    l2 = list(l1) + ["python3 tools/check_formal.sh",
-                     "python3 tools/checks/check_fuzz.sh --runs 10"]
+    l2 = list(l1) + ["tools/check_formal.sh",
+                     "tools/checks/check_fuzz.sh --runs 10"]
     l3 = ["python3 tools/ci_matrix.py"]
     return l0, l1, l2, l3
 
@@ -310,19 +310,30 @@ def compute_plan(root: Path = product_manifest.ROOT,
             direct_targets.add(target[0])
             continue
         if path.startswith("infra/soc/"):
+            matched = False
             for record in records:
                 soc_prefix = f"infra/soc/{record['soc']}/"
                 if path == soc_prefix.rstrip("/") or path.startswith(soc_prefix):
                     direct_targets.add(record["id"])
+                    matched = True
+            if not matched:
+                parts = path.split("/")
+                vendor = parts[2] if len(parts) > 3 else ""
+                if vendor:
+                    for record in records:
+                        if record["soc"].startswith(vendor + "/"):
+                            direct_targets.add(record["id"])
+                            matched = True
+            if not matched:
+                reasons.append(f"{path}: unmapped infra/soc path")
             continue
         owner = _owner_of(path, owners)
         if owner is not None:
             changed_units.add(owner)
             continue
-        if path.startswith(("domains/", "components/", "infra/")):
-            reasons.append(f"{path}: unmapped shared source")
-        elif path.startswith(("tests/", "formal/", ".github/")):
-            reasons.append(f"{path}: shared test/CI infrastructure")
+        # Fail closed: any non-document path not owned by a unit/target/soc
+        # must conservatively escalate to full mode (never silently no-op).
+        reasons.append(f"{path}: unmapped non-document change")
 
     if reasons:
         l0, l1, l2, l3 = _build_checks("full", False, all_targets, "test_")
@@ -408,6 +419,11 @@ def execute_tier(plan: AffectedPlan, root: Path, tier: str) -> int:
             print(f"[affected] L1 target build lane: {target} (use ci_matrix "
                   "when the cross toolchain is present)", flush=True)
         if tier == "L2":
+            formal = Path(root) / "tools" / "check_formal.sh"
+            if formal.is_file():
+                result = subprocess.run([str(formal)], cwd=root)
+                if result.returncode != 0:
+                    return result.returncode
             smoke = Path(root) / "tools" / "checks" / "check_fuzz.sh"
             if smoke.is_file():
                 result = subprocess.run(

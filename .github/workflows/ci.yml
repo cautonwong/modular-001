@@ -26,7 +26,17 @@ jobs:
       - name: Run L0 affected gate
         run: |
           git fetch -q origin main || true
-          python3 tools/nd.py check --affected --tier L0 --base origin/main
+          base="origin/main"
+          if ! git rev-parse --verify -q "$base" >/dev/null 2>&1; then
+            base="HEAD~1"
+          elif [ "$(git rev-parse "$base")" = "$(git rev-parse HEAD)" ]; then
+            base="HEAD~1"
+          fi
+          if ! git rev-parse --verify -q "$base" >/dev/null 2>&1; then
+            echo "no base commit available for affected diff" >&2
+            exit 1
+          fi
+          python3 tools/nd.py check --affected --tier L0 --base "$base"
       - name: Branch age reminder
         run: python3 tools/nd.py branch check --max-age-days 3
 
