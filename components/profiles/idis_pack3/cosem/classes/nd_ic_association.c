@@ -593,34 +593,29 @@ static int security_action(nd_security_state_t *state, uint8_t method_id,
         state->key_len[slot] = 16;
         return ND_OK;
     }
-    if (method_id == 4) { /* generate_key_pair */
-        uint8_t public_key[64];
-        size_t public_len = sizeof(public_key);
-        if (crypto == NULL || crypto->key_pair_generate == NULL
-            || crypto->key_pair_generate(crypto->ctx, public_key,
-                                         &public_len) != 0) {
-            return ND_ERR_OPERATION_NOT_POSSIBLE;
-        }
-        return ND_OK;
-    }
-    if (method_id == 5) { /* generate_certificate_request */
+    if (method_id == 4 || method_id == 5) {
         uint8_t public_key[64];
         size_t public_len = sizeof(public_key);
         uint8_t request[128];
         size_t request_len = sizeof(request);
+
         if (crypto == NULL || crypto->key_pair_generate == NULL
-            || crypto->certificate_request == NULL
+            || (method_id == 5 && crypto->certificate_request == NULL)
             || crypto->key_pair_generate(crypto->ctx, public_key,
-                                         &public_len) != 0
-            || crypto->certificate_request(crypto->ctx, public_key,
-                                           public_len, request,
-                                           &request_len) != 0) {
+                                         &public_len) != 0) {
             return ND_ERR_OPERATION_NOT_POSSIBLE;
         }
-        if (out != NULL) {
-            nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
-            nd_axdr_put_length(out, (uint16_t)request_len);
-            nd_axdr_put_octets(out, request, request_len);
+        if (method_id == 5) {
+            if (crypto->certificate_request(crypto->ctx, public_key,
+                                            public_len, request,
+                                            &request_len) != 0) {
+                return ND_ERR_OPERATION_NOT_POSSIBLE;
+            }
+            if (out != NULL) {
+                nd_axdr_put_tag(out, ND_AXDR_OCTET_STRING);
+                nd_axdr_put_length(out, (uint16_t)request_len);
+                nd_axdr_put_octets(out, request, request_len);
+            }
         }
         return ND_OK;
     }

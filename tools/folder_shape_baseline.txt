@@ -1,10 +1,16 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: D1b/D2a: profile 645/698 helper headers and backends use the nd_* family in include/ and protocol645/
+# --allow-raise: P10-M4-2a: new off-board driver folders use repo filename prefixes in their own directories
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
+components/core/crash_dump/nd_* 2
+components/core/rt_events/nd_* 2
+components/core/rt_sched/nd_* 2
+components/core/rt_timing/nd_* 3
+components/core/sample_block/nd_* 2
 components/mod_abi/nd_* 5
+components/profiles/drive_pump/nd_* 2
 components/profiles/idis_pack3/cosem/classes/nd_* 43
 components/profiles/idis_pack3/cosem/nd_* 40
 components/profiles/idis_pack3/mapper_idis/nd_* 4
@@ -36,6 +42,8 @@ components/storage/memory/byte_* 2
 components/storage/memory/file_* 2
 components/storage/memory/parameter_* 2
 components/storage/memory/sector_* 2
+components/storage/ota_slots/nd_* 2
+components/storage/queue/nd_* 2
 domains/common/brownout_* 2
 domains/common/clock_* 3
 domains/common/power_* 2
@@ -45,6 +53,7 @@ domains/common/secure_* 2
 domains/common/security/esam_* 2
 domains/common/security/security_* 4
 domains/common/spsc_* 2
+domains/drive/bldc_* 2
 domains/metering/demand_* 2
 domains/metering/energy_* 2
 domains/metering/measurement_* 2
@@ -63,6 +72,8 @@ domains/telemetry/events/power_* 6
 domains/telemetry/events/program_* 2
 domains/telemetry/events/record_* 2
 domains/telemetry/events/switch_* 2
+infra/drivers/comm/can_transceiver/can_* 2
+infra/drivers/drive/pwm_adc_sync/pwm_* 2
 infra/drivers/storage/block/block_* 2
 infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3

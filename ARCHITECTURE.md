@@ -92,11 +92,11 @@ _Static_assert(_Alignof(struct nd_demand) <= _Alignof(nd_demand_storage_t), "ali
 - 8 到 12 个通用族处理器按二分查找或小表遍历完成权限校验、字段读写、scaler/unit 与 A-XDR/698/645 编解码。
 - 有序性、键唯一性、Flash 区间不重叠、容量 envelope 与存量 172 B EEPROM 字节兼容，全部由编译期 `_Static_assert` 与毫秒级运行的 C 单元测试（`ctest`）强制校验，GCC、Clang 与 IAR 原生零依赖编译。
 
-### 4.2 第二层：特殊 20% 走 `ND_KIND_OP` 显式编排
+### 4.2 第二层：按需启用的显式编排（`ND_KIND_OP` / `nd_svc_*` 当前尚未施工）
 
-- 需要调用和编排多个领域方法的特殊协议 ID（例如校时并回滚冻结窗口、结算触发并复位需量、安全校验后执行继电器拉合闸、块传输升级状态推进），不在常量表里塞函数指针，也不在配置里造脚本解释器。
-- 表项只携带一个紧凑的 `uint8_t`/`uint16_t` `op_id` 枚举值，分发器通过直接 `switch (op_id)` 调用 `components/services/` 中协议无关的**领域编排用例函数**（如 `nd_svc_clock_set()`、`nd_svc_billing_capture()`、`nd_svc_relay_control()`）。
-- 国网 645 的 DI、国网 698 的 OAD 与 IDIS 的 COSEM 方法可以映射到同一套 `services/` 领域编排函数，消除双协议重复业务代码并保持 `-fcallgraph-info=su` 静态调用图完整闭合。
+- **正式定调（2026-12-28，基线 `a13f39d3`）**：`ND_KIND_OP` 与 `nd_svc_*` 当前**代码 0 命中、尚未施工**，仅保留为按需启用的目标态设计；不得在文档或验收中宣称已实现。现行跨聚合编排位于 `components/services/`（`metering`、`time_format`、`block_transfer`、`push`、`maintenance`、`mbus`、`ota_verify`）与各 target 组合根 `wiring_*.c` / `app_core.c`。口径详见 [docs/design/context-map.md](docs/design/context-map.md)。
+- 未来只有在出现真实可复用的跨协议编排用例（例如校时回滚、结算捕获、继电器联锁同时服务 645/698/DLMS）时，才按需启用 `uint8_t`/`uint16_t` `op_id` 加直接 `switch (op_id)` 的静态编排，不在常量表里塞函数指针，也不在配置里造脚本解释器。
+- 启用时必须同步补齐 `components/services/` 领域编排函数、静态调用图闭合证据与门禁绑定，并更新本文、`ENDSTATE.md` 与上下文图。
 
 仅当存在真实非 C 外部消费者（例如产测工具需要的二进制 `NDRG` 注册表，或离线 SDK Markdown API 文档）时，才在 `tools/generators/` 保留轻量 Python 导出脚本。
 

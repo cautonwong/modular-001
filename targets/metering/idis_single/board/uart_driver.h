@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MCU_UART_NUM 7
+#define MCU_UART_NUM 6
 
 struct nd_idis_board_state;
 typedef struct nd_idis_board_state nd_idis_board_state_t;

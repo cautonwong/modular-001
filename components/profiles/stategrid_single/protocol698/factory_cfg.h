@@ -70,5 +70,6 @@ extern const uint8_t  init_Meter_Type[]; //表功能配置字
 extern const uint8_t  init_ParaInitFinish_Flag[];// 恢复出厂已执行标志
 extern const uint8_t init_EC_SaveDiff_E[];
 extern const uint8_t FirmWareVersion[20];
+extern const uint8_t init_zero_pool[101];
 
 #endif

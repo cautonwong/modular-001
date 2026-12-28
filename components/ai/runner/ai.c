@@ -4,15 +4,21 @@
 
 struct nd_ai_runner {
     nd_ai_config_t config;
-    nd_ai_state_t state;
+    volatile nd_ai_state_t state;
     nd_model_view_t view;
     nd_ai_arena_plan_t plan;
     const uint8_t *input;
     uint32_t deadline_ms;
     nd_ai_diag_result_t result;
     volatile uint8_t done_flag;
+    volatile uint8_t fault_latched;
+    uint8_t emitted;
+    uint8_t have_submit;
     uint8_t mask_held;
     uint8_t loaded;
+    uint32_t current_epoch;
+    uint32_t last_submit_epoch;
+    uint32_t stale_drop_count;
 };
 
 _Static_assert(sizeof(struct nd_ai_runner) <= ND_AI_RUNNER_STORAGE_BYTES,
@@ -36,14 +42,29 @@ static void release_vote(nd_ai_runner_t *runner)
     }
 }
 
-static void finish(nd_ai_runner_t *runner, nd_ai_state_t state, uint8_t valid)
+static void settle(nd_ai_runner_t *runner, nd_ai_state_t state)
 {
-    runner->result.valid = valid;
     runner->state = state;
+    runner->emitted = 1u;
     /* Gate first, then drop the vote: the power FSM never observes an idle
      * mask while the NPU domain is still powered. */
     gate_off(runner);
     release_vote(runner);
+}
+
+static void finish(nd_ai_runner_t *runner, nd_ai_state_t state, uint8_t valid)
+{
+    if (runner->emitted != 0u) {
+        return;
+    }
+    if (runner->fault_latched != 0u) {
+        state = AI_FAULT;
+        valid = 0u;
+        runner->result.label = 0u;
+        runner->result.confidence_q15 = 0;
+    }
+    runner->result.valid = valid;
+    settle(runner, state);
     if (runner->config.emit != NULL) {
         runner->config.emit(runner->config.emit_ctx, &runner->result);
     }
@@ -148,8 +169,9 @@ nd_ai_status_t nd_ai_load_model(nd_ai_runner_t *runner)
     return ND_AI_OK;
 }
 
-nd_ai_status_t nd_ai_run(nd_ai_runner_t *runner, const uint8_t *input,
-                         size_t input_bytes, uint32_t now_ms)
+nd_ai_status_t nd_ai_submit(nd_ai_runner_t *runner, const uint8_t *input,
+                            size_t input_bytes, uint32_t now_ms,
+                            uint32_t obs_epoch)
 {
     (void)now_ms;
     if ((runner == NULL) || (input == NULL)) {
@@ -161,14 +183,62 @@ nd_ai_status_t nd_ai_run(nd_ai_runner_t *runner, const uint8_t *input,
     if (input_bytes != (size_t)runner->view.input_bytes) {
         return ND_AI_ERR_ARGUMENT;
     }
+    if ((runner->have_submit != 0u)
+        && ((int32_t)(obs_epoch - runner->last_submit_epoch) < 0)) {
+        return ND_AI_ERR_ARGUMENT;
+    }
     if (runner->config.power->hold(runner->config.power->ctx) != 0) {
         return ND_AI_ERR_PORT;
     }
     runner->mask_held = 1u;
     runner->input = input;
     memset(&runner->result, 0, sizeof(runner->result));
+    runner->result.obs_epoch = obs_epoch;
+    runner->fault_latched = 0u;
+    runner->emitted = 0u;
+    runner->have_submit = 1u;
+    runner->last_submit_epoch = obs_epoch;
+    if ((int32_t)(obs_epoch - runner->current_epoch) > 0) {
+        runner->current_epoch = obs_epoch;
+    }
     runner->state = AI_PREPROCESS;
     return ND_AI_OK;
+}
+
+nd_ai_status_t nd_ai_run(nd_ai_runner_t *runner, const uint8_t *input,
+                         size_t input_bytes, uint32_t now_ms)
+{
+    if (runner == NULL) {
+        return ND_AI_ERR_ARGUMENT;
+    }
+    return nd_ai_submit(runner, input, input_bytes, now_ms,
+                        runner->current_epoch);
+}
+
+int nd_ai_observe(nd_ai_runner_t *runner, uint32_t obs_epoch)
+{
+    if (runner == NULL) {
+        return -1;
+    }
+    if ((int32_t)(obs_epoch - runner->current_epoch) < 0) {
+        return -1;
+    }
+    runner->current_epoch = obs_epoch;
+    return 0;
+}
+
+uint32_t nd_ai_stale_drop_count(const nd_ai_runner_t *runner)
+{
+    return runner == NULL ? 0u : runner->stale_drop_count;
+}
+
+static int result_stale(const nd_ai_runner_t *runner)
+{
+    if (runner->config.max_age_epochs == 0u) {
+        return 0;
+    }
+    return (uint32_t)(runner->current_epoch - runner->result.obs_epoch)
+           > runner->config.max_age_epochs;
 }
 
 static void postprocess(nd_ai_runner_t *runner)
@@ -193,7 +263,7 @@ static void postprocess(nd_ai_runner_t *runner)
             best_index = index;
         }
     }
-    confidence = (best_value + 128) * 256;
+    confidence = ((best_value + 128) * 32767) / 255;
     if (confidence < 0) {
         confidence = 0;
     }
@@ -202,6 +272,14 @@ static void postprocess(nd_ai_runner_t *runner)
     }
     runner->result.label = (uint16_t)best_index;
     runner->result.confidence_q15 = (int16_t)confidence;
+    if (result_stale(runner)) {
+        runner->stale_drop_count++;
+        runner->result.label = 0u;
+        runner->result.confidence_q15 = 0;
+        runner->result.valid = 0u;
+        settle(runner, AI_DONE);
+        return;
+    }
     finish(runner, AI_DONE,
            confidence >= ND_AI_CONFIDENCE_MIN_Q15 ? 1u : 0u);
 }
@@ -211,20 +289,33 @@ nd_ai_state_t nd_ai_step(nd_ai_runner_t *runner, uint32_t now_ms)
     if (runner == NULL) {
         return AI_IDLE;
     }
+    if ((runner->state == AI_DONE) || (runner->state == AI_FAULT)) {
+        runner->state = AI_IDLE;
+        runner->fault_latched = 0u;
+        return AI_IDLE;
+    }
+    if ((runner->fault_latched != 0u) && (runner->state != AI_IDLE)) {
+        runner->result.label = 0u;
+        runner->result.confidence_q15 = 0;
+        finish(runner, AI_FAULT, 0u);
+        return runner->state;
+    }
     switch (runner->state) {
     case AI_PREPROCESS:
         memcpy(runner->config.arena + runner->plan.input_offset,
                runner->input, (size_t)runner->plan.input_bytes);
         memset(runner->config.arena + runner->plan.output_offset, 0,
                (size_t)runner->plan.output_bytes);
-        runner->state = AI_DMA_SUBMIT;
+        if (runner->fault_latched == 0u) {
+            runner->state = AI_DMA_SUBMIT;
+        }
         break;
     case AI_DMA_SUBMIT:
         if (runner->config.npu->power_gate(runner->config.npu->ctx, 1) != 0) {
             return fault(runner);
         }
-        if (runner->state == AI_FAULT) {
-            return AI_FAULT; /* preempted while powering the rail */
+        if ((runner->fault_latched != 0u) || (runner->state == AI_FAULT)) {
+            return runner->state; /* preempted while powering the rail */
         }
         /* Clear any done left by a previous or stale IRQ right before the
          * job is submitted; a brownout may already have faulted the run. */
@@ -236,21 +327,31 @@ nd_ai_state_t nd_ai_step(nd_ai_runner_t *runner, uint32_t now_ms)
                 runner->plan.output_bytes) != 0) {
             return fault(runner);
         }
-        if (runner->state == AI_FAULT) {
-            return AI_FAULT; /* preempted during submit: keep the fault */
+        if ((runner->fault_latched != 0u) || (runner->state == AI_FAULT)) {
+            return runner->state; /* preempted during submit: keep the fault */
         }
         runner->deadline_ms = now_ms + runner->config.timeout_ms;
-        runner->state = AI_WAIT_NPU_IRQ;
+        if (runner->fault_latched == 0u) {
+            runner->state = AI_WAIT_NPU_IRQ;
+        }
         break;
     case AI_WAIT_NPU_IRQ:
+        if (runner->fault_latched != 0u) {
+            return runner->state;
+        }
         if (runner->done_flag != 0u) {
             runner->done_flag = 0u;
-            runner->state = AI_POSTPROCESS;
+            if (runner->fault_latched == 0u) {
+                runner->state = AI_POSTPROCESS;
+            }
         } else if ((int32_t)(now_ms - runner->deadline_ms) >= 0) {
             return fault(runner);
         }
         break;
     case AI_POSTPROCESS:
+        if (runner->fault_latched != 0u) {
+            return runner->state;
+        }
         postprocess(runner);
         break;
     case AI_DONE:
@@ -280,6 +381,7 @@ void nd_ai_brownout(nd_ai_runner_t *runner)
     gate_off(runner);
     if ((runner->state != AI_IDLE) && (runner->state != AI_DONE)
         && (runner->state != AI_FAULT)) {
+        runner->fault_latched = 1u;
         runner->result.label = 0u;
         runner->result.confidence_q15 = 0;
         finish(runner, AI_FAULT, 0u);

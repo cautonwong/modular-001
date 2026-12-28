@@ -128,6 +128,14 @@ def power_loss_persists(ctx):
     snapshot = storage.latest_energy_snapshot(off.eeprom)
     assert snapshot is not None, "power off must commit the snapshot"
     assert snapshot.record.forward[0].integer == 1, snapshot.record.forward[0]
+    stats = [line for line in off.trace if line.startswith("[sim] stats ")]
+    assert len(stats) == 1, off.trace
+    fields = dict(part.split("=", 1) for part in stats[0].split()[2:]
+                  if "=" in part)
+    pages = int(fields["poweroff-eeprom-pages"])
+    assert 0 < pages <= 10, fields
+    assert int(fields["poweroff-eeprom-ms"]) == pages * 5, fields
+    assert int(fields.get("poweroff-snapshot-commits", "0")) == 1, fields
 
     event = _frame(0x30110400)
     run = ctx.run(

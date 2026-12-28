@@ -148,8 +148,9 @@ host 指针是 8 字节，legacy 布局按 4 字节假设，对齐告警描述�
   - 用 sanitizer 版 host runner 播种 EEPROM，按 512 字节步长翻转一个字节，
     128 个样本必须退出 0。这是确定性采样，不是随机 fuzz。
 - `tests/fuzz/` 和 `tools/checks/check_fuzz.sh`
-  - 九个 libFuzzer target（dl698、dl645、dlms、ESAM、Modbus、OTA header、模块 header、
-    EEPROM/Flash recovery、AI 模型 header）在 ASan+UBSan 下各跑 seed corpus 加
+  - 十三个 libFuzzer target（dl698、dl645、dlms、ESAM、Modbus、OTA header、模块 header、
+    EEPROM/Flash recovery、AI 模型 header、DLMS security、boot bspatch/file_handler、
+    645 ctl_03 安全认证、698 set_action 与 capture 辅助）在 ASan+UBSan 下各跑 seed corpus 加
     10000 次变异；任何 crash、leak 或 UB 失败。seed 以文本 hex 提交，raw corpus
     和二进制只落在 `<scratch>`。缺 clang 时打印
     `SKIP (tool missing: clang with libFuzzer)`，`--strict` 失败。首个 W2-04 运行
@@ -178,7 +179,7 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
 | CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁、GET block transfer 状态机 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（18 条，见 `formal/cbmc/negative/cases.txt`） |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（19 条，见 `formal/cbmc/negative/cases.txt`） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
 | Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | 六个模型全部回放（power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱、block transfer、profile GET）；每模型注入一个 C bug 必失败 |
 
@@ -225,6 +226,11 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 - `formal/cbmc/byte_store.c`：直接编译 `byte_store.c`，8 字节后端和请求符号化。
   CBMC 证明越界读写在触碰目标或后端之前返回 -1，in-range 读只写 length 字节
   且返回存储字节，in-range 写只改目标范围。
+- `formal/cbmc/store_queue.c`：直接编译 `nd_store_queue.c`，深度 4 的描述符环
+  与同键合并请求符号化。CBMC 证明环形 `head`/`count` 始终在配置深度内、
+  `high_watermark <= depth`、满队 S0 返回 `ND_ERR_BUSY` 且不静默丢弃、
+  同键合并计数单调递增，完成通知只交付最新 `generation`；移除 S0 背压守卫的
+  变异会被 negative 报出。
 - `formal/cbmc/sector_store.c`：直接编译 `sector_store.c`，8 字节设备、2 个
   4 字节扇区，后端和请求符号化。设备按 NOR 语义建模：擦除置 0xFF，program 只清位
   （`memory &= buffer`），所以删除空白检查或读改写分支后，重写非空扇区会被证明

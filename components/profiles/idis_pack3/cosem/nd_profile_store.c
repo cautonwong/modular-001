@@ -1,4 +1,5 @@
 #include "components/profiles/idis_pack3/cosem/nd_profile_store.h"
+#include "components/storage/memory/blobstore.h"
 
 #include <string.h>
 
@@ -65,15 +66,7 @@ static uint32_t get_u32(const uint8_t *in)
 static uint16_t crc16_update(uint16_t crc, const uint8_t *data,
                              size_t length)
 {
-    for (size_t i = 0; i < length; i++) {
-        crc ^= (uint16_t)data[i] << 8;
-        for (uint8_t bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x8000u)
-                ? (uint16_t)((((uint32_t)crc << 1) ^ 0x1021u) & 0xFFFFu)
-                : (uint16_t)(((uint32_t)crc << 1) & 0xFFFFu);
-        }
-    }
-    return crc;
+    return nd_blobstore_crc16(crc, data, length);
 }
 
 static uint16_t crc16(const uint8_t *data, size_t length)
@@ -118,10 +111,11 @@ struct slot_view {
     uint16_t length;
 };
 
-static void feed(const nd_profile_store_t *profile)
+__attribute__((noinline)) void nd_profile_watchdog_feed(
+    const nd_profile_watchdog_t *watchdog)
 {
-    if (profile->watchdog.feed != NULL) {
-        profile->watchdog.feed(profile->watchdog.ctx);
+    if (watchdog != NULL && watchdog->feed != NULL) {
+        watchdog->feed(watchdog->ctx);
     }
 }
 
@@ -138,7 +132,7 @@ static int read_slot(const nd_profile_store_t *profile, uint16_t slot,
     uint8_t bytes[PROFILE_SLOT_SIZE_MAX];
     int status = nd_store_read(profile->store, slot_offset(profile, slot),
                                bytes, profile->slot_size);
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (status != 0 || bytes[4] != PROFILE_VERSION) {
         return status != 0 ? SLOT_DEVICE_ERROR : SLOT_INVALID;
     }
@@ -187,10 +181,10 @@ static int slot_blank(const nd_profile_store_t *profile, uint16_t slot,
     }
     if (nd_store_read(profile->store, slot_offset(profile, slot), bytes,
                       profile->slot_size) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return -1;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     for (uint16_t index = 0; index < profile->slot_size; index++) {
         if (bytes[index] != 0xFFu) {
             return 0;
@@ -206,7 +200,7 @@ static int legacy_record_valid(const nd_profile_store_t *profile,
     uint8_t header[PROFILE_RECORD_HEADER_SIZE];
     uint8_t record[256];
     int status = nd_store_read(profile->store, offset, header, sizeof(header));
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (status != 0) {
         return SLOT_DEVICE_ERROR;
     }
@@ -222,10 +216,10 @@ static int legacy_record_valid(const nd_profile_store_t *profile,
     }
     if (nd_store_read(profile->store, offset + sizeof(header), record,
                       length) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return SLOT_DEVICE_ERROR;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     return get_u16(&header[18])
                == crc16_update(crc16(header, 18), record, length)
            ? SLOT_OK
@@ -239,10 +233,10 @@ static int legacy_image_present(const nd_profile_store_t *profile,
     uint8_t meta[LEGACY_META_SIZE];
     if (nd_store_read(profile->store, legacy_base_offset, meta,
                       sizeof(meta)) != 0) {
-        feed(profile);
+        nd_profile_watchdog_feed(&profile->watchdog);
         return SLOT_DEVICE_ERROR;
     }
-    feed(profile);
+    nd_profile_watchdog_feed(&profile->watchdog);
     if (get_u32(&meta[0]) == LEGACY_META_MAGIC
         && meta[4] >= LEGACY_VERSION_MIN && meta[4] <= LEGACY_VERSION_MAX
         && get_u16(&meta[30]) == crc16(meta, 30)) {

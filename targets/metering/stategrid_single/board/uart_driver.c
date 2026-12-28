@@ -59,7 +59,7 @@ void UartReceiveHandle(void *para)
         return;
     }
     uartIndex = chl->mcu_uart_index;
-    if(uartIndex < MCU_UART_NUM)
+    if (uartIndex < MCU_UART_NUM)
     {
         if(true == mcu_uart_recive_byte(&rcv_data , uartIndex))
         {
@@ -80,7 +80,7 @@ void UartTransmissionHandle(void *para)
         return;
     }
     uartIndex = chl->mcu_uart_index;
-    if(uartIndex < MCU_UART_NUM)
+    if (uartIndex < MCU_UART_NUM)
     {
         if(fifoBuf_getUsed(chl->tx_fifo) > 0 )
         {
@@ -112,7 +112,7 @@ uint8_t uart_time_process(void *tickpara)
             chl->rx_time_out--;
         }
         
-        if(chl->rx_time_out == 1)
+        if(chl->rx_time_out == 1 && chl->CallBackReceiveTimeOut != NULL)
         {
             chl->CallBackReceiveTimeOut(chl->CallBackPara);
             //chl->rx_time_out = 0xFFFFFFFF;

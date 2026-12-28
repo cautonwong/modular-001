@@ -67,8 +67,8 @@ static const uint64_t k_bms_mb_proto_keys[16] = {
     UINT64_C(0x0000000001040001), /* handle=2002 name=fault_code */
     UINT64_C(0x0000000001040002), /* handle=2003 name=charge_state */
     UINT64_C(0x000000000106000A), /* handle=3001 name=trip_threshold_ma */
-    UINT64_C(0x000000000106000B), /* handle=3002 name=charge_current_limit */
-    UINT64_C(0x000000000106000C), /* handle=3003 name=discharge_current_limit */
+    UINT64_C(0x000000000106000C), /* handle=3002 name=charge_current_limit */
+    UINT64_C(0x000000000106000D), /* handle=3003 name=discharge_current_limit */
     UINT64_C(0x0000000001100014), /* handle=4001 name=power_limit */
     UINT64_C(0x000000000110001E), /* handle=4002 name=reactive_power */
     UINT64_C(0x0000000001100028), /* handle=4003 name=charge_enable */
@@ -85,9 +85,9 @@ static const edge_point_map_entry_t k_bms_mb_entries[16] = {
     { UINT64_C(0x0000000001040000), 2001u, 1u, 3u, (uint8_t)EDGE_VAL_U64, (uint8_t)EDGE_ACCESS_RO, 1.0, 0.0, 0.0, "heartbeat", NULL },
     { UINT64_C(0x0000000001040001), 2002u, 1u, 3u, (uint8_t)EDGE_VAL_U64, (uint8_t)EDGE_ACCESS_RO, 1.0, 0.0, 0.0, "fault_code", NULL },
     { UINT64_C(0x0000000001040002), 2003u, 1u, 3u, (uint8_t)EDGE_VAL_U64, (uint8_t)EDGE_ACCESS_RO, 1.0, 0.0, 0.0, "charge_state", NULL },
-    { UINT64_C(0x000000000106000A), 3001u, 1u, 3u, (uint8_t)EDGE_VAL_U64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "trip_threshold_ma", NULL },
-    { UINT64_C(0x000000000106000B), 3002u, 1u, 3u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "charge_current_limit", NULL },
-    { UINT64_C(0x000000000106000C), 3003u, 1u, 3u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "discharge_current_limit", NULL },
+    { UINT64_C(0x000000000106000A), 3001u, 2u, 4u, (uint8_t)EDGE_VAL_U64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "trip_threshold_ma", NULL },
+    { UINT64_C(0x000000000106000C), 3002u, 1u, 3u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "charge_current_limit", NULL },
+    { UINT64_C(0x000000000106000D), 3003u, 1u, 3u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "discharge_current_limit", NULL },
     { UINT64_C(0x0000000001100014), 4001u, 2u, 4u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "power_limit", NULL },
     { UINT64_C(0x000000000110001E), 4002u, 1u, 3u, (uint8_t)EDGE_VAL_I64, (uint8_t)EDGE_ACCESS_RW, 1.0, 0.0, 0.0, "reactive_power", NULL },
     { UINT64_C(0x0000000001100028), 4003u, 1u, 3u, (uint8_t)EDGE_VAL_BOOL, (uint8_t)EDGE_ACCESS_CONTROL, 1.0, 0.0, 0.0, "charge_enable", "CMD_ACTION_CONTROL" },

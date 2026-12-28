@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "domains/common/secure_wipe.h"
+
 #define ND_DLMS_SECURE_MAGIC 0xD1u
 #define ND_DLMS_SECURE_VERSION 0x01u
 
@@ -18,10 +20,10 @@ static void secure_header(uint8_t header[ND_DLMS_SECURE_HEADER_BYTES],
     header[7] = (uint8_t)plain_len;
 }
 
-static void secure_iv(uint8_t iv[12], const nd_dlms_security_ctx_t *security,
+static void secure_iv(uint8_t iv[12], const uint8_t system_title[8],
                       const uint8_t header[ND_DLMS_SECURE_HEADER_BYTES])
 {
-    memcpy(iv, security->client_system_title, 8u);
+    memcpy(iv, system_title, 8u);
     memcpy(iv + 8, header + 2, 4u);
 }
 
@@ -59,23 +61,24 @@ int nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx, uint32_t *fc)
 }
 
 int nd_dlms_security_seal(const nd_crypto_port_t *crypto,
-                          const nd_dlms_security_ctx_t *security,
-                          uint32_t frame_counter,
+                          nd_dlms_security_ctx_t *security,
                           const uint8_t *plain, size_t plain_len,
                           uint8_t *out, size_t capacity, size_t *out_len)
 {
     uint8_t header[ND_DLMS_SECURE_HEADER_BYTES];
     uint8_t iv[12];
+    uint32_t frame_counter;
 
     if (crypto == NULL || crypto->aes_gcm_encrypt == NULL || security == NULL
         || out == NULL || out_len == NULL
         || (plain == NULL && plain_len != 0u)
         || plain_len > 0xFFFFu
-        || capacity < plain_len + ND_DLMS_SECURE_OVERHEAD) {
+        || capacity < plain_len + ND_DLMS_SECURE_OVERHEAD
+        || nd_dlms_security_next_tx(security, &frame_counter) != 0) {
         return -1;
     }
     secure_header(header, frame_counter, plain_len);
-    secure_iv(iv, security, header);
+    secure_iv(iv, security->server_system_title, header);
     memcpy(out, header, sizeof(header));
     if (crypto->aes_gcm_encrypt(
             crypto->ctx, security->guek, iv, sizeof(iv), header, sizeof(header),
@@ -88,7 +91,7 @@ int nd_dlms_security_seal(const nd_crypto_port_t *crypto,
 }
 
 int nd_dlms_security_open(const nd_crypto_port_t *crypto,
-                          const nd_dlms_security_ctx_t *security,
+                          nd_dlms_security_ctx_t *security,
                           const uint8_t *frame, size_t frame_len,
                           uint8_t *plain, size_t capacity, size_t *plain_len,
                           uint32_t *frame_counter)
@@ -111,12 +114,16 @@ int nd_dlms_security_open(const nd_crypto_port_t *crypto,
         || (plain == NULL && length != 0u)) {
         return -1;
     }
-    secure_iv(iv, security, frame);
+    secure_iv(iv, security->client_system_title, frame);
     if (crypto->aes_gcm_decrypt(
             crypto->ctx, security->guek, iv, sizeof(iv), frame,
             ND_DLMS_SECURE_HEADER_BYTES, frame + ND_DLMS_SECURE_HEADER_BYTES,
             length, plain,
             frame + ND_DLMS_SECURE_HEADER_BYTES + length) != 0) {
+        return -1;
+    }
+    if (nd_dlms_security_accept_fc(security, counter, 0) != 0) {
+        nd_secure_wipe(plain, length);
         return -1;
     }
     *frame_counter = counter;

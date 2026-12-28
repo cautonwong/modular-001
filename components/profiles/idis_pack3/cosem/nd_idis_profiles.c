@@ -24,13 +24,6 @@ static uint32_t get_u32(const uint8_t *in)
         | ((uint32_t)in[2] << 8) | in[3];
 }
 
-static void marker_feed(const nd_profile_watchdog_t *watchdog)
-{
-    if (watchdog->feed != NULL) {
-        watchdog->feed(watchdog->ctx);
-    }
-}
-
 static uint32_t marker_slot_offset(const nd_idis_profiles_t *profiles,
                                    uint16_t slot)
 {
@@ -52,7 +45,7 @@ static int release_marker_scan(const nd_idis_profiles_t *profiles, int *active,
                           sizeof(record)) != 0) {
             return -1;
         }
-        marker_feed(&profiles->watchdog);
+        nd_profile_watchdog_feed(&profiles->watchdog);
         uint32_t first = get_u32(&record[0]);
         uint32_t second = get_u32(&record[4]);
         if (first == RELEASE_MARKER_ACTIVE
@@ -117,7 +110,7 @@ static int release_marker_activate(nd_idis_profiles_t *profiles)
                               ND_IDIS_RELEASE_MARKER_BYTES) != 0) {
         return -1;
     } else {
-        marker_feed(&profiles->watchdog);
+        nd_profile_watchdog_feed(&profiles->watchdog);
     }
     uint8_t record[RELEASE_MARKER_RECORD];
     put_u32(&record[0], RELEASE_MARKER_ACTIVE);
@@ -127,13 +120,13 @@ static int release_marker_activate(nd_idis_profiles_t *profiles)
                        sizeof(record)) != 0) {
         return -1;
     }
-    marker_feed(&profiles->watchdog);
+    nd_profile_watchdog_feed(&profiles->watchdog);
     uint8_t check[RELEASE_MARKER_RECORD];
     if (nd_store_read(profiles->release_store, offset, check,
                       sizeof(check)) != 0) {
         return -1;
     }
-    marker_feed(&profiles->watchdog);
+    nd_profile_watchdog_feed(&profiles->watchdog);
     return memcmp(check, record, sizeof(check)) == 0 ? 0 : -1;
 }
 
@@ -146,7 +139,7 @@ static int release_marker_clear(nd_idis_profiles_t *profiles)
                        ND_IDIS_RELEASE_MARKER_BYTES) != 0) {
         return -1;
     }
-    marker_feed(&profiles->watchdog);
+    nd_profile_watchdog_feed(&profiles->watchdog);
     int active = 0;
     uint16_t blank = RELEASE_MARKER_SLOTS;
     if (release_marker_scan(profiles, &active, &blank) != 0) {
@@ -263,7 +256,7 @@ int nd_idis_profiles_release_legacy(nd_idis_profiles_t *profiles)
         }
         /* Each ring erase can take the datasheet maximum, so the 22-ring
          * loop feeds like the boot scan instead of relying on on_second. */
-        marker_feed(&profiles->watchdog);
+        nd_profile_watchdog_feed(&profiles->watchdog);
     }
     if (release_marker_clear(profiles) != 0) {
         hold_every_store(profiles);

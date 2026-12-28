@@ -14,6 +14,7 @@
 #include "targets/metering/stategrid_single/protocol698/nd698_core.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "components/core/utils/utils.h"
+#include "components/profiles/stategrid_single/object/nd_obj_record.h"
 
 int get_3320_attr2(void *instance, uint32_t oad, uint8_t* buf, const nd_dl698_object_req_t *req)
 {
@@ -123,35 +124,18 @@ int get_3320_attr3(void *instance, uint32_t oad, uint8_t* buf,void *ctx)
 uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t tempbuf[2] = {0};
-    struct record_storage_id_info_t  record_id_info;
-    int ret;
-    uint32_t AddrID = 0;
+    uint8_t value = 0;
+    uint32_t AddrID;
 
- 
-    ret = get_record_id_info(instance, oad, &record_id_info);
-    if (ret <= 0)
-    {
-        return 0xFF;
-    }
-
-    if (mode == 0)
-    {
-        AddrID = record_id_info.rpt_flag;
-    }
-    else //if (mode == 1)
-    {
-        AddrID = record_id_info.rpt_mode;
-    }
-
-    if (AddrID == 0)
-    {
-        return 0;
-    }
-
-    nd_get_index_port(port, AddrID, &tempbuf[0], 1);
-
-    return tempbuf[0];
+    if (!nd_mb_valid(instance)) return 0xFF;
+    struct record_storage_id_info_t *info =
+        (struct record_storage_id_info_t *)(void *)
+            ((stategrid_context_t *)instance)->work.verify;
+    if (get_record_id_info(instance, oad, info) <= 0) return 0xFF;
+    AddrID = (mode == 0) ? info->rpt_flag : info->rpt_mode;
+    if (AddrID == 0) return 0;
+    nd_get_index_port(port, AddrID, &value, 1);
+    return value;
 }
 
 
@@ -227,9 +211,14 @@ int get_event_obj(void *instance, uint32_t oad, uint8_t* buf, uint8_t* dar)
 
     CaptureId = record_id_info.capture_index;
     CaptureLen = record_id_info.capture_len;// 
-    maxnum = (CaptureLen - 1) / 4;
+    maxnum = (CaptureLen <= 1u) ? 0u : (uint8_t)((CaptureLen - 1u) / 4u);
+    if (maxnum > (sizeof(tempbuf) - 1u) / 4u)
+        maxnum = (uint8_t)((sizeof(tempbuf) - 1u) / 4u);
 
-    nd_get_index_port(port, CaptureId, &tempbuf[0], sizeof(tempbuf));
+    if (nd_get_index_port(port, CaptureId, &tempbuf[0], sizeof(tempbuf)) <= 0) {
+        *dar = DAR_OTHERS_ERROR;
+        return -DAR_OTHERS_ERROR;
+    }
     oadlist = tempbuf;
     num = *oadlist++;
 
@@ -982,7 +971,7 @@ int get_time_status_record_ic_24(void *instance, uint32_t oad, uint8_t* buf, uin
         if (num == 4)
         {
             oad_temp += index * (0x00000001 << 13);
-            ret = get_time_status_record_ic_24(instance, oad_temp, p, dar);
+            ret = get_time_status_record_one_element_ic_24(instance, oad_temp, p, dar);
 
             if (ret < 0)
             {
@@ -1002,7 +991,7 @@ int get_time_status_record_ic_24(void *instance, uint32_t oad, uint8_t* buf, uin
             else
             {
                 oad_temp += index * (0x00000001 << 13);
-                ret = get_time_status_record_ic_24(instance, oad_temp, p, dar);
+                ret = get_time_status_record_one_element_ic_24(instance, oad_temp, p, dar);
 
                 if (ret < 0)
                 {

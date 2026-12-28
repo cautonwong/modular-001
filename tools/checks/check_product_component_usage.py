@@ -56,6 +56,7 @@ from ci_matrix import target_kind
 ROOT = product_manifest.ROOT
 BASELINE = ROOT / "tools/product_link_baseline.txt"
 FIRMWARE_LINK = ROOT / "tools/checks/check-firmware-link.py"
+STAGEGRID_MANIFEST: Path | None = None
 
 
 def logical_lines(text):
@@ -102,6 +103,14 @@ def ninja_sources(build_dir):
 
 def ewp_link_sources(product):
     """Link the IAR source list with gcc and return the compiled sources."""
+    global STAGEGRID_MANIFEST
+    if STAGEGRID_MANIFEST is not None and STAGEGRID_MANIFEST.is_file():
+        cached = [line for line in
+                  STAGEGRID_MANIFEST.read_text(encoding="utf-8").splitlines()
+                  if line.strip()]
+        if cached:
+            print(f"stategrid: using link manifest {show(STAGEGRID_MANIFEST)}")
+            return {os.path.normpath(source) for source in cached}
     print(f"stategrid: linking the {product} IAR source list with gcc")
     with tempfile.TemporaryDirectory(prefix="product-link-") as tmp:
         manifest = Path(tmp) / "sources.txt"
@@ -598,13 +607,17 @@ def self_check():
 
 
 def main():
+    global STAGEGRID_MANIFEST
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-check", action="store_true")
+    parser.add_argument("--stategrid-manifest", type=Path, default=None,
+                        help="reuse the source manifest from this CI run")
     args = parser.parse_args()
     if args.self_check:
         return self_check()
     if self_check() != 0:
         return 1
+    STAGEGRID_MANIFEST = args.stategrid_manifest
     return check()
 
 

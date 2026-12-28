@@ -33,8 +33,8 @@ def layer_of(rel_path):
     return head if head in LAYERS else None
 
 
-def source_files(layer):
-    for dirpath, _dirs, files in os.walk(os.path.join(ROOT, layer)):
+def source_files(layer, root=ROOT):
+    for dirpath, _dirs, files in os.walk(os.path.join(root, layer)):
         for name in files:
             if name.endswith((".c", ".h")):
                 yield os.path.join(dirpath, name)
@@ -167,13 +167,15 @@ def self_check():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-check", action="store_true")
-    parser.parse_args()
+    parser.add_argument("--root", default=ROOT)
+    args = parser.parse_args()
     if not self_check():
         return 1
+    root = os.path.abspath(args.root)
     errors = []
     for layer in LAYERS:
-        for path in source_files(layer):
-            rel_posix = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        for path in source_files(layer, root):
+            rel_posix = os.path.relpath(path, root).replace(os.sep, "/")
             errors.extend(check_file(path, rel_posix, layer))
     for error in errors:
         print(error)

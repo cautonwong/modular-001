@@ -131,6 +131,9 @@ int nd_board_spi_dma_transfer(nd_board_spi_dma_t *dma, const uint8_t *tx,
 /* Implemented by the SoC glue in firmware and by a fake in host tests. */
 int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
                               uint16_t len);
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+void nd_board_spi_dma_hw_active(void *ctx, nd_board_spi_dma_t *dma);
+#endif
 void nd_board_spi_dma_hw_stop(void);
 /*
  * TX DMA completion means the bytes reached the SPI FIFO, not that they left

@@ -124,7 +124,7 @@ python3 tools/checks/check_idis_audit.py build/ci-host/idis_host_runner
 - **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 4,280 B。
 - **预算上界是零增长线。** 四条镜像的有效 ROM 上界都等于当前实测值；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 不允许静默升高。任何增长必须先减重并重新测量，流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
 - **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 51,192 B（78.1%），距 ENDSTATE 80% 上限 52,428 B 只剩 1,236 B。
-- **静态分配。** FreeRTOS 任务栈/TCB、保存队列、二值信号量和 idle 存储都在 `entry_freertos.c` 静态声明；`unresolved_indirect_calls` 当前四条均为 68，保持不增。
+- **静态分配。** FreeRTOS 任务栈/TCB、保存队列、二值信号量和 idle 存储都在 `entry_freertos.c` 静态声明；`unresolved_indirect_calls` 当前四条均为 66，保持不增。
 
 ## 5. 持久化布局
 

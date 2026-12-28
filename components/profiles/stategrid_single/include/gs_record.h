@@ -151,6 +151,7 @@ extern uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src);
 extern int MeterWr645_obj_list_clear(void *instance, void *task, void *mesg);
 extern int16_t Save_EC2(void *instance, uint8_t type);
 extern int after_Time_set_hook(void *instance);
+int nd_sg_apply_rtc(void *instance, const uint8_t *settime, uint16_t event_id, int check_day);
 extern int set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t value, uint8_t mode);
 extern int fr_set_event_report_flag_mode(void *instance, uint32_t oad, uint8_t *buf, uint8_t mode);
 extern int save_RtcBat_work_time(void *instance);

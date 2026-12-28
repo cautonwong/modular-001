@@ -72,7 +72,7 @@ static const nd_eeprom_config_t eeprom_config = {
     .device_address = 0xA0,
     .page_size = 0x80,
     .size = BOARD_EEPROM_SIZE,
-    .page_write_ms = BOARD_EEPROM_PAGE_WRITE_MS,
+    .page_write_ms = 5u,
 };
 
 nd_eeprom_t *board_eeprom(struct nd_idis_board_state *state)

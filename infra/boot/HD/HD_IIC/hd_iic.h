@@ -43,6 +43,7 @@ typedef struct
 	 */
     uint8_t (*Storage_Access)(uint32_t Addr, uint8_t *pDataBuf, uint32_t Len, HD_IIC_Operation_e Operate);
 }HD_IIC_API_t;
+uint8_t HD_Storage_Access(uint32_t Addr, uint8_t *pDataBuf, uint32_t Len, HD_IIC_Operation_e Operate);
 /* Public Variables -------------------------------------------------------------*/
 extern const HD_IIC_API_t g_stIICApi;
 /* End --------------------------------------------------------------------------*/

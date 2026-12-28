@@ -88,6 +88,16 @@ static void store_release(volatile uint32_t *target, uint32_t value)
     barrier_dsb();
 }
 
+static void cache_clean_line(const volatile void *address, uint32_t bytes)
+{
+    nd_port_ipc_dcache_clean((void *)(uintptr_t)address, bytes);
+}
+
+static void cache_inv_line(const volatile void *address, uint32_t bytes)
+{
+    nd_port_ipc_dcache_inv((void *)(uintptr_t)address, bytes);
+}
+
 static void ring_reset(struct nd_amp_ring *ring)
 {
     ring->head = 0u;
@@ -101,11 +111,10 @@ static void ring_reset(struct nd_amp_ring *ring)
  * otherwise indexes past the ring on the first push. */
 static int ring_geometry_ok(const struct nd_amp_ring *ring)
 {
-    if (ring->capacity != ND_AMP_IPC_RING_CAPACITY
-        || ring->mask != ND_AMP_IPC_RING_MASK) {
-        return 0;
-    }
-    return (uint32_t)(ring->head - ring->tail) <= ring->capacity;
+    return ring->capacity == ND_AMP_IPC_RING_CAPACITY
+           && ring->mask == ND_AMP_IPC_RING_MASK
+           && (uint32_t)(ring->head - ring->tail)
+                  <= ND_AMP_IPC_RING_CAPACITY;
 }
 
 static uint32_t ring_used(const struct nd_amp_ring *ring)
@@ -137,14 +146,16 @@ int nd_amp_ring_push(nd_amp_ring_t *ring, const nd_ipc_msg_t *message)
         return -1;
     }
     head = ring->head;
+    cache_inv_line(&ring->tail, ND_AMP_IPC_CACHE_LINE);
     tail = load_acquire(&ring->tail);
     if (head - tail >= ring->capacity) {
         return -1;
     }
     slot = &ring->slots[head & ring->mask];
     slot->value = *message;
-    nd_port_ipc_dcache_clean(&slot->value, sizeof(slot->value));
+    cache_clean_line(&slot->value, sizeof(slot->value));
     store_release(&ring->head, head + 1u);
+    cache_clean_line(&ring->head, ND_AMP_IPC_CACHE_LINE);
     nd_port_ipc_doorbell_ring();
     return 0;
 }
@@ -159,16 +170,16 @@ int nd_amp_ring_pop(nd_amp_ring_t *ring, nd_ipc_msg_t *message)
         return 0;
     }
     tail = ring->tail;
+    cache_inv_line(&ring->head, ND_AMP_IPC_CACHE_LINE);
     head = load_acquire(&ring->head);
     if (head == tail) {
         return 0;
     }
     slot = &ring->slots[tail & ring->mask];
-    barrier_dmb();
-    nd_port_ipc_dcache_inv(&slot->value, sizeof(slot->value));
+    cache_inv_line(&slot->value, sizeof(slot->value));
     *message = slot->value;
-    barrier_dmb();
     store_release(&ring->tail, tail + 1u);
+    cache_clean_line(&ring->tail, ND_AMP_IPC_CACHE_LINE);
     return 1;
 }
 
@@ -222,12 +233,12 @@ nd_amp_ipc_t *nd_amp_ipc_init(nd_amp_ipc_storage_t *storage)
         && load_acquire(&ipc->version) == ND_AMP_VERSION
         && ring_geometry_ok(&ipc->core0_to_core1)
         && ring_geometry_ok(&ipc->core1_to_core0)) {
-        /* Core 0 restarted: a gate request left over from the previous run
-         * would trap a parked Core 1 with no Core 0 left to release it. */
-        store_release(&ipc->core0_gate, 0u);
-        store_release(&ipc->core1_gate_ack, 0u);
-        store_release(&ipc->core0_gate_epoch, 0u);
-        return ipc;
+    /* Core 0 restarted: a gate request left over from the previous run
+     * would trap a parked Core 1 with no Core 0 left to release it. */
+    ipc->core0_gate = 0u;
+    ipc->core1_gate_ack = 0u;
+    store_release(&ipc->core0_gate_epoch, 0u);
+    return ipc;
     }
     ring_reset(&ipc->core0_to_core1);
     ring_reset(&ipc->core1_to_core0);
@@ -255,7 +266,7 @@ nd_amp_ipc_t *nd_amp_ipc_attach(nd_amp_ipc_storage_t *storage)
     if (load_acquire(&ipc->magic) != ND_AMP_MAGIC) {
         return NULL;
     }
-    if (load_acquire(&ipc->version) != ND_AMP_VERSION) {
+    if (ipc->version != ND_AMP_VERSION) {
         return NULL;
     }
     /* A retained blob whose ring geometry no longer fits would index past
@@ -284,12 +295,10 @@ int nd_amp_release_core1(nd_amp_ipc_t *ipc)
 
 int nd_amp_core1_wait_release(nd_amp_ipc_t *ipc, uint32_t spins)
 {
-    uint32_t count;
-
     if (ipc == NULL) {
         return 0;
     }
-    for (count = 0u; count < spins; count++) {
+    while (spins-- != 0u) {
         if (load_acquire(&ipc->core1_release) == 1u) {
             return 1;
         }
@@ -304,8 +313,8 @@ int nd_amp_core1_ready(nd_amp_ipc_t *ipc)
     }
     /* A cold-booted Core 1 must not inherit the previous run's park state:
      * a stale idle/ack would make Core 0 believe the peer is still gated. */
-    store_release(&ipc->core1_idle, 0u);
-    store_release(&ipc->core1_gate_ack, 0u);
+    ipc->core1_idle = 0u;
+    ipc->core1_gate_ack = 0u;
     store_release(&ipc->core1_ready, 1u);
     nd_port_ipc_doorbell_ring();
     return 0;
@@ -356,8 +365,8 @@ int nd_amp_core0_request_gate(nd_amp_ipc_t *ipc)
         if (epoch == 0u) {
             epoch = 1u; /* zero means "no gate was ever requested" */
         }
-        store_release(&ipc->core1_gate_ack, 0u);
-        store_release(&ipc->core0_gate_epoch, epoch);
+        ipc->core1_gate_ack = 0u;
+        ipc->core0_gate_epoch = epoch;
         store_release(&ipc->core0_gate, 1u);
         nd_port_ipc_doorbell_ring();
     }
@@ -369,7 +378,7 @@ int nd_amp_core0_release_gate(nd_amp_ipc_t *ipc)
     if (ipc == NULL) {
         return -1;
     }
-    store_release(&ipc->core0_gate, 0u);
+    ipc->core0_gate = 0u;
     store_release(&ipc->core1_gate_ack, 0u);
     nd_port_ipc_doorbell_ring();
     return 0;
@@ -409,31 +418,12 @@ int nd_amp_core0_gate_requested(const nd_amp_ipc_t *ipc)
 
 int nd_amp_core0_can_gate(const nd_amp_ipc_t *ipc)
 {
-    if (ipc == NULL) {
-        return 0;
-    }
-    if (load_acquire(&ipc->core0_gate) != 1u) {
-        return 0;
-    }
-    if (nd_amp_core0_gate_acked(ipc) == 0) {
-        return 0;
-    }
-    if (load_acquire(&ipc->core1_release) != 1u) {
-        return 0;
-    }
-    if (load_acquire(&ipc->core1_ready) != 1u) {
-        return 0;
-    }
-    if (load_acquire(&ipc->core1_idle) != 1u) {
-        return 0;
-    }
-    if (ring_used(&ipc->core0_to_core1) != 0u) {
-        return 0;
-    }
-    if (ring_used(&ipc->core1_to_core0) != 0u) {
-        return 0;
-    }
-    return 1;
+    return nd_amp_core0_gate_acked(ipc) != 0
+           && load_acquire(&ipc->core1_release) == 1u
+           && load_acquire(&ipc->core1_ready) == 1u
+           && load_acquire(&ipc->core1_idle) == 1u
+           && ring_used(&ipc->core0_to_core1) == 0u
+           && ring_used(&ipc->core1_to_core0) == 0u;
 }
 
 int nd_amp_core0_send(nd_amp_ipc_t *ipc, const nd_ipc_msg_t *message)

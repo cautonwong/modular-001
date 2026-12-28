@@ -4,7 +4,11 @@
 
 #include "rn8615_regs.h"
 
-#define ND_RN8615_SRAM_SPAN 0x00028000u
+#if defined(ND_RN8615_CORE1)
+#define ND_RN8615_SRAM_SPAN ND_RN8615_CORE1_RAM_BYTES
+#else
+#define ND_RN8615_SRAM_SPAN ND_RN8615_CORE0_RAM_BYTES
+#endif
 
 static uint32_t sram_base(void)
 {
@@ -36,6 +40,7 @@ int nd_rn8615_dma_copy(void *dst, const void *src, uint32_t length)
     uint32_t spins;
 
     if (dst == NULL || src == NULL || length == 0u
+        || (((uintptr_t)src | (uintptr_t)dst | (uintptr_t)length) & 3u) != 0u
         || !in_local_sram((uintptr_t)dst, length)
         || !in_local_sram((uintptr_t)src, length)) {
         return -1;

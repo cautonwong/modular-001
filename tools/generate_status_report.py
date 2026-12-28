@@ -26,32 +26,32 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 91380},
-    "idis_single_baremetal_irq": {"rom_span": 92936},
-    "idis_single_freertos_poll": {"rom_span": 96204},
-    "idis_single_freertos_irq": {"rom_span": 98024},
-    "arc_diag_node_core0": {"rom_span": 14700},
-    "arc_diag_node_core1": {"rom_span": 2304},
-    "bms_pcs_dualcore_core0": {"rom_span": 6848},
-    "bms_pcs_dualcore_core1": {"rom_span": 1832},
-    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10496},
+    "idis_single_baremetal_poll": {"rom_span": 90516},
+    "idis_single_baremetal_irq": {"rom_span": 92100},
+    "idis_single_freertos_poll": {"rom_span": 95336},
+    "idis_single_freertos_irq": {"rom_span": 97168},
+    "arc_diag_node_core0": {"rom_span": 15052},
+    "arc_diag_node_core1": {"rom_span": 3180},
+    "bms_pcs_dualcore_core0": {"rom_span": 6896},
+    "bms_pcs_dualcore_core1": {"rom_span": 2524},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 141800,
+        "rom_span": 140511,
         "static_ram": 24176,
-        "worst_stack": 1288,
-        "total_ram": 25464,
+        "worst_stack": 1272,
+        "total_ram": 25448,
         "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6956},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10480},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10856},
-    "rn8615_dualcore_core1": {"rom_span": 7044},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 6964},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 10488},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 10864},
+    "rn8615_dualcore_core1": {"rom_span": 7036},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2432},
-    "rnc406_ref_core0_freertos": {"rom_span": 6024},
-    "rnc406_ref_core0_threadx": {"rom_span": 6592},
-    "rnc406_ref_core1_baremetal": {"rom_span": 2128},
+    "rnc406_ref_core0_baremetal": {"rom_span": 2440},
+    "rnc406_ref_core0_freertos": {"rom_span": 6032},
+    "rnc406_ref_core0_threadx": {"rom_span": 6600},
+    "rnc406_ref_core1_baremetal": {"rom_span": 2120},
 }
 
 
@@ -169,13 +169,13 @@ def document(elf_budgets: dict | None = None,
                 "title": "G4 形式化证明、C Trace 回放与模糊测试。",
                 "status": "pass",
                 "evidence": [
-                    "tools/check_formal.sh --strict: CBMC 17 verification "
-                    "items (16 harnesses)",
-                    "tools/check_formal_negatives.sh --strict: 18/18 "
+                    "tools/check_formal.sh --strict: CBMC 18 verification "
+                    "items (17 harnesses)",
+                    "tools/check_formal_negatives.sh --strict: 19/19 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
-                    "9 libFuzzer targets",
+                    "13 libFuzzer targets",
                 ],
                 "sub_items": [
                     {

@@ -121,9 +121,11 @@ int nd_ic_register_activation_set(void *ctx, uint8_t client_sap,
         uint8_t stored = 0;
         for (uint16_t index = 0; index < count; index++) {
             if (nd_axdr_get_tag(in) != ND_AXDR_STRUCTURE
-                || nd_axdr_get_length(in) < 2
-                || (nd_axdr_get_tag(in) != ND_AXDR_UNSIGNED
-                    && nd_axdr_get_tag(in) != ND_AXDR_INTEGER)) {
+                || nd_axdr_get_length(in) < 2) {
+                return ND_ERR_TYPE_MISMATCH;
+            }
+            uint8_t tag = nd_axdr_get_tag(in);
+            if (tag != ND_AXDR_UNSIGNED && tag != ND_AXDR_INTEGER) {
                 return ND_ERR_TYPE_MISMATCH;
             }
             (void)nd_axdr_get_u8(in); /* class id is fixed to register */

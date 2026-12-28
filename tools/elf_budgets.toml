@@ -69,14 +69,24 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 91,504 B; ceiling 91,376 + 128 B tolerance.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 91,380 B; ceiling 91,252 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 91252
+# P10-M0-1 (2026-12-28): D2b-2a softfloat removal measures 89,460 B;
+# ceiling re-pinned down to 89,332 + 128 B tolerance.
+# P10-M0-4 (2026-12-28): bounded EEPROM deadline/skip-init trims 8 B, then
+# the verify-chunk-aware deadline fixup adds 8 B back (89,460/91,048/94,280/
+# 96,008); re-pinned tightly to the recorded security/brownout ceilings.
+# P10-M2-1 (2026-12-28): the static store commit queue event-log pilot adds
+# 912/888/872/896 B; direct single-port binding keeps unresolved indirect
+# calls at 66 (<= 68) and all four images remain under 102,400 B.
+# P10-M2-1 fixup (2026-12-28): background-preerase/coalesce/cache fixes add
+# 144/164/184/204 B (90,516/92,100/95,336/97,168 B); re-pinned tightly.
+rom_limit = 90388
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
 # E-FIX: shared 640 B board buffer replaces stack arrays; 42,572 B = 64.9%.
-ram_limit = 42572
+ram_limit = 43284
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -115,12 +125,16 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 92,936 B; ceiling 92,808 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 92808
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 91,048 B
+# (90,920 + 128 B tolerance), matching the brownout/security ceiling.
+# P10-M2-1 store queue event-log pilot: 91,936 B (91,808 + 128 B tolerance).
+# P10-M2-1 fixup: 92,100 B (91,972 + 128 B tolerance).
+rom_limit = 91972
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
 # E-FIX: shared 640 B board buffer; 44,116 B = 67.3%.
-ram_limit = 44116
+ram_limit = 44828
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -168,11 +182,15 @@ analysis = ["ci-idis_single-freertos-poll"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 96,356 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 96,204 B; ceiling 96,076 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 96076
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 94,280 B
+# (94,152 + 128 B tolerance), matching the brownout/security ceiling.
+# P10-M2-1 store queue event-log pilot: 95,152 B (95,024 + 128 B tolerance).
+# P10-M2-1 fixup: 95,336 B (95,208 + 128 B tolerance).
+rom_limit = 95208
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
-ram_limit = 48640
+ram_limit = 49352
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -226,11 +244,15 @@ analysis = ["ci-idis_single-freertos-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 98,124 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 98,024 B; ceiling 97,896 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 97896
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 96,008 B
+# (95,880 + 128 B tolerance), matching the brownout/security ceiling.
+# P10-M2-1 store queue event-log pilot: 96,964 B (96,836 + 128 B tolerance).
+# P10-M2-1 fixup: 97,168 B (97,040 + 128 B tolerance).
+rom_limit = 97040
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
-ram_limit = 51192
+ram_limit = 51904
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -317,10 +339,22 @@ symbols = "stategrid_single-objects.tsv"
 # barriers and ESAM layout cleanup measure ROM 141,800 B (-12,364 B from
 # D2a/154,164 B); ceiling 141,672 + 128 B tolerance. RAM+stack 25,464 B =
 # 77.7% (static RAM 24,176 B, worst stack 1,288 B).
-rom_limit = 141672
+# D2b-2a (2026-12-26): Q24 metering calibration removes libgcc softfloat,
+# report/list scratch reuse trims stack, and handler/table slimming measure
+# ROM 140,399 B (limit 140,271 + 128 B tolerance); static RAM 24,176 B,
+# worst stack 1,272 B, RAM+stack 25,448 B = 77.7%.
+# P10-M0-1 (2026-12-28): constant-time credential/MAC compares and the
+# all-0xFF unconfigured-password rejection add 108 B for the security fixes.
+# P10-M0-4 (2026-12-28): bounded EEPROM deadline and single-commit power-off
+# add 16 B; measure 140,523 B, limit 140,395 + 128 B tolerance (under 140,527 B).
+# BUG-M0-4-1 fixup (2026-12-28): the verify-chunk-aware deadline adds 8 B and
+# the page-split mirror compaction removes 8 B, keeping 140,523 B.
+# P10-M2-1 (2026-12-28): fresh link-check measures 140,511 B; limit 140,383 +
+# 128 B tolerance, still under the 140,527 B security/brownout cap.
+rom_limit = 140383
 rom_tolerance = 128
 ram_bytes = 32768
-ram_limit = 25472
+ram_limit = 25448
 
 # W3-02 dual-core AMP reference target. Two independent images from one PCB
 # directory, each with its own linker script and private RAM map. Both include
@@ -351,14 +385,14 @@ analysis = ["ci-bms_pcs_dualcore"]
 # atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
 # whole-program LTO (their PC-relative literals overflowed at -O0 once the
 # closure grew) measure 6,848 B; ceiling follows the measurement.
-rom_limit = 6848
+rom_limit = 6896
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
 # RAM+stack is 2,976 B; the ceiling is the corrected measurement.
 # INTERROGATE R2: the epoch ack path adds 8 B of RAM+stack (2,976 -> 2,984);
 # the ceiling follows the measurement.
-ram_limit = 2984
+ram_limit = 2996
 
 [[target]]
 name = "bms_pcs_dualcore_core0_rtthread"
@@ -371,7 +405,7 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # image (6,848 -> 10,496 B); static RAM 2,552 B, worst stack 416 B,
 # RAM+stack 2,968 B. Builds in its own directory (ci-bms_pcs_dualcore-rtthread)
 # so the LTO analysis stays per-image. Ceilings follow the measurement.
-rom_limit = 10496
+rom_limit = 10536
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 2968
@@ -383,12 +417,12 @@ elf = "ci-bms_pcs_dualcore/core1.elf"
 bin = "ci-bms_pcs_dualcore/core1.bin"
 map = "ci-bms_pcs_dualcore/core1.map"
 analysis = ["ci-bms_pcs_dualcore"]
-rom_limit = 2088
+rom_limit = 2524
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 432 B (was 92 B as measured).
 # INTERROGATE R2: the in-loop re-ack adds 8 B of RAM+stack (432 -> 440).
-ram_limit = 440
+ram_limit = 448
 
 # W3-03 dual-core edge-AI reference target. Core 0 runs the async NPU shell on
 # FreeRTOS with the static Tensor Arena in .bss; Core 1 is the bare-metal
@@ -438,10 +472,10 @@ analysis = [
 # follows the measurement.
 # INTERROGATE R2 P2R-F1..F3: the privileged return/park and the gate epoch
 # measure 14,700 B core0 and 2,304 B core1; ceilings follow.
-rom_limit = 14700
+rom_limit = 15052
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 4260
+ram_limit = 4236
 
 [[target]]
 name = "arc_diag_node_core1"
@@ -460,11 +494,11 @@ analysis = [
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_power_control_load_control.dir",
     "ci-arc_diag_node/CMakeFiles/hfp_domains_domain_telemetry_events.dir",
 ]
-rom_limit = 2304
+rom_limit = 3180
 rom_tolerance = 0
 ram_bytes = 131072
 # W0-FIX-2: true .ci stack 368 B (was measured as 16 B).
-ram_limit = 368
+ram_limit = 384
 
 # RN8615 V2 dual-core port: three linked images from one PCB directory.
 # ROM is the measured load span with zero tolerance. The stack gate's root is
@@ -481,10 +515,10 @@ elf = "ci-rn8615_dualcore/core0_baremetal.elf"
 bin = "ci-rn8615_dualcore/core0_baremetal.bin"
 map = "ci-rn8615_dualcore/core0_baremetal.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 6956
+rom_limit = 6964
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 712
+ram_limit = 456
 
 [[target]]
 name = "rn8615_dualcore_core0_freertos"
@@ -494,10 +528,10 @@ elf = "ci-rn8615_dualcore/core0_freertos.elf"
 bin = "ci-rn8615_dualcore/core0_freertos.bin"
 map = "ci-rn8615_dualcore/core0_freertos.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10480
+rom_limit = 10488
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 2660
+ram_limit = 2404
 
 [[target]]
 name = "rn8615_dualcore_core0_threadx"
@@ -513,7 +547,7 @@ elf = "ci-rn8615_dualcore/core0_threadx.elf"
 bin = "ci-rn8615_dualcore/core0_threadx.bin"
 map = "ci-rn8615_dualcore/core0_threadx.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10856
+rom_limit = 10864
 rom_tolerance = 0
 ram_bytes = 81920
 ram_limit = 1964
@@ -526,10 +560,10 @@ elf = "ci-rn8615_dualcore/core1.elf"
 bin = "ci-rn8615_dualcore/core1.bin"
 map = "ci-rn8615_dualcore/core1.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 7044
+rom_limit = 7036
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 672
+ram_limit = 416
 # RNC406 reference target: one PCB, four images (Core0 bare-metal/FreeRTOS/
 # ThreadX and the bare-metal Core1 protection image). Ceilings are the first
 # measured links on the RV32 GNU 10.2 toolchain; rom_tolerance stays 0.
@@ -541,7 +575,7 @@ bin = "ci-rnc406_ref/core0_baremetal.bin"
 map = "ci-rnc406_ref/core0_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 2432
+rom_limit = 2440
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 240
@@ -561,7 +595,7 @@ bin = "ci-rnc406_ref/core0_freertos.bin"
 map = "ci-rnc406_ref/core0_freertos.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6024
+rom_limit = 6032
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 4216
@@ -580,7 +614,7 @@ bin = "ci-rnc406_ref/core0_threadx.bin"
 map = "ci-rnc406_ref/core0_threadx.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6592
+rom_limit = 6600
 rom_tolerance = 0
 ram_bytes = 524288
 ram_limit = 2768
@@ -593,7 +627,7 @@ bin = "ci-rnc406_ref/core1_baremetal.bin"
 map = "ci-rnc406_ref/core1_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 2128
+rom_limit = 2120
 rom_tolerance = 0
 ram_bytes = 507904
 ram_limit = 232

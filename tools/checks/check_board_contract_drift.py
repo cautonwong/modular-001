@@ -1008,9 +1008,9 @@ def self_check(source: Path | None = None) -> list[str]:
 
     def page_write_ms(root: Path) -> None:
         replace_once(
-            root / "targets/metering/idis_single/board/meter_config.h",
-            "#define BOARD_EEPROM_PAGE_WRITE_MS 5u",
-            "#define BOARD_EEPROM_PAGE_WRITE_MS 7u")
+            root / "targets/metering/idis_single/board/board_eeprom.c",
+            ".page_write_ms = 5u,",
+            ".page_write_ms = 7u,")
 
     def page_bytes(root: Path) -> None:
         replace_once(
@@ -1042,8 +1042,8 @@ def self_check(source: Path | None = None) -> list[str]:
     def diff_changed(root: Path) -> None:
         replace_once(
             root / "targets/metering/stategrid_single/board/board_eeprom.c",
-            ".size = BOARD_EEPROM_SIZE,",
-            ".size = BOARD_EEPROM_SIZE,\n            .page_write_ms = 5u,")
+            ".page_write_ms = 5u,",
+            ".page_write_ms = 6u,")
 
     def contract_drift(root: Path) -> None:
         for target in ("idis_single", "stategrid_single"):

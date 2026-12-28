@@ -8,11 +8,13 @@ delivery boundary. This checker proves the properties the migration relies on:
   that exist, one declaration per unit. Metadata is strict for
   `hfp-module.yml` and lenient for an external `zephyr/module.yml`; a module
   root may carry only one.
-- R1 floor: exactly the MODULES module directories, each with a manifest and a
-  descriptor, and a non-empty unit index. A tree with zero manifests must fail,
-  not pass quietly.
-- R2/R3 module DAG: no cycle, and every `build.depends` edge is one of the
-  ADR-0009 allowed edges.
+- R1 floor: the 13 CORE_MODULES must be present; additional industry
+  modules are discovered from modules/*/hfp-module.yml and
+  modules/*/zephyr/module.yml without touching modules.py. The unit index must
+  be non-empty.
+- R2/R3 module DAG: no cycle, declared depends resolve to discovered modules,
+  and domain-only modules may not depend on profiles/protocol/infra/platform/
+  product modules.
 - R4 `nd-core` never depends on `nd-profiles-*`.
 - R5/R6 declared edges equal the unit edges: a cross-module unit use missing
   from `build.depends` and an edge no unit uses both fail.
@@ -37,6 +39,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import affected
 import modules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,14 +68,21 @@ def unit_layer_errors(units) -> list:
 
 def floor_errors(root, units) -> list:
     errors = []
-    found = sorted(path.parent.name for path in root.glob("modules/*/hfp-module.yml"))
-    if found != sorted(modules.MODULES):
-        errors.append(f"modules: expected {len(modules.MODULES)} manifests "
-                      f"{sorted(modules.MODULES)}, found {sorted(found)}")
-    for name in modules.MODULES:
+    found = sorted(modules.discover_modules(root))
+    missing_core = sorted(set(modules.CORE_MODULES) - set(found))
+    if missing_core:
+        errors.append(
+            f"modules: core floor missing required manifests {missing_core}; "
+            f"expected at least {len(modules.CORE_MODULES)} core manifests, "
+            f"found {found}")
+    for name in modules.CORE_MODULES:
         descriptor = root / "modules" / name / "module.cmake"
         if not descriptor.is_file():
             errors.append(f"modules/{name}: module.cmake is missing")
+    for manifest in sorted(root.glob("modules/*/hfp-module.yml")):
+        descriptor = manifest.parent / "module.cmake"
+        if not descriptor.is_file():
+            errors.append(f"modules/{manifest.parent.name}: module.cmake is missing")
     if not units:
         errors.append("module unit index is empty")
     for product in sorted(root.glob("targets/*/*/product.toml")):
@@ -80,6 +91,12 @@ def floor_errors(root, units) -> list:
             errors.append(f"{product.parent.relative_to(root)}: module.cmake "
                           "is missing")
     return errors
+
+
+def unit_errors(root=ROOT) -> list:
+    """Run the unit/include boundary checker for a given tree."""
+    import check_units
+    return check_units.check(root)
 
 
 def retired_manifest_errors(root) -> list:
@@ -131,7 +148,7 @@ def _write(root, relative, text):
 
 
 def _tree(root):
-    for name in modules.MODULES:
+    for name in modules.CORE_MODULES:
         depends = {"nd-proto-dl698": ["nd-core"],
                    "nd-profiles-stategrid": ["nd-proto-dl698"]}.get(name, [])
         lines = [f"name: {name}", "build:", f"  cmake: modules/{name}/module.cmake"]
@@ -156,7 +173,13 @@ def _tree(root):
     for source in ("components/one/a.c", "components/two/b.c",
                    "components/three/c.c"):
         _write(root, source, "")
-    _write(root, "targets/line/t/product.toml", "")
+    _write(root, "targets/line/t/product.toml",
+           'name = "demo_line_t"\nversion = "0.1.0"\nline = "line"\n'
+           'target = "t"\n[platform]\nsoc = "demo/soc"\n'
+           'runtimes = ["baremetal"]\n[selection]\ndomains = []\n'
+           'profiles = ["prof.three"]\ncomponents = ["core.one", "proto.two"]\n'
+           '[budgets.img]\nrom_bytes = 100\nram_bytes = 200\n'
+           'stack_bytes = 10\nwcet_us = 2000\n')
     _write(root, "targets/line/t/module.cmake",
            "hfp_module_unit(target.t product)\n"
            "hfp_module_source(target.t targets/line/t/app.c)\n")
@@ -194,6 +217,28 @@ def _tree(root):
            "description: ignored, HFP does not consume it\n")
 
 
+def _synthetic_drive(root):
+    _write(root, "modules/nd-domain-drive/hfp-module.yml",
+           "name: nd-domain-drive\nbuild:\n"
+           "  cmake: modules/nd-domain-drive/module.cmake\n")
+    _write(root, "modules/nd-domain-drive/module.cmake",
+           "hfp_module_unit(domain.drive domain)\n"
+           "hfp_module_source(domain.drive domains/drive/foc.c)\n")
+    _write(root, "domains/drive/foc.c", "")
+    _write(root, "targets/drive/bldc_pump/product.toml",
+           'name = "drive_bldc_pump"\nversion = "0.1.0"\nline = "drive"\n'
+           'target = "bldc_pump"\n[platform]\nsoc = "demo/soc"\n'
+           'runtimes = ["baremetal"]\n[selection]\ndomains = ["domain.drive"]\n'
+           'profiles = []\ncomponents = []\n[budgets.bldc_pump]\n'
+           'rom_bytes = 1024\nram_bytes = 1024\nstack_bytes = 256\n'
+           'wcet_us = 2000\n')
+    _write(root, "targets/drive/bldc_pump/module.cmake",
+           "hfp_module_unit(target.drive.bldc_pump product)\n"
+           "hfp_module_source(target.drive.bldc_pump "
+           "targets/drive/bldc_pump/app/main.c)\n")
+    _write(root, "targets/drive/bldc_pump/app/main.c", "")
+
+
 def self_check():
     import tempfile
 
@@ -208,6 +253,35 @@ def self_check():
     if baseline:
         print(f"modules self-check failed: clean tree rejected:\n{baseline}")
         return False
+
+    # Zero-center-change synthetic industry: a new module and product are
+    # discovered from disk without editing tools/lib/modules.py.
+    with tempfile.TemporaryDirectory(prefix="modules-synth-") as tmp:
+        root = Path(tmp)
+        _tree(root)
+        _synthetic_drive(root)
+        errors = modules.module_errors(root)
+        if errors:
+            print("modules self-check failed: synthetic industry module "
+                  f"rejected: {errors}")
+            return False
+        uerrors = unit_errors(root)
+        if uerrors:
+            print("modules self-check failed: synthetic industry units "
+                  f"rejected: {uerrors}")
+            return False
+        full_errors = check(root)
+        if full_errors:
+            print("modules self-check failed: synthetic industry full check "
+                  f"rejected: {full_errors}")
+            return False
+        plan = affected.compute_plan(
+            root, changed_files=["domains/drive/foc.c"]).to_dict()
+        if (plan["mode"] != "affected"
+                or plan["affected_targets"] != ["drive/bldc_pump"]):
+            print("modules self-check failed: synthetic affected plan "
+                  f"did not hit bldc_pump: {plan}")
+            return False
 
     with tempfile.TemporaryDirectory(prefix="modules-self-") as tmp:
         root = Path(tmp)
@@ -242,8 +316,34 @@ def self_check():
             root, "modules/nd-core/hfp-module.yml",
             "name: nd-core\nbuild:\n  cmake: modules/nd-core/module.cmake\n"
             "  depends:\n    - nd-third-party\n"),
-        "expected 13 manifests": lambda root: (
+        "core floor missing": lambda root: (
             root / "modules/nd-algo-ai-bin/hfp-module.yml").unlink(),
+        "unknown dependency": lambda root: (
+            _write(root, "modules/nd-domain-drive/hfp-module.yml",
+                   "name: nd-domain-drive\nbuild:\n"
+                   "  cmake: modules/nd-domain-drive/module.cmake\n"
+                   "  depends:\n    - nd-missing-dependency\n"),
+            _write(root, "modules/nd-domain-drive/module.cmake", "")),
+        "domain-only module": lambda root: (
+            _write(root, "modules/nd-domain-drive/hfp-module.yml",
+                   "name: nd-domain-drive\nbuild:\n"
+                   "  cmake: modules/nd-domain-drive/module.cmake\n"
+                   "  depends:\n    - nd-profiles-stategrid\n"
+                   "    - nd-hal-st\n"),
+            _write(root, "modules/nd-domain-drive/module.cmake",
+                   "hfp_module_unit(domain.drive domain)\n"
+                   "hfp_module_source(domain.drive domains/drive/foc.c)\n"),
+            _write(root, "domains/drive/foc.c", "")),
+        "infra/platform-only module": lambda root: (
+            _write(root, "modules/nd-hal-gd32/hfp-module.yml",
+                   "name: nd-hal-gd32\nbuild:\n"
+                   "  cmake: modules/nd-hal-gd32/module.cmake\n"
+                   "  depends:\n    - nd-core\n"),
+            _write(root, "modules/nd-hal-gd32/module.cmake",
+                   "hfp_module_unit(platform.hal_gd32 infra)\n"
+                   "hfp_module_source(platform.hal_gd32 "
+                   "infra/soc/gd32/hal.c)\n"),
+            _write(root, "infra/soc/gd32/hal.c", "")),
         "not owned by any unit": lambda root: _write(
             root, "components/stray/x.c", ""),
         "unknown descriptor statement": lambda root: _write(
@@ -349,8 +449,10 @@ def self_check():
             print(f"modules self-check failed: {fragment!r} not reported; got "
                   f"{text!r}")
             return False
-    print("modules self-check ok: clean tree, 13-module floor, empty index, "
-          "cycle, module and unit layer, nd-core -> profiles, used-but-undeclared, "
+    print("modules self-check ok: clean tree, 13-core floor, synthetic "
+          "nd-domain-drive + bldc_pump zero-center-change discovery, empty index, "
+          "cycle, unknown dependency, domain-only/infra-only reverse dependency, module and "
+          "unit layer, nd-core -> profiles, used-but-undeclared, "
           "declared-but-unused, coverage orphan, unknown statement and unknown "
           "reason token all behave; strict HFP codes for unknown key, unknown "
           "build key, missing build.cmake and blob drift fire; a full Zephyr "
@@ -374,7 +476,7 @@ def main():
         print(error)
     if not errors:
         print(f"modules ok ({len(modules.index())} units, "
-              f"{len(modules.MODULES)} modules)")
+              f"{len(modules.discover_modules())} modules)")
     return 1 if errors else 0
 
 

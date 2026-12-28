@@ -3,10 +3,12 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import shutil
 import sys
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -199,6 +201,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--list", action="store_true", help="list selected cases and exit")
     parser.add_argument("--no-evidence", action="store_true")
     parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument(
         "--cases", type=Path, default=DEFAULT_CASE_DIR,
         help="directory containing target-specific test_*.py modules")
@@ -246,7 +249,13 @@ def main(argv: list[str]) -> int:
         harness = SimHarness(binary, ROOT, timeout=args.timeout)
 
     started_at = datetime.now(timezone.utc)
-    results = [run_case(item, harness, args.workdir) for item in selected]
+    if args.jobs > 1 and len(selected) > 1:
+        def run_one(item: Case) -> CaseResult:
+            return run_case(item, harness.fork(), args.workdir)
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            results = list(pool.map(run_one, selected))
+    else:
+        results = [run_case(item, harness, args.workdir) for item in selected]
     verdict = verdict_of(results)
 
     for result in results:

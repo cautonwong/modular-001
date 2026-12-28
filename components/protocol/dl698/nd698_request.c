@@ -31,8 +31,6 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
     uint16_t count = 1;
     uint16_t form;
     uint16_t value_len;
-    uint16_t rsd_len;
-    uint16_t rcsd_len;
     uint8_t list = 1;
     uint8_t is_list = 0;
     uint8_t i;
@@ -61,76 +59,69 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
             return -1;
         }
         form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, &count);
-        if (form == 0u) {
-            return -1;
-        }
-        /* An empty list has no item; 128 or more items would make the
-         * response count byte 0x80..0xFF, which is a long-form A-XDR length
-         * marker, not a count. The legacy cast also let a 256 count
-         * truncate to zero and accept a body with no OADs. */
-        if ((count == 0u) || (count > 127u)) {
+        if ((form == 0u) || (count == 0u) || (count > 127u)) {
             return -1;
         }
         pos = form;
         list = (uint8_t)count;
         is_list = 1;
     }
+    if ((set == 0u) && (choice < ND698_GET_RECORD)) {
+        if ((uint32_t)pos + (uint32_t)list * 4u > remaining) {
+            return -1;
+        }
+        *out_len = (uint16_t)(pos + (uint16_t)list * 4u);
+        *out_count = is_list ? count : (uint16_t)(choice == ND698_SET_NORMAL);
+        return 0;
+    }
     for (i = 0; i < list; i++) {
         if ((uint32_t)pos + 4u > remaining) {
             return -1;
         }
-        pos = (uint16_t)(pos + 4);
-        if ((set == 0u)
-            && ((choice == ND698_GET_RECORD)
-                || (choice == ND698_GET_RECORD_LIST))) {
-            rsd_len = 0;
-            rcsd_len = 0;
+        pos = (uint16_t)(pos + 4u);
+        if (set == 0u) {
             value_len = nd698_axdr_record_len_get(
-                p + pos, (uint16_t)(remaining - pos), &rsd_len, &rcsd_len);
-            if ((value_len == 0u) || (rsd_len == 0u) || (rcsd_len == 0u)) {
-                return -1;
-            }
-            pos = (uint16_t)(pos + value_len);
-        } else if (set != 0u) {
+                p + pos, (uint16_t)(remaining - pos), NULL, NULL);
+        } else {
             value_len = axdr_get_len(p + pos, (uint16_t)(remaining - pos));
-            if (value_len == 0u) {
+        }
+        if (value_len == 0u) {
+            return -1;
+        }
+        pos = (uint16_t)(pos + value_len);
+        if ((set != 0u) && (choice == ND698_SET_THEN_GET)) {
+            if ((uint32_t)pos + 5u > remaining) {
                 return -1;
             }
-            pos = (uint16_t)(pos + value_len);
-            if (choice == ND698_SET_THEN_GET) {
-                if ((uint32_t)pos + 5u > remaining) {
-                    return -1;
-                }
-                pos = (uint16_t)(pos + 5);
-            }
+            pos = (uint16_t)(pos + 5u);
         }
     }
     *out_len = pos;
-    *out_count = (is_list != 0u) ? count
+    *out_count = is_list ? count
                 : (uint16_t)((choice == ND698_SET_NORMAL)
-                             || ((set == 0u)
-                                 && (choice == ND698_GET_RECORD)));
+                             || ((set == 0u) && (choice == ND698_GET_RECORD)));
     return 0;
 }
 
-static int parse_time_tag(nd_span_t apdu, uint16_t at, uint32_t now_seconds,
-                          nd698_request_t *req)
+static inline __attribute__((always_inline)) int parse_time_tag(
+    const uint8_t *ptr, uint16_t len, uint16_t at, uint32_t now_seconds,
+    nd698_request_t *req)
 {
     uint8_t tag;
     uint8_t length;
 
-    if (at >= apdu.len) {
+    if (at >= len) {
         return -1;
     }
-    tag = apdu.ptr[at];
+    tag = ptr[at];
     length = (tag == 1u) ? 11u : 1u;
-    if ((uint32_t)at + length > apdu.len) {
+    if ((uint32_t)at + length > len) {
         return -1;
     }
-    req->time_tag.ptr = apdu.ptr + at;
+    req->time_tag.ptr = ptr + at;
     req->time_tag.len = length;
     req->header.time_tag_valid = (tag == 1u)
-        ? nd698_time_tag_check(apdu.ptr + at, now_seconds) : 0;
+        ? nd698_time_tag_check(ptr + at, now_seconds) : 0;
     return (int)length;
 }
 
@@ -160,11 +151,10 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
     req->oad_count = 0;
     req->oads = (nd_span_t){ apdu.ptr + body_start, 0 };
 
-    switch (req->service) {
-    case ND698_SVC_GET_REQUEST:
-    case ND698_SVC_SET_REQUEST:
-    case ND698_SVC_ACTION_REQUEST:
-        set = (uint8_t)((req->service == ND698_SVC_GET_REQUEST) ? 0 : 1);
+    if ((req->service == ND698_SVC_GET_REQUEST)
+        || (req->service == ND698_SVC_SET_REQUEST)
+        || (req->service == ND698_SVC_ACTION_REQUEST)) {
+        set = (uint8_t)(req->service != ND698_SVC_GET_REQUEST);
         if (request_body_len(apdu.ptr + pos, (uint16_t)(apdu.len - pos),
                              req->choice, set, &body_len, &count) != 0) {
             return -1;
@@ -174,27 +164,21 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
             req->oads = (nd_span_t){ apdu.ptr + body_start, body_len };
         }
         pos = (uint16_t)(pos + body_len);
-        break;
-    case ND698_SVC_CONNECT_REQUEST:
-        /* The session owns the 38-byte body and its mechanism bytes. */
+    } else if (req->service == ND698_SVC_CONNECT_REQUEST) {
         return 0;
-    case ND698_SVC_RELEASE_REQUEST:
-        tag_len = parse_time_tag(apdu, pos, now_seconds, req);
-        if (tag_len < 0) {
+    } else if (req->service != ND698_SVC_RELEASE_REQUEST) {
+        if ((req->service == ND698_SVC_REPORT_RESPONSE)
+            && ((pos >= apdu.len) || (req->choice < 1u)
+                || (req->choice > 2u))) {
             return -1;
         }
-        return ((uint32_t)pos + (uint32_t)tag_len == apdu.len) ? 0 : -1;
-    default: /* REPORT-Response: choice 1/2, count octet then OADs. */
-        if (req->service == ND698_SVC_REPORT_RESPONSE && (pos >= apdu.len
-            || req->choice < 1u || req->choice > 2u)) return -1;
         req->oads = (nd_span_t){ apdu.ptr + pos, (uint16_t)(apdu.len - pos) };
         return 0;
     }
-
-    if (req->oads.len == 0) {
+    if (req->oads.len == 0u) {
         req->oads = (nd_span_t){ apdu.ptr + body_start, body_len };
     }
-    tag_len = parse_time_tag(apdu, pos, now_seconds, req);
+    tag_len = parse_time_tag(apdu.ptr, apdu.len, pos, now_seconds, req);
     if (tag_len < 0) {
         return -1;
     }

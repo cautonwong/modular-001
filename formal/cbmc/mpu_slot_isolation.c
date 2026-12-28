@@ -28,6 +28,26 @@
 #include "components/mod_abi/nd_mod_slot.h"
 #include "targets/edge_ai/arc_diag_node/core0/module_slots.c"
 
+/* Real ARMv8-M MPU drivers with their MMIO windows redirected to mock word
+ * arrays. Word indices are the published register offsets from MPU_BASE:
+ * CTRL=1, RNR=2, RBAR=3, RLAR=4, MAIR0=12. */
+#include "infra/soc/nxp/mcxn947/soc.h"
+
+static volatile uint32_t mock_mcxn947_mpu[16];
+static volatile uint32_t mock_mcxn947_scb_shcsr;
+
+#undef ND_MCXN947_MPU_BASE
+#define ND_MCXN947_MPU_BASE ((uintptr_t)(void *)mock_mcxn947_mpu)
+#define ND_SCB_SHCSR mock_mcxn947_scb_shcsr
+#include "infra/soc/nxp/mcxn947/mpu.c"
+
+static volatile uint32_t mock_stm32u5_mpu[16];
+#define ND_INFRA_SOC_ST_STM32U5_SOC_H
+#define ND_STM32U5_MPU_BASE ((uintptr_t)(void *)mock_stm32u5_mpu)
+#define ND_STM32U5_MPU_CTRL_ENABLE (1u << 0)
+#define ND_STM32U5_MPU_CTRL_PRIVDEFENA (1u << 2)
+#include "infra/soc/st/stm32u5/mpu.c"
+
 #define ND_MPU_BASE_MASK 0xFFFFFFE0u
 
 static uint32_t region_base(const nd_mpu_region_t *region)
@@ -297,11 +317,67 @@ static void prove_syscall_gate(void)
                      "an out-of-slot pointer is rejected");
 }
 
+static void prove_real_mpu_programming(void)
+{
+    static const nd_mpu_region_t code = { 0x00040006u, 0x0004FFE1u };
+    static const nd_mpu_region_t data = { 0x20018003u, 0x20019FE1u };
+
+    nd_mcxn947_mpu_setup();
+    __CPROVER_assert(mock_mcxn947_mpu[1] == 5u,
+                     "MCXN947 CTRL is word 1 and enables PRIVDEFENA");
+    __CPROVER_assert(mock_mcxn947_mpu[5] == 0u,
+                     "MCXN947 MAIR0 is not aliased onto word 5");
+    __CPROVER_assert(mock_mcxn947_mpu[12] == 0xFFu,
+                     "MCXN947 MAIR0 is word 12 with normal WBWA");
+    __CPROVER_assert((mock_mcxn947_scb_shcsr & (1u << 16)) != 0u,
+                     "MCXN947 enables MEMFAULTENA in SHCSR");
+
+    nd_mpu_disable_slots(4u);
+    __CPROVER_assert(mock_mcxn947_mpu[2] == 3u,
+                     "MCXN947 RNR ends at the last cleared region");
+    __CPROVER_assert(mock_mcxn947_mpu[3] == 0u
+                         && mock_mcxn947_mpu[4] == 0u,
+                     "MCXN947 disabled regions clear RBAR and RLAR");
+
+    nd_mpu_select_slot(&code, &data, 4u);
+    __CPROVER_assert(mock_mcxn947_mpu[1] == 5u,
+                     "MCXN947 select re-enables the MPU");
+    __CPROVER_assert(mock_mcxn947_mpu[2] == 1u,
+                     "MCXN947 select selects region 1 last");
+    __CPROVER_assert(mock_mcxn947_mpu[3] == data.rbar
+                         && mock_mcxn947_mpu[4] == data.rlar,
+                     "MCXN947 select programs data RBAR/RLAR");
+    __CPROVER_assert(mock_mcxn947_mpu[12] == 0xFFu,
+                     "MCXN947 select preserves MAIR0");
+
+    nd_mpu_configure_slot(2u, &code, &data);
+    __CPROVER_assert(mock_mcxn947_mpu[2] == 5u,
+                     "MCXN947 configure slot 2 selects region 5 last");
+    __CPROVER_assert(mock_mcxn947_mpu[3] == data.rbar
+                         && mock_mcxn947_mpu[4] == data.rlar,
+                     "MCXN947 configure programs the requested pair");
+
+    nd_stm32u5_mpu_setup();
+    __CPROVER_assert(mock_stm32u5_mpu[1] == 5u,
+                     "STM32U5 CTRL is word 1 with ENABLE and PRIVDEFENA");
+    __CPROVER_assert(mock_stm32u5_mpu[5] == 0u,
+                     "STM32U5 MAIR0 is not aliased onto word 5");
+    __CPROVER_assert(mock_stm32u5_mpu[12] == 0xFFu,
+                     "STM32U5 MAIR0 is word 12 with normal WBWA");
+    __CPROVER_assert(mock_stm32u5_mpu[2] == 1u,
+                     "STM32U5 RNR holds the last programmed region");
+    __CPROVER_assert(mock_stm32u5_mpu[3] == 0x08000010u,
+                     "STM32U5 RBAR is word 3 with the flash base");
+    __CPROVER_assert(mock_stm32u5_mpu[4] == 0x0803FFFFu,
+                     "STM32U5 RLAR is word 4 with the flash limit");
+}
+
 int main(void)
 {
     prove_region_table();
     prove_fault_isolation();
     prove_transition_table();
     prove_syscall_gate();
+    prove_real_mpu_programming();
     return 0;
 }

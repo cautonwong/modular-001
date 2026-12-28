@@ -172,8 +172,8 @@ static void uart_send_timeout(void *ctx)
 static void uart_channel_init(nd_idis_board_state_t *state, uint8_t channel, const UART_InitType *config, uint8_t uart_index, uint8_t channel_type)
 {
     struct uart_chl_init_t init = {
-        .tx_fifo = &state->uart_fifo[channel],
-        .rx_fifo = &state->uart_fifo[channel],
+        .tx_fifo = &state->uart_tx_fifo[channel],
+        .rx_fifo = &state->uart_rx_fifo[channel],
         .uart_cfg = config,
         .mcu_uart_index = uart_index,
         .chl_type = channel_type,
@@ -187,19 +187,25 @@ void board_uart_init(nd_idis_board_state_t *state)
     if (state == NULL) {
         return;
     }
-    fifoBuf_init(&state->uart_fifo[0], state->uart_fifo_buffer[0], ND_IDIS_BOARD_UART_FIFO_BYTES);
-    fifoBuf_init(&state->uart_fifo[1], state->uart_fifo_buffer[1], ND_IDIS_BOARD_UART_FIFO_BYTES);
-    fifoBuf_init(&state->uart_fifo[2], state->uart_fifo_buffer[2], ND_IDIS_BOARD_UART_FIFO_BYTES);
+    for (uint8_t channel = 0; channel < CHL_NUM; channel++) {
+        fifoBuf_init(&state->uart_rx_fifo[channel],
+                     state->uart_rx_fifo_buffer[channel],
+                     ND_IDIS_BOARD_UART_FIFO_BYTES);
+        fifoBuf_init(&state->uart_tx_fifo[channel],
+                     state->uart_tx_fifo_buffer[channel],
+                     ND_IDIS_BOARD_UART_FIFO_BYTES);
+    }
     uart_channel_init(state, 0, &uart_485_config, ND_UART_RS4851, UART_RS4851_CHL);
     uart_channel_init(state, 1, &uart_module_config, ND_UART_MODULE, UART_MODULE_CHL);
     uart_channel_init(state, 2, &uart_ir_config, ND_UART_IR, UART_IR_CHL);
 }
 int board_ir_read(nd_idis_board_state_t *state, uint8_t *byte)
 {
-    if (state == NULL || byte == NULL || fifoBuf_getUsed(&state->uart_fifo[UART_IR_CHL]) == 0) {
+    if (state == NULL || byte == NULL
+        || fifoBuf_getUsed(&state->uart_rx_fifo[UART_IR_CHL]) == 0) {
         return 0;
     }
-    *byte = (uint8_t)fifoBuf_getByte(&state->uart_fifo[UART_IR_CHL]);
+    *byte = (uint8_t)fifoBuf_getByte(&state->uart_rx_fifo[UART_IR_CHL]);
     return 1;
 }
 static void board_pmu_isr(void *param)

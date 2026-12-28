@@ -159,6 +159,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/infra/drivers/storage/block/block_ops.c
     ${BLADE_ROOT}/infra/drivers/metering/rn8209/rn8209.c
     ${BLADE_ROOT}/infra/drivers/security/esam/esam.c
+    ${BLADE_ROOT}/components/storage/memory/blobstore.c
     ${BLADE_ROOT}/components/storage/memory/byte_store.c
     ${BLADE_ROOT}/components/storage/memory/sector_store.c
     ${BLADE_ROOT}/components/storage/memory/file_store.c
@@ -167,6 +168,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/components/storage/engine/pulse_snapshot.c
     ${BLADE_ROOT}/components/storage/engine/block_memory.c
     ${BLADE_ROOT}/components/storage/engine/freeze_layout.c
+    ${BLADE_ROOT}/components/storage/queue/nd_store_queue.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_infra PUBLIC blade_domain)
@@ -266,7 +268,26 @@ foreach(src ${TEST_SOURCES})
     if(name STREQUAL "test_ota_verify")
         target_link_libraries(${name} PRIVATE blade_ed25519)
     endif()
-    if(name STREQUAL "test_ai_runner")
+    if(name STREQUAL "test_boot_guard")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/infra/boot/App/Source/boot_guard.c)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/infra/boot/App/Inc)
+        target_compile_definitions(${name} PRIVATE
+            BOOT_ALLOW_TEST_PUBLIC_KEY=1)
+        target_link_libraries(${name} PRIVATE blade_ota blade_ed25519)
+    endif()
+    if(name STREQUAL "test_core1_safety")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core1/protection.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_core1_safety_arc")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core1/protection.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_ai_runner" OR name STREQUAL "test_ai_parity")
         target_sources(${name} PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/support/ai_model_fixture.c
             ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/model_asset.c)
@@ -327,11 +348,88 @@ foreach(src ${TEST_SOURCES})
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering_energy_adapter.c)
     endif()
+    if(name STREQUAL "test_rt_sched_events")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_sample_block_dwt")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_pwm_adc_sync")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_pca9555")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/io/pca9555/pca9555.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_can_transceiver")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/comm/can_transceiver/can_transceiver.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_ssd1306")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/display/ssd1306/ssd1306.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_ads1115")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/metering/ads1115/ads1115.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_crash_dump_ota_slots")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/crash_dump/nd_crash_dump.c
+            ${BLADE_ROOT}/components/storage/ota_slots/nd_ota_slots.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_bldc_pump_demo")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/examples/bldc_pump_demo/app/app_core.c
+            ${BLADE_ROOT}/domains/drive/bldc_foc.c
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c
+            ${BLADE_ROOT}/components/profiles/drive_pump/nd_drive_modbus_table.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_store_queue")
+        find_package(Threads REQUIRED)
+        target_sources(${name} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/sim/store_timing_model.c)
+        target_link_libraries(${name} PRIVATE Threads::Threads)
+    endif()
     if(NOT name STREQUAL "test_meter_base_port"
        AND NOT name STREQUAL "test_stategrid_698_regression")
         target_link_libraries(${name} PRIVATE test_fakes)
     endif()
     add_test(NAME ${name} COMMAND ${name})
+endforeach()
+
+# Driver behavior-contract tests are explicitly registered so a missing host
+# test cannot hide behind the unit/*.c glob.
+set(DRIVER_CONTRACT_TESTS
+    test_block_ops
+    test_eeprom
+    test_esam
+    test_nor_flash
+    test_npu_virtual
+    test_rn8209
+    test_pwm_adc_sync
+    test_pca9555
+    test_can_transceiver
+    test_ssd1306
+    test_ads1115)
+foreach(name ${DRIVER_CONTRACT_TESTS})
+    if(NOT TARGET ${name})
+        message(FATAL_ERROR "driver contract test ${name} is missing from tests/unit")
+    endif()
 endforeach()
 
 target_include_directories(test_file_persistence PRIVATE
@@ -463,6 +561,7 @@ target_sources(test_nd698_axdr PRIVATE
 target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
     ${BLADE_ROOT}/components/core/utils/utils.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.c
 )
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c

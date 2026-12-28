@@ -22,71 +22,71 @@ __attribute__((noinline)) struct mbase_control_block_t *nd_mb_mbase(void *instan
     return ctx != NULL ? ctx->mbase : NULL;
 }
 
-static struct mbase_control_block_t *mb(void *instance)
-    __attribute__((alias("nd_mb_mbase")));
-
 static int32_t mb_get32(void *instance, uint32_t off)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     return m != NULL ? (int32_t)*(uint32_t *)((uint8_t *)m + off) : 0;
 }
 
 static int32_t mb_get16(void *instance, uint32_t off)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     return m != NULL ? (int32_t)*(uint16_t *)((uint8_t *)m + off) : 0;
 }
 
 static int32_t mb_get8(void *instance, uint32_t off)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     return m != NULL ? (int32_t)*(uint8_t *)((uint8_t *)m + off) : 0;
 }
 
 static void mb_set32(void *instance, uint32_t off, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if (m != NULL) *(uint32_t *)((uint8_t *)m + off) = (uint32_t)value;
 }
 
 static void mb_set16(void *instance, uint32_t off, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if (m != NULL) *(uint16_t *)((uint8_t *)m + off) = (uint16_t)value;
 }
 
 static void mb_set8(void *instance, uint32_t off, int32_t value)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     if (m != NULL) *(uint8_t *)((uint8_t *)m + off) = (uint8_t)value;
 }
 
 uint32_t (*nd_mb_connect_timeout_ptr(void *instance))[2]
 {
-    return nd_mbase_connect_timeout(mb(instance));
+    return nd_mbase_connect_timeout(nd_mb_mbase(instance));
 }
 
 uint32_t (*nd_mb_esam_connect_timeout_ptr(void *instance))[2]
 {
-    return nd_mbase_esam_connect_timeout(mb(instance));
+    return nd_mbase_esam_connect_timeout(nd_mb_mbase(instance));
 }
 
 uint8_t (*nd_mb_connect_status_ptr(void *instance))[2]
 {
-    return nd_mbase_connect_status(mb(instance));
+    return nd_mbase_connect_status(nd_mb_mbase(instance));
 }
 
 uint32_t (*nd_mb_connect_timeout_cnt_ptr(void *instance))[2]
 {
-    return nd_mbase_connect_timeout_cnt(mb(instance));
+    return nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance));
 }
 
 int nd_mb_get_valid(void *instance)
 {
-    return mb(instance) != NULL;
+    return nd_mb_mbase(instance) != NULL;
 }
 
-int nd_mb_valid(void *instance) __attribute__((alias("nd_mb_get_valid")));
+int nd_mb_valid(void *instance)
+{
+    return nd_mb_mbase(instance) != NULL;
+}
 
 static void mb_persist_save(void *instance, uint32_t off, uint8_t *buf,
                             uint16_t len)
@@ -100,14 +100,14 @@ static void mb_persist_save(void *instance, uint32_t off, uint8_t *buf,
 
 void nd_mb_save_report_2015_state(void *instance)
 {
-    struct mbase_control_block_t *mbase_cb = mb(instance);
+    struct mbase_control_block_t *mbase_cb = nd_mb_mbase(instance);
     mb_persist_save(instance, nd_mbase_offset_report_2015state(),
                     (uint8_t *)&nd_mbase_report_2015state(mbase_cb)[0], 4 * 4);
 }
 
 void nd_mb_save_active_report_state(void *instance)
 {
-    struct mbase_control_block_t *mbase_cb = mb(instance);
+    struct mbase_control_block_t *mbase_cb = nd_mb_mbase(instance);
     uint32_t len = nd_mbase_offset_active_report_retry_cnt()
                    - nd_mbase_offset_active_report_CMDtype()
                    + sizeof(nd_mbase_active_report_retry_cnt(mbase_cb));
@@ -394,7 +394,7 @@ void nd_mb_set_report_piid(void *instance, int32_t value)
 
 int32_t nd_mb_get_power_state(void *instance)
 {
-    if (mb(instance) == NULL) {
+    if (nd_mb_mbase(instance) == NULL) {
         return 0;
     }
     return nd_wire_power_to_semantic(
@@ -513,7 +513,7 @@ void nd_mb_set_active_report_retry_dly(void *instance, uint16_t type,
 
 void nd_mb_get_tsa(void *instance, uint8_t *buf, uint16_t length)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
     if (m != NULL) {
         memcpy(buf, nd_mbase_tsa(m), length);
@@ -523,7 +523,7 @@ void nd_mb_get_tsa(void *instance, uint8_t *buf, uint16_t length)
 void nd_mb_get_report_random_data(void *instance, uint8_t *buf,
                                   uint16_t length)
 {
-    struct mbase_control_block_t *m = mb(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
 
     if (m != NULL) {
         memcpy(buf, nd_mbase_report_random_data(m), length);
@@ -532,14 +532,14 @@ void nd_mb_get_report_random_data(void *instance, uint8_t *buf,
 
 void nd_mb_do_save_active_report_state(void *instance)
 {
-    if (mb(instance) != NULL) {
+    if (nd_mb_mbase(instance) != NULL) {
         nd_mb_save_active_report_state(instance);
     }
 }
 
 void nd_mb_do_save_report_2015_state(void *instance)
 {
-    if (mb(instance) != NULL) {
+    if (nd_mb_mbase(instance) != NULL) {
         nd_mb_save_report_2015_state(instance);
     }
 }

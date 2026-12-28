@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tests" / "acceptance"))
 sys.path.insert(0, str(ROOT / "targets" / "metering" / "stategrid_single" / "tests" / "acceptance"))
 
 from sim import EEPROM_SIZE, SimHarness  # noqa: E402
+import parameters  # noqa: E402
 import protocol  # noqa: E402
 
 ADDRESS = b"\xff" * 6
@@ -240,11 +241,12 @@ def test_freeze_and_events(ctx):
 def test_security_auth(ctx):
     wrong = frame(0x1B, bytes([0x02, 0, 0, 0]) + b"\x00\x00\x00\x00"
                   + b"\xff\xff\xff\xff")
-    right = frame(0x1B, bytes([0x02, 0xFF, 0xFF, 0xFF]) + b"\x00\x00\x00\x00"
+    right = frame(0x1B, bytes([0x02, 0x56, 0x34, 0x12]) + b"\x00\x00\x00\x00"
                   + b"\xff\xff\xff\xff")
     seed = bytearray(b"\xff" * EEPROM_SIZE)
     seed[18138] = 0
-    bad_run = run(ctx, [wrong], cycles=10, seed_eeprom=bytes(seed),
+    seed = parameters.set_parameters(bytes(seed), {"password02": b"\x02\x56\x34\x12"})
+    bad_run = run(ctx, [wrong], cycles=10, seed_eeprom=seed,
                   tail="at 4 power off\nat 6 power on\n")
     assert bad_run.exit_code == 0, bad_run.exit_code
     bad_items = responses(bad_run)
@@ -252,14 +254,34 @@ def test_security_auth(ctx):
     assert bad_items[0][1] == 0xDB and bad_items[0][2] == b"\x04", bad_items[0]
     assert bad_run.eeprom[18138] == 1
 
+    seed = bytearray(b"\xff" * EEPROM_SIZE)
     seed[18138] = 1
-    good_run = run(ctx, [right], cycles=10, seed_eeprom=bytes(seed),
+    seed = parameters.set_parameters(bytes(seed), {"password02": b"\x02\x56\x34\x12"})
+    good_run = run(ctx, [right], cycles=10, seed_eeprom=seed,
                    tail="at 4 power off\nat 6 power on\n")
     assert good_run.exit_code == 0, good_run.exit_code
     good_items = responses(good_run)
     assert len(good_items) == 1, good_run.uart_tx.hex()
     assert good_items[0][1] == 0x9B and good_items[0][2] == b"", good_items[0]
     assert good_run.eeprom[18138] == 0
+
+    # An all-0xFF password block is the production unconfigured state and must
+    # fail closed even when the request repeats eight/three 0xFF bytes.
+    unconfigured = frame(0x1B, b"\x02\xff\xff\xff" + b"\x00\x00\x00\x00"
+                         + b"\xff\xff\xff\xff")
+    seed = bytearray(b"\xff" * EEPROM_SIZE)
+    seed[18138] = 0
+    seed = parameters.set_parameters(
+        bytes(seed), {"password02": b"\xff\xff\xff\xff"}
+    )
+    unconfigured_run = run(ctx, [unconfigured], cycles=10, seed_eeprom=seed,
+                           tail="at 4 power off\nat 6 power on\n")
+    assert unconfigured_run.exit_code == 0, unconfigured_run.exit_code
+    unconfigured_items = responses(unconfigured_run)
+    assert len(unconfigured_items) == 1, unconfigured_run.uart_tx.hex()
+    assert unconfigured_items[0][1] == 0xDB
+    assert unconfigured_items[0][2] == b"\x04", unconfigured_items[0]
+    assert unconfigured_run.eeprom[18138] == 1
 
     # Plaintext parameter write is rejected outside factory mode.
     write = write_di("04000207", b"\x03")

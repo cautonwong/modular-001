@@ -41,12 +41,12 @@
 | ACC-MET-010 | P1 | firmware | 在 0xFFFFFFF0 预置后注入 32 脉冲，EEPROM 能量仍为 0xFFFFFFF0，脉冲被 32 位上限保护丢弃；总加/分费率同时进位不成立 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-004 | P1 | product | 产品路径未进固件：legacy 阶梯账单源（`gs_step_bill.c`）在 module-only 迁移中已从树中删除，`domains/power_control/tariff` 只有时段/日历模型，没有阶梯结算实现 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-TAR-008 | P1 | product | 阶梯结算/切换冻结依赖的 legacy 源（`gs_step_bill.c`）已从树中删除，固件没有产品路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-TAR-005 | P0 | product | 结算电能未实现：legacy 月结算源（`gs_month_bill.c`）已从树中删除，没有产品路径实现月结；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-TAR-005 | P0 | product | 结算电能未实现：legacy 月结算源（`gs_month_bill.c`）已从树中删除，没有产品路径实现月结；结算冻结记录只有 10 字节头，不持久化电能；需量无产品路径。冻结半边已由 ACC-FRZ-005 覆盖 | defer | 2027-03-31 | - | docs/firmware-acceptance-matrix.md |
 | ACC-EVT-013 | P1 | firmware | 698 编程列表插入要求已连接状态（`mapper_698.c:2937`），CONNECT 依赖 ESAM；645 列表只在认证超时路径插入，普通写 04000402/04000406 返回 D4 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-EVT-017 | P1 | firmware | 供电异常只由 AC 掉电 GPIO 路径的 PowerAbnormalS_status 置位（`driver_entry.c:1079-1125`）；`gs_power_abnormal_event.c` 没有电压/缺相逻辑，孪生没有电参模型 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-LC-003 | P0 | product | 产品配置未启用预付费：没有预付费跳闸/允许的业务路径，只有 698 映射字段（与 ACC-LC-009 同一产品缺口） | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-LC-003 | P0 | product | 产品配置未启用预付费：没有预付费跳闸/允许的业务路径，只有 698 映射字段（与 ACC-LC-009 同一产品缺口） | defer | 2027-03-31 | - | docs/firmware-acceptance-matrix.md |
 | ACC-LC-009 | P1 | product | 产品未启用预付费，仅保留映射字段，无业务路径 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
-| ACC-698-007 | P0 | firmware | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2026-12-27 | - | docs/firmware-acceptance-matrix.md |
+| ACC-698-007 | P0 | firmware | 连接状态未实现：`components/protocol/dl698/fr_698_connect.c:143-181` 的 NullSecurity CONNECT 写入结果 255 并返回 `DL698_SEC_OTHERS_ERR`，没有已连接态可超时；PasswordSecurity 比较未填充的 APDU 缓存，对称/签名路径依赖 ESAM；也没有释放通知或链路空闲超时缝隙 | defer | 2027-03-31 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-002 | P1 | firmware | GET 0x33200200 可读回事件入队结果（空列表与入队后均正确）；仍无 3320 SET 处理器（不能配置列表）；REPORT-Response 确认路径已由 ACC-EVT-010 证明 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-005 | P1 | firmware | 3320 开盖支路已由 ACC-698-004 覆盖；3011 掉电上报需掉电/上电序列，2015 跟随块需 `nd_mb_report_2015_state[channel]` 与上报模式，开盖探针未产生 3011/2015 变体；变体判据没有外部观测 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |
 | ACC-RPT-006 | P1 | firmware_sim | 没有 PLC 连接/超时模型，通信中断/恢复的补报没有可观测帧 | defer | 2027-01-26 | - | docs/firmware-acceptance-matrix.md |

@@ -167,11 +167,11 @@ uint8_t HD_SYSTEM_ClkDtc(HD_System_Clk_e Clk)
         case HD_LSE:
         {
             retsts = PMU_GetStatus(PMU_STS_32K);
-        }
+        }break;
         case HD_HSE:
         {
             retsts = PMU_GetStatus(PMU_STS_6M);
-        }
+        }break;
         default:
         {
             retsts = 1;
@@ -235,12 +235,34 @@ void HD_SYSTEM_deinit_before_jump(void)
 
 void HD_SYSTEM_Jump2App(uint32_t AppAddr)
 {
+    uint32_t stack_top;
+    uint32_t reset_vector;
+    uint32_t reset_addr;
+
+    if (((AppAddr & 3u) != 0u) || (AppAddr < APP_START_ADDR)
+        || (AppAddr > (APP_END_ADDR - 8u)))
+    {
+        return;
+    }
+    stack_top = *(__IO uint32_t*) AppAddr;
+    reset_vector = *(__IO uint32_t*) (AppAddr + 4u);
+    reset_addr = reset_vector & ~1u;
+    if (((reset_vector & 1u) == 0u) || (reset_addr < APP_START_ADDR)
+        || (reset_addr >= APP_END_ADDR))
+    {
+        return;
+    }
+    if ((stack_top < 0x20000000u) || (stack_top > 0x20010000u)
+        || ((stack_top & 3u) != 0u))
+    {
+        return;
+    }
 	HD_SYSTEM_deinit_before_jump();
 
-    JumpAddress = *(__IO uint32_t*) (AppAddr + 4);
+    JumpAddress = reset_vector;
     Jump_To_Application = (pFunc) JumpAddress;
 
-    __set_MSP(*(__IO uint32_t*) AppAddr); 
+    __set_MSP(stack_top); 
 
     Jump_To_Application();
 }

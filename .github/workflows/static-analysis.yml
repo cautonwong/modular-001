@@ -1,0 +1,85 @@
+name: static-analysis
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cppcheck:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+      - name: Run cppcheck on domains, components and infra/drivers
+        run: |
+          cppcheck --enable=warning,performance,portability \
+            --error-exitcode=1 --suppress=missingIncludeSystem \
+            -I . domains components infra/drivers
+
+  clang-tidy:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-tidy and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy cmake ninja-build
+      - name: Configure compile database
+        run: |
+          cmake -S tests -B build/static-analysis -G Ninja \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DBLADE_BUILD_SIM=OFF
+      - name: Run clang-tidy on compiled domains, components and infra/drivers
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path.cwd().resolve()
+          database = json.loads(Path("build/static-analysis/compile_commands.json").read_text(encoding="utf-8"))
+          files = set()
+          for entry in database:
+              resolved = Path(entry["file"]).resolve()
+              try:
+                  relative = resolved.relative_to(root).as_posix()
+              except ValueError:
+                  continue
+              if not relative.endswith(".c"):
+                  continue
+              if relative.startswith(("domains/", "components/", "infra/drivers/")):
+                  files.add(relative)
+          Path("build/static-analysis/tidy-files.txt").write_text(
+              "\n".join(sorted(files)) + "\n", encoding="utf-8")
+          PY
+          xargs -r clang-tidy -p build/static-analysis \
+            --header-filter="^(domains|components|infra/drivers)/" --quiet \
+            < build/static-analysis/tidy-files.txt
+
+  codeql:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL (C/C++)
+        uses: github/codeql-action/init@v3
+        with:
+          languages: c-cpp
+      - name: Configure C/C++ database
+        run: |
+          cmake -S tests -B build/codeql -G Ninja -DBLADE_BUILD_SIM=OFF
+      - name: Build C/C++ database
+        run: cmake --build build/codeql --target blade_domain blade_components blade_infra blade_idis_skeleton
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3

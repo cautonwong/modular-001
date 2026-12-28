@@ -1,8 +1,6 @@
 #include "components/protocol/dl698/nd698_axdr.h"
-
 #include <string.h>
 #include <time.h>
-
 #include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
@@ -19,64 +17,65 @@ static inline __attribute__((always_inline)) uint16_t cursor_remaining(const nd6
                : (uint16_t)(cur->len - cur->offset);
 }
 
-/* axdr_get_len reads the component tag before the payload; parse a stack
- * copy so the received APDU stays read-only. */
-__attribute__((noinline))
-static uint16_t record_component_len(const uint8_t *data, uint16_t remaining,
-                                     uint8_t tag)
-{
-    uint8_t buf[64];
-    uint16_t take = (remaining < (uint16_t)(sizeof(buf) - 1u))
-                        ? remaining
-                        : (uint16_t)(sizeof(buf) - 1u);
-
-    buf[0] = tag;
-    memcpy(buf + 1, data, take);
-    return axdr_get_len(buf, (uint16_t)(take + 1u));
-}
+static inline __attribute__((always_inline)) int cursor_has(
+    const nd698_axdr_cursor_t *cur, uint32_t need)
+{ return ((uint32_t)cur->offset + need) <= cur->len; }
 
 uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
                                    uint16_t *rsd_len, uint16_t *rcsd_len)
 {
-    uint16_t total;
-    uint16_t len;
-
-    total = record_component_len(data, remaining, ND698_TYPE_RSD);
-    if ((total == 0u) || (total > remaining)) {
-        return 0;
+    uint16_t pos, total;
+    uint8_t count;
+    if (remaining == 0u) return 0;
+    if (data[0] == 0u) total = 1u;
+    else if (data[0] == 9u) { if (remaining < 2u) return 0; total = 2u; }
+    else if (data[0] != 1u && data[0] != 2u) return 0;
+    else {
+        count = data[0] == 1u ? 1u : 3u;
+        pos = 5u;
+        while (count--) {
+            if (pos >= remaining) return 0;
+            uint16_t part = axdr_get_len(data + pos, (uint16_t)(remaining - pos));
+            if (part == 0u) return 0;
+            pos = (uint16_t)(pos + part);
+        }
+        total = pos;
     }
-    if (rsd_len != NULL) {
-        *rsd_len = total;
-    }
-    data += total;
+    if (rsd_len != NULL) *rsd_len = total;
     remaining = (uint16_t)(remaining - total);
-    len = record_component_len(data, remaining, ND698_TYPE_RCSD);
-    /* The helper prepends a synthetic tag; the tagless wire field carries
-     * one byte less than the tagged A-XDR value. */
-    if ((len == 0u) || ((uint16_t)(len - 1u) > remaining)) {
-        return 0;
+    data += total;
+    if (remaining == 0u) return 0;
+    count = data[0];
+    pos = 1u;
+    while (count--) {
+        if ((uint16_t)(remaining - pos) < 5u) return 0;
+        uint8_t csd = data[pos]; pos = (uint16_t)(pos + 5u);
+        if (csd != 1u) continue;
+        if (pos >= remaining) return 0;
+        uint16_t need = (uint16_t)(1u + data[pos] * 4u);
+        if (need > (uint16_t)(remaining - pos)) return 0;
+        pos = (uint16_t)(pos + need);
     }
-    len = (uint16_t)(len - 1u);
-    if (rcsd_len != NULL) {
-        *rcsd_len = len;
-    }
-    return (uint16_t)(total + len);
+    if (rcsd_len != NULL) *rcsd_len = pos;
+    return (uint16_t)(total + pos);
 }
 
 uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,
                                      uint16_t *offset, uint16_t *len_len)
 {
     uint16_t len = 0;
+    uint8_t form;
 
-    *len_len = axdr_decode(ND698_TYPE_OCTET_STRING, cur->data + cur->offset,
-                           cursor_remaining(cur), &len);
-    cur->offset = (uint16_t)(cur->offset + *len_len);
+    form = axdr_decode(ND698_TYPE_OCTET_STRING, cur->data + cur->offset,
+                       cursor_remaining(cur), &len);
+    *len_len = form;
+    cur->offset = (uint16_t)(cur->offset + form);
     *offset = cur->offset;
     cur->offset = (uint16_t)(cur->offset + len);
     return len;
 }
 
-static uint32_t dt_buf_to_second(const uint8_t *dt)
+static inline __attribute__((always_inline)) uint32_t dt_buf_to_second(const uint8_t *dt)
 {
     struct tm time;
 
@@ -120,9 +119,9 @@ static inline __attribute__((always_inline)) uint32_t read_u32_msb(nd698_axdr_cu
     return nd698_read_u32_be(p);
 }
 
-static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
+static inline __attribute__((always_inline)) int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 {
-    if (cursor_remaining(cur) < 8u) {
+    if (!cursor_has(cur, 8u)) {
         return 0;
     }
     if ((read_u8(cur) != ND698_TYPE_DATE_TIME_S)
@@ -138,17 +137,17 @@ static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 static int selector_2_payload_len(nd698_axdr_cursor_t *cur, uint16_t *total)
 {
     uint16_t remaining = cursor_remaining(cur);
-    uint16_t at = 0;
-    uint16_t item;
+    uint16_t at = 0, item;
+    uint8_t i = 3u;
 
-    for (uint8_t i = 0; i < 3u; i++) {
+    do {
         item = axdr_get_len(cur->data + cur->offset + at, remaining);
         if (item == 0u) {
             return 0;
         }
         at = (uint16_t)(at + item);
         remaining = (uint16_t)(remaining - item);
-    }
+    } while (--i != 0u);
     *total = at;
     return 1;
 }
@@ -165,12 +164,10 @@ static inline __attribute__((always_inline)) void normalize_search_range(nd698_r
 }
 
 static inline __attribute__((always_inline)) uint8_t freeze_periodic(uint16_t oi)
-{
-    return (uint8_t)(((uint16_t)(oi - 0x5001u) <= 6u) && (oi != 0x5005u));
-}
+{ return (uint8_t)(((uint16_t)(oi - 0x5001u) <= 6u) && (oi != 0x5005u)); }
 
 /* A periodic freeze searched by one time point also searches one period. */
-static void freeze_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
+static inline __attribute__((always_inline)) void freeze_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
 {
     uint16_t oi = ND698_OAD_OI(oad);
 
@@ -179,18 +176,23 @@ static void freeze_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
     }
 }
 
-static int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static inline __attribute__((always_inline)) int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                         uint8_t count, uint8_t mode, uint8_t freeze,
                         uint32_t oad)
 {
-    if (!read_datetime_mark(cur, &rsd->start_mark)) {
-        return 0;
-    }
-    rsd->end_mark = rsd->start_mark;
-    if (count > 1u) {
-        if (!read_datetime_mark(cur, &rsd->end_mark)) {
+    for (uint8_t i = 0; i < count; i++) {
+        uint32_t mark;
+
+        if (!read_datetime_mark(cur, &mark)) {
             return 0;
         }
+        if (i == 0u) {
+            rsd->start_mark = mark; rsd->end_mark = mark;
+        } else {
+            rsd->end_mark = mark;
+        }
+    }
+    if (count > 1u) {
         normalize_search_range(rsd);
     }
     rsd->mode = mode;
@@ -200,27 +202,25 @@ static int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     return 1;
 }
 
-static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static inline __attribute__((always_inline)) int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                           uint8_t range)
 {
-    if (cursor_remaining(cur) < 5u) {
-        return 0;
-    }
-    if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
-        return 0;
-    }
-    rsd->start_mark = read_u32_msb(cur);
-    if (range == 0u) {
-        rsd->end_mark = rsd->start_mark;
-    } else {
-        if (cursor_remaining(cur) < 5u) {
+    for (uint8_t i = 0; i <= range; i++) {
+        if (!cursor_has(cur, 5u)) {
             return 0;
         }
         if (read_u8(cur) != ND698_TYPE_DOUBLE_LONG_UNSIGNED) {
             return 0;
         }
-        rsd->end_mark = read_u32_msb(cur);
-        normalize_search_range(rsd);
+        if (i == 0u) {
+            rsd->start_mark = read_u32_msb(cur);
+            if (range == 0u) {
+                rsd->end_mark = rsd->start_mark;
+            }
+        } else {
+            rsd->end_mark = read_u32_msb(cur);
+            normalize_search_range(rsd);
+        }
     }
     rsd->mode = 1;
     return 1;
@@ -228,16 +228,14 @@ static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
 
 /* One trailing interval: a freeze validates the unit against its period OI,
  * an event range reads the unit without validation. NULL means none. */
-static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static inline __attribute__((always_inline)) int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                            uint16_t oi, uint8_t freeze)
 {
-    static const uint16_t period_oi[6] = { 0x5001u, 0x5002u, 0x5003u,
-                                           0x5004u, 0x5006u, 0x5007u };
+    static const uint16_t period_oi[6] = { 0x5001u, 0x5002u, 0x5003u, 0x5004u, 0x5006u, 0x5007u };
     const uint8_t *p = cur->data + cur->offset;
-    uint16_t value;
-    uint8_t unit;
+    uint16_t value; uint8_t unit;
 
-    if (cursor_remaining(cur) < 1u) {
+    if (!cursor_has(cur, 1u)) {
         return 0;
     }
     if (p[0] == ND698_TYPE_NULL) {
@@ -249,7 +247,7 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
     if (p[0] != ND698_TYPE_TI) {
         return 0;
     }
-    if (cursor_remaining(cur) < 4u) {
+    if (!cursor_has(cur, 4u)) {
         return 0;
     }
     unit = p[1];
@@ -276,7 +274,7 @@ static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
 
 /* Skip a selection the table does not know, exactly as the legacy handlers
  * did after reading the RSD OAD. */
-static void skip_payload(nd698_axdr_cursor_t *cur, uint8_t selector)
+static inline __attribute__((always_inline)) void skip_payload(nd698_axdr_cursor_t *cur, uint8_t selector)
 {
     uint16_t len = 0;
 
@@ -288,7 +286,7 @@ static void skip_payload(nd698_axdr_cursor_t *cur, uint8_t selector)
     cur->offset = (uint16_t)(cur->offset + len);
 }
 
-static int decode_body(nd698_axdr_cursor_t *cur, uint32_t oad,
+static inline __attribute__((always_inline)) int decode_body(nd698_axdr_cursor_t *cur, uint32_t oad,
                        uint8_t shape, uint8_t mode, uint8_t freeze,
                        nd698_rsd_info_t *rsd)
 {
@@ -310,8 +308,7 @@ static int decode_body(nd698_axdr_cursor_t *cur, uint32_t oad,
     if ((shape & 1u) == 0u) {
         uint8_t count = (uint8_t)(shape >= RSD_MARK_2 ? 2u : 1u);
 
-        ok = decode_marks(cur, rsd, count, mode,
-                          (uint8_t)(count == 1u ? freeze : 0u), oad);
+        ok = decode_marks(cur, rsd, count, mode, freeze, oad);
         if ((count == 2u) && (ok != 0)) {
             ok = decode_interval(cur, rsd, ND698_OAD_OI(oad), freeze);
         }
@@ -343,7 +340,7 @@ int nd698_rsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     uint32_t rsd_oad;
     uint8_t selector;
 
-    memset(rsd, 0, sizeof(*rsd));
+    *rsd = (nd698_rsd_info_t){ 0 };
     selector = read_u8(cur);
     rsd->select = selector;
     if (selector == 0u) {
@@ -384,7 +381,7 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
     uint8_t count;
     uint8_t i;
 
-    if (cursor_remaining(cur) < 1u) {
+    if (!cursor_has(cur, 1u)) {
         rcsd_list[0] = 0u;
         return -DAR_RW_REJECT;
     }
@@ -400,7 +397,7 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
         uint32_t rcsd_oad;
         uint8_t csd;
 
-        if (cursor_remaining(cur) < 5u) {
+        if (!cursor_has(cur, 5u)) {
             return -DAR_RW_REJECT;
         }
         csd = read_u8(cur);
@@ -411,19 +408,18 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
              * the next entry starts on its own CSD. */
             uint8_t subs;
 
-            if (cursor_remaining(cur) < 1u) {
+            if (!cursor_has(cur, 1u)) {
                 return -DAR_RW_REJECT;
             }
             subs = read_u8(cur);
-            if (cursor_remaining(cur) < (uint16_t)subs * 4u) {
+            if (!cursor_has(cur, (uint32_t)subs * 4u)) {
                 return -DAR_RW_REJECT;
             }
             cur->offset = (uint16_t)(cur->offset + (uint16_t)subs * 4u);
         }
     }
     if ((oad & 0xFFFF0000u) == 0x50020000u) {
-        uint8_t schem_no = 0;
-        uint8_t have = 0;
+        uint8_t schem_no = 0xFFu;
 
         for (i = 0; i < count; i++) {
             uint32_t r = rcsd_list[1 + i];
@@ -433,9 +429,8 @@ int nd698_rcsd_decode(nd698_axdr_cursor_t *cur, uint32_t oad,
                 continue;
             }
             schem = ND698_OAD_SCHEM(r);
-            if (have == 0u) {
+            if (schem_no == 0xFFu) {
                 schem_no = schem;
-                have = 1;
             } else if (schem_no != schem) {
                 return -DAR_RW_REJECT;
             }

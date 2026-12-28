@@ -289,7 +289,7 @@ static const uint16_t __mon_yday[2][13] = {
  */
 void date_from_timestamp(uint32_t timestamp, DateTimeT *date_time)
 {
-	int16_t days = (int16_t)(timestamp / SECS_PER_DAY);
+	int32_t days = (int32_t)(timestamp / SECS_PER_DAY);
 	uint32_t rem = timestamp % SECS_PER_DAY;
 	uint16_t y = 1970;
 	uint16_t m = 11;
@@ -299,15 +299,15 @@ void date_from_timestamp(uint32_t timestamp, DateTimeT *date_time)
 	date_time->min = (uint8_t)(rem / 60u);
 	date_time->sec = (uint8_t)(rem % 60u);
 	/* January 1, 1970 was a Thursday.  */
-	date_time->wday = (uint8_t)((4 + days) % 7);
+	date_time->wday = (uint8_t)(((int32_t)4 + days) % 7);
 
 	while (days < 0) {
 		y--;
-		days += ((y & 3u) == 0u && y != 1900u) ? 366 : 365;
+		days += (y & 3u) == 0u ? 366 : 365;
 	}
 	for (;;) {
 		uint16_t year_days =
-			((y & 3u) == 0u && y != 1900u) ? 366 : 365;
+			(y & 3u) == 0u ? 366 : 365;
 		if (days < year_days) {
 			break;
 		}
@@ -315,11 +315,8 @@ void date_from_timestamp(uint32_t timestamp, DateTimeT *date_time)
 		y++;
 	}
 	date_time->year = (uint8_t)(y - 1900);
-	if (date_time->year != y - 1900) {
-		return;
-	}
 	const uint16_t *ip =
-		__mon_yday[(y & 3u) == 0u && y != 1900u ? 1 : 0];
+		__mon_yday[(y & 3u) == 0u ? 1 : 0];
 	while (days < (uint16_t)ip[m]) {
 		m--;
 	}

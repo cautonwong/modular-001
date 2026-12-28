@@ -71,8 +71,8 @@ int nd_ic_limiter_get(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         uint32_t value = attribute_id == 3 ? state->threshold_active
             : attribute_id == 4                ? state->threshold_normal
                                                : state->threshold_emergency;
-        nd_axdr_put_tag(out, ND_AXDR_LONG_UNSIGNED);
-        nd_axdr_put_u16(out, (uint16_t)value);
+        nd_axdr_put_tag(out, ND_AXDR_DOUBLE_LONG_UNSIGNED);
+        nd_axdr_put_u32(out, value);
         break;
     }
     case 6:

@@ -61,13 +61,11 @@ static int explicit_security_mode(nd_dl698_security_ctx_t *ctx, uint16_t oi,
     uint16_t oi2;
 
     *mode = 0xffff;
-    tmp = tmp_buf;
-
+    tmp = tmp_buf; tmp_buf[0] = 0xFE;
     if (dl698_parameter_read(ctx->parameter,
                                 DL698_PARAM_SECURITY_MODE_EXDATA, tmp,
-                                SecurityMode_EXData_LEN) != 0) {
-        return -1;
-    }
+                                SecurityMode_EXData_LEN) != 0)
+        return (tmp_buf[0] == 0xFF) ? -1 : -2;
 
     count = *tmp++;
     maxnum = (uint8_t)((SecurityMode_EXData_LEN - 1) / 4);
@@ -88,30 +86,24 @@ static int explicit_security_mode(nd_dl698_security_ctx_t *ctx, uint16_t oi,
     return -1;
 }
 
-static uint16_t security_mode_word_get(nd_dl698_security_ctx_t *ctx,
-                                       uint32_t oad, uint8_t *tmp_buf)
+static int security_mode_word_get(nd_dl698_security_ctx_t *ctx,
+                                  uint32_t oad, uint8_t *tmp_buf)
 {
-    uint8_t flag = 0;
+    uint8_t flag = 0xFE;
     uint16_t oi;
     uint16_t mode = 0;
 
     if (dl698_parameter_read(ctx->parameter,
-                                DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0) {
-        return 0xffff;
-    }
-    if (flag != 1) {
-        return 0xffff;
-    }
+                                DL698_PARAM_SECURITY_MODE_EN, &flag, 1) != 0)
+        return (flag == 0xFF) ? 0xffff : -1;
+    if (flag != 1) return 0xffff;
 
     oi = (uint16_t)(oad >> 16);
+    int explicit = explicit_security_mode(ctx, oi, &mode, tmp_buf);
+    if (explicit == -2) return -1;
+    if (explicit > 0) return (int)mode;
 
-    /* -1 means the explicit table did not supply a mode. Treating it as
-     * success returns mode 0xffff, which the caller reads as unrestricted. */
-    if (explicit_security_mode(ctx, oi, &mode, tmp_buf) > 0) {
-        return mode;
-    }
-
-    return nd_security_mode_lookup(oi);
+    return (int)nd_security_mode_lookup(oi);
 }
 
 static int infrared_auth_check(nd_dl698_security_ctx_t *ctx,
@@ -189,11 +181,10 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
         return ND_DL698_SEC_ALLOW;
     }
 
-    security_mode = security_mode_word_get(ctx, oad, access->scratch);
-
-    if (security_mode == 0xffff) {
-        return ND_DL698_SEC_ALLOW;
-    }
+    int mode_word = security_mode_word_get(ctx, oad, access->scratch);
+    if (mode_word < 0) return ND_DL698_SEC_DENY_AUTH;
+    if (mode_word == 0xffff) return ND_DL698_SEC_ALLOW;
+    security_mode = (uint16_t)mode_word;
 
     if ((access->security_choice == 0xFF)
         && (access->cmd != ND_SECURITY_CMD_GET)

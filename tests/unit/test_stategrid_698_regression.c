@@ -87,6 +87,9 @@ int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf,
 {
     uint32_t key = fake_key(index);
     (void)ctx;
+    if (key > sizeof(fake_mem) - size) {
+        return -1;
+    }
     if (buf != NULL && size > 0u) {
         memcpy(buf, &fake_mem[key], size);
     }
@@ -100,6 +103,9 @@ int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t *buf,
     (void)ctx;
     last_write_addr = index;
     last_write_len = size;
+    if (key > sizeof(fake_mem) - size) {
+        return -1;
+    }
     if (buf != NULL && size > 0u) {
         memcpy(&fake_mem[key], buf, size);
     }

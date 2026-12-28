@@ -7,6 +7,7 @@ check_user_alloc.py needs to attribute linker-map addresses back to sources.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 import os
 from pathlib import Path
@@ -130,33 +131,32 @@ def main() -> int:
     objects = []
     linked_sources = []
     object_sources = {}
+    compile_jobs = []
     for index, source in enumerate(sources):
         if not os.path.isfile(source):
             continue
-        obj = build_dir / f"{index:03d}.o"
-        result = compile_one(Path(source), obj, flags)
+        compile_jobs.append((Path(source), build_dir / f"{index:03d}.o",
+                             os.path.relpath(source, ROOT)))
+    for extra in ("startup.c", "link_stubs.c"):
+        extra_source = GNU_DIR / extra
+        compile_jobs.append((extra_source, build_dir / extra.replace(".c", ".o"),
+                             extra))
+    extra_sources = {job[0] for job in compile_jobs[len(compile_jobs) - 2:]}
+    workers = max(1, min(8, os.cpu_count() or 1))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(
+            lambda job: compile_one(job[0], job[1], flags), compile_jobs))
+    for (source, obj, label), result in zip(compile_jobs, results):
         if result.returncode != 0:
-            print(f"compile failed: {os.path.relpath(source, ROOT)}")
+            print(f"compile failed: {label}")
             print(result.stderr[:2000])
             if not args.keep:
                 shutil.rmtree(build_dir, ignore_errors=True)
             return 1
         objects.append(obj)
-        linked_sources.append(source)
-        object_sources[str(obj)] = os.path.relpath(source, ROOT)
-
-    for extra in ("startup.c", "link_stubs.c"):
-        extra_source = GNU_DIR / extra
-        extra_object = build_dir / extra.replace(".c", ".o")
-        result = compile_one(extra_source, extra_object, flags)
-        if result.returncode != 0:
-            print(f"compile failed: {extra}")
-            print(result.stderr[:2000])
-            if not args.keep:
-                shutil.rmtree(build_dir, ignore_errors=True)
-            return 1
-        objects.append(extra_object)
-        object_sources[str(extra_object)] = os.path.relpath(extra_source, ROOT)
+        if source not in extra_sources:
+            linked_sources.append(str(source))
+        object_sources[str(obj)] = label
 
     elf = build_dir / "firmware.elf"
     link = [

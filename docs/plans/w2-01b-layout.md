@@ -48,7 +48,7 @@ Every moved path keeps its history through `git mv`.
 | `infra/security/esam/` | `components/security/esam/` (header-only capability; the dead adapter sources were removed) |
 | `infra/security/crypto/` | 已删除 | 厂商 crypto 上游库无产品引用，整体移除 |
 | `infra/soc/`, `infra/drivers/`, `infra/rtos/`, `infra/third_party/` | unchanged |
-| `infra/boot/` | unchanged (standalone boot image, no upward include) |
+| `infra/boot/` | standalone boot image; links `infra/soc/v85xxp/v8500` directly and adds a boot-owned verification and rollback guard over the shared OTA verifier and Ed25519 sources |
 | `products/<product>/product.yaml` | `targets/metering/<target>/product.toml` |
 | `targets/stategrid_meter/` | `targets/metering/stategrid_single/` |
 | `targets/idis_single/` | `targets/metering/idis_single/` |

@@ -150,6 +150,16 @@ uint8_t HD_IICDRV_ByteWrite(uint8_t Data)
 uint8_t HD_IICDRV_BulkWriteData(ST_IIC_WRITR_READ_CONF *pstWrite)
 {
     uint16_t i;
+
+    if ((pstWrite == NULL)
+        || ((pstWrite->usLen != 0u) && (pstWrite->pData == NULL)))
+    {
+        return (false);
+    }
+    if (pstWrite->usLen == 0u)
+    {
+        return (true);
+    }
    
     /*Send start*/
     IIC_Start();
@@ -183,6 +193,16 @@ uint8_t HD_IICDRV_BulkWriteData(ST_IIC_WRITR_READ_CONF *pstWrite)
 uint8_t HD_IICDRV_BulkReadData(ST_IIC_WRITR_READ_CONF * pstRead)
 {
     uint16_t i;
+
+    if ((pstRead == NULL)
+        || ((pstRead->usLen != 0u) && (pstRead->pData == NULL)))
+    {
+        return (false);
+    }
+    if (pstRead->usLen == 0u)
+    {
+        return (true);
+    }
     
     /*Send start*/
     IIC_Start();
@@ -208,7 +228,7 @@ uint8_t HD_IICDRV_BulkReadData(ST_IIC_WRITR_READ_CONF * pstRead)
         return (false);
     }
     /*Read real data*/
-    for(i = 0; i < pstRead->usLen - 1; i++)
+    for(i = 0; i < (uint16_t)(pstRead->usLen - 1u); i++)
     {
         HD_IICDRV_ByteRead((pstRead->pData)++);
     
@@ -230,12 +250,12 @@ uint8_t HD_EEPROM_Read(uint8_t SlaveAddr, uint32_t Addr, uint8_t *pDataBuf, uint
     ST_IIC_WRITR_READ_CONF stRead;
    
     /*Invalid address and length*/
-    if(Addr >= EEPROM_DVK_LEN)
+    if (Len == 0u)
     {
-        return(false);
+        return (true);
     }
-    /*Invalid address and length*/
-    if((Addr + Len) > EEPROM_DVK_LEN)
+    if ((Addr >= EEPROM_DVK_LEN)
+        || (Len > (uint32_t)(EEPROM_DVK_LEN - Addr)))
     {
         return(false);
     }
@@ -290,12 +310,12 @@ uint8_t HD_EEPROM_Write(uint8_t SlaveAddr, uint32_t Addr, uint8_t *pDataBuf, uin
     
     LoopWrite = 0;
     /*Invalid address and length*/
-    if (Addr >= EEPROM_DVK_LEN)
+    if (Len == 0u)
     {
-        return (false);
+        return (true);
     }
-    /*Invalid address and length*/
-    if ((Addr + Len) > EEPROM_DVK_LEN)
+    if ((Addr >= EEPROM_DVK_LEN)
+        || (Len > (uint32_t)(EEPROM_DVK_LEN - Addr)))
     {
         return (false);
     }
@@ -303,6 +323,7 @@ uint8_t HD_EEPROM_Write(uint8_t SlaveAddr, uint32_t Addr, uint8_t *pDataBuf, uin
     /* Write max one page at a time */
     while(Len)
     {
+        LoopWrite = 0;
         max = EEPROM_PAGE_SIZE - (Addr % EEPROM_PAGE_SIZE);
         if(Len > max)
         {

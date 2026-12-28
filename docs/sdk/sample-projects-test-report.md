@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `5d2e489bcc4d2efd1941c028ce504563fa6762e9c2829c50856f6262dfda2d19`
+- `elf_budgets_sha256`: `8339cd5cd093148a25801ec2c0c50af523da0376918013675d2a64f85c472ce3`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -40,35 +40,35 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,080 | 91,252 + 128 = 91,380 | 37,916 | 4,632 | 42,548 | 64.9% | 72 |
-| `idis_single_baremetal_irq` | 92,652 | 92,808 + 128 = 92,936 | 39,460 | 4,632 | 44,092 | 67.3% | 72 |
-| `idis_single_freertos_poll` | 95,908 | 96,076 + 128 = 96,204 | 44,344 | 4,256 | 48,600 | 74.2% | 72 |
-| `idis_single_freertos_irq` | 97,736 | 97,896 + 128 = 98,024 | 46,896 | 4,256 | 51,152 | 78.1% | 72 |
-| `stategrid_gnu_linkcheck` | 141,800 | 141,672 + 128 = 141,800 | 24,176 | 1,288 | 25,464 | 77.7% | 95 |
-| `bms_pcs_dualcore_core0` | 6,848 | 6,848 + 0 = 6,848 | 2,444 | 536 | 2,980 | 2.3% | 3 |
-| `bms_pcs_dualcore_core0_rtthread` | 10,496 | 10,496 + 0 = 10,496 | 2,552 | 416 | 2,968 | 2.3% | 7 |
-| `bms_pcs_dualcore_core1` | 1,824 | 2,088 + 0 = 2,088 | 0 | 440 | 440 | 0.3% | 0 |
-| `arc_diag_node_core0` | 14,700 | 14,700 + 0 = 14,700 | 3,052 | 1,176 | 4,228 | 3.2% | 6 |
-| `arc_diag_node_core1` | 2,284 | 2,304 + 0 = 2,304 | 0 | 368 | 368 | 0.3% | 0 |
-| `rn8615_dualcore_core0_baremetal` | 6,956 | 6,956 + 0 = 6,956 | 104 | 352 | 456 | 0.6% | 0 |
-| `rn8615_dualcore_core0_freertos` | 10,480 | 10,480 + 0 = 10,480 | 2,052 | 352 | 2,404 | 2.9% | 0 |
-| `rn8615_dualcore_core0_threadx` | 10,856 | 10,856 + 0 = 10,856 | 1,612 | 352 | 1,964 | 2.4% | 0 |
-| `rn8615_dualcore_core1` | 7,044 | 7,044 + 0 = 7,044 | 64 | 352 | 416 | 0.5% | 0 |
-| `rnc406_ref_core0_baremetal` | 2,432 | 2,432 + 0 = 2,432 | 16 | 224 | 240 | 0.0% | 0 |
-| `rnc406_ref_core0_freertos` | 6,024 | 6,024 + 0 = 6,024 | 3,992 | 224 | 4,216 | 0.8% | 0 |
-| `rnc406_ref_core0_threadx` | 6,592 | 6,592 + 0 = 6,592 | 2,544 | 224 | 2,768 | 0.5% | 0 |
-| `rnc406_ref_core1_baremetal` | 2,128 | 2,128 + 0 = 2,128 | 8 | 224 | 232 | 0.0% | 0 |
+| `idis_single_baremetal_poll` | 90,516 | 90,388 + 128 = 90,516 | 39,356 | 3,928 | 43,284 | 66.0% | 68 |
+| `idis_single_baremetal_irq` | 92,100 | 91,972 + 128 = 92,100 | 40,900 | 3,928 | 44,828 | 68.4% | 68 |
+| `idis_single_freertos_poll` | 95,336 | 95,208 + 128 = 95,336 | 45,784 | 3,568 | 49,352 | 75.3% | 68 |
+| `idis_single_freertos_irq` | 97,168 | 97,040 + 128 = 97,168 | 48,336 | 3,568 | 51,904 | 79.2% | 68 |
+| `stategrid_gnu_linkcheck` | 140,511 | 140,383 + 128 = 140,511 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
+| `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 544 | 2,988 | 2.3% | 3 |
+| `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
+| `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
+| `arc_diag_node_core0` | 15,052 | 15,052 + 0 = 15,052 | 3,052 | 1,184 | 4,236 | 3.2% | 6 |
+| `arc_diag_node_core1` | 3,180 | 3,180 + 0 = 3,180 | 0 | 384 | 384 | 0.3% | 0 |
+| `rn8615_dualcore_core0_baremetal` | 6,964 | 6,964 + 0 = 6,964 | 104 | 352 | 456 | 0.6% | 0 |
+| `rn8615_dualcore_core0_freertos` | 10,488 | 10,488 + 0 = 10,488 | 2,052 | 352 | 2,404 | 2.9% | 0 |
+| `rn8615_dualcore_core0_threadx` | 10,864 | 10,864 + 0 = 10,864 | 1,612 | 352 | 1,964 | 2.4% | 0 |
+| `rn8615_dualcore_core1` | 7,036 | 7,036 + 0 = 7,036 | 64 | 352 | 416 | 0.5% | 0 |
+| `rnc406_ref_core0_baremetal` | 2,440 | 2,440 + 0 = 2,440 | 16 | 224 | 240 | 0.0% | 0 |
+| `rnc406_ref_core0_freertos` | 6,032 | 6,032 + 0 = 6,032 | 3,992 | 224 | 4,216 | 0.8% | 0 |
+| `rnc406_ref_core0_threadx` | 6,600 | 6,600 + 0 = 6,600 | 2,544 | 224 | 2,768 | 0.5% | 0 |
+| `rnc406_ref_core1_baremetal` | 2,120 | 2,120 + 0 = 2,120 | 8 | 224 | 232 | 0.0% | 0 |
 
 ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B` 仅用于 IDIS（4 条镜像）与 `stategrid_gnu_linkcheck` 的 LTO 分区哈希 tolerance。间接调用计数来自 `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (91,080 / 92,652 / 95,908 / 97,736 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,516 / 92,100 / 95,336 / 97,168 B load span)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
-- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 14,700 B / core1 2,284 B with the Profile M slot table and ARMv8-M MPU linked
-- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,848 B, core0_rtthread 10,496 B and core1 1,824 B within budget
-- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,956 / 10,480 / 10,856 / 7,044 B load span within budget
-- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,432 / 6,024 / 6,592 / 2,128 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked
+- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget
+- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
 - IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
 - tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink
@@ -77,10 +77,10 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G4 证据：
 
-- tools/check_formal.sh --strict: CBMC 17 verification items (16 harnesses)
-- tools/check_formal_negatives.sh --strict: 18/18 mutation negatives fail as expected
+- tools/check_formal.sh --strict: CBMC 18 verification items (17 harnesses)
+- tools/check_formal_negatives.sh --strict: 19/19 mutation negatives fail as expected
 - formal/tla: 6 models and 6 trace replays
-- tools/checks/check_fuzz.sh --strict --runs 10000: 9 libFuzzer targets
+- tools/checks/check_fuzz.sh --strict --runs 10000: 13 libFuzzer targets
 
 - 持久化：`tools/checks/check-persistence.sh` 校验 legacy probe（size 1368，persistent 849，active_p 852，active_n 904）。
 - 持久化 golden：IDIS `test_idis_profile_table`、`test_profile_store`，State Grid `test_legacy_energy_codec` 与 `test_schema_generated` 纳入回归。
@@ -92,14 +92,14 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 193 | 29,374 |
-| IDIS target | 95 | 17,257 |
-| stategrid profile | 63 | 14,514 |
-| IDIS profile | 88 | 14,832 |
-| **合计** | **439** | **75,977** |
+| stategrid target | 194 | 28,537 |
+| IDIS target | 95 | 17,433 |
+| stategrid profile | 63 | 14,363 |
+| IDIS profile | 88 | 14,935 |
+| **合计** | **440** | **75,268** |
 
-- D2 冻结：**78 文件 / 13,470 逻辑行**；profiles **146 文件**。
-- D5 受控复制：**59 shared / 15 intentional / 38 pins / board files 39/39**。
+- D2 冻结：**78 文件 / 13,132 逻辑行**；profiles **146 文件**。
+- D5 受控复制：**60 shared / 14 intentional / 38 pins / board files 39/39**。
 
 ## 6. 状态门禁与诚实边界
 
@@ -113,7 +113,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 141,800 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,288 B = 25,464 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 140,511 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

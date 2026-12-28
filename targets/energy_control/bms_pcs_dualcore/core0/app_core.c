@@ -50,10 +50,18 @@ static uint32_t field_index(uint32_t field_id, uint16_t offset)
         base = field_id - 1001u;
     } else if (field_id >= 2001u && field_id <= 2003u) {
         base = 7u + (field_id - 2001u);
-    } else if (field_id >= 3001u && field_id <= 3003u) {
-        base = 10u + (field_id - 3001u);
-    } else if (field_id >= 4001u && field_id <= 4003u) {
-        base = 13u + (field_id - 4001u);
+    } else if (field_id == 3001u) {
+        base = 10u; /* 32-bit trip threshold spans two registers */
+    } else if (field_id == 3002u) {
+        base = 12u;
+    } else if (field_id == 3003u) {
+        base = 13u;
+    } else if (field_id == 4001u) {
+        base = 14u;
+    } else if (field_id == 4002u) {
+        base = 16u;
+    } else if (field_id == 4003u) {
+        base = 17u;
     } else {
         return BMS_REGISTER_WORDS;
     }
@@ -83,11 +91,20 @@ static int modbus_field_write(void *ctx, uint32_t field_id, uint16_t offset,
     if (app == NULL || index >= BMS_REGISTER_WORDS) {
         return -1;
     }
-    app->registers[index] = value;
-    if (field_id == 3001u && offset == 0u) {
-        app->threshold_ma = value;
-        send_kind(BOARD_IPC_POLICY, (int32_t)app->threshold_ma);
+    if (field_id == 3001u) {
+        uint16_t low = offset == 0u ? value : app->registers[10];
+        uint16_t high = offset == 1u ? value : app->registers[11];
+        uint32_t threshold = (uint32_t)low | ((uint32_t)high << 16);
+        if (threshold == 0u || threshold > BOARD_SAMPLE_MAX_MA) {
+            return -1;
+        }
+        app->registers[10] = low;
+        app->registers[11] = high;
+        app->threshold_ma = threshold;
+        send_kind(BOARD_IPC_POLICY, (int32_t)threshold);
+        return 0;
     }
+    app->registers[index] = value;
     return 0;
 }
 
@@ -304,7 +321,8 @@ void app_init(void)
     port.ctx = &core;
     nd_modbus_init(&core.modbus, 1u, port);
     core.threshold_ma = POLICY_DEFAULT_TRIP_MA;
-    core.registers[10] = (uint16_t)POLICY_DEFAULT_TRIP_MA;
+    core.registers[10] = (uint16_t)(POLICY_DEFAULT_TRIP_MA & 0xFFFFu);
+    core.registers[11] = (uint16_t)(POLICY_DEFAULT_TRIP_MA >> 16);
     core.ipc = nd_amp_ipc_init(&board_shared_ipc);
     if (core.ipc != NULL) {
         (void)nd_amp_release_core1(core.ipc);

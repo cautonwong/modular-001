@@ -3,6 +3,7 @@
 #include "Includes.H"
 #include "target.h"
 #include "updata.h"
+#include "boot_guard.h"
 
 #define FALSE	            (0)
 #define TRUE	            (1)
@@ -77,6 +78,19 @@ static unsigned int const c16tbl[256] =
     0x4400, 0x84C1, 0x8581, 0x4540, 0x8701, 0x47C0, 0x4680, 0x8641,
     0x8201, 0x42C0, 0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040
 };
+
+static unsigned char frame_checksum(unsigned char len)
+{
+    unsigned char sum = 0;
+    uint16_t end = (uint16_t)RS_ID + (uint16_t)len;
+    uint16_t i;
+
+    for (i = 0; i < end; i++)
+    {
+        sum = (unsigned char)(sum + rev_buf[i]);
+    }
+    return sum;
+}
 
 void UART0_Send_Byte(unsigned char data)//485  发送
 {
@@ -195,7 +209,7 @@ void send_response(unsigned long total_block, unsigned long current_block, unsig
 
 unsigned char recvice_byte(unsigned char program_ch)
 {
-    unsigned long tick=0xffFFfff;
+    unsigned long tick=0x3fffff;
     unsigned char ptr = 0;
     
     if(program_ch == 2)    
@@ -217,7 +231,7 @@ unsigned char recvice_byte(unsigned char program_ch)
     }
 	else if(program_ch == 0x03)
 	{
-        if((UART4->CTRL & BIT1) == 0)
+        if((UART5->CTRL & BIT1) == 0)
         {
             UART5->CTRL |= BIT1; 	//红外打开接收
             UART5->CTRL &= ~BIT0;    //关闭发送
@@ -243,7 +257,8 @@ unsigned char recvice_byte(unsigned char program_ch)
                     if( ptr > (RsPLC_Len+Comm_MinSize) ) ptr = 0;
                     else if( ptr == (RsPLC_Len+Comm_MinSize) )
                     {
-                        if( RsPLC_End == 0x16 )
+                        if ((RsPLC_End == 0x16)
+                            && (RsPLC_CRC == frame_checksum(RsPLC_Len)))
                         {
                                 UART4->CTRL &= ~BIT1; //关闭接收
                                 UART4->CTRL |= BIT0;    //打开发送
@@ -270,7 +285,8 @@ unsigned char recvice_byte(unsigned char program_ch)
                     if( ptr > (RsPLC_Len+Comm_MinSize) ) ptr = 0;
                     else if( ptr == (RsPLC_Len+Comm_MinSize) )
                     {
-                        if( RsPLC_End == 0x16 )
+                        if ((RsPLC_End == 0x16)
+                            && (RsPLC_CRC == frame_checksum(RsPLC_Len)))
                         {
                                 UART0->CTRL &= ~BIT1; //关闭接收
                                 UART0->CTRL |= BIT0;    //打开发送
@@ -297,7 +313,8 @@ unsigned char recvice_byte(unsigned char program_ch)
                     if( ptr > (RsPLC_Len+Comm_MinSize) ) ptr = 0;
                     else if( ptr == (RsPLC_Len+Comm_MinSize) )
                     {
-                        if( RsPLC_End == 0x16 )
+                        if ((RsPLC_End == 0x16)
+                            && (RsPLC_CRC == frame_checksum(RsPLC_Len)))
                         {
                                 UART5->CTRL &= ~BIT1; //关闭接收
                                 UART5->CTRL |= BIT0;    //打开发送
@@ -338,17 +355,34 @@ void Erase_app()
 ========================================================================*/
 unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsigned short write_crc)
 {
-    unsigned char commom_buf[7] = {0},wTableNo=0, fota_flg = 0;
+    unsigned char commom_buf[7] = {0},wTableNo=0, fota_flg = 0, idle_timeouts = 0;
     unsigned long total_block = 0,current_block = 0,i,ProgNum=0,address=0;
     unsigned short tmp=0,cal_crc = 0xFFFF, cal_crc1 = write_crc;
- 
-    
-    while (1)
+    uint32_t last_byte_len = 0, image_size = 0;
+    const boot_guard_port_t *guard = boot_guard_hw_port();
+
+    if ((block_size != 128u) && (block_size != 196u))
     {
-        //接收完数据后先判断帧格式是否正确
+        return XM_PROG_FAIL;
+    }
+    if ((program_ch != 0x01u) && (program_ch != 0x02u)
+        && (program_ch != 0x03u))
+    {
+        return XM_COMMS_ERROR;
+    }
+    
+    while (idle_timeouts < 16u)
+    {
         if (recvice_byte(program_ch) != 1)
         {
-            continue;//return XM_COMMS_ERROR;
+            idle_timeouts++;
+            continue;
+        }
+        idle_timeouts = 0;
+        if ((rev_buf[9] < 14u)
+            || (rev_buf[9] > (Comm_MaxSize - Comm_MinSize - 1u)))
+        {
+            continue;
         }
 
         //判断表地址是否正确
@@ -366,7 +400,7 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
 
         //block总数
         total_block = ((unsigned long)rev_buf[16] << 24) + ((unsigned long)rev_buf[17] << 16) + ((unsigned long)rev_buf[18] << 8) + rev_buf[19];
-        if(total_block == 0){
+        if((total_block == 0) || (total_block > ((BOOT_APP_CAPACITY + block_size - 1u) / block_size))){
             continue;
         }
         
@@ -375,6 +409,10 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
         if ((current_block == ProgNum) && (ProgNum < (total_block - 1)))
         {            
             g_stSystemApi.WDT_Clear();
+            if (current_block > ((BOOT_APP_CAPACITY - block_size) / block_size))
+            {
+                return XM_PROG_FAIL;
+            }
             
             if(0 == current_block){
                 if(0 == updata(rev_buf+24)){
@@ -385,7 +423,17 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
             }
             if(fota_flg){
                 (*((uint32_t *)0x40000028)) |= 16;
-                DF_Storage_Access(0+current_block*(block_size), (uint8_t*)&rev_buf[24], block_size, 0x30);
+                if (0u == DF_Storage_Access(0+current_block*(block_size),
+                                            (uint8_t*)&rev_buf[24], block_size,
+                                            0x30))
+                {
+                    (*((uint32_t *)0x40000028)) &= ~16;
+                    (void)boot_guard_abort_update(guard, BOOT_APP_START_ADDR,
+                                                  BOOT_APP_CAPACITY);
+                    send_response(total_block, ProgNum,
+                                  (unsigned char*)&rev_buf[1], program_ch);
+                    return XM_PROG_FAIL;
+                }
                 (*((uint32_t *)0x40000028)) &= ~16;
             }else{
                 fota_flg = 0;
@@ -401,25 +449,52 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
         else if (current_block == (total_block-1))
         {
             g_stSystemApi.WDT_Clear();
+            last_byte_len = (uint32_t)(rev_buf[9] - 14u);
+            if ((last_byte_len == 0u) || (last_byte_len > block_size)
+                || (((uint32_t)current_block * (uint32_t)block_size)
+                    > (BOOT_APP_CAPACITY - last_byte_len)))
+            {
+                send_response(total_block, current_block,
+                              (unsigned char*)&rev_buf[1], program_ch);
+                return XM_PROG_FAIL;
+            }
+            image_size = (uint32_t)(total_block - 1u) * (uint32_t)block_size
+                         + last_byte_len;
             
             if(fota_flg){
                 (*((uint32_t *)0x40000028)) |= 16;
-                DF_Storage_Access(0+current_block*(block_size), (uint8_t*)&rev_buf[24], rev_buf[9]-14, 0x30);
+                if (0u == DF_Storage_Access(0+current_block*(block_size),
+                                            (uint8_t*)&rev_buf[24],
+                                            last_byte_len, 0x30))
+                {
+                    (*((uint32_t *)0x40000028)) &= ~16;
+                    (void)boot_guard_abort_update(guard, BOOT_APP_START_ADDR,
+                                                  BOOT_APP_CAPACITY);
+                    send_response(total_block, current_block,
+                                  (unsigned char*)&rev_buf[1], program_ch);
+                    return XM_PROG_FAIL;
+                }
                 (*((uint32_t *)0x40000028)) &= ~16;
                 cal_crc = updata(NULL);
-                if (0 == cal_crc){
+                if ((0 == cal_crc)
+                    && (boot_guard_commit_update(guard, BOOT_APP_START_ADDR,
+                                                 BOOT_APP_CAPACITY,
+                                                 image_size) == 0))
+                {
                     send_response(total_block, current_block, (unsigned char*)&rev_buf[1],program_ch);//响应帧
                     return 0;
-                }else{
-                    send_response(cal_crc1, cal_crc, (unsigned char*)&rev_buf[1],program_ch);//响应帧
-                    while(1);
                 }
+                (void)boot_guard_abort_update(guard, BOOT_APP_START_ADDR,
+                                              BOOT_APP_CAPACITY);
+                send_response(total_block, current_block,
+                              (unsigned char*)&rev_buf[1], program_ch);
+                return XM_PROG_FAIL;
             }else{
                 GPIOE->DAT |= BIT12; 
-                g_stSystemApi.Flash_ProgramByte(FLASH_ADR+current_block*(block_size), (uint8_t*)&rev_buf[24], rev_buf[9]-14);
+                g_stSystemApi.Flash_ProgramByte(FLASH_ADR+current_block*(block_size), (uint8_t*)&rev_buf[24], last_byte_len);
                 GPIOE->DAT &= ~BIT12; 
             
-                address = APP_CODE_START_ADDR+current_block*(block_size) + rev_buf[9]-14;
+                address = APP_CODE_START_ADDR + image_size;
                 for (i = APP_CODE_START_ADDR; i < address; i++)
                 {
                     tmp = *((const unsigned char   *)(i));
@@ -428,15 +503,20 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
                 }
 
                 cal_crc = (((unsigned int)(cal_crc >> 8) & 0x00ff) | ((unsigned int)(cal_crc << 8) & 0xFF00));
-                if (cal_crc1 == cal_crc)
+                if ((cal_crc1 == cal_crc)
+                    && (boot_guard_commit_update(guard, BOOT_APP_START_ADDR,
+                                                 BOOT_APP_CAPACITY,
+                                                 image_size) == 0))
                 {
                     send_response(total_block, current_block, (unsigned char*)&rev_buf[1],program_ch);//响应帧
                     return 0;
                 }
                 else
                 {
+                    (void)boot_guard_abort_update(guard, BOOT_APP_START_ADDR,
+                                                  BOOT_APP_CAPACITY);
                     send_response(cal_crc1, cal_crc, (unsigned char*)&rev_buf[1],program_ch);//响应帧
-                    while(1);
+                    return XM_PROG_FAIL;
                 }
             }
         }
@@ -445,5 +525,6 @@ unsigned char DLT97Prog(unsigned char program_ch, unsigned char block_size, unsi
             send_response(total_block, ProgNum, (unsigned char*)&rev_buf[1],program_ch);//响应帧
         }
     }
+    return XM_TIMEOUT;
 }
 

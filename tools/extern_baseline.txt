@@ -1,9 +1,4 @@
 # target/file count
-targets/metering/stategrid_single/protocol698/factory_cfg.c 4
-targets/metering/stategrid_single/protocol698/nd698_core.c 2
 infra/boot/App/Source/common.c 3
 infra/boot/App/Source/main.c 6
-infra/boot/Drivers/Libraries/Lib_Driver/src/lib_adc.c 1
-infra/boot/Drivers/Libraries/Lib_Driver/src/lib_comp.c 1
-infra/boot/Drivers/Libraries/Lib_Driver/src/lib_pmu.c 1
 infra/boot/HD/HD_SYSTEM/hd_system.c 1

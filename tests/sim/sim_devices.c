@@ -3,7 +3,9 @@
 #include <stdio.h>
 
 #include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "components/storage/engine/pulse_snapshot.h"
 #include "support/file_store.h"
+#include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
 #include "targets/metering/stategrid_single/board/board_eeprom.h"
 #include "targets/metering/stategrid_single/board/board_flash.h"
 #include "targets/metering/stategrid_single/board/board_rn8209.h"
@@ -11,6 +13,55 @@
 static file_store_t eeprom_store;
 static file_store_t flash_store;
 static int eeprom_write_fault;
+static int poweroff_eeprom_active;
+static unsigned poweroff_eeprom_pages;
+static unsigned poweroff_eeprom_ms;
+static unsigned poweroff_snapshot_commits;
+
+void nd_sim_poweroff(int on)
+{
+    poweroff_eeprom_active = on != 0;
+    if (on) {
+        poweroff_eeprom_pages = 0u;
+        poweroff_eeprom_ms = 0u;
+        poweroff_snapshot_commits = 0u;
+    }
+}
+
+unsigned sim_eeprom_poweroff_pages(void)
+{
+    return poweroff_eeprom_pages;
+}
+
+unsigned sim_eeprom_poweroff_ms(void)
+{
+    return poweroff_eeprom_ms;
+}
+
+unsigned sim_eeprom_poweroff_snapshot_commits(void)
+{
+    return poweroff_snapshot_commits;
+}
+
+static void sim_eeprom_account_write(uint32_t addr, uint16_t len)
+{
+    if (!poweroff_eeprom_active || len == 0u) {
+        return;
+    }
+    uint32_t first = addr / 0x80u;
+    uint32_t last = (addr + (uint32_t)len - 1u) / 0x80u;
+    unsigned pages = (unsigned)(last - first + 1u);
+    uint32_t record = ND_PULSE_SNAPSHOT_RECORD_BYTES(
+        STG_ENERGY_SNAPSHOT_BLOB_BYTES);
+
+    poweroff_eeprom_pages += pages;
+    poweroff_eeprom_ms += pages * 5u;
+    if (len == ND_PULSE_SNAPSHOT_HEADER_BYTES
+        && (addr == STG_ENERGY_SNAPSHOT_OFFSET
+            || addr == STG_ENERGY_SNAPSHOT_OFFSET + record)) {
+        poweroff_snapshot_commits++;
+    }
+}
 
 void sim_eeprom_set_write_fault(int fail)
 {
@@ -71,7 +122,11 @@ static int sim_eeprom_bus_write(void *ctx, uint8_t device, uint16_t addr,
     if (!sim_eeprom_write_allowed(addr, len)) {
         return -1;
     }
-    return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+    int result = nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+    if (result == 0) {
+        sim_eeprom_account_write(addr, len);
+    }
+    return result;
 }
 
 static int sim_eeprom_bus_read(void *ctx, uint8_t device, uint16_t addr,
@@ -134,7 +189,11 @@ int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
         if (!sim_eeprom_write_allowed(addr, len)) {
             return -1;
         }
-        return nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+        int result = nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+        if (result == 0) {
+            sim_eeprom_account_write(addr, len);
+        }
+        return result;
     }
     if (device_name == RES_DEV_FLASH) {
         return nd_store_write(file_store_port(&flash_store), addr, buf, len);

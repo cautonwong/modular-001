@@ -33,9 +33,19 @@ import modules
 ROOT = Path(__file__).resolve().parent.parent
 CYCLE_ALLOWLIST = ROOT / "tools/component_cycles.txt"
 ELF_BUDGETS = ROOT / "tools/elf_budgets.toml"
-TOP_KEYS = {"name", "version", "line", "target", "platform", "selection",
-            "modules", "budgets", "notes"}
+TOP_KEYS = {"schema_version", "name", "version", "line", "target", "platform",
+            "selection", "modules", "budgets", "notes", "safety", "realtime",
+            "queues", "storage_wear"}
 SELECTION_KEYS = {"domains", "components", "profiles", "order"}
+SAFETY_KEYS = {"tier", "market", "welmec_l_units"}
+SAFETY_TIERS = {"L0", "L1", "L2", "L3"}
+SAFETY_MARKETS = {"global", "cn", "eu"}
+REALTIME_KEYS = {"hard_loop_us", "critical_section_max_us", "direct_bypass"}
+QUEUE_TIERS = {"hard_direct", "soft_queue", "background"}
+FULL_POLICIES = {"coalesce", "drop_new", "drop_old", "block_timeout", "fault"}
+QUEUE_KEYS = {"name", "tier", "depth", "full_policy", "step_budget_us"}
+WEAR_KEYS = {"region", "device", "writes_per_day", "endurance_cycles",
+             "sectors", "design_life_years"}
 PLATFORM_KEYS = {"soc", "runtimes", "transports", "phases"}
 BUDGET_KEYS = {"rom_bytes", "ram_bytes", "stack_bytes", "wcet_us"}
 # Profile M static module slots: product.toml is the only place a product
@@ -68,6 +78,9 @@ def load_product(path: Path) -> dict:
     if unknown:
         raise ProductError(f"{path}: unknown key(s) {sorted(unknown)}; "
                            "a product cannot narrow or extend the schema")
+    schema_version = data.get("schema_version", 1)
+    if isinstance(schema_version, bool) or schema_version not in (1, 2):
+        raise ProductError(f"{path}: schema_version must be 1 or 2")
     for key in ("name", "version", "line", "target"):
         if not isinstance(data.get(key), str) or not data[key]:
             raise ProductError(f"{path}: {key} must be a non-empty string")
@@ -110,6 +123,10 @@ def load_product(path: Path) -> dict:
         raise ProductError(f"{path}: selection is empty")
     if len(selected) != len(set(selected)):
         raise ProductError(f"{path}: duplicate selected component")
+    if schema_version == 2 and "order" in selection:
+        raise ProductError(
+            f"{path}: schema_version = 2 forbids selection.order; "
+            "v2 自动拓扑求解，删除手抄 order")
     order = selection.get("order", [])
     if order:
         if (not isinstance(order, list)
@@ -160,6 +177,110 @@ def load_product(path: Path) -> dict:
                 + modules["max_modules"] * modules["slot_ram_bytes"]
                 > 0x100000000):
             raise ProductError(f"{path}: modules RAM span overflows 32 bits")
+
+    if "safety" in data:
+        safety = data["safety"]
+        if not isinstance(safety, dict):
+            raise ProductError(f"{path}: [safety] must be a table")
+        unknown = set(safety) - SAFETY_KEYS
+        if unknown:
+            raise ProductError(f"{path}: unknown safety key(s) {sorted(unknown)}")
+        if "tier" in safety and safety["tier"] not in SAFETY_TIERS:
+            raise ProductError(
+                f"{path}: safety.tier must be one of {sorted(SAFETY_TIERS)}")
+        if "market" in safety and safety["market"] not in SAFETY_MARKETS:
+            raise ProductError(
+                f"{path}: safety.market must be one of {sorted(SAFETY_MARKETS)}")
+        if "welmec_l_units" in safety and (
+                not isinstance(safety["welmec_l_units"], list)
+                or any(not isinstance(item, str) or not item
+                       for item in safety["welmec_l_units"])):
+            raise ProductError(f"{path}: safety.welmec_l_units must be a string list")
+
+    if "realtime" in data:
+        realtime = data["realtime"]
+        if not isinstance(realtime, dict):
+            raise ProductError(f"{path}: [realtime] must be a table")
+        unknown = set(realtime) - REALTIME_KEYS
+        if unknown:
+            raise ProductError(f"{path}: unknown realtime key(s) {sorted(unknown)}")
+        for field in ("hard_loop_us", "critical_section_max_us"):
+            if field in realtime and (
+                    isinstance(realtime[field], bool)
+                    or not isinstance(realtime[field], int)
+                    or realtime[field] <= 0):
+                raise ProductError(f"{path}: realtime.{field} must be a positive int")
+        if "direct_bypass" in realtime and (
+                not isinstance(realtime["direct_bypass"], list)
+                or any(not isinstance(item, str) or not item
+                       for item in realtime["direct_bypass"])):
+            raise ProductError(f"{path}: realtime.direct_bypass must be a string list")
+
+    if "queues" in data:
+        queues = data["queues"]
+        if not isinstance(queues, list):
+            raise ProductError(f"{path}: [[queues]] must be an array of tables")
+        for index, queue in enumerate(queues):
+            if not isinstance(queue, dict):
+                raise ProductError(f"{path}: queues[{index}] must be a table")
+            unknown = set(queue) - QUEUE_KEYS
+            if unknown:
+                raise ProductError(
+                    f"{path}: queues[{index}] unknown key(s) {sorted(unknown)}")
+            for field in ("name", "tier", "depth", "full_policy"):
+                if field not in queue:
+                    raise ProductError(f"{path}: queues[{index}] missing {field}")
+            if not isinstance(queue["name"], str) or not queue["name"]:
+                raise ProductError(f"{path}: queues[{index}].name must be a string")
+            if queue["tier"] not in QUEUE_TIERS:
+                raise ProductError(
+                    f"{path}: queues[{index}].tier must be one of {sorted(QUEUE_TIERS)}")
+            if (isinstance(queue["depth"], bool)
+                    or not isinstance(queue["depth"], int) or queue["depth"] <= 0):
+                raise ProductError(f"{path}: queues[{index}].depth must be a positive int")
+            if queue["full_policy"] not in FULL_POLICIES:
+                raise ProductError(
+                    f"{path}: queues[{index}].full_policy must be one of "
+                    f"{sorted(FULL_POLICIES)}")
+            if "step_budget_us" in queue and (
+                    isinstance(queue["step_budget_us"], bool)
+                    or not isinstance(queue["step_budget_us"], int)
+                    or queue["step_budget_us"] <= 0):
+                raise ProductError(
+                    f"{path}: queues[{index}].step_budget_us must be a positive int")
+
+    if "storage_wear" in data:
+        wear = data["storage_wear"]
+        if not isinstance(wear, list):
+            raise ProductError(f"{path}: [[storage_wear]] must be an array of tables")
+        for index, item in enumerate(wear):
+            if not isinstance(item, dict):
+                raise ProductError(f"{path}: storage_wear[{index}] must be a table")
+            unknown = set(item) - WEAR_KEYS
+            if unknown:
+                raise ProductError(
+                    f"{path}: storage_wear[{index}] unknown key(s) {sorted(unknown)}")
+            for field in ("region", "device"):
+                if not isinstance(item.get(field), str) or not item[field]:
+                    raise ProductError(
+                        f"{path}: storage_wear[{index}].{field} must be a string")
+            for field in ("writes_per_day", "endurance_cycles", "sectors"):
+                if (isinstance(item.get(field), bool)
+                        or not isinstance(item.get(field), int)
+                        or item[field] <= 0):
+                    raise ProductError(
+                        f"{path}: storage_wear[{index}].{field} must be a positive int")
+            life = item.get("design_life_years")
+            if (isinstance(life, bool)
+                    or not isinstance(life, (int, float)) or life <= 0):
+                raise ProductError(
+                    f"{path}: storage_wear[{index}].design_life_years must be positive")
+            proved = (item["endurance_cycles"] * item["sectors"]) / \
+                (item["writes_per_day"] * 365.0)
+            if proved + 1e-9 < life:
+                raise ProductError(
+                    f"{path}: storage_wear {item['region']}: proved life "
+                    f"{proved:.2f} years < design_life_years {life} (over budget)")
     return data
 
 
@@ -191,11 +312,12 @@ def find_product(name_or_path: str, root: Path = ROOT) -> Path:
     given = Path(name_or_path)
     if given.suffix == ".toml" and given.is_file():
         return given
-    candidate = root / name_or_path
-    if candidate.suffix != ".toml" and candidate.is_dir():
-        candidate = candidate / "product.toml"
-    if candidate.is_file():
-        return candidate
+    for base in (root / name_or_path, root / "targets" / name_or_path):
+        candidate = base
+        if candidate.suffix != ".toml" and candidate.is_dir():
+            candidate = candidate / "product.toml"
+        if candidate.is_file():
+            return candidate
     for path in product_paths(root):
         data = load_toml(path)
         if name_or_path in (data.get("name"), data.get("target")):
@@ -206,11 +328,27 @@ def find_product(name_or_path: str, root: Path = ROOT) -> Path:
 def closure(product_file: Path, index: dict) -> tuple[list[str], list[str]]:
     data = load_product(product_file)
     selection = data["selection"]
-    selected = selection.get("order")
-    if not selected:
+    schema_version = data.get("schema_version", 1)
+    hand_order = selection.get("order")
+    if schema_version == 2 or not hand_order:
+        import config_solver
         selected = []
         for key in ("domains", "profiles", "components"):
             selected.extend(selection.get(key, []))
+        try:
+            root = Path(product_file).resolve().parents[3]
+        except IndexError:
+            root = ROOT
+        ordered, solver_errors = config_solver.solve(
+            selected, index, config_solver.load_allowlist(root))
+        if solver_errors:
+            try:
+                relative = Path(product_file).resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                relative = str(product_file)
+            return [], [f"{relative}: {error}" for error in solver_errors]
+        return ordered, []
+    selected = hand_order
     errors: list[str] = []
     ordered: list[str] = []
     seen: set = set()

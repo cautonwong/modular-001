@@ -38,6 +38,10 @@ void HD_UART_InitPwrOn(void)
     {
         s_stUartx[Cnt].SndSts = UART_SEND_DONE;
         s_stUartx[Cnt].RcvSts = UART_IDLE;
+        s_stUartx[Cnt].HPtr = 0;
+        s_stUartx[Cnt].Len = 0;
+        s_stUartx[Cnt].RxPtr = 0;
+        s_stUartx[Cnt].RxLen = 0;
     }
 }
 
@@ -47,6 +51,10 @@ void HD_UART_InitPwrDown(void)
     
     for(uint8_t Cnt = PHY_UART0; Cnt < PHY_CHNL_MAX; Cnt++)
     {
+        if (pUartXMap[Cnt] == 0)
+        {
+            continue;
+        }
         pUartX = (UART_TypeDef *)pUartXMap[Cnt];
         UART_DeInit(pUartX);
     }
@@ -54,7 +62,7 @@ void HD_UART_InitPwrDown(void)
 
 HD_UART_PhyChnl_e HD_UART_Chnl_Remap(HD_UART_Chnl_e AbsUartx)
 {
-    HD_UART_PhyChnl_e PhyUartx;
+    HD_UART_PhyChnl_e PhyUartx = PHY_UART0;
     
     switch(AbsUartx)
     {
@@ -63,6 +71,10 @@ HD_UART_PhyChnl_e HD_UART_Chnl_Remap(HD_UART_Chnl_e AbsUartx)
             PhyUartx = PHY_UART4;
         }break;
         case UART_RS485:
+        {
+            PhyUartx = PHY_UART0;
+        }break;
+        default:
         {
             PhyUartx = PHY_UART0;
         }break;
@@ -78,13 +90,27 @@ void HD_HART_Config(HD_UART_Chnl_e AbsUartx, HD_UART_Baud_e Baud)
     UART_InitType InitStruct;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX) || (pUartXMap[PhyUartx] == 0))
+    {
+        return;
+    }
     pUartX = (UART_TypeDef *)pUartXMap[PhyUartx];
     /* config uartX-------------------------------------------*/
-    InitStruct.Baudrate = UartBaud[Baud];
+    switch (Baud)
+    {
+        case UART_9600BPS:
+        {
+            InitStruct.Baudrate = 9600u;
+        }break;
+        default:
+        {
+            InitStruct.Baudrate = 9600u;
+        }break;
+    }
     InitStruct.FirstBit = UART_FIRSTBIT_LSB;
     InitStruct.Mode = UART_MODE_TX | UART_MODE_RX;
 
-    InitStruct.Parity = UART_PARITY_EVEN;
+    InitStruct.Parity = UART_PARITY_EVEN_LIB;
     InitStruct.WordLen = UART_WORDLEN_9B;
     
     UART_Init(pUartX, &InitStruct);
@@ -102,6 +128,9 @@ void HD_HART_Config(HD_UART_Chnl_e AbsUartx, HD_UART_Baud_e Baud)
             CORTEX_SetPriority_ClearPending_EnableIRQ(UART4_IRQn, 3);
         }break;
 
+        default:
+        {
+        }break;
     }
     
     UART_Cmd(pUartX, UART_MODE_TX | UART_MODE_RX, ENABLE);
@@ -114,12 +143,20 @@ void HD_HART_Send(HD_UART_Chnl_e AbsUartx, uint8_t* pBuff, uint16_t DataLen, voi
     HD_UARTx_Def_t *pstUartCtrl;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX)
+        || (pUartXMap[PhyUartx] == 0) || (pBuff == 0)
+        || (DataLen == 0u) || (DataLen > HD_UART_BUFF_LENGTH))
+    {
+        return;
+    }
     pUartX = (UART_TypeDef *)pUartXMap[PhyUartx];
     pstUartCtrl = &s_stUartx[PhyUartx];
     /* init uartX_Ctrl before send----------------------------*/
     pstUartCtrl->HPtr = 0;
     pstUartCtrl->Len = DataLen;
-    memcpy(pstUartCtrl->pBuff, pBuff, pstUartCtrl->Len);
+    pstUartCtrl->RxPtr = 0;
+    pstUartCtrl->RxLen = 0;
+    memcpy(pstUartCtrl->pBuff, pBuff, DataLen);
     pstUartCtrl->SndSts = UART_SENDING;
 	pstUartCtrl->RcvSts = UART_IDLE;
     if(PNULL == Hook)
@@ -143,6 +180,10 @@ void HD_HART_ISR(HD_UART_Chnl_e AbsUartx)
     HD_UARTx_Def_t *pstUartCtrl;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX) || (pUartXMap[PhyUartx] == 0))
+    {
+        return;
+    }
     pUartX = (UART_TypeDef *)pUartXMap[PhyUartx];
     pstUartCtrl = &s_stUartx[PhyUartx];
     /* data process-------------------------------------------*/
@@ -168,13 +209,13 @@ void HD_HART_ISR(HD_UART_Chnl_e AbsUartx)
     if(UART_GetINTStatus(pUartX, UART_INTSTS_RX))
     {
         UART_ClearINTStatus(pUartX, UART_INTSTS_RX);
-        if(pstUartCtrl->HPtr >= HD_UART_BUFF_LENGTH)
+        if(pstUartCtrl->RxPtr >= HD_UART_BUFF_LENGTH)
         {
-            pstUartCtrl->HPtr = 0;
+            pstUartCtrl->RxPtr = 0;
         }
-		if((pstUartCtrl->Timeout > 0) || (0 == pstUartCtrl->HPtr)/* && (pstUartCtrl->RcvSts != UART_RCV_DONE)*/)
+		if((pstUartCtrl->Timeout > 0) || (0 == pstUartCtrl->RxPtr))
 		{
-            pstUartCtrl->pBuff[pstUartCtrl->HPtr++] = pUartX->DATA;
+            pstUartCtrl->pBuff[pstUartCtrl->RxPtr++] = pUartX->DATA;
 			pstUartCtrl->RcvSts = UART_RCVING;
 	    }
         switch(AbsUartx)
@@ -199,6 +240,11 @@ void HD_UART_EnableTx(HD_UART_Chnl_e AbsUartx, HD_System_Ctrl_e En)
     UART_TypeDef *pUartX;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX)
+        || (pUartXMap[PhyUartx] == 0))
+    {
+        return;
+    }
     pUartX = (UART_TypeDef *)pUartXMap[PhyUartx];
     /* config-------------------------------------------------*/
     UART_Cmd(pUartX, UART_MODE_TX, En);
@@ -210,6 +256,11 @@ void HD_UART_EnableRx(HD_UART_Chnl_e AbsUartx, HD_System_Ctrl_e En)
     UART_TypeDef *pUartX;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX)
+        || (pUartXMap[PhyUartx] == 0))
+    {
+        return;
+    }
     pUartX = (UART_TypeDef *)pUartXMap[PhyUartx];
     /* config-------------------------------------------------*/
     UART_Cmd(pUartX, UART_MODE_RX, En);
@@ -225,8 +276,8 @@ void HD_UART_TimeProc(void)
 			if(0 == s_stUartx[Cnt].Timeout)
 			{
 	            s_stUartx[Cnt].RcvSts = UART_RCV_DONE;
-	            s_stUartx[Cnt].Len = s_stUartx[Cnt].HPtr;
-	            s_stUartx[Cnt].HPtr = 0;
+	            s_stUartx[Cnt].RxLen = s_stUartx[Cnt].RxPtr;
+	            s_stUartx[Cnt].RxPtr = 0;
 			}
 	    }
     }
@@ -260,13 +311,25 @@ HD_UART_BuffStatus_e HD_UART_GetRcvData(HD_UART_Chnl_e AbsUartx, uint8_t *pSrcBu
 	HD_UART_BuffStatus_e BuffSts;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if (((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX)
+        || (pSrcBuff == 0) || (pLen == 0))
+    {
+        return UART_BUFFEMPTY;
+    }
     pstUartCtrl = &s_stUartx[PhyUartx];
 	BuffSts = UART_BUFFEMPTY;
     if(UART_RCV_DONE == pstUartCtrl->RcvSts)
     {
+        uint16_t len = pstUartCtrl->RxLen;
+        if (len > HD_UART_BUFF_LENGTH)
+        {
+            len = HD_UART_BUFF_LENGTH;
+        }
         BuffSts = UART_BUFFFULL;
-		memcpy(pSrcBuff, s_stUartx[PhyUartx].pBuff, s_stUartx[PhyUartx].Len);
-		*pLen  = s_stUartx[PhyUartx].Len;
+		memcpy(pSrcBuff, pstUartCtrl->pBuff, len);
+		*pLen  = len;
+        pstUartCtrl->RxLen = 0;
+        pstUartCtrl->RxPtr = 0;
         pstUartCtrl->RcvSts = UART_IDLE;
     }
 	
@@ -279,9 +342,15 @@ void HD_UART_ClrRcvStatus(HD_UART_Chnl_e AbsUartx)
     HD_UARTx_Def_t *pstUartCtrl;
     /* get physical uartX-------------------------------------*/
     PhyUartx = HD_UART_Chnl_Remap(AbsUartx);
+    if ((uint32_t)PhyUartx >= (uint32_t)PHY_CHNL_MAX)
+    {
+        return;
+    }
     pstUartCtrl = &s_stUartx[PhyUartx];
 
 	pstUartCtrl->RcvSts = UART_IDLE;
+    pstUartCtrl->RxLen = 0;
+    pstUartCtrl->RxPtr = 0;
 }
 
 void HD_UART_WeakHook(void)

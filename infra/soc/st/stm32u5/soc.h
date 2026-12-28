@@ -1,6 +1,7 @@
 #ifndef ND_INFRA_SOC_ST_STM32U5_SOC_H
 #define ND_INFRA_SOC_ST_STM32U5_SOC_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* Minimal register-level STM32U5 (Cortex-M33) primitives. The package is
@@ -42,6 +43,35 @@
 
 #define ND_STM32U5_MPU_CTRL_ENABLE    (1u << 0)
 #define ND_STM32U5_MPU_CTRL_PRIVDEFENA (1u << 2)
+
+/* ARMv8-M MPU register layout as 32-bit words from MPU_BASE. */
+typedef struct {
+    volatile uint32_t TYPE;
+    volatile uint32_t CTRL;
+    volatile uint32_t RNR;
+    volatile uint32_t RBAR;
+    volatile uint32_t RLAR;
+    volatile uint32_t RBAR_A1;
+    volatile uint32_t RLAR_A1;
+    volatile uint32_t RBAR_A2;
+    volatile uint32_t RLAR_A2;
+    volatile uint32_t RBAR_A3;
+    volatile uint32_t RLAR_A3;
+    volatile uint32_t RESERVED0;
+    volatile uint32_t MAIR0;
+    volatile uint32_t MAIR1;
+} nd_armv8m_mpu_regs_t;
+
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, CTRL) == 0x04u,
+               "MPU CTRL must be word offset 1");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RNR) == 0x08u,
+               "MPU RNR must be word offset 2");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RBAR) == 0x0Cu,
+               "MPU RBAR must be word offset 3");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RLAR) == 0x10u,
+               "MPU RLAR must be word offset 4");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, MAIR0) == 0x30u,
+               "MPU MAIR0 must be word offset 12");
 
 typedef enum {
     ND_STM32U5_CLOCK_RUN_HF = 0,   /* PLL1 on, full voltage scale */

@@ -79,6 +79,7 @@ nd_eeprom_t *board_eeprom(stategrid_board_state_t *state)
             .device_address = 0xA0,
             .page_size = 0x80,
             .size = BOARD_EEPROM_SIZE,
+            .page_write_ms = 5u,
         };
 
         nd_board_iic_init();

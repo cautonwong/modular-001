@@ -13,7 +13,7 @@
 | --- | --- | --- | --- | --- | --- |
 | PERF | 输入到效果最多 1 个 pass；每 pass 14 个业务阶段各一次且顺序固定（ACC-PERF-001） | `python3 tools/checks/check_budgets.py --sim build/firmware_sim` 跑 100 个模拟 pass 的停电上电场景，读 `[sim] stats`；pass 契约由 ACC-PERF-001 验收 | `e43b56f9`，ACC-PERF-001 通过；本单元只加测量，不改固件行为 | 100 pass；14 阶段/pass；输入到效果最多 1 pass；宿主墙钟见 CI 日志 | 2026-12-31（暂定，需产品确认） |
 | POWER | 唤醒延迟最多 1 pass（上电到首个完整 pass）；休眠电流 TBD（needs product input） | sim 读 `[sim] stats wake-latency-passes`；休眠电流只能用电流表在 HIL 上测，sim 的 `cpu_sleep_manage` 是空桩 | `e43b56f9`，ACC-PERF-001 的上电与合闸复位 ≤ 1 pass | 唤醒 1 pass；休眠电流 sim 不可测，HIL pending | 2026-12-31（暂定，需产品确认） |
-| FAILSAFE | 看门狗喂狗间隔小于 2 s（WDT 周期），余量待 HIL；保存窗口时间 TBD（needs product input） | sim 读 `[sim] stats power-off-entry-passes` 和 `watchdog-max-gap-passes`，另读启动行的 EEPROM margin；真实 EEPROM 写时间和喂狗间隔用 HIL | `e43b56f9`；看门狗每 pass 喂一次；掉电保存在 `PowerOff_Save_data` 里同步完成 | 掉电后 0 pass 进入低功耗；看门狗最大间隔 1 pass（1 个模拟秒）；EEPROM margin 4342 B；保存窗口和真实间隔 HIL pending | 2026-12-31（暂定，需产品确认） |
+| FAILSAFE | 看门狗喂狗间隔小于 2 s（WDT 周期），余量待 HIL；保存窗口时间 TBD（needs product input） | sim 读 `[sim] stats power-off-entry-passes`、`watchdog-max-gap-passes`、`poweroff-eeprom-pages` 和 `poweroff-eeprom-ms`，另读启动行的 EEPROM margin；真实 EEPROM 写时间和喂狗间隔用 HIL | `e43b56f9`；看门狗每 pass 喂一次；掉电保存在 `PowerOff_Save_data` 里同步完成 | 掉电后 0 pass 进入低功耗；看门狗最大间隔 1 个 pass（1 个模拟秒）；EEPROM margin 4342 B；5 ms/页虚拟计账下掉电 9 页 = 45 ms 下界（最坏 10 页 = 50 ms），真实保持电容与间隔 HIL pending | 2026-12-31（暂定，需产品确认） |
 
 没有 HIL 证据前，三项都不算已验证。HIL 到期日是暂定值，产品确认后改。
 
@@ -36,7 +36,7 @@ at 80 power on
 
 ```text
 [sim] eeprom-used=44810 snapshot-region=49152 margin=4342
-[sim] stats cycles=100 stages=1106 stage-max=14 wake-latency-passes=1 power-off-entry-passes=0 watchdog-kicks=100 watchdog-max-gap-passes=1 stack-high-water-bytes=2568
+[sim] stats cycles=100 stages=1106 stage-max=14 wake-latency-passes=1 power-off-entry-passes=0 watchdog-kicks=104 watchdog-max-gap-passes=1 stack-high-water-bytes=3360 poweroff-eeprom-pages=9 poweroff-eeprom-ms=45 poweroff-snapshot-commits=1
 ```
 
 字段含义：
@@ -47,6 +47,8 @@ at 80 power on
 - `power-off-entry-passes`：`power off` 场景 pass 到首个没有 live 阶段的 pass 之间的 pass 数。
 - `watchdog-max-gap-passes`：相邻两次 `mcu_clear_watchdog` 之间的最大 pass 数。
 - `stack-high-water-bytes`：宿主栈涂色测得的最大使用字节数，ASan 构建输出 0。
+- `poweroff-eeprom-pages` / `poweroff-eeprom-ms`：最近一次 `PowerOff_Save_data` 窗口内经 `nd_storage_write` / EEPROM 驱动写入的物理页数与按 5 ms/页累计的虚拟毫秒；纯虚拟计账，不拖慢宿主墙钟。
+- `poweroff-snapshot-commits`：同一次掉电窗口内提交的能量快照头次数；正常应恰好为 1，用于抓双快照冗余提交。
 
 `check_budgets.py` 另记 `host-wall-ms`，只作宿主观测，不是固件时间。
 CI 的 `check:budgets` 复用这份输出并把 `budget:` 行写进日志。
@@ -87,8 +89,8 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
 定义 `WDT_2_SECS`。`targets/metering/stategrid_single/app/stategrid_meter_entry.c` 的
 `event_tick` 每个 pass 调一次 `mcu_clear_watchdog`。sim 把这个调用计成喂狗，
 测得最大间隔 1 个 pass，即 1 个模拟秒。真实最坏间隔包含 EEPROM 擦写和长上报
-循环，sim 的 EEPROM 延时是空操作（`tests/sim/sim_devices.c`），所以真实余量
-要 HIL 测。sim 证明的是固件每 pass 都喂狗，不是硬件时序。
+循环；sim 的 EEPROM 页写按 5 ms/页做纯虚拟计账，真实芯片写时间和喂狗间隔仍要 HIL 测。
+sim 证明的是固件在每 pass 与掉电阶段边界都会喂狗，不是硬件时序。
 
 保存窗口：`PowerOff_Save_data` 在 `power_tick` 里同步执行，然后
 `ac_power_status` 才变成 `AC_POWER_OFF`。sim 观察到掉电当 pass 就进入低功耗，
@@ -100,48 +102,50 @@ sim 实测 1 pass。这是 pass 数，不是毫秒。真实唤醒时间取决于
 
 - 同步路径：`PowerOff_Save_data` 先做 RAM 侧 `nd_demand_adapter_save`，随后
   `__disable_irq`，依次执行 `Energy_Meter_PowerOFF`（`Energy_Pluse_Count` +
-  `add_pulses`；`metering_energy_add` 仅在 `energy_save_due`/`month_save_due`
-  成立时 `persist` 一次快照，正常 1 s 服务下两方向计数只有一个非零，故最多
-  引入 1 次提交）、显式 `metering_energy_commit`、把 RAM 持久化区
-  `STG_RAM_MBASE_PERSISTENT_SIZE = 512 B`（mbase 偏移 849..1360）镜像写入
+  暂存脉冲累计，不再在掉电窗口内直接 `persist`）、显式
+  `metering_energy_commit`（唯一一次能量快照原子提交）、把 RAM 持久化区
+  `STG_RAM_MBASE_PERSISTENT_SIZE = 512 B`（mbase 偏移 849..1360）增量镜像写入
   EEPROM 的 `mbase_block_persistent_eprom`（不是 1600 B；1600 B 是
   `STG_RAM_MBASE_BLOCK_SIZE`，即 RAM mbase 块总大小），以及可选的 4 B 冻结
   时间写（仅 `nd_mbase_frz_replenish_end == 0x5A`，参数区绝对地址
   2048+3964=6012 起 4 B 落在一个 128 B 页内）；`event_poweroff_save` 只
-  清 RAM 标志。
+  清 RAM 标志。`persist_mbase_block` 按物理 128 B 页切分调用 `nd_storage_write`，
+  EEPROM 驱动 `MATCH` 状态逐页比较并跳过未变更页，最终 EEPROM 字节与旧
+  全写路径一致（ARM 实际持久区布局 492 B 跨 4 页，host/sim 为 512 B 跨 5 页，
+  10 页上界按更宽的 512 B 布局保守取值）。
 - 能量快照写：`metering_energy_commit` 经 `legacy_energy_persist` 提交
   `nd_pulse_snapshot` 记录，记录 = 12 B header + 172 B blob + 4 B CRC = 188 B，
   分 3 次 `nd_block_program`（header、blob、CRC），EEPROM 驱动按 128 B 页
   切分（槽 0 在 0xC000、槽 1 在 0xC0BC）：每次提交 4 次页写（header 1 +
-  blob 2 + CRC 1）。`Energy_Meter_PowerOFF` 的额外 persist 加上显式 commit
-  最多 2 次快照提交 = 8 次页写；`mbase_block_persistent_eprom` 从 0x450A 起
+  blob 2 + CRC 1）。掉电路径现在只提交 1 次快照 = 4 次页写（旧路径
+  `Energy_Meter_PowerOFF` 的额外 persist 加显式 commit 最坏 2 次 = 8 次页写，
+  已消除 4 次冗余页写 / -20 ms）；`mbase_block_persistent_eprom` 从 0x450A 起
   512 B 跨 5 个 128 B 页（不是旧文档的 13 页），可选 4 B 冻结时间写占 1 页；
-  所以 `PowerOff_Save_data` 最坏页写次数 = 8 + 5 + 1 = 14 次（无额外 persist
-  时 4 + 5 + 1 = 10 次）。
-- 耗时与保持窗口：页写等待按当前 `board_eeprom.c` 未设置 `page_write_ms`
-  的默认 3 ms 计算为 14×3 ms = 42 ms；按 `meter_config.h` 断言采用的 5 ms
-  计算为 14×5 ms = 70 ms，均不含位模拟 I2C 写入/回读的字节传输时间和最多
-  8 次重试。`BOARD_HOLDUP_MS = 20 ms` 只由
-  `ND_BROWNOUT_MAX_WRITE_MS(5 ms, 128 B)` = 6 ms ≤10 ms 的静态断言约束，
-  覆盖 128 B brownout delta，不覆盖上述同步保存；完整同步路径的 42/70 ms
-  仅是页等待下界，实际保持电容、I2C 最坏耗时与重试路径仍是 HIL 待测项，
-  不能标 verified。3 ms 默认与 5 ms 断言的不一致需和预算/ADR 决策一起统一。
-- 看门狗与超时：WDT 周期 2 s；`event_tick` 每 pass 喂一次，EEPROM 同步写
-  包装器在每次 `EEPROM_ASYNC_WAIT` 以 `delay_us(1000)` 轮询，`bus_delay` 每次
-  1 ms 等待调用 `mcu_clear_watchdog()`，所以每个页写等待期间会喂狗；但 I2C
-  写/回读事务本身没有喂狗点，`PowerOff_Save_data` 的阶段边界（关中断后、
-  `Energy_Meter_PowerOFF` 后、`metering_energy_commit` 后、mbase 块写后、
-  冻结时间写后）也没有显式喂狗。最坏未喂狗间隔是一次页的 I2C 事务（含最多
-  8 次写/校验重试）；`nd_eeprom_write_step` 每段最多
-  `ND_EEPROM_WRITE_ATTEMPTS=8` 次，`nd_eeprom_write` 同步包装器只有
-  `guard > 2,000,000` 次循环上限（非时间期限），`PowerOff_Save_data` 没有
-  其他时间超时。补阶段边界喂狗会带来代码增长：GNU link-check 当前 ROM 恰好
-  等于 191,652 B 上限（0 B 余量），此前增加 6 处喂狗 + `page_write_ms` 配置
-  实测 +12 B 超限已回退；本轮不修改 stategrid 代码，仅登记为待处理项，需先
-  做预算/ADR 决策或等量减重。位模拟 I2C 页事务内部的最坏喂狗间隔同样仍需
-  HIL 实测。
-- 本轮不做 IAR 实编译；stategrid GNU 镜像只是 link-check，上述结论是静态
-  路径梳理，运行时/HIL 证据继续 pending。
+  所以 `PowerOff_Save_data` 最坏页写次数 = 4 + 5 + 1 = **10 次**
+  （`STG_POWEROFF_MAX_PAGES = 10`；脏页跳过时 sim 典型为 9 页）。
+- 耗时与保持窗口：`board_eeprom.c` 与 driver 默认统一为 `page_write_ms = 5 ms`；
+  最坏 10 页 × 5 ms = **50 ms** 页写等待下界（`STG_POWEROFF_MAX_WRITE_MS`），
+  `STG_LEGACY_POWEROFF_HOLDUP_BUDGET_MS = 70 ms` 是板级预算假设，均由
+  `_Static_assert` 锁定；128 B brownout delta 独立由
+  `ND_BROWNOUT_MAX_WRITE_MS(5 ms, 128 B)` = 6 ms ≤ 10 ms（`BOARD_HOLDUP_MS = 20 ms`
+  的一半）静态断言约束。50 ms 仍大于 `BOARD_HOLDUP_MS = 20 ms`，完整同步
+  路径的真实保持电容、位模拟 I2C 字节传输时间、最多 8 次重试路径仍是
+  HIL 待测项，不能标 verified。
+- 看门狗与超时：WDT 周期 2 s；`event_tick` 每 pass 喂一次，`PowerOff_Save_data`
+  在关中断后、`Energy_Meter_PowerOFF` 后、`metering_energy_commit` 后、
+  持久块镜像写前后、冻结时间写后均调用 `mcu_clear_watchdog()`；EEPROM
+  同步写包装器在每次 `EEPROM_ASYNC_WAIT` 以 `delay_us(1000)` 轮询，`bus_delay`
+  每次 1 ms 等待调用 `mcu_clear_watchdog()`；`nd_eeprom_write` 的同步包装器
+  改为按写入页数、`ND_EEPROM_WRITE_ATTEMPTS` 和 `page_write_ms` 推导的
+  有界毫秒截止期，超时调用 `nd_eeprom_async_abort(op)` 并 fail-closed 返回
+  `-1`，不再使用 `2,000,000` 次无界循环魔数。I2C 事务本身的最坏喂狗间隔
+  仍需 HIL 实测。
+- sim 验证：`tests/sim/sim_devices.c` 在 `PowerOff_Save_data` 窗口内按
+  5 ms/页累计虚拟时间账，`[sim] stats` 输出
+  `poweroff-eeprom-pages`、`poweroff-eeprom-ms` 与
+  `poweroff-snapshot-commits`；验收断言页数 ≤10、毫秒 = 页数×5、快照提交
+  次数恰好为 1。本轮不做 IAR 实编译；上述结论是静态路径梳理和虚拟计账，
+  运行时/HIL 证据继续 pending。
 
 EEPROM margin 是启动时打印的 `snapshot-region - eeprom-used`，当前 4342 B。
 `stategrid_meter_entry.c` 的 `energy_region_free` 在 `eeprom_used >=

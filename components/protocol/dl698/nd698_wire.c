@@ -3,12 +3,12 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
-static uint8_t w_fit(nd_wire_w_t *w, uint16_t n)
+static inline __attribute__((always_inline)) uint8_t w_fit(nd_wire_w_t *w, uint16_t n)
 {
     if (w->err != 0u) {
         return 0;
     }
-    if ((uint32_t)w->len + (uint32_t)n > w->cap) {
+    if ((uint32_t)w->len + n > w->cap) {
         w->err = 1;
         return 0;
     }
@@ -25,36 +25,37 @@ void nd_w_init(nd_wire_w_t *w, nd_mut_span_t span)
 
 void nd_w_u8(nd_wire_w_t *w, uint8_t value)
 {
-    if (w_fit(w, 1u) != 0u) {
-        w->ptr[w->len++] = value;
+    uint16_t at;
+
+    if (w->err != 0u) {
+        return;
     }
+    at = w->len;
+    if (at >= w->cap) {
+        w->err = 1;
+        return;
+    }
+    w->ptr[at] = value;
+    w->len = (uint16_t)(at + 1u);
 }
 
 void nd_w_u16_be(nd_wire_w_t *w, uint16_t value)
 {
-    uint8_t b[2];
-    b[0] = (uint8_t)(value >> 8);
-    b[1] = (uint8_t)value;
+    uint8_t b[2] = { (uint8_t)(value >> 8), (uint8_t)value };
     nd_w_bytes(w, b, 2u);
 }
 
 void nd_w_u32_be(nd_wire_w_t *w, uint32_t value)
 {
-    uint8_t b[4];
-    b[0] = (uint8_t)(value >> 24);
-    b[1] = (uint8_t)(value >> 16);
-    b[2] = (uint8_t)(value >> 8);
-    b[3] = (uint8_t)value;
+    uint8_t b[4] = { (uint8_t)(value >> 24), (uint8_t)(value >> 16),
+                     (uint8_t)(value >> 8), (uint8_t)value };
     nd_w_bytes(w, b, 4u);
 }
 
 void nd_w_u32_le(nd_wire_w_t *w, uint32_t value)
 {
-    uint8_t b[4];
-    b[0] = (uint8_t)value;
-    b[1] = (uint8_t)(value >> 8);
-    b[2] = (uint8_t)(value >> 16);
-    b[3] = (uint8_t)(value >> 24);
+    uint8_t b[4] = { (uint8_t)value, (uint8_t)(value >> 8),
+                     (uint8_t)(value >> 16), (uint8_t)(value >> 24) };
     nd_w_bytes(w, b, 4u);
 }
 
@@ -67,7 +68,7 @@ void nd_w_bytes(nd_wire_w_t *w, const uint8_t *src, uint16_t n)
     }
 }
 
-static uint8_t r_fit(nd_wire_r_t *r, uint16_t n)
+static inline __attribute__((always_inline)) uint8_t r_fit(nd_wire_r_t *r, uint16_t n)
 {
     if (r->err != 0u) {
         return 0;
@@ -89,27 +90,32 @@ void nd_r_init(nd_wire_r_t *r, const uint8_t *ptr, uint16_t len)
 
 uint16_t nd_r_rem(const nd_wire_r_t *r)
 {
-    if ((r->err != 0u) || (r->pos >= r->len)) {
-        return 0;
-    }
-    return (uint16_t)(r->len - r->pos);
+    return ((r->err != 0u) || (r->pos >= r->len)) ? 0u : (uint16_t)(r->len - r->pos);
 }
 
 uint8_t nd_r_u8(nd_wire_r_t *r)
 {
-    return (r_fit(r, 1u) != 0u) ? r->ptr[r->pos++] : 0u;
+    uint16_t at;
+
+    if (r->err != 0u) {
+        return 0u;
+    }
+    at = r->pos;
+    if (at >= r->len) {
+        r->err = 1;
+        return 0u;
+    }
+    r->pos = (uint16_t)(at + 1u);
+    return r->ptr[at];
 }
 
 uint32_t nd_r_u32_le(nd_wire_r_t *r)
 {
-    if (r_fit(r, 4u) == 0u) {
-        return 0;
+    uint32_t v = 0;
+    for (uint8_t i = 0; i < 4u; i++) {
+        v |= (uint32_t)nd_r_u8(r) << (8u * i);
     }
-    r->pos = (uint16_t)(r->pos + 4u);
-    return (uint32_t)r->ptr[r->pos - 4u]
-           | ((uint32_t)r->ptr[r->pos - 3u] << 8)
-           | ((uint32_t)r->ptr[r->pos - 2u] << 16)
-           | ((uint32_t)r->ptr[r->pos - 1u] << 24);
+    return v;
 }
 
 uint32_t nd698_read_u32_be(const uint8_t *p)
@@ -123,29 +129,25 @@ uint32_t nd698_read_u32_be(const uint8_t *p)
 uint16_t nd698_skip_component(const uint8_t *data, uint16_t len,
                               uint16_t offset)
 {
-    uint16_t skip;
-
-    if (offset >= len) {
-        return offset;
+    if (offset < len) {
+        uint16_t rem = (uint16_t)(len - offset);
+        uint16_t skip = axdr_get_len(data + offset, rem);
+        offset = (skip > rem) ? len : (uint16_t)(offset + skip);
     }
-    skip = axdr_get_len(data + offset, (uint16_t)(len - offset));
-    if (skip > (uint16_t)(len - offset)) {
-        return len;
-    }
-    return (uint16_t)(offset + skip);
+    return offset;
 }
 
 int nd698_decode_list(const uint8_t *body, uint16_t body_len,
                       uint16_t *cursor, uint8_t *count)
 {
-    uint16_t n = 0;
+    uint16_t n;
     uint8_t form;
 
     if ((body == NULL) || (body_len == 0)) {
         return 0;
     }
     form = axdr_decode(ND698_TYPE_OCTET_STRING, body, body_len, &n);
-    if (form == 0) {
+    if (form == 0u) {
         return 0;
     }
     *cursor = form;
@@ -173,16 +175,13 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     access.channel_is_ir = (bind->channel == ND698_CHL_IR) ? 1 : 0;
     access.scratch = bind->scratch.ptr;
     result = bind->security_port->mode_check(bind->security_ctx, &access);
-    if (result >= 0) {
-        return DAR_SUCCESS;
-    }
     {
         static const uint8_t dar_map[4] = { DAR_RW_REJECT, DAR_SECURITY_AUTH_NOT_MATCH,
             DAR_SECURITY_AUTH_FAILED, DAR_UNAUTHORIZED };
-        uint32_t magnitude = (uint32_t)(-result);
-        if (magnitude <= 4u) {
-            return dar_map[magnitude - 1u];
+        uint32_t m = (uint32_t)-result;
+        if (result >= 0) {
+            return DAR_SUCCESS;
         }
-        return (int)-result;
+        return (m - 1u < 4u) ? dar_map[m - 1u] : (int)-result;
     }
 }

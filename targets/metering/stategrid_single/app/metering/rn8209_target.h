@@ -5,15 +5,16 @@
 
 /* Product calibration and metering-chip constants. The chip protocol lives
  * in infra/drivers/metering/rn8209; these values belong to this meter. */
-#define Fr_K 1.676191f
-
-#define REAL_K_U_INIT 0.018213639
-#define REAL_K_I_INIT 0.28802
-#define REAL_K_P_INIT 0.0017918671
+/* Q24 fixed-point calibration coefficients (value * 2^24) so the
+ * Cortex-M0 image keeps its IEEE float EEPROM layout via the boundary
+ * conversion in electrical_measurement.c without softfloat arithmetic. */
+#define REAL_K_U_INIT 305574
+#define REAL_K_I_INIT 4832174
+#define REAL_K_P_INIT 30063
 
 #define IMP 2000
 
-#define Hfconst_default (uint16_t)(0x082D * Fr_K)
+#define Hfconst_default ((uint16_t)0x0DB4)
 #define Pstart_default (uint16_t)0x004C
 
 struct Rn8209AdjSet_t {
@@ -24,10 +25,10 @@ struct Rn8209AdjSet_t {
 };
 
 struct Rn8209AdjK_t {
-    float u;
-    float il;
-    float in;
-    float p;
+    int32_t u;
+    int32_t il;
+    int32_t in;
+    int32_t p;
 };
 
 

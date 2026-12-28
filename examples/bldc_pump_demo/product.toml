@@ -1,0 +1,52 @@
+# Host-twin BLDC pump/fan FOC demo; kept under examples/ so the 18-image
+# production ELF budget ledger is untouched.
+schema_version = 2
+name = "bldc_pump_demo"
+version = "0.1.0"
+line = "examples"
+target = "bldc_pump_demo"
+
+[platform]
+soc = "v85xxp/v8500"
+runtimes = ["baremetal"]
+
+[selection]
+domains = ["domain.drive"]
+profiles = ["profiles.drive_pump"]
+components = [
+    "driver.drive_pwm_adc_sync",
+    "core.rt_sched",
+    "core.rt_events",
+    "core.rt_timing",
+    "core.sample_block",
+]
+
+[safety]
+tier = "L2"
+market = "global"
+
+[realtime]
+hard_loop_us = 40
+critical_section_max_us = 5
+direct_bypass = ["pwm_trip"]
+
+[[queues]]
+name = "dma_blocks"
+tier = "hard_direct"
+depth = 8
+full_policy = "drop_old"
+step_budget_us = 40
+
+[[storage_wear]]
+region = "fault_log"
+device = "eeprom"
+writes_per_day = 24
+endurance_cycles = 100000
+sectors = 2
+design_life_years = 10
+
+[budgets.bldc_pump_demo]
+rom_bytes = 32768
+ram_bytes = 8192
+stack_bytes = 2048
+wcet_us = 40
