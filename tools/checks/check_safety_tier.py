@@ -21,7 +21,9 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "lib"))
 sys.path.insert(0, str(TOOLS / "generators"))
+import config_solver
 import gen_sbom
+import modules
 import product_manifest
 
 TIERS = ("L0", "L1", "L2", "L3")
@@ -57,20 +59,41 @@ def _risk_docs_errors(root: Path, today: datetime.date) -> list[str]:
     return errors
 
 
+SIGNATURE_TOKENS = ("ota", "security", "boot", "sign", "upgrade", "ed25519",
+                    "esam")
+
+
 def _has_signature_entry(root: Path, data: dict) -> bool:
-    for relative in ("components/services/ota_verify/ota_verify.c",
-                     "components/security/ed25519/src/ed25519_impl.c"):
-        if (root / relative).is_file():
-            return True
-    if (root / "infra" / "boot").is_dir() and any(
-            (root / "infra" / "boot").rglob("*")):
-        return True
     selection = data.get("selection", {})
-    names = []
+    names = set()
     for key in ("domains", "profiles", "components"):
-        names.extend(selection.get(key, []))
-    return any(any(token in name for token in ("ota", "security", "boot", "sign"))
-               for name in names)
+        names.update(selection.get(key, []))
+    try:
+        units, _ = modules.load(root)
+        index = {unit["name"]: unit for unit in units}
+        solved, _ = config_solver.solve(
+            list(names), index, config_solver.load_allowlist(root))
+        names.update(solved)
+    except Exception:
+        pass
+    if any(any(token in name.lower() for token in SIGNATURE_TOKENS)
+           for name in names):
+        return True
+    target_dir = root / "targets" / str(data.get("line", "")) / str(
+        data.get("target", ""))
+    if target_dir.is_dir():
+        for path in sorted(item for item in target_dir.rglob("*")
+                           if item.is_file()):
+            if any(token in path.name.lower() for token in SIGNATURE_TOKENS):
+                return True
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace").lower()
+            except OSError:
+                continue
+            if any(token in text for token in ("signature", "verify", "ota",
+                                               "boot_guard", "upgrade")):
+                return True
+    return False
 
 
 def evaluate_product(data: dict, root: Path, baseline_ok: bool = True,
@@ -136,7 +159,8 @@ def self_check() -> list[str]:
         _write(root / "components/services/ota_verify/ota_verify.c", "")
         base = {
             "line": "energy_control", "target": "demo",
-            "selection": {"domains": [], "profiles": [], "components": []},
+            "selection": {"domains": [], "profiles": [],
+                          "components": ["services.ota_verify"]},
         }
         def evaluate(safety, storage_wear=None, baseline_ok=True, sbom_ok=True):
             data = dict(base)
@@ -176,16 +200,27 @@ def self_check() -> list[str]:
                     failures.append(f"{name}: rejected: {errors}")
             elif not any(needle in error for error in errors):
                 failures.append(f"{name}: missing {needle!r}; got {errors}")
-        # EU without any signature/update entry must fail.
+        # EU without any signature/update entry must fail. Even when another
+        # repository path contains ota_verify.c, a product that selects only
+        # core.types has zero signature code in its own closure.
         clean_root = Path(tmp) / "nosig"
         _write(clean_root / "docs/PROVED-NOT-PROVED.md", "proved\n")
         _write(clean_root / "docs/risk-register.md", "no rows\n")
+        _write(clean_root / "components/services/ota_verify/ota_verify.c", "")
+        _write(clean_root / "modules/nd-core/module.cmake",
+               "hfp_module_unit(core.types core)\n"
+               "hfp_module_source(core.types components/core/types.c)\n")
+        _write(clean_root / "components/core/types.c", "")
         eu = dict(base)
+        eu["selection"] = {"domains": [], "profiles": [],
+                           "components": ["core.types"]}
         eu["safety"] = {"tier": "L1", "market": "eu",
                         "welmec_l_units": ["domain.legal"]}
         errors = evaluate_product(eu, clean_root, baseline_ok=True, sbom_ok=True)
         if not any("signature" in error for error in errors):
-            failures.append(f"EU missing signature entry accepted: {errors}")
+            failures.append(
+                "EU product selecting only core.types was accepted because "
+                f"ota_verify.c exists elsewhere: {errors}")
     return failures
 
 

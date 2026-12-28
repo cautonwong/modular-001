@@ -38,11 +38,30 @@ jobs:
           cmake -S tests -B build/static-analysis -G Ninja \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DBLADE_BUILD_SIM=OFF
-      - name: Run clang-tidy on domains, components and infra/drivers
+      - name: Run clang-tidy on compiled domains, components and infra/drivers
         run: |
-          git ls-files 'domains/*.c' 'domains/*.h' 'components/*.c' 'components/*.h' \
-            'infra/drivers/*.c' 'infra/drivers/*.h' \
-            | xargs -r clang-tidy -p build/static-analysis --quiet
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path.cwd().resolve()
+          database = json.loads(Path("build/static-analysis/compile_commands.json").read_text(encoding="utf-8"))
+          files = set()
+          for entry in database:
+              resolved = Path(entry["file"]).resolve()
+              try:
+                  relative = resolved.relative_to(root).as_posix()
+              except ValueError:
+                  continue
+              if not relative.endswith(".c"):
+                  continue
+              if relative.startswith(("domains/", "components/", "infra/drivers/")):
+                  files.add(relative)
+          Path("build/static-analysis/tidy-files.txt").write_text(
+              "\n".join(sorted(files)) + "\n", encoding="utf-8")
+          PY
+          xargs -r clang-tidy -p build/static-analysis \
+            --header-filter="^(domains|components|infra/drivers)/" --quiet \
+            < build/static-analysis/tidy-files.txt
 
   codeql:
     runs-on: ubuntu-22.04

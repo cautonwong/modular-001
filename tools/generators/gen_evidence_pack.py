@@ -50,16 +50,21 @@ def _git_head(root: Path) -> str:
 
 
 def _config_explain(root: Path, product: str) -> dict:
-    result = subprocess.run(
-        [sys.executable, str(root / "tools" / "nd.py"), "config", "explain",
-         product, "--json", "--root", str(root)],
-        cwd=root, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"nd config explain failed: {result.stderr.strip()}")
-    try:
-        return json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise RuntimeError(f"nd config explain returned invalid JSON: {error}") from error
+    nd_py = root / "tools" / "nd.py"
+    if nd_py.is_file():
+        result = subprocess.run(
+            [sys.executable, str(nd_py), "config", "explain",
+             product, "--json", "--root", str(root)],
+            cwd=root, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"nd config explain failed: {result.stderr.strip()}")
+        try:
+            return json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            raise RuntimeError(
+                f"nd config explain returned invalid JSON: {error}") from error
+    import config_solver
+    return config_solver.explain(root, product)
 
 
 def _manifest_entries(out_dir: Path) -> list[tuple[str, str]]:
@@ -84,6 +89,10 @@ def generate_pack(root: Path, product: str, out_dir: Path) -> Path:
     explain = _config_explain(root, target)
     sbom, sbom_text, _ = gen_sbom.generate_outputs(root)
     welmec = check_welmec_ln.hash_report(root, target)
+    if welmec.get("errors"):
+        raise RuntimeError(
+            f"WELMEC L/N check failed for {target}: "
+            + "; ".join(welmec["errors"]))
     head = _git_head(root)
 
     shutil.copyfile(product_file, out_dir / "product.toml")
@@ -183,6 +192,42 @@ def self_check() -> list[str]:
                               encoding="utf-8")
             if not verify_pack(out_dir):
                 failures.append("one-byte pack tamper was not detected")
+            # Fail closed when welmec L/N reports an L -> N violation.
+            bad_root = Path(tmp) / "bad-welmec"
+            _write(bad_root / "modules/nd-test/module.cmake",
+                   "hfp_module_unit(domain.legal_l domain)\n"
+                   "hfp_module_source(domain.legal_l domains/legal/l.c)\n"
+                   "hfp_module_source(domain.legal_l domains/legal/l.h)\n"
+                   "hfp_module_uses(domain.legal_l domain.n_private)\n"
+                   "hfp_module_unit(domain.n_private domain)\n"
+                   "hfp_module_source(domain.n_private domains/other/n.c)\n"
+                   "hfp_module_source(domain.n_private domains/other/n.h)\n")
+            _write(bad_root / "domains/legal/l.c", "int l = 1;\n")
+            _write(bad_root / "domains/legal/l.h", "int l;\n")
+            _write(bad_root / "domains/other/n.c", "int n = 1;\n")
+            _write(bad_root / "domains/other/n.h", "int n;\n")
+            _write(bad_root / "targets/line/eu/product.toml",
+                   'schema_version = 2\nname = "line_eu"\nversion = "0.1.0"\n'
+                   'line = "line"\ntarget = "eu"\n[platform]\nsoc = "v/s"\n'
+                   'runtimes = ["baremetal"]\n[selection]\n'
+                   'domains = ["domain.legal_l"]\nprofiles = []\ncomponents = []\n'
+                   '[safety]\ntier = "L1"\nmarket = "eu"\n'
+                   'welmec_l_units = ["domain.legal_l"]\n'
+                   '[budgets.img]\nrom_bytes = 100\nram_bytes = 200\n'
+                   'stack_bytes = 10\nwcet_us = 1000\n')
+            _write(bad_root / "tools/elf_budgets.toml",
+                   '[settings]\n[[target]]\nname = "img"\nrom_limit = 100\n'
+                   'ram_tolerance = 0\nram_bytes = 200\n')
+            for relative in DOC_COPIES:
+                _write(bad_root / relative, "evidence\n")
+            _write(bad_root / "status.json", "{}\n")
+            rejected = False
+            try:
+                generate_pack(bad_root, "line/eu", Path(tmp) / "bad-pack")
+            except RuntimeError as error:
+                rejected = "WELMEC" in str(error)
+            if not rejected:
+                failures.append("WELMEC L->N violation did not fail closed")
     except RuntimeError as error:
         failures.append(f"generation failed: {error}")
     return failures
