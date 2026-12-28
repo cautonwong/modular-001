@@ -1145,6 +1145,7 @@ def main() -> int:
         ("check:default-password", [sys.executable, str(root / "tools/checks/check_default_password.py")]),
         ("check:constant-time-compare", [sys.executable, str(root / "tools/checks/check_constant_time_compare.py")]),
         ("check:brownout-budget", [sys.executable, str(root / "tools/checks/check_brownout_budget.py")]),
+        ("check:store-queue", [sys.executable, str(root / "tools/checks/check_store_queue.py")]),
         ("check:drivers", [sys.executable, str(root / "tools/checks/check_drivers.py")]),
         ("check:soc-bounded-waits", [sys.executable, str(root / "tools/checks/check_soc_bounded_waits.py")]),
         ("check:meter-record", [sys.executable, str(root / "tools/generators/gen_meter_record.py"), "--check"]),

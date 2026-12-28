@@ -353,8 +353,8 @@ v1.1 补入的四件套治理：
 | C39 | 换 SoC 驱动零改动，禁 `#ifdef 某SoC`/直调 HAL/RTOS | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_layers.py` |
 | C40 | 驱动验收：host 假总线单测 + 契约测试 + 名录登记 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_units.py`、`tests/unit/`（契约套件见 C27） |
 | C41 | 三级分工：硬实时直通/软实时队列/后台队列 | PLANNED-M2 | `tools/checks/check_rt_blocking.py` |
-| C42 | 队列定长有界静态 0 malloc，POD 描述符，禁拷贝大块 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
-| C43 | 满策略五选一、合并优先、丢弃计数、禁静默丢 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
+| C42 | 队列定长有界静态 0 malloc，POD 描述符，禁拷贝大块（存储队列已落地） | ENFORCED（存储队列）/ PLANNED-M2（调度队列） | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
+| C43 | 满策略五选一、合并优先、丢弃计数、禁静默丢（S0 背压已证明） | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C44 | 按时限域分队；裸机/RTOS 双宿主同代码 | PLANNED-M2 | `tools/checks/check_rt_scheduler.py` |
 | C45 | 步进预算/handler max_time 实测进门禁，水位/丢弃/耗时可见 | PLANNED-M2 | `tools/checks/check_rt_visibility.py` |
 | C46 | 完成通知默认静态 `done_event_id`/事件位/轮询，禁任意回调 | PLANNED-M2 | `tools/checks/check_rt_events.py`、`tools/checks/check_indirect_calls.py` |
@@ -366,14 +366,14 @@ v1.1 补入的四件套治理：
 | C52 | 禁异步框架层；队列 + 步进即全部机制 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_modules.py` |
 | C52a | A 档预算准入主循环（declared_max_us+guard/衰减实测/老化/overrun/slip/70% 线） | PLANNED-M2 | `tools/checks/check_rt_scheduler.py` |
 | C52b | 一条命令全量 dump 队列与 handler 可见性指标 | PLANNED-M2 | `tools/checks/check_rt_visibility.py` |
-| C53 | 存储 S0–S4 分级，永远后台级 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
-| C54 | 慢等待必须离开主循环：异步队列 + 步进 + DMA/中断 | PLANNED-M2 | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
-| C55 | 擦除不在写路径；预擦池/后台回收/双槽+CRC+代际 | PLANNED-M2 | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
-| C56 | RAM 影子延迟合并，同记录只写最新 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
+| C53 | 存储 S0–S4 分级，永远后台级 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
+| C54 | 慢等待必须离开主循环（异步存储队列与步进已落地；全仓阻塞扫描待 M2-2） | ENFORCED（存储队列）/ PLANNED-M2（全仓阻塞门禁） | `tools/checks/check_store_queue.py` |
+| C55 | 擦除不在写路径；预擦池/后台回收/双槽+CRC+代际 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
+| C56 | RAM 影子延迟合并，同记录只写最新 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C57 | 掉电路径能量账（EEPROM 5 ms/页、有界写、单快照提交、分阶段喂狗与编译期断言）；硬件保持电容待 HIL | ENFORCED（静态与 sim 能量账门禁）/ HIL-PENDING（真实保持电容） | `tools/checks/check_brownout_budget.py`、`docs/design/timing-budget.md` |
 | C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
-| C59 | sim 注入器件时序模型，抖动直方图进发布门 | PLANNED-M2 | `tools/checks/check_storage_sim_jitter.py` |
-| C60 | 消费者存储端口必须异步 submit/step | PLANNED-M2 | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
+| C59 | sim 注入器件时序模型（5ms/3ms/200ms 已落地）；发布门抖动直方图待 M2-2 | ENFORCED（sim 器件时序模型）/ PLANNED-M2（发布门抖动直方图） | `tools/checks/check_store_queue.py`、`tests/sim/store_timing_model.c` |
+| C60 | 消费者存储端口异步 submit/step（队列端口已落地；全仓阻塞扫描待 M2-2） | ENFORCED（存储队列端口）/ PLANNED-M2（全仓阻塞门禁） | `tools/checks/check_store_queue.py`、`docs/port-registry.md` |
 | C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
 | C62 | 块长写进 `product.toml`，快慢通道分离 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
 | C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | PLANNED-M2 | `tools/checks/check_rt_scheduler.py`、`tools/checks/check_wcet_evidence.py` |

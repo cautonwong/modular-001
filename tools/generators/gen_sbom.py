@@ -11,6 +11,7 @@ import difflib
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -44,23 +45,43 @@ def _license_spdx(text: str) -> str | None:
     return None
 
 
+def _tracked_files(root: Path) -> set[str] | None:
+    if not (root / ".git").exists():
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(root), "ls-files"],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    return {line.strip() for line in result.stdout.splitlines() if line.strip()}
+
+
+def _component_files(root: Path, path: Path, tracked: set[str] | None) -> list[Path]:
+    if tracked is None:
+        return sorted(item for item in path.rglob("*") if item.is_file())
+    prefix = path.relative_to(root).as_posix().rstrip("/") + "/"
+    return [root / rel for rel in sorted(tracked)
+            if rel.startswith(prefix) and (root / rel).is_file()]
+
+
 def discover_components(root: Path) -> list[dict]:
     root = Path(root).resolve()
+    tracked = _tracked_files(root)
     groups: list[tuple[str, Path]] = []
     third_party = root / "infra" / "third_party"
     if third_party.is_dir():
         for path in sorted(third_party.glob("*/*")):
-            if path.is_dir() and any(item.is_file() for item in path.rglob("*")):
+            if path.is_dir() and _component_files(root, path, tracked):
                 groups.append((path.relative_to(root).as_posix(), path))
     for path in sorted(root.glob("infra/soc/**/vendor")):
-        if path.is_dir() and any(item.is_file() for item in path.rglob("*")):
+        if path.is_dir() and _component_files(root, path, tracked):
             groups.append((path.relative_to(root).as_posix(), path))
     for base in (root / "tests" / "third_party", root / "tests" / "unity"):
         if base.is_dir():
             for path in sorted(base.iterdir()):
-                if path.is_dir() and any(item.is_file() for item in path.rglob("*")):
+                if path.is_dir() and _component_files(root, path, tracked):
                     groups.append((path.relative_to(root).as_posix(), path))
-            if base.name == "unity" and any(item.is_file() for item in base.rglob("*")):
+            if base.name == "unity" and _component_files(root, base, tracked):
                 groups.append((base.relative_to(root).as_posix(), base))
     components = []
     seen = set()
@@ -68,7 +89,7 @@ def discover_components(root: Path) -> list[dict]:
         if name in seen:
             continue
         seen.add(name)
-        files = sorted(item for item in path.rglob("*") if item.is_file())
+        files = _component_files(root, path, tracked)
         license_file = None
         for item in files:
             if item.name.lower() in LICENSE_NAMES:
