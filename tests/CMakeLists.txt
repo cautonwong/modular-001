@@ -354,6 +354,21 @@ foreach(src ${TEST_SOURCES})
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
+# Driver behavior-contract tests are explicitly registered so a missing host
+# test cannot hide behind the unit/*.c glob.
+set(DRIVER_CONTRACT_TESTS
+    test_block_ops
+    test_eeprom
+    test_esam
+    test_nor_flash
+    test_npu_virtual
+    test_rn8209)
+foreach(name ${DRIVER_CONTRACT_TESTS})
+    if(NOT TARGET ${name})
+        message(FATAL_ERROR "driver contract test ${name} is missing from tests/unit")
+    endif()
+endforeach()
+
 target_include_directories(test_file_persistence PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single
 )

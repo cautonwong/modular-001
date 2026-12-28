@@ -28,7 +28,7 @@
 8. **tree-sheriff 回滚权。** 每日值班 tree-sheriff 可在主干回归时立即回滚或 revert 破坏性
    提交，无需等待作者；回滚后按正常 PR 重新合入并补回归守卫。
 9. **发布即 tag。** 每个产品线独立打 tag：`rel/<line>/<product>/v<major>.<minor>.<patch>`，
-   必须打在主干 commit 上，由 `tools/release_tag.py` 校验命名、目标 `product.toml`、commit
+   必须打在主干 commit 上，由 `tools/nd.py release tag` 校验命名、目标 `product.toml`、commit
    可解析与工作树干净。法制冻结冻结 tag 与证据包，不冻结分支。
 10. **热修复先回主干。** 修补必须先进主干，再从主干 commit cherry-pick 到对应发布 tag 形成
     补丁 tag（`vX.Y.Z+1` 或下一 patch）；禁止在发布分支上直接形成未回主干的独立历史。
@@ -61,7 +61,7 @@
 
 - tag 格式：`rel/<line>/<product>/v<major>.<minor>.<patch>`，三段整数不得前导零。
 - tag 必须指向主干 commit；`targets/<line>/<product>/product.toml` 必须存在；创建时工作树干净。
-- 工具：`python3 tools/release_tag.py --tag rel/<line>/<product>/vX.Y.Z --dry-run` 干跑校验；
+- 工具：`python3 tools/nd.py release tag --tag rel/<line>/<product>/vX.Y.Z --dry-run` 干跑校验；
   去掉 `--dry-run` 在本地创建轻量 tag（本仓库红线：只做本地操作，禁止 push）。
 - 发布 tag 附带证据包（SBOM/SOUP、验收/形式化/fuzz 记录、Proved/Not Proved、HIL 状态）；
   法制计量冻结冻结 tag 与证据包，永不冻结开发分支。

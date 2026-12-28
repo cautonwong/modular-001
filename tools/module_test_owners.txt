@@ -174,6 +174,7 @@ nd-core|tests/unit/test_async_storage.c
 nd-proto-dl698|tests/unit/test_axdr.c
 nd-core|tests/unit/test_bitarithm.c
 nd-core|tests/unit/test_block_transfer.c
+nd-core|tests/unit/test_block_ops.c
 nd-core|tests/unit/test_board_transport.c
 nd-core|tests/unit/test_brownout_delta.c
 nd-core|tests/unit/test_byte_store.c

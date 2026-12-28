@@ -19,7 +19,7 @@
 | ROM/RAM/栈预算门禁 | 18 镜像 ELF 链接期预算与最坏调用图栈；IDIS 四镜像 `< 100 KiB`，国网 link-check `140,399 B` | `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py` |
 | 四平面与静态约束 | 单向依赖、0 动态分配、共享层 0 可变全局、公开结构封装、间接调用报告 | `tools/checks/check_layers.py`、`check_units.py`、`check_modules.py`、`check_mutable_globals.py`、`check_user_alloc.py`、`check_public_structs.py` |
 | 存量字节兼容 | 172 B EEPROM 能量 golden 逐字节锁定 | `tools/checks/check_legacy_compat.py` |
-| 文档与治理一致性 | 文档链接/越界路径扫描、CI 注册表、发布 tag 工具自检 | `tools/check_doc_evidence.py`、`tools/checks/check_ci_registry.py`、`tools/release_tag.py --self-check` |
+| 文档与治理一致性 | 文档链接/越界路径扫描、CI 注册表、发布 tag 工具自检 | `tools/check_doc_evidence.py`、`tools/checks/check_ci_registry.py`、`tools/nd.py release tag --self-check` |
 
 ## 2. 未证明 / 未覆盖（Not Proved / Open）
 

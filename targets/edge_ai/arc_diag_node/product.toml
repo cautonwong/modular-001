@@ -5,6 +5,7 @@
 # contract-only per W3-01.
 name = "edge_ai_arc_diag_node"
 version = "0.1.0"
+schema_version = 2
 line = "edge_ai"
 target = "arc_diag_node"
 
@@ -27,21 +28,6 @@ components = [
     "mod_abi",
     "security.ed25519",
     "services.ota_verify",
-    "soc.nxp_mcxn947",
-]
-
-order = [
-    "domain.common",
-    "domain.metering",
-    "domain.power_control.load_control",
-    "domain.telemetry.events",
-    "domain.telemetry.ai",
-    "security.ed25519",
-    "services.ota_verify",
-    "mod_abi",
-    "ai.runner",
-    "ipc.amp",
-    "driver.npu_virtual_npu",
     "soc.nxp_mcxn947",
 ]
 

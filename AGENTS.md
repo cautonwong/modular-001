@@ -36,7 +36,7 @@ python3 tools/check_doc_evidence.py
 python3 tools/checks/check_ci_registry.py
 python3 tools/checks/check_mutable_globals.py
 python3 tools/checks/check_public_structs.py
-python3 tools/release_tag.py --self-check
+python3 tools/nd.py release tag --self-check
 git diff --check
 ```
 
