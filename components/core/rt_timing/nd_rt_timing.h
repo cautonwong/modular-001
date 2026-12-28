@@ -39,7 +39,8 @@ typedef struct {
 
 void nd_rt_cycle_stats_init(nd_rt_cycle_stats_t *stats);
 void nd_rt_cycle_record(nd_rt_cycle_stats_t *stats, uint32_t start_cycles,
-                        uint32_t end_cycles, uint32_t cpu_hz);
+                        uint32_t end_cycles, uint32_t cpu_hz,
+                        uint32_t budget_us);
 uint32_t nd_rt_cycles_to_us(uint32_t cycles, uint32_t cpu_hz);
 
 void nd_rt_crit_stats_init(nd_rt_crit_stats_t *stats);

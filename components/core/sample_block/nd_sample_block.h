@@ -9,6 +9,12 @@
  * ring. ISR/DMA hands over this fixed 20-byte POD, never a byte stream and
  * never a host-pointer-sized field, so dual-core AMP peers share the same
  * wire format. No heap and no callback in the descriptor or ring.
+ *
+ * The ring uses independent free-running producer write_idx and consumer
+ * read_idx; used slots are wrap_sub(write_idx, read_idx) and neither side
+ * does a shared read-modify-write on the DROP_NEW lock-free path. DROP_OLD
+ * reclaims the oldest slot and therefore requires the caller to serialize
+ * submit against take in one context or with interrupts disabled.
  */
 #define ND_SAMPLE_BLOCK_RING_MAX 16u
 #define ND_SAMPLE_BLOCK_DESC_BYTES 20u

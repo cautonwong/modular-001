@@ -5,10 +5,9 @@
 
 struct nd_sample_block_ring {
     nd_sample_block_desc_t entries[ND_SAMPLE_BLOCK_RING_MAX];
-    volatile uint32_t head;
-    volatile uint32_t tail;
+    volatile uint32_t write_idx;
+    volatile uint32_t read_idx;
     uint32_t capacity;
-    uint32_t current;
     uint32_t high_watermark;
     uint32_t rx;
     uint32_t dropped;
@@ -29,6 +28,54 @@ static uint32_t sample_sat_add_u32(uint32_t value, uint32_t delta)
     return value + delta;
 }
 
+/* 32-bit free-running indices wrap; mask the 64-bit difference. */
+static uint32_t sample_wrap_sub_u32(uint32_t lhs, uint32_t rhs)
+{
+    uint64_t diff = (uint64_t)lhs + 0x100000000ULL - (uint64_t)rhs;
+    return (uint32_t)(diff & 0xFFFFFFFFULL);
+}
+
+static uint32_t sample_wrap_inc_u32(uint32_t value)
+{
+    uint64_t sum = (uint64_t)value + 1ULL;
+    return (uint32_t)(sum & 0xFFFFFFFFULL);
+}
+
+#if defined(__CPROVER__) || defined(ND_SAMPLE_BLOCK_NO_ATOMICS)
+static uint32_t sample_load_acquire(const volatile uint32_t *value)
+{
+    return *value;
+}
+
+static void sample_store_release(volatile uint32_t *target, uint32_t value)
+{
+    *target = value;
+}
+#elif defined(__arm__) || defined(__riscv)
+static uint32_t sample_load_acquire(const volatile uint32_t *value)
+{
+    uint32_t value_copy = *value;
+    __asm__ volatile ("" ::: "memory");
+    return value_copy;
+}
+
+static void sample_store_release(volatile uint32_t *target, uint32_t value)
+{
+    __asm__ volatile ("" ::: "memory");
+    *target = value;
+}
+#else
+static uint32_t sample_load_acquire(const volatile uint32_t *value)
+{
+    return __atomic_load_n(value, __ATOMIC_ACQUIRE);
+}
+
+static void sample_store_release(volatile uint32_t *target, uint32_t value)
+{
+    __atomic_store_n(target, value, __ATOMIC_RELEASE);
+}
+#endif
+
 nd_sample_block_ring_t *nd_sample_block_init(nd_sample_block_storage_t *storage,
                                              uint32_t capacity,
                                              nd_sample_block_policy_t drop_policy)
@@ -41,10 +88,9 @@ nd_sample_block_ring_t *nd_sample_block_init(nd_sample_block_storage_t *storage,
         return NULL;
     }
     ring = (struct nd_sample_block_ring *)(void *)storage;
-    ring->head = 0u;
-    ring->tail = 0u;
+    ring->write_idx = 0u;
+    ring->read_idx = 0u;
     ring->capacity = capacity;
-    ring->current = 0u;
     ring->high_watermark = 0u;
     ring->rx = 0u;
     ring->dropped = 0u;
@@ -66,26 +112,41 @@ nd_sample_block_ring_t *nd_sample_block_init(nd_sample_block_storage_t *storage,
 int nd_sample_block_isr_submit(nd_sample_block_ring_t *ring,
                                const nd_sample_block_desc_t *desc)
 {
+    uint32_t write;
+    uint32_t read;
+    uint32_t used;
+    uint32_t slot;
+    uint32_t next_write;
     if (ring == NULL || desc == NULL || ring->capacity == 0u
         || ring->capacity > ND_SAMPLE_BLOCK_RING_MAX) {
         return -1;
     }
+    write = ring->write_idx;
+    read = sample_load_acquire(&ring->read_idx);
+    used = sample_wrap_sub_u32(write, read);
     ring->rx = sample_sat_add_u32(ring->rx, 1u);
-    if (ring->current >= ring->capacity) {
+    if (used >= ring->capacity) {
         ring->dropped = sample_sat_add_u32(ring->dropped, 1u);
         ring->deadline_miss_count =
             sample_sat_add_u32(ring->deadline_miss_count, 1u);
         if (ring->drop_policy != ND_SAMPLE_BLOCK_DROP_OLD) {
             return 0;
         }
-        ring->head = (ring->head + 1u) % ring->capacity;
-        ring->current--;
+        /*
+         * DROP_OLD reclaims the oldest slot by advancing read_idx. Callers
+         * must serialize this policy in one context or with interrupts off;
+         * the lock-free SPSC DROP_NEW path never writes the other side index.
+         */
+        sample_store_release(&ring->read_idx, sample_wrap_inc_u32(read));
+        read = sample_wrap_inc_u32(read);
     }
-    ring->entries[ring->tail] = *desc;
-    ring->tail = (ring->tail + 1u) % ring->capacity;
-    ring->current++;
-    if (ring->current > ring->high_watermark) {
-        ring->high_watermark = ring->current;
+    slot = write % ring->capacity;
+    ring->entries[slot] = *desc;
+    next_write = sample_wrap_inc_u32(write);
+    sample_store_release(&ring->write_idx, next_write);
+    used = sample_wrap_sub_u32(next_write, read);
+    if (used > ring->high_watermark) {
+        ring->high_watermark = used;
     }
     return 1;
 }
@@ -93,13 +154,21 @@ int nd_sample_block_isr_submit(nd_sample_block_ring_t *ring,
 int nd_sample_block_consumer_take(nd_sample_block_ring_t *ring,
                                   nd_sample_block_desc_t *out_desc)
 {
+    uint32_t read;
+    uint32_t write;
+    uint32_t slot;
     if (ring == NULL || out_desc == NULL || ring->capacity == 0u
-        || ring->current == 0u) {
+        || ring->capacity > ND_SAMPLE_BLOCK_RING_MAX) {
         return 0;
     }
-    *out_desc = ring->entries[ring->head];
-    ring->head = (ring->head + 1u) % ring->capacity;
-    ring->current--;
+    write = sample_load_acquire(&ring->write_idx);
+    read = ring->read_idx;
+    if (sample_wrap_sub_u32(write, read) == 0u) {
+        return 0;
+    }
+    slot = read % ring->capacity;
+    *out_desc = ring->entries[slot];
+    sample_store_release(&ring->read_idx, sample_wrap_inc_u32(read));
     return 1;
 }
 
@@ -110,7 +179,9 @@ int nd_sample_block_stats(const nd_sample_block_ring_t *ring,
         return -1;
     }
     out_stats->capacity = ring->capacity;
-    out_stats->current = ring->current;
+    out_stats->current = sample_wrap_sub_u32(
+        sample_load_acquire(&ring->write_idx),
+        sample_load_acquire(&ring->read_idx));
     out_stats->high_watermark = ring->high_watermark;
     out_stats->rx = ring->rx;
     out_stats->dropped = ring->dropped;

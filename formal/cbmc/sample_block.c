@@ -104,7 +104,7 @@ static void check_cycle_wrap_and_critical_section(void)
     nd_rt_cycle_stats_init(&cycle);
     __CPROVER_assert(cycle.hw_backed == (uint8_t)ND_CYCLE_COUNTER_HW_SUPPORTED,
                      "hw_backed mirrors compile-time hardware support");
-    nd_rt_cycle_record(&cycle, 0xFFFFFF00u, 0x00000100u, 1000000u);
+    nd_rt_cycle_record(&cycle, 0xFFFFFF00u, 0x00000100u, 1000000u, 500u);
     __CPROVER_assert(cycle.last_cycles == 512u,
                      "32-bit cycle wrap subtraction yields 512 cycles");
     __CPROVER_assert(cycle.max_cycles == 512u,
@@ -115,11 +115,15 @@ static void check_cycle_wrap_and_critical_section(void)
                      "total_cycles records wrapped delta");
     __CPROVER_assert(cycle.invocations == 1u,
                      "cycle invocation counted");
-    nd_rt_cycle_record(&cycle, 0xFFFFFFFFu, 0x00000000u, 1000000u);
+    __CPROVER_assert(cycle.budget_violations == 1u,
+                     "cycle record over budget increments violations");
+    nd_rt_cycle_record(&cycle, 0xFFFFFFFFu, 0x00000000u, 1000000u, 0u);
     __CPROVER_assert(cycle.last_cycles == 1u,
                      "one-cycle wrap across UINT32_MAX is exact");
     __CPROVER_assert(cycle.total_cycles == 513u,
                      "total_cycles accumulates wrapped deltas");
+    __CPROVER_assert(cycle.budget_violations == 1u,
+                     "budget_us zero disables further budget violations");
 
     nd_rt_crit_stats_init(&crit);
     nd_rt_crit_exit(&crit, 100u, 1000000u, 10u);

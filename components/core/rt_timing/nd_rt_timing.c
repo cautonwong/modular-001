@@ -46,7 +46,8 @@ void nd_rt_cycle_stats_init(nd_rt_cycle_stats_t *stats)
 }
 
 void nd_rt_cycle_record(nd_rt_cycle_stats_t *stats, uint32_t start_cycles,
-                        uint32_t end_cycles, uint32_t cpu_hz)
+                        uint32_t end_cycles, uint32_t cpu_hz,
+                        uint32_t budget_us)
 {
     uint32_t cycles;
     uint32_t us;
@@ -63,6 +64,10 @@ void nd_rt_cycle_record(nd_rt_cycle_stats_t *stats, uint32_t start_cycles,
     }
     if (us > stats->max_us) {
         stats->max_us = us;
+    }
+    if (budget_us > 0u && us > budget_us) {
+        stats->budget_violations =
+            rt_sat_add_u32(stats->budget_violations, 1u);
     }
 }
 

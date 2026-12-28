@@ -32,7 +32,7 @@ static void test_cycle_wrap_and_hw_backed_honesty(void)
     nd_rt_cycle_stats_t stats;
     nd_rt_cycle_stats_init(&stats);
     TEST_ASSERT_EQUAL_UINT8(0u, stats.hw_backed);
-    nd_rt_cycle_record(&stats, 0xFFFFFF00u, 0x00000100u, 1000000u);
+    nd_rt_cycle_record(&stats, 0xFFFFFF00u, 0x00000100u, 1000000u, 0u);
     TEST_ASSERT_EQUAL_UINT32(1u, stats.invocations);
     TEST_ASSERT_EQUAL_UINT32(512u, stats.last_cycles);
     TEST_ASSERT_EQUAL_UINT32(512u, stats.max_cycles);
@@ -41,11 +41,19 @@ static void test_cycle_wrap_and_hw_backed_honesty(void)
     TEST_ASSERT_EQUAL_UINT32(0u, stats.budget_violations);
     TEST_ASSERT_EQUAL_UINT8(0u, stats.hw_backed);
 
-    nd_rt_cycle_record(&stats, 100u, 110u, 1000000u);
+    nd_rt_cycle_record(&stats, 100u, 110u, 1000000u, 0u);
     TEST_ASSERT_EQUAL_UINT32(2u, stats.invocations);
     TEST_ASSERT_EQUAL_UINT32(10u, stats.last_cycles);
     TEST_ASSERT_EQUAL_UINT32(512u, stats.max_cycles);
     TEST_ASSERT_EQUAL_UINT32(522u, stats.total_cycles);
+    TEST_ASSERT_EQUAL_UINT32(512u, stats.max_us);
+    TEST_ASSERT_EQUAL_UINT32(0u, stats.budget_violations);
+
+    nd_rt_cycle_record(&stats, 1000u, 1100u, 1000000u, 50u);
+    TEST_ASSERT_EQUAL_UINT32(3u, stats.invocations);
+    TEST_ASSERT_EQUAL_UINT32(622u, stats.total_cycles);
+    TEST_ASSERT_EQUAL_UINT32(100u, stats.last_cycles);
+    TEST_ASSERT_EQUAL_UINT32(1u, stats.budget_violations);
     TEST_ASSERT_EQUAL_UINT32(512u, stats.max_us);
 }
 

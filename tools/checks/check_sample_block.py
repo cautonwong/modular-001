@@ -76,6 +76,21 @@ def analyze(files: dict[str, str]) -> list[str]:
         errors.append("nd_sample_block.c: missing ring storage sizeof assertion")
     if "_Alignof" not in cleaned_source:
         errors.append("nd_sample_block.c: missing _Alignof storage assertion")
+    ring_match = re.search(r"struct\s+nd_sample_block_ring\s*\{([^}]*)\}", cleaned_source, re.S)
+    if ring_match is None:
+        errors.append("nd_sample_block.c: ring struct definition missing")
+    else:
+        ring_body = ring_match.group(1)
+        if re.search(r"\bcurrent\b", ring_body):
+            errors.append("nd_sample_block.c: shared current field forbidden in "
+                          "lock-free SPSC ring; derive used from write_idx/read_idx")
+        for field in ("write_idx", "read_idx"):
+            if not re.search(rf"\b{field}\b", ring_body):
+                errors.append(f"nd_sample_block.c: ring missing {field}")
+    for token in ("write_idx", "read_idx", "sample_load_acquire",
+                  "sample_store_release", "sample_wrap_sub_u32"):
+        if token not in cleaned_source:
+            errors.append(f"nd_sample_block.c: missing SPSC token {token}")
     heap = HEAP.search(cleaned_source)
     if heap:
         errors.append(f"nd_sample_block.c: forbidden heap call {heap.group(1)}")
@@ -147,13 +162,17 @@ void nd_sample_block_isr_submit(void); void nd_sample_block_consumer_take(void);
 void nd_sample_block_stats(void); void nd_sample_block_encode_pod(void);
 void nd_sample_block_decode_pod(void);
 """
-    source = """struct nd_sample_block_ring { int x; };
+    source = """struct nd_sample_block_ring {
+    volatile uint32_t write_idx; volatile uint32_t read_idx; int x; };
 _Static_assert(sizeof(struct nd_sample_block_ring) <= 512u, "size");
 _Static_assert(_Alignof(struct nd_sample_block_ring) <= 8u, "align");
 #define ND_SAMPLE_BLOCK_DROP_NEW 0u
 #define ND_SAMPLE_BLOCK_DROP_OLD 1u
-int nd_sample_block_isr_submit(void) { return dropped + deadline_miss_count + high_watermark; }
-int nd_sample_block_consumer_take(void) { return 0; }
+uint32_t sample_wrap_sub_u32(uint32_t a, uint32_t b) { return a - b; }
+uint32_t sample_load_acquire(const volatile uint32_t *p) { return *p; }
+void sample_store_release(volatile uint32_t *p, uint32_t v) { *p = v; }
+int nd_sample_block_isr_submit(void) { return dropped + deadline_miss_count + high_watermark + write_idx; }
+int nd_sample_block_consumer_take(void) { return read_idx; }
 int nd_sample_block_stats(void) { return 0; }
 int nd_sample_block_encode_pod(void) { return 0; }
 int nd_sample_block_decode_pod(void) { return 0; }
@@ -187,6 +206,8 @@ def self_check() -> list[str]:
             "int (*take)(void *, nd_sample_block_desc_t *); int (*third)(void);"))),
         ("deadline", lambda f: f.update(source=f["source"].replace(
             "deadline_miss_count", "other_counter"))),
+        ("shared-current", lambda f: f.update(source=f["source"].replace(
+            "volatile uint32_t read_idx;", "volatile uint32_t read_idx; uint32_t current;"))),
     ]
     for name, mutate in mutations:
         bad = fixture()

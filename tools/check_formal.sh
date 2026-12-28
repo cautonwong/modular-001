@@ -297,7 +297,7 @@ fi
 
 echo "== cbmc: sample block ring and cycle timing =="
 if need cbmc; then
-    cbmc_check "sample block ring and cycle timing" 1025 \
+    cbmc_check "sample block ring and cycle timing" 999 \
         "$ROOT/formal/cbmc/sample_block.c" \
         -I "$ROOT" \
         --unwind 20 --unwinding-assertions \
