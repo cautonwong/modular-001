@@ -46,10 +46,11 @@ ENTRY(Reset_Handler)
  * handler slimming plus shared scratch cut the ROM; measure ROM 140,399 B
  * (limit 140,271 + 128 B tolerance); static RAM 24,176 B, worst-case stack
  * 1,272 B, RAM+stack 25,448 B = 77.7%.
- * P10-M0-1 (2026-12-28): constant-time credential/MAC compares add 56 B of
- * measured ROM for the three security fixes; re-pin limit to 140,327 + 128 B
- * tolerance = 140,455 B, staying below the 140,527 B security-fix cap. */
-__w0_02_rom_budget = 140327;
+ * P10-M0-1 (2026-12-28): constant-time credential/MAC compares and the
+ * all-0xFF unconfigured-password rejection add 108 B of measured ROM for
+ * the security fixes; re-pin limit to 140,379 + 128 B tolerance = 140,507 B,
+ * staying below the 140,527 B security-fix cap. */
+__w0_02_rom_budget = 140379;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -95,6 +96,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 140327 B ceiling + 128 B LTO tolerance (140455 B)")
+       "ROM budget exceeded: 140379 B ceiling + 128 B LTO tolerance (140507 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

@@ -32,7 +32,7 @@ int nd_consttime_eq(const void *a, const void *b, size_t len)
         return 0;
     }
     for (i = 0u; i < len; i++) {
-        diff = (uint8_t)(diff ^ (uint8_t)(pa[i] ^ pb[i]));
+        diff = (uint8_t)(diff | (uint8_t)(pa[i] ^ pb[i]));
     }
     return (int)(((uint32_t)diff - 1u) >> 31);
 }

@@ -21,6 +21,7 @@ static const uint8_t port_password[8] = {
 };
 static int port_parameter_result;
 static unsigned port_parameter_calls;
+static int port_stored_all_ff;
 
 int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
                          uint8_t *buffer, size_t length)
@@ -33,6 +34,9 @@ int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
         return -1;
     }
     memcpy(buffer, port_password, sizeof(port_password));
+    if (port_stored_all_ff) {
+        memset(buffer, 0xFF, sizeof(port_password));
+    }
     return 0;
 }
 
@@ -63,6 +67,7 @@ void setUp(void)
     dropped = 0;
     port_parameter_result = 0;
     port_parameter_calls = 0;
+    port_stored_all_ff = 0;
     test_meter_base_reset();
     meter_timeout = test_meter_base_connect_timeout();
     meter_status = test_meter_base_connect_status();
@@ -652,11 +657,19 @@ static void test_connect_port_password_compare_boundaries(void)
     TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
                           port->password_check(&connect, &req));
 
+    uint8_t all_ff[8];
+    memset(all_ff, 0xFF, sizeof(all_ff));
+    port_stored_all_ff = 1;
+    req.password = (nd_span_t){ all_ff, sizeof(all_ff) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+    port_stored_all_ff = 0;
+
     req.password = (nd_span_t){ same, sizeof(same) };
     port_parameter_result = -1;
     TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
                           port->password_check(&connect, &req));
-    TEST_ASSERT_EQUAL_UINT(4u, port_parameter_calls);
+    TEST_ASSERT_EQUAL_UINT(5u, port_parameter_calls);
 }
 
 int main(void)

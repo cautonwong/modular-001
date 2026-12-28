@@ -265,6 +265,24 @@ def test_security_auth(ctx):
     assert good_items[0][1] == 0x9B and good_items[0][2] == b"", good_items[0]
     assert good_run.eeprom[18138] == 0
 
+    # An all-0xFF password block is the production unconfigured state and must
+    # fail closed even when the request repeats eight/three 0xFF bytes.
+    unconfigured = frame(0x1B, b"\x02\xff\xff\xff" + b"\x00\x00\x00\x00"
+                         + b"\xff\xff\xff\xff")
+    seed = bytearray(b"\xff" * EEPROM_SIZE)
+    seed[18138] = 0
+    seed = parameters.set_parameters(
+        bytes(seed), {"password02": b"\xff\xff\xff\xff"}
+    )
+    unconfigured_run = run(ctx, [unconfigured], cycles=10, seed_eeprom=seed,
+                           tail="at 4 power off\nat 6 power on\n")
+    assert unconfigured_run.exit_code == 0, unconfigured_run.exit_code
+    unconfigured_items = responses(unconfigured_run)
+    assert len(unconfigured_items) == 1, unconfigured_run.uart_tx.hex()
+    assert unconfigured_items[0][1] == 0xDB
+    assert unconfigured_items[0][2] == b"\x04", unconfigured_items[0]
+    assert unconfigured_run.eeprom[18138] == 1
+
     # Plaintext parameter write is rejected outside factory mode.
     write = write_di("04000207", b"\x03")
     denied = run(ctx, [write], cycles=6)

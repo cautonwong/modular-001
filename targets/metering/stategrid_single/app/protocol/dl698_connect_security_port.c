@@ -14,7 +14,7 @@ static nd_dl698_connect_status_t connect_password_check(
     void *ctx, const nd_dl698_connect_password_t *req)
 {
     nd_dl698_connect_ctx_t *connect = ctx;
-    uint8_t stored[8] = {0};
+    uint8_t stored[8] = {0}, all_ff = 0xFFu;
     nd_dl698_connect_status_t status;
 
     if ((connect == NULL) || (connect->parameter == NULL) || (req == NULL)
@@ -26,9 +26,8 @@ static nd_dl698_connect_status_t connect_password_check(
         nd_secure_wipe(stored, sizeof(stored));
         return ND_DL698_CONNECT_BAD_PASSWORD;
     }
-    status = nd_consttime_eq(req->password.ptr, stored, sizeof(stored))
-                 ? ND_DL698_CONNECT_OK
-                 : ND_DL698_CONNECT_BAD_PASSWORD;
+    for (uint8_t i = 0u; i < sizeof(stored); i++) all_ff &= stored[i];
+    status = (all_ff != 0xFFu && nd_consttime_eq(req->password.ptr, stored, sizeof(stored))) ? ND_DL698_CONNECT_OK : ND_DL698_CONNECT_BAD_PASSWORD;
     nd_secure_wipe(stored, sizeof(stored));
     return status;
 }

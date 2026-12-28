@@ -323,10 +323,10 @@ symbols = "stategrid_single-objects.tsv"
 # report/list scratch reuse trims stack, and handler/table slimming measure
 # ROM 140,399 B (limit 140,271 + 128 B tolerance); static RAM 24,176 B,
 # worst stack 1,272 B, RAM+stack 25,448 B = 77.7%.
-# P10-M0-1 (2026-12-28): constant-time credential/MAC compares add 56 B
-# for the three security fixes; limit 140,327 + 128 B tolerance = 140,455 B
-# (stays under the 140,527 B security-fix cap).
-rom_limit = 140327
+# P10-M0-1 (2026-12-28): constant-time credential/MAC compares and the
+# all-0xFF unconfigured-password rejection add 108 B for the security fixes;
+# limit 140,379 + 128 B tolerance = 140,507 B (under the 140,527 B cap).
+rom_limit = 140379
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448
