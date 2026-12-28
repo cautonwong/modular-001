@@ -295,6 +295,17 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: OTA A/B slot anti-rollback and auto-revert =="
+if need cbmc; then
+    cbmc_check "OTA A/B slot anti-rollback and auto-revert" 962 \
+        "$ROOT/formal/cbmc/ota_slots.c" \
+        -I "$ROOT" \
+        --unwind 20 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: BLDC FOC hard protection latch =="
 if need cbmc; then
     cbmc_check "BLDC FOC hard protection latch" 602 \

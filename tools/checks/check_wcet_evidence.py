@@ -26,6 +26,9 @@ FILES = {
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 HEAP = re.compile(r"\b(malloc|calloc|realloc|free)\s*\(")
 REQUIRED_REALTIME = ("hard_loop_us", "critical_section_max_us")
+BYPASS_REGISTRY = "docs/direct-bypass-registry.md"
+BYPASS_HEADER = ["Product", "Bypass ID", "Entry Function", "Max Budget (us)",
+                 "Measurement Status", "Rationale"]
 
 
 def analyze_assets(files: dict[str, str]) -> list[str]:
@@ -81,10 +84,65 @@ def analyze_assets(files: dict[str, str]) -> list[str]:
     return errors
 
 
+def _parse_registry(root: Path) -> tuple[list[dict], list[str]]:
+    path = root / BYPASS_REGISTRY
+    if not path.is_file():
+        return [], [f"{BYPASS_REGISTRY}: missing direct-bypass registry"]
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    header_at = None
+    for index, line in enumerate(lines):
+        if line.strip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if cells == BYPASS_HEADER:
+                header_at = index
+                break
+    if header_at is None:
+        return [], [f"{BYPASS_REGISTRY}: missing C66 table header"]
+    rows = []
+    errors = []
+    for number, line in enumerate(lines[header_at + 1:], header_at + 2):
+        if not line.strip().startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", cell) for cell in cells if cell):
+            continue
+        if len(cells) != len(BYPASS_HEADER):
+            errors.append(f"{BYPASS_REGISTRY}:{number}: expected "
+                          f"{len(BYPASS_HEADER)} cells")
+            continue
+        row = dict(zip(("product", "bypass_id", "entry_function",
+                        "max_budget_us", "status", "rationale"), cells))
+        for field, value in row.items():
+            if not value:
+                errors.append(f"{BYPASS_REGISTRY}:{number}: empty {field}")
+        try:
+            budget = int(row["max_budget_us"])
+            if budget <= 0:
+                raise ValueError
+        except ValueError:
+            errors.append(f"{BYPASS_REGISTRY}:{number}: Max Budget (us) must "
+                          "be a positive integer")
+        row["line"] = number
+        rows.append(row)
+    return rows, errors
+
+
+def _entry_function_exists(root: Path, name: str) -> bool:
+    pattern = re.compile(rf"\b{re.escape(name)}\s*\([^;{{}}]*\)\s*\{{")
+    for path in sorted(root.rglob("*.c")):
+        rel = path.relative_to(root)
+        if any(part in (".git", "build", "third_party") for part in rel.parts):
+            continue
+        if pattern.search(path.read_text(encoding="utf-8", errors="replace")):
+            return True
+    return False
+
+
 def product_errors(root: Path) -> tuple[list[str], int, int]:
     errors = []
     manifests = 0
     declared = 0
+    bypass_map: dict[str, list[str]] = {}
     manifests_paths = sorted(root.glob("targets/*/*/product.toml"))
     manifests_paths += sorted(root.glob("examples/*/product.toml"))
     for path in manifests_paths:
@@ -99,6 +157,7 @@ def product_errors(root: Path) -> tuple[list[str], int, int]:
         declared += 1
         realtime = data["realtime"]
         rel = path.relative_to(root).as_posix()
+        product = path.parent.relative_to(root).as_posix()
         if not isinstance(realtime, dict):
             errors.append(f"{rel}: [realtime] must be a table")
             continue
@@ -110,11 +169,39 @@ def product_errors(root: Path) -> tuple[list[str], int, int]:
             value = realtime[field]
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 errors.append(f"{rel}: realtime.{field} must be a positive int")
-        if "direct_bypass" in realtime and (
-                not isinstance(realtime["direct_bypass"], list)
-                or any(not isinstance(item, str) or not item
-                       for item in realtime["direct_bypass"])):
-            errors.append(f"{rel}: realtime.direct_bypass must be a string list")
+        if "direct_bypass" in realtime:
+            bypasses = realtime["direct_bypass"]
+            if (not isinstance(bypasses, list)
+                    or any(not isinstance(item, str) or not item
+                           for item in bypasses)):
+                errors.append(f"{rel}: realtime.direct_bypass must be a string list")
+            else:
+                bypass_map[product] = list(bypasses)
+
+    rows, reg_errors = _parse_registry(root)
+    errors.extend(reg_errors)
+    seen: set[tuple[str, str]] = set()
+    registered: dict[str, set[str]] = {}
+    for row in rows:
+        key = (row["product"], row["bypass_id"])
+        if key in seen:
+            errors.append(f"{BYPASS_REGISTRY}:{row['line']}: duplicate bypass "
+                          f"{key[0]}/{key[1]}")
+        seen.add(key)
+        registered.setdefault(row["product"], set()).add(row["bypass_id"])
+        if not _entry_function_exists(root, row["entry_function"]):
+            errors.append(f"{BYPASS_REGISTRY}:{row['line']}: Entry Function "
+                          f"{row['entry_function']} not found in C source")
+    for product, bypasses in sorted(bypass_map.items()):
+        for bypass in bypasses:
+            if bypass not in registered.get(product, set()):
+                errors.append(f"{product}: direct_bypass {bypass!r} is not "
+                              "registered in docs/direct-bypass-registry.md")
+    for product, bypasses in sorted(registered.items()):
+        for bypass in sorted(bypasses):
+            if product not in bypass_map or bypass not in bypass_map[product]:
+                errors.append(f"{BYPASS_REGISTRY}: phantom bypass entry "
+                              f"{product}/{bypass} not declared by product.toml")
     return errors, manifests, declared
 
 
@@ -156,11 +243,48 @@ def self_check() -> list[str]:
         root = Path(tmp)
         product = root / "targets/line/t/product.toml"
         product.parent.mkdir(parents=True)
+        (root / "components/demo").mkdir(parents=True)
+        (root / "components/demo/demo.c").write_text(
+            "void demo_bypass(void) {}\n", encoding="utf-8")
+        registry = root / BYPASS_REGISTRY
+        registry.parent.mkdir(parents=True)
+        def write_registry(rows):
+            text = ("| " + " | ".join(BYPASS_HEADER) + " |\n"
+                    "| --- | --- | --- | --- | --- | --- |\n")
+            for row in rows:
+                text += "| " + " | ".join(row) + " |\n"
+            registry.write_text(text, encoding="utf-8")
+        write_registry([])
         product.write_text("[realtime]\n\nhard_loop_us = 250\n"
                            "critical_section_max_us = 40\n", encoding="utf-8")
         errors, manifests, declared = product_errors(root)
         if errors or manifests != 1 or declared != 1:
             failures.append(f"valid [realtime] product rejected: {errors}")
+        product.write_text("[realtime]\n\nhard_loop_us = 250\n"
+                           "critical_section_max_us = 40\n"
+                           "direct_bypass = [\"demo_trip\"]\n", encoding="utf-8")
+        good_row = ["targets/line/t", "demo_trip", "demo_bypass", "5",
+                    "HOST-TWIN / HIL-PENDING", "test"]
+        write_registry([good_row])
+        errors, _, _ = product_errors(root)
+        if errors:
+            failures.append(f"valid registered bypass rejected: {errors}")
+        product.write_text("[realtime]\n\nhard_loop_us = 250\n"
+                           "critical_section_max_us = 40\n"
+                           "direct_bypass = [\"ghost_trip\"]\n", encoding="utf-8")
+        errors, _, _ = product_errors(root)
+        if not any("not registered in docs/direct-bypass-registry.md" in error
+                   for error in errors):
+            failures.append("unregistered direct_bypass accepted")
+        product.write_text("[realtime]\n\nhard_loop_us = 250\n"
+                           "critical_section_max_us = 40\n"
+                           "direct_bypass = [\"demo_trip\"]\n", encoding="utf-8")
+        write_registry([good_row, ["targets/line/t", "phantom_trip",
+                                   "demo_bypass", "5", "HOST", "test"]])
+        errors, _, _ = product_errors(root)
+        if not any("phantom bypass entry" in error for error in errors):
+            failures.append("phantom bypass registry entry accepted")
+        write_registry([])
         mutations = [
             ("host-hw", good.copy(), lambda f: f.update(cycle_h=f["cycle_h"].replace(
                 "#else\n#define ND_CYCLE_COUNTER_HW_SUPPORTED 0",

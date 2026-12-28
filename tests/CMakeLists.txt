@@ -365,6 +365,12 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_crash_dump_ota_slots")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/crash_dump/nd_crash_dump.c
+            ${BLADE_ROOT}/components/storage/ota_slots/nd_ota_slots.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_bldc_pump_demo")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/examples/bldc_pump_demo/app/app_core.c

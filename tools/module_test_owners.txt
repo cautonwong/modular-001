@@ -320,3 +320,5 @@ nd-core|formal/cbmc/sample_block.c
 nd-core|tests/unit/test_pwm_adc_sync.c
 nd-core|tests/unit/test_bldc_pump_demo.c
 nd-core|formal/cbmc/drive_foc.c
+nd-core|tests/unit/test_crash_dump_ota_slots.c
+nd-core|formal/cbmc/ota_slots.c

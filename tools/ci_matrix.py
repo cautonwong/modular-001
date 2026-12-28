@@ -1186,6 +1186,8 @@ def main() -> int:
         ("check:rt-blocking", [sys.executable, str(root / "tools/checks/check_rt_blocking.py")]),
         ("check:sample-block", [sys.executable, str(root / "tools/checks/check_sample_block.py")]),
         ("check:wcet-evidence", [sys.executable, str(root / "tools/checks/check_wcet_evidence.py")]),
+        ("check:sync-wrapper", [sys.executable, str(root / "tools/checks/check_sync_wrapper.py")]),
+        ("check:soup-license", [sys.executable, str(root / "tools/checks/check_soup_license.py")]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
