@@ -58,6 +58,24 @@ def _module_shell(root: Path, name: str, descriptor: str, files: list[str]) -> N
             files.append(relative)
 
 
+def _register_test_owner(root: Path, owner: str, test_relative: str,
+                         files: list[str]) -> None:
+    registry = root / "tools" / "module_test_owners.txt"
+    if not registry.is_file():
+        return
+    text = registry.read_text(encoding="utf-8")
+    entry = f"{owner}|{test_relative}"
+    if entry in text.splitlines():
+        return
+    if text and not text.endswith("\n"):
+        text += "\n"
+    text += entry + "\n"
+    registry.write_text(text, encoding="utf-8")
+    relative = registry.relative_to(root).as_posix()
+    if relative not in files:
+        files.append(relative)
+
+
 def new_domain(root: Path, name: str) -> list[str]:
     root = Path(root).resolve()
     if not SEGMENT.match(name):
@@ -100,6 +118,8 @@ struct nd_{cname} {{
 
 _Static_assert(sizeof(struct nd_{cname}) <= sizeof(nd_{cname}_storage_t),
                "nd_{cname}_storage_t is too small");
+_Static_assert(_Alignof(struct nd_{cname}) <= _Alignof(nd_{cname}_storage_t),
+               "nd_{cname}_storage_t is under-aligned");
 
 nd_{cname}_t *nd_{cname}_init(nd_{cname}_storage_t *storage)
 {{
@@ -133,6 +153,7 @@ uint32_t nd_{cname}_count(const nd_{cname}_t *self)
 }}
 """
     test = f"""#include <assert.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "domains/{name}/{cname}.h"
@@ -155,10 +176,10 @@ int main(void)
     descriptor = (
         f"hfp_module_unit(domain.{cname} domain)\n"
         f"hfp_module_source(domain.{cname} domains/{name}/{cname}.h)\n"
-        f"hfp_module_source(domain.{cname} domains/{name}/{cname}.c)\n"
-        f"hfp_module_source(domain.{cname} tests/unit/test_{name}.c)\n")
-    _module_shell(root, f"nd-domain-{name}".replace("_", "-"),
-                  descriptor, files)
+        f"hfp_module_source(domain.{cname} domains/{name}/{cname}.c)\n")
+    module_name = f"nd-domain-{name}".replace("_", "-")
+    _module_shell(root, module_name, descriptor, files)
+    _register_test_owner(root, module_name, f"tests/unit/test_{name}.c", files)
     return sorted(files)
 
 
@@ -210,6 +231,8 @@ struct nd_{cname} {{
 
 _Static_assert(sizeof(struct nd_{cname}) <= sizeof(nd_{cname}_storage_t),
                "nd_{cname}_storage_t is too small");
+_Static_assert(_Alignof(struct nd_{cname}) <= _Alignof(nd_{cname}_storage_t),
+               "nd_{cname}_storage_t is under-aligned");
 
 nd_{cname}_t *nd_{cname}_init(nd_{cname}_storage_t *storage)
 {{
@@ -287,6 +310,7 @@ const uint8_t *nd_{cname}_payload(const nd_{cname}_t *self)
 }}
 """
     test = f"""#include <assert.h>
+#include <stddef.h>
 
 #include "components/protocol/{name}/nd_{cname}.h"
 
@@ -315,10 +339,10 @@ int main(void)
         f"hfp_module_source(protocol.{cname} "
         f"components/protocol/{name}/nd_{cname}.h)\n"
         f"hfp_module_source(protocol.{cname} "
-        f"components/protocol/{name}/nd_{cname}.c)\n"
-        f"hfp_module_source(protocol.{cname} tests/unit/test_{name}.c)\n")
-    _module_shell(root, f"nd-proto-{name}".replace("_", "-"),
-                  descriptor, files)
+        f"components/protocol/{name}/nd_{cname}.c)\n")
+    module_name = f"nd-proto-{name}".replace("_", "-")
+    _module_shell(root, module_name, descriptor, files)
+    _register_test_owner(root, module_name, f"tests/unit/test_{name}.c", files)
     return sorted(files)
 
 
@@ -386,9 +410,14 @@ struct nd_{cname}_async {{
 
 _Static_assert(sizeof(struct nd_{cname}) <= sizeof(nd_{cname}_storage_t),
                "nd_{cname}_storage_t is too small");
+_Static_assert(_Alignof(struct nd_{cname}) <= _Alignof(nd_{cname}_storage_t),
+               "nd_{cname}_storage_t is under-aligned");
 _Static_assert(sizeof(struct nd_{cname}_async)
                    <= sizeof(nd_{cname}_async_storage_t),
                "nd_{cname}_async_storage_t is too small");
+_Static_assert(_Alignof(struct nd_{cname}_async)
+                   <= _Alignof(nd_{cname}_async_storage_t),
+               "nd_{cname}_async_storage_t is under-aligned");
 
 nd_{cname}_t *nd_{cname}_init(nd_{cname}_storage_t *storage,
                               const nd_{cname}_config_t *config)
@@ -448,6 +477,7 @@ int nd_{cname}_read(nd_{cname}_t *dev, uint32_t addr, uint8_t *buf,
 }}
 """
     test = f"""#include <assert.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "infra/drivers/{driver_class}/{chip}/{chip}.h"
@@ -490,9 +520,9 @@ int main(void)
         f"hfp_module_source({unit} "
         f"infra/drivers/{driver_class}/{chip}/{chip}.h)\n"
         f"hfp_module_source({unit} "
-        f"infra/drivers/{driver_class}/{chip}/{chip}.c)\n"
-        f"hfp_module_source({unit} tests/unit/test_{chip}.c)\n")
+        f"infra/drivers/{driver_class}/{chip}/{chip}.c)\n")
     _module_shell(root, module_name, descriptor, files)
+    _register_test_owner(root, module_name, f"tests/unit/test_{chip}.c", files)
     return sorted(files)
 
 
@@ -539,7 +569,6 @@ hfp_module_unit(target.{line}.{product} product)
 hfp_module_source(target.{line}.{product} targets/{line}/{product}/app/app_core.c)
 hfp_module_source(target.{line}.{product} targets/{line}/{product}/app/app_core.h)
 hfp_module_source(target.{line}.{product} targets/{line}/{product}/board/board_config.h)
-hfp_module_source(target.{line}.{product} targets/{line}/{product}/tests/unit/test_{product}_smoke.c)
 """
     app_header = f"""#ifndef ND_TARGET_{upper}_APP_CORE_H
 #define ND_TARGET_{upper}_APP_CORE_H
@@ -627,6 +656,9 @@ cc -std=c11 -Wall -Wextra -Werror -I. tests/unit/test_{product}_smoke.c app/app_
     _write(target / "board" / "board_config.h", board_config, files, root)
     _write(target / "tests" / "unit" / f"test_{product}_smoke.c", test,
            files, root)
+    _register_test_owner(
+        root, f"product-{line}-{product}",
+        f"targets/{line}/{product}/tests/unit/test_{product}_smoke.c", files)
     _write(target / "README.md", readme, files, root)
     _write(target / "OWNERS", owners, files, root)
     return sorted(files)
@@ -648,6 +680,8 @@ def new_board(root: Path, spec: str) -> list[str]:
     pins_text = f"""#ifndef ND_TARGET_{upper}_BOARD_PINS_H
 #define ND_TARGET_{upper}_BOARD_PINS_H
 
+#include <stdint.h>
+
 /* Data-only board pin table; never duplicate uart/spi/iic driver sources. */
 typedef struct {{
     uint8_t uart_tx;
@@ -664,6 +698,8 @@ static const board_pins_t nd_board_{_ident(product)}_pins = {{
 """
     resources_text = f"""#ifndef ND_TARGET_{upper}_BOARD_RESOURCES_H
 #define ND_TARGET_{upper}_BOARD_RESOURCES_H
+
+#include <stdint.h>
 
 /* Data-only board resource table (bus/DMA reservations checked at build). */
 typedef struct {{

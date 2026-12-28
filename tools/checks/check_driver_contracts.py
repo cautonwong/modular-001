@@ -85,6 +85,17 @@ def _unit_tests(root: Path, driver_rel: str) -> list[Path]:
     return hits
 
 
+def _registered_in_cmake(root: Path, test: Path) -> bool:
+    cmake = root / "tests" / "CMakeLists.txt"
+    if not cmake.is_file():
+        return True
+    text = cmake.read_text(encoding="utf-8", errors="replace")
+    if re.search(rf"\b{re.escape(test.stem)}\b", text):
+        return True
+    # A unit/*.c glob also registers the test in the host build.
+    return bool(re.search(r"unit/\*\.c", text))
+
+
 def scan(root: Path = ROOT) -> tuple[list[str], int]:
     root = Path(root).resolve()
     errors: list[str] = []
@@ -141,7 +152,12 @@ def scan(root: Path = ROOT) -> tuple[list[str], int]:
             errors.append(f"infra/drivers/{rel}: missing host unit test under "
                           "tests/unit/ (must include the driver header)")
         else:
-            covered += 1
+            if not any(_registered_in_cmake(root, test) for test in tests):
+                names = ", ".join(test.name for test in tests)
+                errors.append(f"infra/drivers/{rel}: host unit test {names} is "
+                              "not registered in tests/CMakeLists.txt")
+            else:
+                covered += 1
         if rel in SLOW_DRIVERS:
             if not re.search(r"_bus_t\b", header_text):
                 errors.append(f"infra/drivers/{rel}: missing injected *_bus_t")
@@ -159,7 +175,7 @@ def _write(path: Path, text: str) -> None:
 
 
 def _fixture(root: Path, test: bool = True, global_state: bool = False,
-             ifdef_soc: bool = False) -> None:
+             ifdef_soc: bool = False, cmake_registered: bool = True) -> None:
     header = """#ifndef ND_INFRA_DRIVERS_TEST_CLEAN_CLEAN_H
 #define ND_INFRA_DRIVERS_TEST_CLEAN_CLEAN_H
 #include <stdint.h>
@@ -193,6 +209,9 @@ int nd_clean_step(nd_clean_t *dev, uint32_t now_us)
     if test:
         _write(root / "tests/unit/test_clean.c",
                '#include "infra/drivers/test/clean/clean.h"\n')
+        _write(root / "tests/CMakeLists.txt",
+               "set(DRIVER_CONTRACT_TESTS test_clean)\n"
+               if cmake_registered else "project(tests)\n")
 
 
 def self_check() -> list[str]:
@@ -225,6 +244,10 @@ def self_check() -> list[str]:
         root = Path(tmp)
         _fixture(root, ifdef_soc=True)
         expect("#ifdef SoC", root, "conditional directive")
+    with tempfile.TemporaryDirectory(prefix="driver-contract-self-") as tmp:
+        root = Path(tmp)
+        _fixture(root, cmake_registered=False)
+        expect("unregistered test", root, "not registered in tests/CMakeLists.txt")
     return failures
 
 
@@ -237,8 +260,8 @@ def main() -> int:
         for failure in failures:
             print(f"driver contract self-check: {failure}", file=sys.stderr)
         return 1
-    print("driver contract self-check ok: clean pass, missing test, global "
-          "state and #ifdef SoC fixtures all behave")
+    print("driver contract self-check ok: clean pass, missing test, "
+          "unregistered CMake test, global state and #ifdef SoC fixtures all behave")
     errors, covered = scan(args.root.resolve())
     total = len(_driver_dirs(args.root.resolve()))
     for error in errors:

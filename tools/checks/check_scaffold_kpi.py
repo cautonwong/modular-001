@@ -119,6 +119,10 @@ def _mirror(destination: Path) -> None:
     target_baseline = destination / "tools" / "checks" / baseline.name
     target_baseline.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(baseline, target_baseline)
+    owners = ROOT / "tools" / "module_test_owners.txt"
+    target_owners = destination / "tools" / "module_test_owners.txt"
+    target_owners.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(owners, target_owners)
 
 
 def run_kpi() -> int:
@@ -159,6 +163,13 @@ def run_kpi() -> int:
             print(f"scaffold-kpi: check_board_duplicate_sources failed: "
                   f"{duplicates.stdout}{duplicates.stderr}", file=sys.stderr)
             return 1
+        layers = subprocess.run(
+            [sys.executable, str(CHECKS / "check_layers.py"),
+             "--root", str(root)], capture_output=True, text=True)
+        if layers.returncode != 0:
+            print(f"scaffold-kpi: check_layers failed: {layers.stdout}{layers.stderr}",
+                  file=sys.stderr)
+            return 1
         plan = affected.compute_plan(
             root, changed_files=["domains/kpi/kpi.c"]).to_dict()
         if (plan["mode"] != "affected"
@@ -171,24 +182,51 @@ def run_kpi() -> int:
         if cc is None:
             print("scaffold-kpi: no host cc/gcc available", file=sys.stderr)
             return 1
+        def compile_run(label: str, sources: list[Path],
+                        include_dirs: list[Path]) -> None:
+            binary = root / f"kpi_{label}"
+            command = [cc, "-std=c11", "-Wall", "-Wextra", "-Werror"]
+            for include in include_dirs:
+                command.extend(["-I", str(include)])
+            command.extend(str(source) for source in sources)
+            command.extend(["-o", str(binary)])
+            build = subprocess.run(command, capture_output=True, text=True)
+            if build.returncode != 0:
+                raise RuntimeError(f"{label} cc failed: {build.stderr}")
+            run = subprocess.run([str(binary)], capture_output=True, text=True)
+            if run.returncode != 0:
+                raise RuntimeError(f"{label} test binary failed rc={run.returncode}")
+
         target = root / "targets" / "kpi" / "demo_kpi"
-        binary = root / "test_demo_kpi_smoke"
-        compile_cmd = [
-            cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
-            "-I", str(target), "-I", str(root),
-            str(target / "tests/unit/test_demo_kpi_smoke.c"),
-            str(target / "app/app_core.c"),
-            str(root / "domains/kpi/kpi.c"),
-            "-o", str(binary),
-        ]
-        build = subprocess.run(compile_cmd, capture_output=True, text=True)
-        if build.returncode != 0:
-            print(f"scaffold-kpi: cc failed: {build.stderr}", file=sys.stderr)
-            return 1
-        run = subprocess.run([str(binary)], capture_output=True, text=True)
-        if run.returncode != 0:
-            print(f"scaffold-kpi: smoke binary failed rc={run.returncode}",
-                  file=sys.stderr)
+        board_check = root / "kpi_board_headers_check.c"
+        board_check.write_text(
+            '#include "targets/kpi/demo_kpi/board/board_pins.h"\n'
+            '#include "targets/kpi/demo_kpi/board/board_resources.h"\n'
+            "int main(void)\n{\n"
+            "    return (int)nd_board_demo_kpi_pins.uart_tx\n"
+            "        + (int)nd_board_demo_kpi_resources[0].bus_id;\n}\n",
+            encoding="utf-8")
+        try:
+            compile_run("demo_kpi_smoke", [
+                target / "tests/unit/test_demo_kpi_smoke.c",
+                target / "app/app_core.c",
+                root / "domains/kpi/kpi.c",
+            ], [target, root])
+            compile_run("board_headers", [board_check], [root])
+            compile_run("domain_kpi", [
+                root / "tests/unit/test_kpi.c",
+                root / "domains/kpi/kpi.c",
+            ], [root])
+            compile_run("protocol_kpi", [
+                root / "tests/unit/test_kpi_proto.c",
+                root / "components/protocol/kpi_proto/nd_kpi_proto.c",
+            ], [root])
+            compile_run("driver_adc", [
+                root / "tests/unit/test_adc.c",
+                root / "infra/drivers/kpi/adc/adc.c",
+            ], [root])
+        except RuntimeError as error:
+            print(f"scaffold-kpi: {error}", file=sys.stderr)
             return 1
 
         flash = subprocess.run(
@@ -215,7 +253,8 @@ def run_kpi() -> int:
               f"{KPI_LIMIT_SECONDS:.0f}s", file=sys.stderr)
         return 1
     print(f"[scaffold-kpi] five scaffolds ok: domain/driver/protocol/target/board; "
-          f"gates=module+unit+driver+duplicate+affected; cc-run=pass; "
+          f"gates=module+unit+layer+driver+duplicate+affected; "
+          f"cc-run=target+domain+protocol+driver+board; "
           f"flash-dry-run=json; wall_seconds={elapsed:.2f}; "
           f"limit_seconds={KPI_LIMIT_SECONDS:.0f}")
     return 0

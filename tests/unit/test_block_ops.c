@@ -11,7 +11,6 @@ static int flash_write_enabled;
 static int flash_program_pending;
 static uint32_t flash_program_addr;
 static nd_eeprom_storage_t eeprom_storage;
-static nd_mx25l3206e_storage_t flash_storage;
 
 static int eeprom_write(void *ctx, uint8_t device, uint16_t addr,
                         const uint8_t *buf, uint16_t len)
@@ -121,34 +120,11 @@ static void flash_delay(void *ctx, uint32_t us)
 
 void setUp(void)
 {
-    static const nd_eeprom_config_t eeprom_config = {
-        .bus = {
-            .ctx = NULL,
-            .write = eeprom_write,
-            .read = eeprom_read,
-            .delay_us = eeprom_delay,
-        },
-        .device_address = 0x50,
-        .page_size = 128,
-        .size = sizeof(eeprom_memory),
-    };
-    static const nd_mx25l3206e_config_t flash_config = {
-        .bus = {
-            .ctx = NULL,
-            .select = flash_select,
-            .transfer = flash_transfer,
-            .delay_us = flash_delay,
-        },
-        .size = sizeof(flash_memory),
-    };
-
     memset(eeprom_memory, 0xFF, sizeof(eeprom_memory));
     memset(flash_memory, 0xFF, sizeof(flash_memory));
     flash_cs_low = 0;
     flash_write_enabled = 0;
     flash_program_pending = 0;
-    nd_eeprom_init(&eeprom_storage, &eeprom_config);
-    nd_mx25l3206e_init(&flash_storage, &flash_config);
 }
 
 void tearDown(void)
