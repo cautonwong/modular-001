@@ -330,7 +330,7 @@ int nd_progress_wdog_ready_and_reset(nd_progress_wdog_t *wdog,
     if (stalled_mask != NULL) {
         *stalled_mask = 0u;
     }
-    if (wdog == NULL) {
+    if (wdog == NULL || wdog->required_mask == 0u) {
         return 0;
     }
     missing = wdog->required_mask & ~wdog->seen_mask;

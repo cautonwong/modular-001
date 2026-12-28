@@ -42,6 +42,38 @@ static uint32_t sat_add_u32(uint32_t value, uint32_t delta)
     return value + delta;
 }
 
+/*
+ * Microsecond timers wrap every 71.58 minutes. Keep the modular arithmetic in
+ * 64-bit limbs and mask to the low word so the wrap is intentional and does
+ * not trip signed/unsigned overflow instrumentation.
+ */
+static uint32_t wrap_add_u32(uint32_t lhs, uint32_t rhs)
+{
+    uint64_t sum = (uint64_t)lhs + (uint64_t)rhs;
+    return (uint32_t)(sum & 0xFFFFFFFFULL);
+}
+
+static uint32_t wrap_sub_u32(uint32_t lhs, uint32_t rhs)
+{
+    uint64_t diff = (uint64_t)lhs + 0x100000000ULL - (uint64_t)rhs;
+    return (uint32_t)(diff & 0xFFFFFFFFULL);
+}
+
+static int due_not_reached(uint32_t now_us, uint32_t due_us)
+{
+    /* Equivalent to (int32_t)(now_us - due_us) < 0 on two's-complement. */
+    return (wrap_sub_u32(now_us, due_us) & 0x80000000u) != 0u;
+}
+
+static int completed_late(uint32_t now_us, uint32_t due_us,
+                          uint32_t deadline_us)
+{
+    /* Equivalent to (int32_t)(now - due) > 0 && (uint32_t)(now - due) > deadline. */
+    uint32_t delta = wrap_sub_u32(now_us, due_us);
+    return delta != 0u && (delta & 0x80000000u) == 0u
+           && delta > deadline_us;
+}
+
 static uint32_t task_util_permille(uint32_t runtime_us, uint32_t period_us)
 {
     uint64_t value;
@@ -146,8 +178,13 @@ int nd_rt_sched_next(nd_rt_sched_t *sched, uint32_t now_us,
         uint32_t guard = sched->guard_us;
         uint32_t score;
         uint32_t age;
-        if (desc->period_us == 0u || now_us < task->next_due_us) {
+        if (desc->period_us == 0u || task->dispatched != 0u
+            || due_not_reached(now_us, task->next_due_us)) {
             continue;
+        }
+        if (desc->overbudget_policy == ND_RT_OVERBUDGET_POLICY_DEFER
+            && task->measured_max_us > declared) {
+            declared = task->measured_max_us;
         }
         if (declared > remaining_budget_us
             || guard > remaining_budget_us - declared) {
@@ -167,7 +204,8 @@ int nd_rt_sched_next(nd_rt_sched_t *sched, uint32_t now_us,
     for (uint32_t index = 0u; index < sched->task_count; index++) {
         const nd_rt_task_desc_t *desc = &sched->descs[index];
         struct nd_rt_sched_task *task = &sched->tasks[index];
-        if (desc->period_us == 0u || now_us < task->next_due_us
+        if (desc->period_us == 0u || task->dispatched != 0u
+            || due_not_reached(now_us, task->next_due_us)
             || (int)index == chosen) {
             continue;
         }
@@ -181,8 +219,7 @@ int nd_rt_sched_next(nd_rt_sched_t *sched, uint32_t now_us,
         task->last_due_us = task->next_due_us;
         task->dispatched = 1u;
         task->slip_at_start = 0u;
-        if (now_us > task->next_due_us
-            && now_us - task->next_due_us > desc->deadline_us) {
+        if (completed_late(now_us, task->next_due_us, desc->deadline_us)) {
             task->slip = sat_add_u32(task->slip, 1u);
             task->slip_at_start = 1u;
         }
@@ -230,11 +267,11 @@ void nd_rt_sched_finish(nd_rt_sched_t *sched, int task_id, uint32_t now_us,
     if (elapsed_us > desc->declared_max_us) {
         task->overrun = sat_add_u32(task->overrun, 1u);
     }
-    if (now_us > due && now_us - due > desc->deadline_us
+    if (completed_late(now_us, due, desc->deadline_us)
         && task->slip_at_start == 0u) {
         task->slip = sat_add_u32(task->slip, 1u);
     }
-    task->next_due_us = sat_add_u32(due, desc->period_us);
+    task->next_due_us = wrap_add_u32(due, desc->period_us);
     task->age = 0u;
     task->dispatched = 0u;
     task->slip_at_start = 0u;

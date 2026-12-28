@@ -66,6 +66,28 @@ static const nd_rt_task_desc_t util_over[] = {
     },
 };
 
+static const nd_rt_task_desc_t defer_task[] = {
+    {
+        .name = "defer",
+        .period_us = 1000u,
+        .deadline_us = 1000u,
+        .declared_max_us = 100u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_DEFER,
+    },
+};
+
+static const nd_rt_task_desc_t wrap_task[] = {
+    {
+        .name = "wrap",
+        .period_us = 0x80000000u,
+        .deadline_us = 100u,
+        .declared_max_us = 10u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+};
+
 static const nd_rt_task_desc_t util_edge[] = {
     {
         .name = "c",
@@ -205,16 +227,19 @@ static void test_consumer_absence_watermark_slip_aging_no_starvation(void)
     nd_rt_sched_t *sched = nd_rt_sched_init(&storage, aging_tasks, 2u, 5u);
     TEST_ASSERT_NOT_NULL(sched);
     int chosen = ND_RT_SCHED_NONE;
-    for (uint32_t call = 0u; call < 8u; call++) {
-        chosen = nd_rt_sched_next(sched, 0u, 100u);
-        TEST_ASSERT_EQUAL_INT(0, chosen);
+    int saw_low = 0;
+    for (uint32_t call = 0u; call < 10u; call++) {
+        uint32_t now = call * 1000u;
+        chosen = nd_rt_sched_next(sched, now, 100u);
+        TEST_ASSERT_TRUE(chosen == 0 || chosen == 1);
+        nd_rt_sched_finish(sched, chosen, now, 3u);
+        if (chosen == 1) {
+            saw_low = 1;
+            break;
+        }
     }
+    TEST_ASSERT_TRUE(saw_low);
     nd_rt_sched_task_stats_t low;
-    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_task_stats(sched, 1u, &low));
-    TEST_ASSERT_EQUAL_UINT32(8u, low.age);
-    chosen = nd_rt_sched_next(sched, 0u, 100u);
-    TEST_ASSERT_EQUAL_INT(1, chosen);
-    nd_rt_sched_finish(sched, chosen, 900u, 3u);
     TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_task_stats(sched, 1u, &low));
     TEST_ASSERT_EQUAL_UINT32(1u, low.slip);
     TEST_ASSERT_EQUAL_UINT32(0u, low.age);
@@ -265,6 +290,16 @@ static void test_progress_watchdog_stall_dump_and_truncation(void)
     TEST_ASSERT_EQUAL_INT(0, nd_progress_wdog_ready_and_reset(&wdog,
                                                                &stalled));
     TEST_ASSERT_EQUAL_UINT32(0x5u, stalled);
+
+    nd_progress_wdog_t zero_wdog;
+    uint32_t zero_stalled = 0xFFFFFFFFu;
+    nd_progress_wdog_init(&zero_wdog, 0u);
+    TEST_ASSERT_EQUAL_INT(0, nd_progress_wdog_ready_and_reset(&zero_wdog,
+                                                               &zero_stalled));
+    TEST_ASSERT_EQUAL_UINT32(0u, zero_stalled);
+    nd_progress_wdog_heartbeat(&zero_wdog, 0xFFFFFFFFu);
+    TEST_ASSERT_EQUAL_INT(0, nd_progress_wdog_ready_and_reset(&zero_wdog,
+                                                               &zero_stalled));
 
     nd_rt_sched_storage_t storage;
     nd_rt_sched_t *sched = nd_rt_sched_init(&storage, one_task, 1u, 5u);
@@ -347,6 +382,43 @@ static void test_utilization_warn_and_budget_admission_reject(void)
 void setUp(void) {}
 void tearDown(void) {}
 
+static void test_wrap_boundary_and_inflight_no_reentry(void)
+{
+    nd_rt_sched_storage_t storage;
+    nd_rt_sched_t *sched = nd_rt_sched_init(&storage, wrap_task, 1u, 0u);
+    TEST_ASSERT_NOT_NULL(sched);
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 0u, 100u));
+    TEST_ASSERT_EQUAL_INT(ND_RT_SCHED_NONE,
+                          nd_rt_sched_next(sched, 0u, 100u));
+    nd_rt_sched_finish(sched, 0, 0u, 5u);
+    TEST_ASSERT_EQUAL_INT(ND_RT_SCHED_NONE,
+                          nd_rt_sched_next(sched, 0x7FFFFFFFu, 100u));
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 0x80000000u, 100u));
+    nd_rt_sched_finish(sched, 0, 0x80000000u, 5u);
+    /* due = 0x80000000 + 0x80000000 wraps to 0, never pinned at UINT32_MAX. */
+    TEST_ASSERT_EQUAL_INT(ND_RT_SCHED_NONE,
+                          nd_rt_sched_next(sched, 0xFFFFFFFFu, 100u));
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 0u, 100u));
+    nd_rt_sched_task_stats_t stats;
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_task_stats(sched, 0u, &stats));
+    TEST_ASSERT_EQUAL_UINT32(2u, stats.invocations);
+}
+
+static void test_defer_policy_uses_measured_cost(void)
+{
+    nd_rt_sched_storage_t storage;
+    nd_rt_sched_t *sched = nd_rt_sched_init(&storage, defer_task, 1u, 10u);
+    TEST_ASSERT_NOT_NULL(sched);
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 0u, 110u));
+    nd_rt_sched_finish(sched, 0, 50u, 150u);
+    /* measured_max_us=150 > declared 100: cost becomes 150 + guard 10. */
+    TEST_ASSERT_EQUAL_INT(ND_RT_SCHED_NONE,
+                          nd_rt_sched_next(sched, 1000u, 159u));
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 1000u, 160u));
+    nd_rt_sched_finish(sched, 0, 1000u, 150u);
+    TEST_ASSERT_EQUAL_INT(0, nd_rt_sched_next(sched, 2000u, 160u));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -357,5 +429,7 @@ int main(void)
     RUN_TEST(test_burst_latest_coalesce_edge_saturation);
     RUN_TEST(test_progress_watchdog_stall_dump_and_truncation);
     RUN_TEST(test_utilization_warn_and_budget_admission_reject);
+    RUN_TEST(test_wrap_boundary_and_inflight_no_reentry);
+    RUN_TEST(test_defer_policy_uses_measured_cost);
     return UNITY_END();
 }

@@ -286,7 +286,7 @@ fi
 
 echo "== cbmc: RT scheduler admission and event guards =="
 if need cbmc; then
-    cbmc_check "RT scheduler admission and event guards" 1942 \
+    cbmc_check "RT scheduler admission and event guards" 1985 \
         "$ROOT/formal/cbmc/rt_sched.c" \
         -I "$ROOT" \
         --unwind 20 --unwinding-assertions \

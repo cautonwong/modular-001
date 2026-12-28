@@ -95,13 +95,19 @@ static void check_aging_prevents_starvation(void)
     nd_rt_sched_storage_t storage;
     nd_rt_sched_t *sched = nd_rt_sched_init(&storage, aging_tasks, 2u, 5u);
     __CPROVER_assert(sched != NULL, "aging scheduler initializes");
-    int chosen = ND_RT_SCHED_NONE;
+    uint32_t now = 0u;
+    int saw_low = 0;
     for (uint32_t call = 0u; call < 10u; call++) {
-        chosen = nd_rt_sched_next(sched, 0u, 100u);
+        int chosen = nd_rt_sched_next(sched, now, 100u);
         __CPROVER_assert(chosen == 0 || chosen == 1,
                          "every due call returns an in-range id");
+        if (chosen == 1) {
+            saw_low = 1;
+        }
+        nd_rt_sched_finish(sched, chosen, now, 1u);
+        now = wrap_add_u32(now, 1000u);
     }
-    __CPROVER_assert(chosen == 1,
+    __CPROVER_assert(saw_low == 1,
                      "aged low-priority task is selected instead of starving");
 }
 
@@ -133,7 +139,12 @@ static void check_progress_watchdog_requires_every_bit(void)
     nd_progress_wdog_init(&wdog, required);
     nd_progress_wdog_heartbeat(&wdog, seen);
     int ready = nd_progress_wdog_ready_and_reset(&wdog, &stalled);
-    if ((required & ~seen) != 0u) {
+    if (required == 0u) {
+        __CPROVER_assert(ready == 0,
+                         "unconfigured zero-mask watchdog rejects feed");
+        __CPROVER_assert(stalled == 0u,
+                         "zero-mask watchdog reports no stalled mask");
+    } else if ((required & ~seen) != 0u) {
         __CPROVER_assert(ready == 0, "missing required domain rejects feed");
         __CPROVER_assert(stalled == (required & ~seen),
                          "stalled mask reports every missing domain bit");
