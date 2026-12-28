@@ -2,10 +2,11 @@
 
 # Driver Catalog
 
-Drivers: 6 (100% of `infra/drivers/*/*`)
+Drivers: 7 (100% of `infra/drivers/*/*`)
 
 | Driver unit | Category / path | Public header | Opaque storage / ops | Async start/step | Host unit tests | State |
 | --- | --- | --- | --- | --- | --- | --- |
+| `driver.drive_pwm_adc_sync` | `drive/pwm_adc_sync` | `infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.h` | yes | yes (start/step) | `tests/unit/test_pwm_adc_sync.c` | 0 globals / 0 #ifdef |
 | `driver.metering_rn8209` | `metering/rn8209` | `infra/drivers/metering/rn8209/rn8209.h` | yes | registered pure-register O(1) | `tests/unit/test_rn8209.c` | 0 globals / 0 #ifdef |
 | `driver.npu_virtual_npu` | `npu/virtual_npu` | `infra/drivers/npu/virtual_npu/virtual.h` | yes | yes (step) | `tests/unit/test_ai_parity.c`, `tests/unit/test_npu_virtual.c` | 0 globals / 0 #ifdef |
 | `driver.security_esam` | `security/esam` | `infra/drivers/security/esam/esam.h` | yes | yes (start/step) | `tests/unit/test_async_storage.c`, `tests/unit/test_esam.c`, `tests/unit/test_esam_port_bounds.c` | 0 globals / 0 #ifdef |

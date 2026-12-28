@@ -360,6 +360,23 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_pwm_adc_sync")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_bldc_pump_demo")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/examples/bldc_pump_demo/app/app_core.c
+            ${BLADE_ROOT}/domains/drive/bldc_foc.c
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c
+            ${BLADE_ROOT}/components/profiles/drive_pump/nd_drive_modbus_table.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE
@@ -381,7 +398,8 @@ set(DRIVER_CONTRACT_TESTS
     test_esam
     test_nor_flash
     test_npu_virtual
-    test_rn8209)
+    test_rn8209
+    test_pwm_adc_sync)
 foreach(name ${DRIVER_CONTRACT_TESTS})
     if(NOT TARGET ${name})
         message(FATAL_ERROR "driver contract test ${name} is missing from tests/unit")

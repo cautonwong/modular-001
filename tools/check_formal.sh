@@ -295,6 +295,17 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: BLDC FOC hard protection latch =="
+if need cbmc; then
+    cbmc_check "BLDC FOC hard protection latch" 602 \
+        "$ROOT/formal/cbmc/drive_foc.c" \
+        -I "$ROOT" \
+        --unwind 20 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: sample block ring and cycle timing =="
 if need cbmc; then
     cbmc_check "sample block ring and cycle timing" 999 \

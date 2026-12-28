@@ -84,3 +84,7 @@ domains/telemetry/freeze/schedule.h nd_freeze_instant_view_t scalar view record 
 domains/power_control/load_control/disconnect.h nd_disconnect_snapshot_view_t scalar view record exchanged with the opaque disconnect state; plain data
 domains/metering/demand_history.h nd_demand_history_view_t scalar view record exchanged with the opaque demand-history state; plain data
 domains/telemetry/ai/diagnostic.h nd_ai_diag_result_t advisory AI result value record passed as const T *; no pointers and no control effect
+domains/drive/bldc_foc.h nd_bldc_foc_config_t immutable FOC protection limits configuration
+domains/drive/bldc_foc.h nd_bldc_foc_input_t immutable FOC sample input DTO
+domains/drive/bldc_foc.h nd_bldc_foc_output_t immutable FOC duty/fault output DTO
+domains/drive/bldc_foc.h nd_bldc_foc_status_t immutable FOC status snapshot DTO

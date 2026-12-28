@@ -85,7 +85,9 @@ def product_errors(root: Path) -> tuple[list[str], int, int]:
     errors = []
     manifests = 0
     declared = 0
-    for path in sorted(root.glob("targets/*/*/product.toml")):
+    manifests_paths = sorted(root.glob("targets/*/*/product.toml"))
+    manifests_paths += sorted(root.glob("examples/*/product.toml"))
+    for path in manifests_paths:
         manifests += 1
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))

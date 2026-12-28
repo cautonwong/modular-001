@@ -317,3 +317,6 @@ nd-core|tests/unit/test_rt_sched_events.c
 nd-core|formal/cbmc/rt_sched.c
 nd-core|tests/unit/test_sample_block_dwt.c
 nd-core|formal/cbmc/sample_block.c
+nd-core|tests/unit/test_pwm_adc_sync.c
+nd-core|tests/unit/test_bldc_pump_demo.c
+nd-core|formal/cbmc/drive_foc.c
