@@ -29,3 +29,4 @@
 | `nd_block_ops_t` | `components/storage/engine/block.h` | `components/storage/engine` | 3 | >=2表 | background storage step |
 | `nd_pulse_store_ops_t` | `components/storage/engine/pulse_store_ops.h` | `components/storage/engine` | 4 | >=2表 | background pulse store step |
 | `nd_store_queue_port_t` | `components/storage/queue/nd_store_queue.h` | `components/storage/queue` | 4 | 1静态（单产品强绑定）/ >=2表 | background async storage step <= 200 us |
+| `nd_sample_block_port_t` | `components/core/sample_block/nd_sample_block.h` | `components/core/sample_block` | 2 | >=2表 | hard real-time ISR block handoff (submit/take) |

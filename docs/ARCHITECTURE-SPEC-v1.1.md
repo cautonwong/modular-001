@@ -374,13 +374,13 @@ v1.1 补入的四件套治理：
 | C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
 | C59 | sim 注入器件时序模型（5ms/3ms/200ms 已落地）；发布门抖动直方图待 M2-2 | ENFORCED（sim 器件时序模型）/ PLANNED-M2（发布门抖动直方图） | `tools/checks/check_store_queue.py`、`tests/sim/store_timing_model.c` |
 | C60 | 消费者存储端口异步 submit/step（队列端口与全仓阻塞扫描已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py`、`docs/port-registry.md` |
-| C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
-| C62 | 块长写进 `product.toml`，快慢通道分离 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
-| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化内核）/ PLANNED-M2（product.toml 实时分级与临界区实测） | `components/core/rt_sched/nd_rt_sched.c`、`tools/checks/check_rt_blocking.py` |
-| C64 | 过载必须显式丢弃策略与 deadline-miss 计数 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
-| C65 | `wcet_us` 必须有 DWT 实测支撑，禁只声明不测量 | PLANNED-M2 | `tools/checks/check_wcet_evidence.py` |
+| C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tests/unit/test_sample_block_dwt.c` |
+| C62 | 块长写进 `product.toml`，快慢通道分离 | ENFORCED（采样块描述符块长字段与快慢通道契约）/ PLANNED-M2（product.toml 块长声明待产品接入） | `components/core/sample_block/nd_sample_block.h`、`tools/checks/check_sample_block.py` |
+| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化 + 周期/临界区软件审计门禁）/ HIL-PENDING（G5 真芯片 DWT 与临界区实测；product.toml `[realtime]` 接入待产品配置） | `components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py` |
+| C64 | 过载必须显式丢弃策略与 deadline-miss 计数 | ENFORCED | `tools/checks/check_sample_block.py`、`formal/cbmc/sample_block.c` |
+| C65 | `wcet_us` 必须有 DWT 实测支撑，禁只声明不测量 | ENFORCED（DWT/mcycle 测量桩 + hw_backed 诚实区分 + [realtime] 证据门禁）/ HIL-PENDING（G5 真芯片 DWT 实测） | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c` |
 | C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED（热路径同步直连阻塞扫描）/ PLANNED-M2（直连例外通道登记表） | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
-| C67 | 采样率升档计算前移；双核 AMP 传块描述符不传字节流 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
+| C67 | 采样率升档计算前移；双核 AMP 传块描述符不传字节流 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py` |
 | C68 | 覆盖矩阵诚实，禁止夸大非 Linux 嵌入式覆盖 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_multi_soc_matrix.py` |
 | C69 | `nd new` 五类脚手架已落地；完整新成品验证流程仍待建 | ENFORCED（nd new 五类脚手架）/ PLANNED-M1（完整新成品流程） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/checks/check_scaffold_kpi.py` |
 | C70 | 密码/TLS/复杂栈禁自研；M0 极简档允许 CBMC 证明件并存选型 | PLANNED-M3 | `tools/checks/check_third_party_isolation.py`、`tools/checks/check_dlms_conformance.py` |
