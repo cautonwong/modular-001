@@ -322,3 +322,7 @@ nd-core|tests/unit/test_bldc_pump_demo.c
 nd-core|formal/cbmc/drive_foc.c
 nd-core|tests/unit/test_crash_dump_ota_slots.c
 nd-core|formal/cbmc/ota_slots.c
+nd-core|tests/unit/test_pca9555.c
+nd-core|tests/unit/test_can_transceiver.c
+nd-core|tests/unit/test_ssd1306.c
+nd-core|tests/unit/test_ads1115.c

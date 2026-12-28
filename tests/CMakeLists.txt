@@ -365,6 +365,22 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_pca9555")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/io/pca9555/pca9555.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_can_transceiver")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/comm/can_transceiver/can_transceiver.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_ssd1306")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/display/ssd1306/ssd1306.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_ads1115")
+        target_sources(${name} PRIVATE ${BLADE_ROOT}/infra/drivers/metering/ads1115/ads1115.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_crash_dump_ota_slots")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/components/core/crash_dump/nd_crash_dump.c
@@ -405,7 +421,11 @@ set(DRIVER_CONTRACT_TESTS
     test_nor_flash
     test_npu_virtual
     test_rn8209
-    test_pwm_adc_sync)
+    test_pwm_adc_sync
+    test_pca9555
+    test_can_transceiver
+    test_ssd1306
+    test_ads1115)
 foreach(name ${DRIVER_CONTRACT_TESTS})
     if(NOT TARGET ${name})
         message(FATAL_ERROR "driver contract test ${name} is missing from tests/unit")
