@@ -1,0 +1,41 @@
+# CODEOWNERS — modular-001 单主干分片审批
+#
+# 默认所有者：平台架构师/主干负责人。
+# 分片按四平面与核心治理目录组织；产品线扩展时在对应注释模板下追加产品 owner，
+# 但不得替代四平面与治理目录的最小审批集合。
+
+*                       @cautonwong
+
+# 治理与架构规范
+/GOVERNANCE.md          @cautonwong
+/AGENTS.md              @cautonwong
+/ARCHITECTURE.md        @cautonwong
+/ENDSTATE.md            @cautonwong
+/docs/ARCHITECTURE-SPEC-v1.1.md @cautonwong
+/docs/PROVED-NOT-PROVED.md      @cautonwong
+/.github/               @cautonwong
+
+# 平面 1：纯领域上下文
+/domains/               @cautonwong
+
+# 平面 2：共享模块（协议/profile/服务/存储/安全/ipc/ai/mod_abi）
+/components/            @cautonwong
+
+# 平面 3：静态基础设施（SoC/驱动/RTOS 补丁/第三方隔离区）
+/infra/                 @cautonwong
+
+# 平面 4：产品组合根（一块 PCB 一个目录）
+# 产品线 owner 追加模板（按需启用，默认仍由主干负责人审批）：
+# /targets/metering/                 @cautonwong @<metering-owner>
+# /targets/energy_control/           @cautonwong @<energy-owner>
+# /targets/edge_ai/                  @cautonwong @<edge-ai-owner>
+/targets/               @cautonwong
+
+# 形式化与验证资产
+/formal/                @cautonwong
+
+# 工具、门禁与构建清单
+/tools/                 @cautonwong
+
+# 文档与设计记录
+/docs/                  @cautonwong

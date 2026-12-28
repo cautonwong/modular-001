@@ -42,7 +42,7 @@
 6. **共享层零可变全局，组合根模块化静态 `.bss`。** `domains/` 与 `components/` 严格保持 0 可变全局、100% 可重入与多实例安全。顶层组合根内部按子域拆分为独立 `wiring_*.c`，以文件私有 `static` 声明 `.bss` 存储并按指针注入组件。
 7. **有界上下文与两层静态分发（C11 常量表加显式领域编排）。** `domains/<domain>/` 严格隔离限界上下文。协议对象映射分为两层且零函数指针：
    - **常规 80% 走直接 C11 `static const` 紧凑只读表或 X-宏。** 键（OAD、DI、OBIS、Modbus）映射到紧凑 `const` 元数据行（具体布局按 Cortex-M0 对齐与 ROM 实测选择 SoA 10B 或按类紧凑结构），由 8 到 12 个通用族处理器完成权限校验、字段读写与编解码。严格升序、键唯一性、Flash 偏移不重叠与容量边界由 `_Static_assert` 和 C 单元测试在 `ctest` 中强制校验，无需外部代码生成器。
-   - **特殊 20% 走显式编排操作码 `ND_KIND_OP` 与 `op_id`。** 需要跨聚合事务编排的协议读写执行（如校时回滚、结算捕获、继电器联锁控制）在表项中填写紧凑 `uint8_t`/`uint16_t` `op_id`，由直接 `switch (op_id)` 调用 `components/services/` 中协议无关的领域编排用例函数。同一套编排可同时服务 DL/T 645、DL/T 698 与 DLMS，彻底消除双协议重复逻辑。
+   - **特殊 20% 目标态走显式编排操作码 `ND_KIND_OP` 与 `op_id`（当前尚未施工）。** `a13f39d3` 实测 `ND_KIND_OP` / `nd_svc_*` 代码 0 命中，仅按需启用，不宣称已实现；现行跨聚合编排位于 `components/services/`（如 `metering`、`time_format`、`block_transfer`、`push`、`maintenance`）与组合根 `wiring_*.c`。未来启用时，跨聚合事务编排的协议读写执行在表项中填写紧凑 `uint8_t`/`uint16_t` `op_id`，由直接 `switch (op_id)` 调用 `components/services/` 中协议无关的领域编排用例函数，才可同时服务 DL/T 645、DL/T 698 与 DLMS；口径见 `docs/design/context-map.md`。
 
 仅当同一数据确实存在非 C 外部消费者（如产测二进制 `NDRG` 注册表导出或客户 Markdown API 文档生成）时，才使用仓库内轻量 Python 导出脚本，不引入外部二进制代码编译器。
 

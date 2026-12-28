@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 FORBIDDEN_ALLOWLIST = Path("tools/legacy_symbols_temp.txt")
 SCAN_ROOTS = ("domains", "components", "infra", "targets")
 SKIP_PREFIXES = ("infra/third_party/",)
