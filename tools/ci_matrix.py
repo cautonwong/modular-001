@@ -1074,6 +1074,7 @@ def main() -> int:
         ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
         ("check:domain-target-drift", [sys.executable, str(root / "tools/checks/check_domain_target_drift.py")]),
         ("check:board-contract-drift", [sys.executable, str(root / "tools/checks/check_board_contract_drift.py")]),
+        ("check:board-duplicate-sources", [sys.executable, str(root / "tools/checks/check_board_duplicate_sources.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",

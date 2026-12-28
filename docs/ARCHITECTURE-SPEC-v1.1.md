@@ -336,7 +336,7 @@ v1.1 补入的四件套治理：
 | C24 | 跨聚合编排显式落在 services/组合根；禁文档代码不一致 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_domain_definitions.py` |
 | C25 | 无驱动模型治理靠名录/矩阵/契约/漂移报警 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_board_contract_drift.py` |
 | C26a | board 同名文件禁止静默漂移，差异登记基线 | ENFORCED | `tools/checks/check_board_contract_drift.py` |
-| C26b | SoC 外设 LL 库上收 `infra/soc/` | PLANNED-M1 | `tools/checks/check_board_duplicate_sources.py` |
+| C26b | 防新增同名 `board/*.c` 重复棘轮已落地；存量 17 文件上收仍待建 | ENFORCED（防新增重复棘轮）/ PLANNED-M1（存量 17 文件上收） | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
 | C26c | board 数据化 + 总线/DMA 冲突静态校验 | PLANNED-M1 | `tools/checks/check_board_static_resources.py` |
 | C27 | 驱动行为契约套件，名录 100% 契约测试覆盖 | PLANNED-M1 | `tools/checks/check_driver_contracts.py`、`tests/contract/driver/` |
 | C28 | 热路径 `<= 4` 跳抽查门禁 | PLANNED-M1 | `tools/checks/check_call_depth.py` |
@@ -403,7 +403,7 @@ v1.1 补入的四件套治理：
 | C86 | 痛的解法永远不是分支（受影响选择/tag 证据/overlay/小步/数据化） | PLANNED-M1 | `tools/nd.py` |
 | C87 | 3 天口径与诚实分档 | PLANNED-M1 | `tools/checks/check_delivery_kpi.py` |
 | C88 | 二开五件套地基按优先级落地 | PLANNED-M1 | `tools/nd.py`、`tools/checks/check_product_toml_schema.py` |
-| C89 | 禁中心硬编码白名单拒绝新行业，靠目录发现 | PLANNED-M1 | `tools/lib/modules.py`（目录发现改造）、`tools/checks/check_modules.py` |
+| C89 | 禁中心硬编码白名单拒绝新行业，靠目录发现（13 核心模块仅作防删底线） | ENFORCED | `tools/lib/modules.py`、`tools/checks/check_modules.py`、`tools/generators/new_module.py` |
 | C90 | 交付 KPI 进门禁（首构建/首镜像/验收/3 天挑战/分支寿命报警） | PLANNED-M1 | `tools/checks/check_delivery_kpi.py`、`tools/checks/check_branch_policy.py` |
 | C91 | 文档是任务手册；状态数字必须与代码一致，过期即缺陷 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py` |
 | C92 | 验证资产共享；新增领域必须带不变量证明或不可证说明 | ENFORCED | `tools/checks/check_formal_docs.py`、`tools/check_formal.sh`、`tools/checks/check_fuzz.sh`、`tools/checks/check_acceptance_matrix.py` |

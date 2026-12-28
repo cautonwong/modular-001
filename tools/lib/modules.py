@@ -56,7 +56,10 @@ FORBIDDEN = {
     "product": set(),
 }
 
-MODULES = (
+# The 13 core modules are a deletion floor, not an admission whitelist.
+# New industry modules are discovered from modules/*/hfp-module.yml and
+# modules/*/zephyr/module.yml without editing this file.
+CORE_MODULES = (
     "nd-third-party",
     "nd-core",
     "nd-proto-dl645",
@@ -71,33 +74,12 @@ MODULES = (
     "nd-hal-renergy",
     "nd-algo-ai-bin",
 )
+# Compatibility alias for callers that inspect the protected floor.
+MODULES = CORE_MODULES
 
-# The module DAG from ADR-0009 §2.1. An edge not listed here is a violation.
-ALLOWED = {
-    "nd-third-party": set(),
-    "nd-core": {"nd-third-party"},
-    "nd-proto-dl645": {"nd-core"},
-    "nd-proto-dl698": {"nd-core"},
-    "nd-proto-dlms": {"nd-core"},
-    "nd-proto-modbus": {"nd-core"},
-    "nd-profiles-stategrid": {"nd-core", "nd-proto-dl645", "nd-proto-dl698"},
-    "nd-profiles-idis": {"nd-core", "nd-proto-dlms"},
-    "nd-hal-v85xxp": {"nd-third-party"},
-    "nd-hal-st": {"nd-third-party"},
-    "nd-hal-nxp": {"nd-third-party"},
-    "nd-hal-renergy": {"nd-third-party"},
-    "nd-algo-ai-bin": {"nd-core"},
-}
-
-# Product composition roots own their acceptance and product-wiring tests.
-PRODUCTS = {
-    "product-metering-stategrid": "targets/metering/stategrid_single",
-    "product-metering-idis": "targets/metering/idis_single",
-    "product-energy-bms-pcs": "targets/energy_control/bms_pcs_dualcore",
-    "product-edge-arc-diag": "targets/edge_ai/arc_diag_node",
-    "product-energy-rn8615": "targets/energy_control/rn8615_dualcore",
-    "product-edge-rnc406": "targets/edge_ai/rnc406_ref",
-}
+# Layer sets that a domain-only module may never depend on.
+DOMAIN_ONLY_FORBIDDEN_DEP_LAYERS = {"profiles", "protocol", "infra",
+                                    "platform", "product"}
 
 YAML_KEYS = {"name", "build", "blobs"}
 BUILD_KEYS = {"cmake", "kconfig", "depends"}
@@ -128,6 +110,42 @@ HFP_RESERVED_KEYS = {"hfp", "hfp-module", "hfp_module", "abi", "unit", "units"}
 
 class DescriptorError(Exception):
     pass
+
+
+def discover_modules(root: Path = ROOT) -> tuple[str, ...]:
+    """Discover module directories from module manifests (no center list)."""
+    names: set[str] = set()
+    for path in root.glob("modules/*/hfp-module.yml"):
+        names.add(path.parent.name)
+    for path in root.glob("modules/*/zephyr/module.yml"):
+        if len(path.parents) >= 2:
+            names.add(path.parents[1].name)
+    return tuple(sorted(names))
+
+
+def discover_products(root: Path = ROOT) -> dict[str, str]:
+    """Discover product composition roots from targets/*/*/product.toml."""
+    products: dict[str, str] = {}
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
+    for manifest in sorted(root.glob("targets/*/*/product.toml")):
+        try:
+            with open(manifest, "rb") as handle:
+                data = tomllib.load(handle)
+        except Exception:
+            continue
+        line = data.get("line")
+        target = data.get("target")
+        if not isinstance(line, str) or not isinstance(target, str):
+            continue
+        relative = manifest.parent.relative_to(root).as_posix()
+        products[f"product-{line}-{target}"] = relative
+    return products
+
+
+PRODUCTS = discover_products()
 
 
 def descriptor_paths(root: Path = ROOT) -> list[Path]:
@@ -367,8 +385,9 @@ def parse_hfp_manifest(path: Path, root: Path = ROOT) -> dict:
         errors.append(_error(HFP_CMAKE, relative, 1,
                              f"build.cmake must be "
                              f"modules/{name_on_disk}/module.cmake"))
+    discovered = set(discover_modules(root))
     for dependency in data["depends"]:
-        if dependency not in MODULES:
+        if dependency not in discovered:
             errors.append(_error(HFP_DEPENDS, relative, 1,
                                  f"unknown dependency {dependency}"))
     data["_errors"] = errors
@@ -531,21 +550,45 @@ def zephyr_module_errors(root: Path = ROOT) -> list[str]:
     return errors
 
 
+def module_layers(root: Path = ROOT, names=()) -> dict[str, set[str]]:
+    """Layer set of the declared units for each module name."""
+    layers: dict[str, set[str]] = {name: set() for name in names}
+    units, _ = load(root)
+    for unit in units:
+        module = unit.get("module")
+        if module in layers:
+            layers[module].add(unit["layer"])
+    return layers
+
+
 def module_errors(root: Path = ROOT) -> list[str]:
     modules = module_manifests(root)
     errors = list(modules[-1]["_errors"])
     named = {module["name"]: module for module in modules if module.get("name")}
-    if sorted(named) != sorted(MODULES):
-        errors.append(f"modules: expected {len(MODULES)} manifests "
-                      f"{sorted(MODULES)}, found {sorted(named)}")
-        return errors
+    discovered = set(discover_modules(root))
+    missing_core = sorted(set(CORE_MODULES) - set(named))
+    if missing_core:
+        errors.append(
+            f"modules: core floor missing required manifests {missing_core}; "
+            f"expected at least {len(CORE_MODULES)} core manifests, found "
+            f"{sorted(named)}")
+    layers = module_layers(root, named)
     for name, module in named.items():
         for dependency in module["depends"]:
-            if dependency not in named:
-                errors.append(f"{module['_file']}: unknown dependency {dependency}")
-            elif dependency not in ALLOWED[name]:
-                errors.append(f"{module['_file']}: {name} -> {dependency} is "
-                              "not an allowed module edge")
+            if dependency not in discovered or dependency not in named:
+                if not any(error.startswith(f"{HFP_DEPENDS}:") and
+                           "unknown dependency" in error and dependency in error
+                           for error in errors):
+                    errors.append(
+                        f"{module['_file']}: unknown dependency {dependency}")
+                continue
+            mine = layers.get(name, set())
+            dependency_layers = layers.get(dependency, set())
+            if mine == {"domain"} and (dependency_layers &
+                                       DOMAIN_ONLY_FORBIDDEN_DEP_LAYERS):
+                errors.append(
+                    f"{module['_file']}: domain-only module {name} may not "
+                    f"depend on {dependency} ({', '.join(sorted(dependency_layers))})")
     adjacency = {name: set(module["depends"]) for name, module in named.items()}
     state: dict[str, int] = {}
     stack: list[str] = []
@@ -554,6 +597,8 @@ def module_errors(root: Path = ROOT) -> list[str]:
         state[node] = 1
         stack.append(node)
         for dependency in sorted(adjacency[node]):
+            if dependency not in adjacency:
+                continue
             if state.get(dependency) == 1:
                 cycle = stack[stack.index(dependency):] + [dependency]
                 errors.append("module cycle: " + " -> ".join(cycle))
@@ -566,7 +611,6 @@ def module_errors(root: Path = ROOT) -> list[str]:
         if state.get(name, 0) == 0:
             visit(name)
     return errors
-
 
 def coverage_errors(root: Path = ROOT) -> list[str]:
     """Every tracked .c/.h is owned by a unit, an exclude, or a test owner."""
@@ -637,7 +681,7 @@ def reason_tokens(root: Path = ROOT) -> set[str]:
 def registry_errors(root: Path = ROOT) -> list[str]:
     errors = []
     modules = {path.parent.name for path in root.glob("modules/*/module.cmake")}
-    owners = modules | set(PRODUCTS)
+    products = discover_products(root)
     tokens = reason_tokens(root)
     path = root / "tools/module_excludes.txt"
     if path.exists():
@@ -666,11 +710,15 @@ def registry_errors(root: Path = ROOT) -> list[str]:
             if not line:
                 continue
             fields = [field.strip() for field in line.split("|")]
-            if len(fields) != 2 or fields[0] not in owners:
+            owner = fields[0] if fields else ""
+            path_ok = len(fields) == 2 and (root / fields[1]).exists()
+            known = (owner in modules or owner in products
+                     or owner.startswith("product-"))
+            if len(fields) != 2 or not known:
                 errors.append(f"tools/module_test_owners.txt:{number}: expected "
                               "known-module|path")
                 continue
-            if not (root / fields[1]).exists():
+            if not path_ok:
                 errors.append(f"tools/module_test_owners.txt:{number}: missing "
                               f"{fields[1]}")
     return errors

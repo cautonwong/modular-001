@@ -108,8 +108,8 @@ def real_repo_check() -> list[str]:
     errors.extend(unit_errors)
     index = {unit["name"]: unit for unit in units}
     manifests = product_manifest.product_paths(ROOT)
-    if len(manifests) != 6:
-        errors.append(f"expected 6 product.toml files, found {len(manifests)}")
+    if len(manifests) < 6:
+        errors.append(f"expected at least 6 product.toml files, found {len(manifests)}")
     for manifest in manifests:
         try:
             data = product_manifest.load_product(manifest)
