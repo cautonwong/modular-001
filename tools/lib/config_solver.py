@@ -88,6 +88,44 @@ def _find_cycle(remaining: set[str], deps: dict[str, set[str]]) -> list[str] | N
     return None
 
 
+def _sccs(nodes: set[str], deps: dict[str, set[str]]) -> list[list[str]]:
+    """Tarjan strongly connected components over node -> dependency edges."""
+    index_counter = 0
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    indices: dict[str, int] = {}
+    low: dict[str, int] = {}
+    result: list[list[str]] = []
+
+    def visit(node: str) -> None:
+        nonlocal index_counter
+        indices[node] = index_counter
+        low[node] = index_counter
+        index_counter += 1
+        stack.append(node)
+        on_stack.add(node)
+        for dep in sorted(deps.get(node, set()) & nodes):
+            if dep not in indices:
+                visit(dep)
+                low[node] = min(low[node], low[dep])
+            elif dep in on_stack:
+                low[node] = min(low[node], indices[dep])
+        if low[node] == indices[node]:
+            component = []
+            while True:
+                item = stack.pop()
+                on_stack.remove(item)
+                component.append(item)
+                if item == node:
+                    break
+            result.append(component)
+
+    for node in sorted(nodes):
+        if node not in indices:
+            visit(node)
+    return result
+
+
 def solve(selected: list[str], index: dict,
           allowlist: set[tuple[str, str]] | None = None) -> tuple[list[str], list[str]]:
     """Deterministic Kahn topological closure (dependencies before dependents)."""
@@ -118,6 +156,28 @@ def solve(selected: list[str], index: dict,
                if dep in closure}
         for name in closure
     }
+    # Fail closed on every non-trivial SCC before any cycle breaking: every
+    # internal edge of every cycle/SCC must be registered in the allowlist.
+    allowed_scc_nodes: set[str] = set()
+    for component in _sccs(closure, dependencies):
+        component_set = set(component)
+        trivial = len(component) == 1 and component[0] not in dependencies.get(component[0], set())
+        if trivial:
+            continue
+        for node in component:
+            for dep in sorted(dependencies.get(node, set()) & component_set):
+                if tuple(sorted((node, dep))) not in allowlist:
+                    errors.append(
+                        "dependency cycle not in allowlist: "
+                        + " -> ".join(sorted(component))
+                        + f" (edge {node} -> {dep})")
+                    break
+            if errors:
+                break
+        if errors:
+            return [], errors
+        allowed_scc_nodes.update(component_set)
+
     dependents: dict[str, set[str]] = {name: set() for name in closure}
     indegree: dict[str, int] = {}
     for name, deps in dependencies.items():
@@ -133,17 +193,12 @@ def solve(selected: list[str], index: dict,
     remaining = set(closure)
     while remaining:
         if not heap:
-            cycle = _find_cycle(remaining, dependencies)
-            if cycle is None:
+            # Only break a cycle inside already-validated allowed SCC nodes.
+            candidates = remaining & allowed_scc_nodes
+            if not candidates:
                 errors.append("dependency cycle detected")
                 return [], errors
-            allowed_cycle = all(
-                tuple(sorted((cycle[i], cycle[i + 1]))) in allowlist
-                for i in range(len(cycle) - 1))
-            if not allowed_cycle:
-                errors.append("dependency cycle: " + " -> ".join(cycle))
-                return [], errors
-            forced = min(remaining, key=lambda item: _sort_key(item, index))
+            forced = min(candidates, key=lambda item: _sort_key(item, index))
             heapq.heappush(heap, (_sort_key(forced, index), forced))
             indegree[forced] = 0
         _, name = heapq.heappop(heap)
@@ -158,7 +213,6 @@ def solve(selected: list[str], index: dict,
             if indegree[dependent] == 0:
                 heapq.heappush(heap, (_sort_key(dependent, index), dependent))
     return ordered, errors
-
 
 def solve_product(product_file: Path, root: Path, index: dict) -> tuple[list[str], list[str]]:
     import product_manifest
@@ -243,11 +297,16 @@ def _static_attribution(root: Path, ordered: list[str], index: dict) -> list[dic
     return entries
 
 
-def _measured_attribution(elf_data: dict, index: dict) -> tuple[list[dict], dict]:
+def _measured_attribution(elf_data: dict, index: dict,
+                          allowed_images: set[str]) -> tuple[list[dict], dict]:
     components: dict[str, dict[str, int]] = {}
     totals: dict[str, dict] = {}
     targets = elf_data.get("targets") if isinstance(elf_data, dict) else None
-    entries_iter = targets.items() if isinstance(targets, dict) else [("_", elf_data)]
+    if isinstance(targets, dict):
+        entries_iter = [(image, report) for image, report in targets.items()
+                        if image in allowed_images]
+    else:
+        entries_iter = [("_", elf_data)]
     for image, report in entries_iter:
         if not isinstance(report, dict):
             continue
@@ -310,30 +369,38 @@ def _find_build_artifact(root: Path, data: dict, elf_budgets_json: str | None) -
     build = root / "build"
     if not build.is_dir():
         return None, None
-    tokens = (data.get("target"), data.get("line"))
+    exact = build / "elf-budgets.json"
+    if exact.is_file():
+        try:
+            return json.loads(exact.read_text(encoding="utf-8")), exact.as_posix()
+        except (OSError, ValueError):
+            pass
+    image_names = set(data.get("budgets", {}))
     for suffix in (".json", ".tsv"):
         for candidate in sorted(build.rglob(f"*{suffix}")):
             if not candidate.is_file():
                 continue
-            name = candidate.name
-            if name == "elf-budgets.json" or any(
-                    token and token in name for token in tokens):
-                if suffix == ".json":
-                    try:
-                        return json.loads(candidate.read_text(encoding="utf-8")), \
-                            candidate.as_posix()
-                    except (OSError, ValueError):
-                        continue
-                # A TSV source->bytes table is treated as measured input.
-                lines = candidate.read_text(encoding="utf-8",
-                                           errors="replace").splitlines()
-                mapping = []
-                for line in lines:
-                    fields = line.split("\t")
-                    if len(fields) >= 2 and fields[-1].strip().lstrip("-").isdigit():
-                        mapping.append([fields[0], int(fields[-1])])
-                return {"targets": {"_tsv": {"breakdown": mapping}}}, \
-                    candidate.as_posix()
+            stem = candidate.stem
+            if not any(image == stem or image == candidate.name
+                       or image in stem.split("_")
+                       for image in image_names):
+                continue
+            if suffix == ".json":
+                try:
+                    return json.loads(candidate.read_text(encoding="utf-8")), \
+                        candidate.as_posix()
+                except (OSError, ValueError):
+                    continue
+            # A TSV source->bytes table is treated as measured input.
+            lines = candidate.read_text(encoding="utf-8",
+                                       errors="replace").splitlines()
+            mapping = []
+            for line in lines:
+                fields = line.split("\t")
+                if len(fields) >= 2 and fields[-1].strip().lstrip("-").isdigit():
+                    mapping.append([fields[0], int(fields[-1])])
+            return {"targets": {"_tsv": {"breakdown": mapping}}}, \
+                candidate.as_posix()
     return None, None
 
 
@@ -377,7 +444,7 @@ def _ratchet_summary(root: Path, data: dict) -> tuple[dict, list[str]]:
                 "rom_limit": entry["rom_limit"],
                 "rom_tolerance": entry.get("rom_tolerance", 0),
                 "rom_bytes": base_rom,
-                "ram_limit": base_ram,
+                "ram_limit": entry.get("ram_limit"),
                 "ram_bytes": base_ram,
             },
             "status": status,
@@ -426,13 +493,16 @@ def explain(root: Path, spec: str, elf_budgets_json: str | None = None) -> dict:
     artifact, artifact_path = _find_build_artifact(root, data, elf_budgets_json)
     measured_totals: dict = {}
     if artifact is not None:
-        attribution_mode = "elf_measured"
-        entries, measured_totals = _measured_attribution(artifact, index)
+        entries, measured_totals = _measured_attribution(
+            artifact, index, set(data["budgets"]))
         if not entries:
             entries = _static_attribution(root, ordered, index)
-            attribution_note = ("elf totals measured, per-component breakdown "
-                                "unavailable; entries are static_estimate")
+            attribution_mode = "static_estimate"
+            attribution_note = (
+                "elf totals measured" if measured_totals else "build artifact had no matching product images"
+            ) + "; per-component breakdown unavailable, entries are static_estimate"
         else:
+            attribution_mode = "elf_measured"
             attribution_note = None
     else:
         attribution_mode = "static_estimate"

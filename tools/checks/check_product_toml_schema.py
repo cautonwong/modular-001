@@ -84,7 +84,7 @@ def _fixture(root: Path) -> Path:
     (root / "tools").mkdir(parents=True)
     (root / "tools/elf_budgets.toml").write_text(
         '[settings]\n[[target]]\nname = "img"\nrom_limit = 100\n'
-        'rom_tolerance = 0\nram_bytes = 200\n', encoding="utf-8")
+        'rom_tolerance = 0\nram_limit = 180\nram_bytes = 200\n', encoding="utf-8")
     for rel in ("domains/base/base.c", "components/core/types/types.c",
                 "components/proto/frame.c", "components/services/use.c",
                 "components/cyc/a.c", "components/cyc/b.c"):
@@ -194,6 +194,41 @@ def self_check() -> list[str]:
             failures.append(f"unlisted cycle not rejected: {errors}")
         _write(product, VALID_PRODUCT)
 
+        # 5b. Allowed cycle + independent illegal cycle coexist must reject.
+        cycle_index = {
+            "protocol.a": {"name": "protocol.a", "layer": "protocol",
+                           "dependencies": ["protocol.b"]},
+            "protocol.b": {"name": "protocol.b", "layer": "protocol",
+                           "dependencies": ["protocol.a"]},
+            "protocol.m": {"name": "protocol.m", "layer": "protocol",
+                           "dependencies": ["protocol.n"]},
+            "protocol.n": {"name": "protocol.n", "layer": "protocol",
+                           "dependencies": ["protocol.m"]},
+        }
+        allow = {tuple(sorted(("protocol.a", "protocol.b")))}
+        _, errors = config_solver.solve(
+            ["protocol.a", "protocol.m"], cycle_index, allow)
+        if not errors:
+            failures.append("allowed cycle + independent illegal cycle was accepted")
+        # 5c. Allowed cycle sharing a vertex with an illegal cycle must reject.
+        shared_index = {
+            "protocol.a": {"name": "protocol.a", "layer": "protocol",
+                           "dependencies": ["protocol.b"]},
+            "protocol.b": {"name": "protocol.b", "layer": "protocol",
+                           "dependencies": ["protocol.a", "protocol.c"]},
+            "protocol.c": {"name": "protocol.c", "layer": "protocol",
+                           "dependencies": ["protocol.b"]},
+        }
+        _, errors = config_solver.solve(["protocol.a"], shared_index, allow)
+        if not errors:
+            failures.append("allowed cycle sharing a vertex with illegal cycle "
+                            "was accepted")
+        ordered_allowed, errors = config_solver.solve(
+            ["protocol.a"], {key: cycle_index[key] for key in ("protocol.a", "protocol.b")},
+            allow)
+        if errors or set(ordered_allowed) != {"protocol.a", "protocol.b"}:
+            failures.append(f"allowed cycle alone failed: {errors} {ordered_allowed}")
+
         # 6. nd config explain JSON structure, static_estimate by default and
         #    elf_measured when a measured breakdown is supplied.
         report = config_solver.explain(root, "line/t")
@@ -212,6 +247,9 @@ def self_check() -> list[str]:
             failures.append("static attribution not explicitly tagged")
         if not report.get("storage_wear_check") or not report["storage_wear_check"][0]["ok"]:
             failures.append("storage_wear_check fixture failed")
+        baseline = report.get("budgets", {}).get("img", {}).get("baseline", {})
+        if baseline.get("ram_limit") != 180 or baseline.get("ram_bytes") != 200:
+            failures.append(f"baseline ram_limit/ram_bytes wrong: {baseline}")
         measured_json = root / "measured.json"
         measured_json.write_text(json.dumps({
             "targets": {"img": {
@@ -226,6 +264,30 @@ def self_check() -> list[str]:
         if not all(item.get("source") == "elf_measured"
                    for item in measured.get("component_attribution", [])):
             failures.append("measured attribution not tagged elf_measured")
+        # Real check_elf_budgets.py --json format: multiple products, totals
+        # only for this product, no per-component breakdown.
+        real_format = root / "real-format.json"
+        real_format.write_text(json.dumps({"targets": {
+            "other_product_img": {
+                "rom_span": 999, "static_ram": 888,
+                "component_attribution": [
+                    {"component": "other.leak", "rom_bytes": 999,
+                     "ram_bytes": 888}]},
+            "img": {"rom_span": 100, "static_ram": 200, "worst_stack": 10,
+                    "total_ram": 210, "ram_percent": 0.3, "task_stacks": []}
+        }}), encoding="utf-8")
+        fallback = config_solver.explain(root, "line/t", str(real_format))
+        if fallback.get("attribution_mode") != "static_estimate":
+            failures.append("totals-only real JSON did not fall back to "
+                            f"static_estimate: {fallback.get('attribution_mode')}")
+        if set(fallback.get("measured_totals", {})) != {"img"}:
+            failures.append("measured_totals cross-contaminated: "
+                            f"{fallback.get('measured_totals')}")
+        if any(item.get("source") != "static_estimate"
+               or item.get("component") == "other.leak"
+               for item in fallback.get("component_attribution", [])):
+            failures.append("fallback attribution leaked other product or "
+                            "misreported source")
 
         # 7. A declared budget above the ratchet baseline must be rejected.
         baseline = {"img": {"rom_limit": 100, "rom_tolerance": 0,
