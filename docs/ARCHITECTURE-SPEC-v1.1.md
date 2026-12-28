@@ -313,7 +313,7 @@ v1.1 补入的四件套治理：
 | C01 | 纯领域内核 + 对象表 + 静态组合根，DDD 战术层真实 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_domain_contracts.py`、`tools/checks/check_domain_definitions.py` |
 | C02 | 三不抽象（无驱动模型/无 RTOS 抽象/无 HAL 抽象） | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_rtos_targets.py` |
 | C03 | 实时/通用/安全三性必须有测量/门禁/HIL 证据 | ENFORCED | `tools/checks/check_evidence_stale.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py` |
-| C04 | 单主干，禁止产品线分支 | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
+| C04 | 单主干，禁止产品线分支 | ENFORCED | `tools/checks/check_branch_policy.py` |
 | C05 | 每产品 `product.toml` ROM/RAM 上限，超账阻断合并 | ENFORCED | `tools/check_elf_budgets.py`、`tools/product_manifest.py --check-all`、`tools/checks/check_idis_firmware.py` |
 | C06 | 每产品预算只降不升棘轮（product.toml vs elf_budgets 基线） | ENFORCED | `tools/checks/check_product_toml_schema.py`、`tools/lib/config_solver.py`、`tools/check_elf_budgets.py` |
 | C07 | 加目录不加层，禁止运行期中间层 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_modules.py` |
@@ -328,7 +328,7 @@ v1.1 补入的四件套治理：
 | C16 | 基数分流：1 静态 / ≥2 const 表 / 跨分区 POD ABI | ENFORCED | `tools/checks/check_port_bindings.py`、`tools/checks/check_units.py`、`tools/checks/check_layers.py` |
 | C17 | 端口随能力增长；新增端口必须登记消费者/时限/形态 | PLANNED-M1 | `tools/checks/check_port_registry.py` |
 | C18 | 禁通用 device 模型/驱动注册表/vtable 总线/运行期探测 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_legacy_symbols.py`、`tools/checks/check_layers.py` |
-| C19 | 例外必须评审登记且最小范围 | PLANNED-M1 | `tools/checks/check_exception_registry.py` |
+| C19 | 例外必须评审登记且最小范围 | ENFORCED | `tools/checks/check_exception_registry.py`、`docs/exception-registry.md` |
 | C20 | 聚合不透明定长 storage，不变量可证 | ENFORCED | `tools/checks/check_public_structs.py`、`tools/checks/check_user_alloc.py`、`tools/check_formal.sh` |
 | C21 | 一页上下文图；`common` 禁杂物桶，新增须评审 | PLANNED-M1 | `tools/checks/check_context_map.py`（文档已落 `docs/design/context-map.md`） |
 | C22 | `profiles`→`domains` 判据；禁止为占比搬代码 | ENFORCED | `tools/checks/check_domain_target_drift.py`、`tools/checks/check_modules.py` |
@@ -337,7 +337,7 @@ v1.1 补入的四件套治理：
 | C25 | 无驱动模型治理靠名录/矩阵/契约/漂移报警 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_board_contract_drift.py` |
 | C26a | board 同名文件禁止静默漂移，差异登记基线 | ENFORCED | `tools/checks/check_board_contract_drift.py` |
 | C26b | 防新增同名 `board/*.c` 重复棘轮已落地；存量 17 文件上收仍待建 | ENFORCED（防新增重复棘轮）/ PLANNED-M1（存量 17 文件上收） | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
-| C26c | board 数据化 + 总线/DMA 冲突静态校验 | PLANNED-M1 | `tools/checks/check_board_static_resources.py` |
+| C26c | board 数据化 + 总线/DMA 冲突静态校验 | ENFORCED | `tools/checks/check_board_static_resources.py` |
 | C27 | 驱动行为契约套件，6/6 驱动契约测试覆盖已落地 | ENFORCED | `tools/checks/check_driver_contracts.py`、`tests/unit` |
 | C28 | 热路径 `<= 4` 跳与递归静态门禁（drivers + components/core） | ENFORCED | `tools/checks/check_call_depth.py` |
 | C29 | 禁 `nd_rtos_*`；RTOS 内核置 `infra/third_party/` 或外部锁定 manifest | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_multi_soc_matrix.py` |
@@ -393,8 +393,8 @@ v1.1 补入的四件套治理：
 | C76b | 禁自研密码信封替代审计库 | PLANNED-M3 | `tools/checks/check_crypto_envelope.py` |
 | C77 | EU CRA 绑定 market+tier；L0 无默认口令/常量时间/签名启动 OTA 底线 | ENFORCED | `tools/checks/check_safety_tier.py`、`tools/generators/gen_sbom.py`、`tools/generators/gen_evidence_pack.py` |
 | C78 | 证据包随 CI 生成，证据是产品一部分 | ENFORCED | `tools/generators/gen_evidence_pack.py` |
-| C79 | 永远单主干，禁产品线分支/长期 release；RC 例外 `<= 2` 周 | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
-| C80 | 差异阶梯，共享层禁 `#ifdef 客户X` | PLANNED-M1 | `tools/checks/check_customer_ifdefs.py` |
+| C79 | 永远单主干，禁产品线分支/长期 release；RC 例外 `<= 2` 周 | ENFORCED | `tools/checks/check_branch_policy.py`、`tools/nd.py` |
+| C80 | 差异阶梯，共享层禁 `#ifdef 客户X` | ENFORCED | `tools/checks/check_customer_ifdefs.py` |
 | C81 | 未选 component 不进镜像，零 ROM 成本 | ENFORCED | `tools/checks/check_product_component_usage.py`、`tools/checks/check_product_callers.py`、`tools/product_manifest.py --check-all` |
 | C82 | 发布即 tag `rel/<line>/<product>/vX.Y.Z`，主干 commit，hotfix 先主干 | ENFORCED | `tools/nd.py`（`nd release tag` / `check:release-tag-tool`）、`tools/lib/release_tag.py`、`tools/checks/check_ci_registry.py` |
 | C83 | 客户定制三档（overlay/私有 target 仓/插件 ABI） | PLANNED-M1 | `tools/checks/check_customer_overlay.py` |
@@ -413,6 +413,6 @@ v1.1 补入的四件套治理：
 | C95 | 验证资产分 `REFERENCE`/`LEGACY` 两档共享 | PLANNED-M1 | `tools/checks/check_verification_tiers.py` |
 | C96 | HIL 是发布门，pending 禁宣称量产就绪 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/checks/check_risk_register.py`、`status.json`（G5 6 项 pending） |
 | C97 | 文档宣称与代码不一致是缺陷；计数类可脚本复现 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_acceptance_matrix.py` |
-| C98 | 例外必须登记条款/理由/范围/失效条件 | PLANNED-M1 | `tools/checks/check_exception_registry.py` |
+| C98 | 例外必须登记条款/理由/范围/失效条件 | ENFORCED | `tools/checks/check_exception_registry.py`、`docs/exception-registry.md` |
 | C99 | 待定项由负责人拍板，拍板前只记录后果 | ENFORCED | `tools/check_doc_evidence.py`（禁止预设结论性过期宣称） |
 | C100 | 规范修订必须走主干 PR 与代码同仓同审 | ENFORCED | `tools/checks/check_ci_registry.py`、`GOVERNANCE.md` 合并流程 |

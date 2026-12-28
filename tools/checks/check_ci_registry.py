@@ -143,12 +143,33 @@ def self_check() -> bool:
                     failures.append(f"{name}: reported {errors}")
             elif not any(expected in error for error in errors):
                 failures.append(f"{name}: did not report {expected!r}")
+    # Memory-throttle self-check against the real ci_matrix helpers.
+    sys.path.insert(0, str(ROOT / "tools"))
+    import os
+    import ci_matrix
+    expected_high = min(4, os.cpu_count() or 1)
+    cases = (
+        ("5.8 GiB parallel", ci_matrix.compute_parallel_jobs(5.8, {}), 1),
+        ("5.8 GiB batch", ci_matrix.compute_batch_workers(5.8, {}), 1),
+        ("8.0 GiB parallel", ci_matrix.compute_parallel_jobs(8.0, {}), 2),
+        ("8.0 GiB batch", ci_matrix.compute_batch_workers(8.0, {}), 2),
+        ("16.0 GiB parallel", ci_matrix.compute_parallel_jobs(16.0, {}),
+         expected_high),
+        ("CI_JOBS override", ci_matrix.compute_parallel_jobs(
+            5.8, {"CI_JOBS": "2"}), 2),
+        ("CMAKE_BUILD_PARALLEL_LEVEL override",
+         ci_matrix.compute_batch_workers(
+             5.8, {"CMAKE_BUILD_PARALLEL_LEVEL": "3"}), 3),
+    )
+    for name, actual, wanted in cases:
+        if actual != wanted:
+            failures.append(f"{name}: expected {wanted}, got {actual}")
     for failure in failures:
         print(f"check_ci_registry self-check: {failure}")
     if failures:
         return False
-    print("check_ci_registry self-check ok: self-check flag, duplicate label "
-          "and missing tool are rejected")
+    print("check_ci_registry self-check ok: self-check flag, duplicate label, "
+          "missing tool and memory-throttle fixtures all behave")
     return True
 
 
