@@ -422,15 +422,15 @@ int metering_energy_commit(stategrid_context_t *instance)
 int nd_storage_persist_block(stategrid_context_t *instance)
 {
     uint32_t addr = STG_ENERGY_LEGACY_BLOCK_OFFSET;
-    uint32_t end = addr + nd_mbase_offset_persistent_section_end()
-                         - nd_mbase_offset_persistent_section_start() + 1u;
+    size_t size = nd_mbase_offset_persistent_section_end()
+                  - nd_mbase_offset_persistent_section_start() + 1u;
     const uint8_t *src = (const uint8_t *)(const void *)instance->mbase
                          + nd_mbase_offset_persistent_section_start();
 
-    while (addr < end) {
+    while (size > 0u) {
         uint32_t len = 0x80u - (addr & 0x7Fu);
-        if (len > end - addr) {
-            len = end - addr;
+        if ((size_t)len > size) {
+            len = (uint32_t)size;
         }
         if (nd_storage_write(instance, RES_DEV_EEPROM, addr, src,
                              (uint16_t)len) < 0) {
@@ -438,6 +438,7 @@ int nd_storage_persist_block(stategrid_context_t *instance)
         }
         addr += len;
         src += len;
+        size -= len;
     }
     return 1;
 }

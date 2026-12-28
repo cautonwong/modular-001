@@ -109,8 +109,8 @@ def check_fixture(files: dict[str, str]) -> list[str]:
         if "nd_eeprom_async_abort" not in write_body:
             errors.append("eeprom.c: nd_eeprom_write timeout must call "
                           "nd_eeprom_async_abort")
-        for token in ("ND_EEPROM_WRITE_ATTEMPTS", "page_write_ms",
-                      "page_size"):
+        for token in ("ND_EEPROM_WRITE_ATTEMPTS", "ND_EEPROM_VERIFY_CHUNK",
+                      "page_write_ms", "page_size"):
             if token not in write_body:
                 errors.append(f"eeprom.c: nd_eeprom_write deadline misses "
                               f"{token}")
@@ -220,12 +220,14 @@ def check_fixture(files: dict[str, str]) -> list[str]:
 
 def fixture() -> dict[str, str]:
     eeprom_h = ("#define ND_EEPROM_DEFAULT_PAGE_WRITE_MS 5u\n"
-                "#define ND_EEPROM_WRITE_ATTEMPTS 8u\n")
+                "#define ND_EEPROM_WRITE_ATTEMPTS 8u\n"
+                "#define ND_EEPROM_VERIFY_CHUNK 32u\n")
     eeprom_c = (
         "int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf, uint16_t len)\n"
         "{\n"
         "    uint32_t pages = ((uint32_t)len + dev->config.page_size - 1u) / dev->config.page_size + 1u;\n"
-        "    uint32_t max_ms = pages * ND_EEPROM_WRITE_ATTEMPTS * (dev->config.page_write_ms + 2u);\n"
+        "    uint32_t chunks = ((uint32_t)dev->config.page_size + ND_EEPROM_VERIFY_CHUNK - 1u) / ND_EEPROM_VERIFY_CHUNK;\n"
+        "    uint32_t max_ms = pages * (chunks + ND_EEPROM_WRITE_ATTEMPTS * (dev->config.page_write_ms + chunks + 2u));\n"
         "    if (now > max_ms) { nd_eeprom_async_abort(op); return -1; }\n"
         "    return 0;\n}\n")
     board = (".device_address = 0xA0,\n .page_size = 0x80,\n"

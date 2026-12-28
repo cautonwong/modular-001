@@ -2,7 +2,7 @@
 
 #include "infra/drivers/storage/eeprom/eeprom.h"
 
-static uint8_t memory[256];
+static uint8_t memory[512];
 static uint8_t last_device;
 static uint16_t last_addr;
 static int read_failures;
@@ -10,6 +10,9 @@ static int read_calls;
 static int write_calls;
 static int write_busy;
 static int write_noop;
+static int verify_last_chunk_failures;
+static uint8_t verify_last_chunk_fail_count[8];
+static uint16_t last_written_page;
 static unsigned long bus_ops;
 static unsigned long delay_calls;
 static uint16_t write_addr[8];
@@ -29,6 +32,7 @@ static int fake_write(void *ctx, uint8_t device, uint16_t addr,
     write_calls++;
     last_device = device;
     last_addr = addr;
+    last_written_page = (uint16_t)(addr >> 7u);
     if (write_busy) {
         return -1;
     }
@@ -51,6 +55,18 @@ static int fake_read(void *ctx, uint8_t device, uint16_t addr, uint8_t *buf,
     if (read_failures > 0) {
         read_failures--;
         return -1;
+    }
+    if (verify_last_chunk_failures > 0 && write_calls > 0
+        && (addr & 0x7Fu) == 0x60u
+        && (addr >> 7u) == last_written_page) {
+        uint16_t page = (uint16_t)(addr >> 7u);
+
+        if (page < 8u
+            && verify_last_chunk_fail_count[page]
+                   < (uint8_t)verify_last_chunk_failures) {
+            verify_last_chunk_fail_count[page]++;
+            return -1;
+        }
     }
     for (uint16_t i = 0; i < len; i++) {
         buf[i] = memory[addr + i];
@@ -89,6 +105,11 @@ void setUp(void)
     write_calls = 0;
     write_busy = 0;
     write_noop = 0;
+    verify_last_chunk_failures = 0;
+    last_written_page = 0;
+    for (size_t i = 0; i < sizeof(verify_last_chunk_fail_count); i++) {
+        verify_last_chunk_fail_count[i] = 0;
+    }
     bus_ops = 0;
     delay_calls = 0;
     dev = nd_eeprom_init(&storage, &config);
@@ -143,7 +164,8 @@ static void test_read_rejects_out_of_range(void)
     uint8_t value = 0;
 
     TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(dev, sizeof(memory), &value, 1));
-    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(dev, 250, &value, 10));
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(dev, sizeof(memory) - 4, &value,
+                                             10));
     TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_read(dev, 0, NULL, 1));
 }
 
@@ -177,7 +199,8 @@ static void test_write_rejects_out_of_range(void)
 {
     const uint8_t data[2] = {1, 2};
 
-    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_write(dev, 255, data, sizeof(data)));
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_write(dev, sizeof(memory) - 1, data,
+                                              sizeof(data)));
     TEST_ASSERT_EQUAL_INT(0, write_calls);
 }
 
@@ -236,6 +259,38 @@ static void test_write_verify_nack_is_bounded_by_deadline(void)
     TEST_ASSERT_TRUE(delay_calls < 256ul);
 }
 
+static void test_write_multi_page_retries_within_attempts_succeeds(void)
+{
+    static uint8_t data[sizeof(memory)];
+    static const nd_eeprom_config_t config = {
+        .bus = {
+            .ctx = NULL,
+            .write = fake_write,
+            .read = fake_read,
+            .delay_us = fake_delay,
+        },
+        .device_address = 0xA0,
+        .page_size = 128,
+        .page_write_ms = 5,
+        .size = sizeof(memory),
+    };
+    nd_eeprom_storage_t large_storage;
+    nd_eeprom_t *large = nd_eeprom_init(&large_storage, &config);
+
+    for (size_t i = 0; i < sizeof(data); i++) {
+        data[i] = (uint8_t)(i + 1u);
+        memory[i] = data[i];
+    }
+    memory[sizeof(data) - 1] = (uint8_t)(data[sizeof(data) - 1] ^ 0x01u);
+    verify_last_chunk_failures = 6;
+    TEST_ASSERT_NOT_NULL(large);
+    TEST_ASSERT_EQUAL_INT(0, nd_eeprom_write(large, 0, data, sizeof(data)));
+    TEST_ASSERT_EQUAL_INT(28, write_calls);
+    for (size_t i = 0; i < sizeof(data); i++) {
+        TEST_ASSERT_EQUAL_UINT8(data[i], memory[i]);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -248,6 +303,7 @@ int main(void)
     RUN_TEST(test_write_rejects_out_of_range);
     RUN_TEST(test_write_aborts_bounded_when_bus_is_busy);
     RUN_TEST(test_write_verify_nack_is_bounded_by_deadline);
+    RUN_TEST(test_write_multi_page_retries_within_attempts_succeeds);
     RUN_TEST(test_access_above_the_16_bit_span_is_rejected);
     return UNITY_END();
 }

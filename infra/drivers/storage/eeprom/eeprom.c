@@ -247,6 +247,8 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
     nd_eeprom_async_storage_t storage;
     nd_eeprom_async_t *op;
     uint32_t now = 0u;
+    uint32_t pages;
+    uint32_t chunks;
     uint32_t max_ms;
     int result;
 
@@ -254,10 +256,11 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
     if (op == NULL) {
         return -1;
     }
-    max_ms = (((uint32_t)op->base_len + op->page_size - 1u)
-              / op->page_size + 1u)
-             * ND_EEPROM_WRITE_ATTEMPTS
-             * ((uint32_t)op->page_write_ms + 2u);
+    pages = ((uint32_t)op->base_len + op->page_size - 1u) / op->page_size + 1u;
+    chunks = ((uint32_t)op->page_size + ND_EEPROM_VERIFY_CHUNK - 1u)
+             / ND_EEPROM_VERIFY_CHUNK;
+    max_ms = pages * (chunks + ND_EEPROM_WRITE_ATTEMPTS
+                                 * ((uint32_t)op->page_write_ms + chunks + 2u));
     for (now = 0u; now <= max_ms; now++) {
         result = nd_eeprom_write_step(dev, op, now);
         if (result != 0) {

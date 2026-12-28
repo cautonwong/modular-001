@@ -71,9 +71,10 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # ROM 91,380 B; ceiling 91,252 + 128 B tolerance, RAM+stack unchanged.
 # P10-M0-1 (2026-12-28): D2b-2a softfloat removal measures 89,460 B;
 # ceiling re-pinned down to 89,332 + 128 B tolerance.
-# P10-M0-4 (2026-12-28): bounded EEPROM deadline/skip-init trims all four
-# images by 8 B (89,452/91,040/94,272/96,000); ceilings ratchet down 8 B.
-rom_limit = 89324
+# P10-M0-4 (2026-12-28): bounded EEPROM deadline/skip-init trims 8 B, then
+# the verify-chunk-aware deadline fixup adds 8 B back (89,460/91,048/94,280/
+# 96,008); re-pinned tightly to the recorded security/brownout ceilings.
+rom_limit = 89332
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -119,7 +120,9 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 93,036 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 92,936 B; ceiling 92,808 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 90912
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 91,048 B
+# (90,920 + 128 B tolerance), matching the brownout/security ceiling.
+rom_limit = 90920
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -172,7 +175,9 @@ analysis = ["ci-idis_single-freertos-poll"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 96,356 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 96,204 B; ceiling 96,076 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 94144
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 94,280 B
+# (94,152 + 128 B tolerance), matching the brownout/security ceiling.
+rom_limit = 94152
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
@@ -230,7 +235,9 @@ analysis = ["ci-idis_single-freertos-irq"]
 # E-FIX2 (2026-12-21): split AES-GCM tag in/out; ROM 98,124 B.
 # D2a (2026-12-23): shared V8500 NVR/RTC/LCD helper dedup lowers the image to
 # ROM 98,024 B; ceiling 97,896 + 128 B tolerance, RAM+stack unchanged.
-rom_limit = 95872
+# P10-M0-4 fixup (2026-12-28): verify-chunk deadline re-pins to 96,008 B
+# (95,880 + 128 B tolerance), matching the brownout/security ceiling.
+rom_limit = 95880
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
@@ -329,6 +336,8 @@ symbols = "stategrid_single-objects.tsv"
 # all-0xFF unconfigured-password rejection add 108 B for the security fixes.
 # P10-M0-4 (2026-12-28): bounded EEPROM deadline and single-commit power-off
 # add 16 B; measure 140,523 B, limit 140,395 + 128 B tolerance (under 140,527 B).
+# BUG-M0-4-1 fixup (2026-12-28): the verify-chunk-aware deadline adds 8 B and
+# the page-split mirror compaction removes 8 B, keeping 140,523 B.
 rom_limit = 140395
 rom_tolerance = 128
 ram_bytes = 32768

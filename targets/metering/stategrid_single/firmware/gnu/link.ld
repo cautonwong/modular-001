@@ -51,7 +51,9 @@ ENTRY(Reset_Handler)
  * the security fixes.
  * P10-M0-4 (2026-12-28): the bounded EEPROM deadline and single-commit
  * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, still
- * under the 140,527 B brownout/security cap. */
+ * under the 140,527 B brownout/security cap. BUG-M0-4-1 fixup folds the
+ * verify-chunk cost into the deadline and compacts the mirror loop, keeping
+ * 140,523 B. */
 __w0_02_rom_budget = 140395;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
