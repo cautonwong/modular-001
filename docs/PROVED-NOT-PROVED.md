@@ -1,6 +1,6 @@
 # Proved / Not Proved（seL4 风格诚实声明）
 
-状态：2026-12-28，基于当前 `main`（`2ed201f4`）与 `P10-M4-1a` 工作分支的仓库实测证据整理。
+状态：2026-12-28，基于当前 `main`（`d616e0f3`）与 `P10-M3-2b` 工作分支的仓库实测证据整理。
 原则：只写能由仓库脚本复现的事实；已实现不等于已证明，host 孪生不等于硬件实测。
 本清单随每个里程碑更新，任何“已验证/已量产就绪”的宣称必须同时列出未证明项。
 
@@ -9,11 +9,11 @@
 | 项目 | 当前实测证据 | 复现入口 |
 | --- | --- | --- |
 | 掉电能量账（M0-4） | 掉电预算静态门禁与能量账断言落地；`PowerOff_Save_data` 页写下界纳入门禁 | `tools/checks/check_brownout_budget.py` |
-| CBMC 源码级有界证明 | `formal/cbmc/*.c` **20** 个 harness；新增 `rt_sched.c`、`sample_block.c` 与 `drive_foc.c`，证明调度/事件/看门狗、采样块环边界与丢弃计数、32-bit 周期回绕，以及 BLDC FOC 过流/过温/失步单步归零并锁存；`tools/check_formal.sh` 共 **21** 个 CBMC 验证项 | `tools/check_formal.sh --strict` |
+| CBMC 源码级有界证明 | `formal/cbmc/*.c` **21** 个 harness；新增 `rt_sched.c`、`sample_block.c`、`drive_foc.c` 与第 21 个 `ota_slots.c`（符号 nondet 抗回滚与自动回滚证明），覆盖调度/事件/看门狗、采样块环边界与丢弃计数、32-bit 周期回绕、BLDC FOC 保护及 OTA A/B 状态机；`tools/check_formal.sh` 共 **22** 个 CBMC 验证项 | `tools/check_formal.sh --strict` |
 | CBMC 变异负例 | `formal/cbmc/negative/cases.txt` **19** 条可执行负例，control 必过、mutant 必失败 | `tools/check_formal_negatives.sh --strict` |
 | TLA+ 模型与真实 C Trace 回放 | `formal/tla/*.tla` **6** 个模型；`formal/tla/replay/*Trace.tla` **6** 个 trace replay | `tools/check_formal.sh --strict`、`tools/checks/check_tla_replay.sh` |
 | libFuzzer 模糊测试 | `tests/fuzz/fuzz_*` 目标（含 `fuzz_bspatch.cpp`），ASan+UBSan，每目标 seed corpus + 10,000 runs | `tools/checks/check_fuzz.sh --strict --runs 10000` |
-| 单元测试资产 | `tests/unit/test_*.c` **140** 个（含新增 `test_rt_sched_events.c`、`test_sample_block_dwt.c`、`test_pwm_adc_sync.c` 与 `test_bldc_pump_demo.c`，覆盖调度/事件故障注入、DWT 周期回绕、临界区未配对/超预算、采样块环满策略与 20 B POD 往返、第 7 驱动契约及 BLDC 泵 M2 全集成宿主孪生）；全仓 `test_*.c` **198** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
+| 单元测试资产 | `tests/unit/test_*.c` **141** 个（含新增 `test_rt_sched_events.c`、`test_sample_block_dwt.c`、`test_pwm_adc_sync.c`、`test_bldc_pump_demo.c` 与 `test_crash_dump_ota_slots.c`，覆盖调度/事件故障注入、DWT 周期回绕、临界区审计、采样块环与 20 B POD、第 7 驱动契约、BLDC 泵 M2 全集成宿主孪生、64 B 崩溃转储 CRC 篡改拒绝及 OTA A/B 回滚/持久化）；全仓 `test_*.c` **199** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
 | 国网验收矩阵子集 | 矩阵 **169** 行，其中 **143** 个 `@case` 已覆盖（A=139），`X=30` 为已登记缺口 | `tools/checks/check_acceptance_matrix.py`、`tools/checks/check_risk_register.py` |
 | IDIS 验收 | 17/17 验收用例；`nd_idis_dlms_*` 只在 host 孪生/单测链路验证（见未证明栏） | `targets/metering/idis_single/tests/acceptance/`、`tools/checks/check_idis_audit.py` |
 | 多架构与多 RTOS 构建 | 6 个产品 target，覆盖 ARM Cortex-M0、Cortex-M33、RISC-V RV32；裸机 + 5 种 RTOS 薄入口实构建 | `tools/checks/check_multi_soc_matrix.py`、`check-arm.sh`、`check:elf-budgets` |
@@ -25,6 +25,7 @@
 | M2-3 采样块 / DWT 周期 / 临界区审计 | `nd_cycle_counter.h` 按 ISA 选择 ARM DWT `CYCCNT`/RISC-V `mcycle`，host/M0 显式 `ND_CYCLE_COUNTER_HW_SUPPORTED=0` 且 `hw_backed` 诚实镜像；`nd_rt_timing` 32-bit 周期回绕安全减法、临界区 enter/exit/超预算/未配对统计；`nd_sample_block` 20 B 固定小端 POD、无锁 SPSC 块环、DROP_NEW/DROP_OLD 显式 `dropped` + `deadline_miss_count`、`nd_sample_block_port_t` 2 方法并登记端口台账；`check_sample_block.py` 与 `check_wcet_evidence.py` 门禁落地 | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c`、`formal/cbmc/sample_block.c` |
 | 存量字节兼容 | 172 B EEPROM 能量 golden 逐字节锁定 | `tools/checks/check_legacy_compat.py` |
 | M4-1a 新行业示范（BLDC 泵/FOC） | 0 中心白名单新增 `modules/nd-domain-drive/module.cmake` 自动发现 3 单元；`domains/drive/bldc_foc` Q15 定点硬保护（过流/过温/失步单步归零并锁存，安全样本显式清除后才恢复）；第 7 个板外驱动 `pwm_adc_sync` 通过驱动契约/热路径门禁与 host 假总线单测；10 B `static const` Modbus 寄存器表 0 间接调用；`examples/bldc_pump_demo/` 串联 `nd_rt_sched`/`nd_rt_events`/`nd_rt_timing`/`nd_sample_block`/FOC/驱动/Modbus，真实 `board_resources.h` 通过静态冲突检查，宿主孪生测试 + CBMC 证明落地 | `modules/nd-domain-drive/module.cmake`、`domains/drive/bldc_foc.c`、`infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c`、`components/profiles/drive_pump/nd_drive_modbus_table.c`、`examples/bldc_pump_demo/app/app_core.c`、`tests/unit/test_pwm_adc_sync.c`、`tests/unit/test_bldc_pump_demo.c`、`formal/cbmc/drive_foc.c`、`tools/checks/check_driver_contracts.py`、`tools/checks/check_board_static_resources.py` |
+| M3-2b 崩溃转储 / OTA 双槽 / C51+C66+C71 门禁 | `core.crash_dump` 64 B 小端 POD + IEEE CRC32 编码/解码与任一字节篡改拒绝；`storage.ota_slots` MCUboot 风格 A/B 状态机（单调抗回滚、禁覆盖 active、未确认 `max_boot_attempts` 耗尽自动 `REVERTED`、确认提升计数器、64 B 持久化 + CRC32 fail-closed）；`check_sync_wrapper.py` 校验唯一 step 状态机与有界同步壳；`docs/direct-bypass-registry.md` 与 `check_wcet_evidence.py` 双向 1:1 校验直连例外；`check_soup_license.py` 仅扫追踪文件，GPL/AGPL/LGPL fail-closed，SBOM/第三方目录逐项登记并诚实统计 `UNVERIFIED-LICENSE` | `components/core/crash_dump/nd_crash_dump.c`、`components/storage/ota_slots/nd_ota_slots.c`、`formal/cbmc/ota_slots.c`、`tools/checks/check_sync_wrapper.py`、`docs/direct-bypass-registry.md`、`tools/checks/check_wcet_evidence.py`、`tools/checks/check_soup_license.py` |
 | 安全分级 / SBOM / 覆盖率 / 证据包（M3-2） | `[safety]` tier/market/WELMEC 校验、CycloneDX 1.5 SBOM/SOUP 清单（含许可未核实标注）、`gcc --coverage`+`gcov` 按目录覆盖率门禁、WELMEC L 单位校验、证据包生成与自校验、静态分析工作流 | `tools/checks/check_safety_tier.py`、`tools/generators/gen_sbom.py --check`、`tools/checks/check_coverage.py`、`tools/checks/check_welmec_ln.py`、`tools/generators/gen_evidence_pack.py --check`、`.github/workflows/static-analysis.yml` |
 | CI 内存限流与治理一致性 | 低内存容器按可用内存自动单路/限并发；文档证据、CI 注册表、分支策略、发布 tag 工具自检 | `tools/checks/check_ci_registry.py`、`tools/checks/check_branch_policy.py`、`tools/check_doc_evidence.py`、`tools/nd.py release tag --ci` |
 

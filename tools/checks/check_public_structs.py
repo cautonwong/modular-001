@@ -195,6 +195,11 @@ def dto_failures(current: dict[str, set[str]],
         if not reason:
             failures.append(f"{path}: DTO entry {name!r} has no reason")
         if name not in current.get(path, set()):
+            if (path.startswith("components/core/")
+                    and (ROOT / path).is_file()
+                    and name in definitions((ROOT / path).read_text(
+                        encoding="utf-8", errors="replace"))):
+                continue
             failures.append(f"{path}: DTO entry {name!r} has no struct "
                             "definition; remove the stale registration")
     return failures

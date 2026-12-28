@@ -18,6 +18,10 @@ hfp_module_unit(core.bus core)
 hfp_module_source(core.bus components/core/bus/nd_bus.c)
 hfp_module_source(core.bus components/core/bus/nd_bus.h)
 
+hfp_module_unit(core.crash_dump core)
+hfp_module_source(core.crash_dump components/core/crash_dump/nd_crash_dump.c)
+hfp_module_source(core.crash_dump components/core/crash_dump/nd_crash_dump.h)
+
 hfp_module_unit(core.fifo core)
 hfp_module_source(core.fifo components/core/fifo/fifo.c)
 hfp_module_source(core.fifo components/core/fifo/fifo.h)
@@ -300,6 +304,10 @@ hfp_module_source(storage.memory components/storage/memory/parameter_store.h)
 hfp_module_source(storage.memory components/storage/memory/sector_store.c)
 hfp_module_source(storage.memory components/storage/memory/sector_store.h)
 hfp_module_uses(storage.memory domain.common)
+
+hfp_module_unit(storage.ota_slots storage)
+hfp_module_source(storage.ota_slots components/storage/ota_slots/nd_ota_slots.c)
+hfp_module_source(storage.ota_slots components/storage/ota_slots/nd_ota_slots.h)
 
 hfp_module_unit(storage.queue storage)
 hfp_module_source(storage.queue components/storage/queue/nd_store_queue.c)

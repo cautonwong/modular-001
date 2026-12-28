@@ -362,7 +362,7 @@ v1.1 补入的四件套治理：
 | C48 | 异步完成携带 `generation` 代次号防迟到 | ENFORCED | `components/core/rt_events/nd_rt_events.c`、`formal/cbmc/rt_sched.c` |
 | C49 | 驱动步进禁 delay 轮询/无界忙等超时 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_soc_bounded_waits.py` |
 | C50 | 主环禁同步存储/网络/delay/忙等；掉电紧急路径须能量账 | ENFORCED | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
-| C51 | `step` 状态机唯一内核，同步仅带截止期薄壳，禁两套状态机 | PLANNED-M2 | `tools/checks/check_sync_wrapper.py` |
+| C51 | `step` 状态机唯一内核，同步仅带截止期薄壳，禁两套状态机 | ENFORCED | `tools/checks/check_sync_wrapper.py` |
 | C52 | 禁异步框架层；队列 + 步进即全部机制 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_modules.py` |
 | C52a | A 档预算准入主循环（declared_max_us+guard/衰减实测/老化/overrun/slip/70% 线） | ENFORCED | `components/core/rt_sched/nd_rt_sched.c`、`formal/cbmc/rt_sched.c`、`tests/unit/test_rt_sched_events.c` |
 | C52b | 一条命令全量 dump 队列与 handler 可见性指标 | ENFORCED | `components/core/rt_events/nd_rt_events.c`、`tests/unit/test_rt_sched_events.c` |
@@ -379,12 +379,12 @@ v1.1 补入的四件套治理：
 | C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化 + 周期/临界区软件审计门禁）/ HIL-PENDING（G5 真芯片 DWT 与临界区实测；product.toml `[realtime]` 接入待产品配置） | `components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py` |
 | C64 | 过载必须显式丢弃策略与 deadline-miss 计数 | ENFORCED | `tools/checks/check_sample_block.py`、`formal/cbmc/sample_block.c` |
 | C65 | `wcet_us` 必须有 DWT 实测支撑，禁只声明不测量 | ENFORCED（DWT/mcycle 测量桩 + hw_backed 诚实区分 + [realtime] 证据门禁）/ HIL-PENDING（G5 真芯片 DWT 实测） | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c` |
-| C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED（热路径同步直连阻塞扫描）/ PLANNED-M2（直连例外通道登记表） | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
+| C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED | `tools/checks/check_wcet_evidence.py`、`docs/direct-bypass-registry.md`、`tools/checks/check_rt_blocking.py` |
 | C67 | 采样率升档计算前移；双核 AMP 传块描述符不传字节流 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py` |
 | C68 | 覆盖矩阵诚实，禁止夸大非 Linux 嵌入式覆盖 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_multi_soc_matrix.py` |
 | C69 | `nd new` 五类脚手架已落地；完整新成品验证流程仍待建 | ENFORCED（nd new 五类脚手架）/ PLANNED-M1（完整新成品流程） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/checks/check_scaffold_kpi.py` |
 | C70 | 密码/TLS/复杂栈禁自研；M0 极简档允许 CBMC 证明件并存选型 | PLANNED-M3 | `tools/checks/check_third_party_isolation.py`、`tools/checks/check_dlms_conformance.py` |
-| C71 | 引入件逐仓核许可，宽松进 SBOM/SOUP，GPL 仅借机制/clean-room | PLANNED-M3 | `tools/generators/gen_sbom.py`、`tools/checks/check_soup_license.py` |
+| C71 | 引入件逐仓核许可，宽松进 SBOM/SOUP，GPL 仅借机制/clean-room | ENFORCED | `tools/checks/check_soup_license.py`、`tools/generators/gen_sbom.py`、`docs/security/sbom.cdx.json` |
 | C72 | 第三方栈隔离区，禁类型漏进 `domains/`，边界是端口 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_domain_contracts.py` |
 | C73 | 无锚点硬件禁宣称产品；四级证据分开写 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/check_doc_evidence.py` |
 | C74 | 功能安全/法制/独立评估域有界宣称 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_risk_register.py` |
