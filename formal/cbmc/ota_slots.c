@@ -86,15 +86,15 @@ static void check_auto_rollback(void)
     __CPROVER_assert(nd_ota_slots_request_test(ctx, (uint8_t)max_attempts) == 0,
                      "request_test accepts symbolic limit 1..4");
     int selected = -1;
-    for (uint32_t step = 0u; step < 4u; step++) {
-        if (step < max_attempts) {
+    for (uint32_t step = 0u; step < 5u; step++) {
+        if (step <= max_attempts) {
             selected = nd_ota_slots_boot_select(ctx);
-            if (step + 1u < max_attempts) {
+            if (step < max_attempts) {
                 __CPROVER_assert(selected == 1,
-                                 "pre-limit boot keeps test slot active");
+                                 "allowed boot selects test slot");
             } else {
                 __CPROVER_assert(selected == 0,
-                                 "limit boot reverts to confirmed slot");
+                                 "post-limit boot reverts to confirmed slot");
             }
         }
     }

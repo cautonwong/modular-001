@@ -297,7 +297,7 @@ fi
 
 echo "== cbmc: OTA A/B slot anti-rollback and auto-revert =="
 if need cbmc; then
-    cbmc_check "OTA A/B slot anti-rollback and auto-revert" 861 \
+    cbmc_check "OTA A/B slot anti-rollback and auto-revert" 962 \
         "$ROOT/formal/cbmc/ota_slots.c" \
         -I "$ROOT" \
         --unwind 20 --unwinding-assertions \

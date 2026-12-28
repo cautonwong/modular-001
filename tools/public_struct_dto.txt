@@ -88,4 +88,3 @@ domains/drive/bldc_foc.h nd_bldc_foc_config_t immutable FOC protection limits co
 domains/drive/bldc_foc.h nd_bldc_foc_input_t immutable FOC sample input DTO
 domains/drive/bldc_foc.h nd_bldc_foc_output_t immutable FOC duty/fault output DTO
 domains/drive/bldc_foc.h nd_bldc_foc_status_t immutable FOC status snapshot DTO
-components/core/crash_dump/nd_crash_dump.h nd_crash_dump_record_t immutable fixed 64-byte crash dump value record

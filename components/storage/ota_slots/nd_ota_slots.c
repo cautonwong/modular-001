@@ -144,9 +144,6 @@ int nd_ota_slots_boot_select(nd_ota_slots_t *ctx)
     }
     if (ctx->test_slot < ND_OTA_SLOT_COUNT
         && ctx->slots[ctx->test_slot].state == ND_OTA_SLOT_PENDING_TEST) {
-        if (ctx->boot_attempts < 255u) {
-            ctx->boot_attempts++;
-        }
         if (ctx->boot_attempts >= ctx->max_boot_attempts) {
             ctx->slots[ctx->test_slot].state = ND_OTA_SLOT_REVERTED;
             ctx->test_slot = ND_OTA_NO_SLOT;
@@ -154,6 +151,9 @@ int nd_ota_slots_boot_select(nd_ota_slots_t *ctx)
             ctx->boot_attempts = 0u;
             ctx->max_boot_attempts = 0u;
             return (int)ctx->active_slot;
+        }
+        if (ctx->boot_attempts < 255u) {
+            ctx->boot_attempts++;
         }
         ctx->active_slot = ctx->test_slot;
         return (int)ctx->active_slot;
@@ -249,6 +249,26 @@ nd_ota_slots_t *nd_ota_slots_decode(nd_ota_slots_storage_t *storage,
         ctx->slots[slot].version = get_u32_le(in + base + 1u);
         ctx->slots[slot].security_counter = get_u32_le(in + base + 5u);
         ctx->slots[slot].image_crc32 = get_u32_le(in + base + 9u);
+    }
+    if (ctx->slots[ctx->confirmed_slot].state != ND_OTA_SLOT_CONFIRMED
+        || ctx->test_slot == ctx->confirmed_slot) {
+        return NULL;
+    }
+    if (ctx->test_slot == ND_OTA_NO_SLOT) {
+        if (ctx->active_slot != ctx->confirmed_slot
+            || ctx->max_boot_attempts != 0u || ctx->boot_attempts != 0u) {
+            return NULL;
+        }
+    } else {
+        if (ctx->slots[ctx->test_slot].state != ND_OTA_SLOT_PENDING_TEST
+            || ctx->max_boot_attempts == 0u
+            || ctx->boot_attempts > ctx->max_boot_attempts
+            || ctx->slots[ctx->test_slot].security_counter
+               < ctx->confirmed_security_counter
+            || (ctx->active_slot != ctx->confirmed_slot
+                && ctx->active_slot != ctx->test_slot)) {
+            return NULL;
+        }
     }
     return ctx;
 }

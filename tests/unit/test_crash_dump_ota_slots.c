@@ -105,6 +105,29 @@ static void test_ota_normal_flow_and_persistence(void)
     }
     TEST_ASSERT_EQUAL_INT(-1, nd_ota_slots_encode(NULL, encoded));
     TEST_ASSERT_NULL(nd_ota_slots_decode(NULL, encoded));
+
+    /* A valid CRC must not rescue a structurally contradictory payload. */
+    nd_ota_slots_storage_t pending_storage;
+    nd_ota_slots_t *pending = nd_ota_slots_init(&pending_storage);
+    TEST_ASSERT_NOT_NULL(pending);
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_stage(pending, 1u, 2u, 5u, 1u));
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_request_test(pending, 2u));
+    TEST_ASSERT_EQUAL_INT(1, nd_ota_slots_boot_select(pending));
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_confirm(pending));
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_stage(pending, 0u, 3u, 6u, 2u));
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_request_test(pending, 2u));
+    uint8_t contradictory[ND_OTA_SLOTS_BYTES];
+    TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_encode(pending, contradictory));
+    contradictory[21] = 0u;
+    contradictory[22] = 0u;
+    contradictory[23] = 0u;
+    contradictory[24] = 0u;
+    uint32_t payload_crc = nd_crash_dump_crc32(contradictory, 60u);
+    contradictory[60] = (uint8_t)(payload_crc & 0xFFu);
+    contradictory[61] = (uint8_t)((payload_crc >> 8) & 0xFFu);
+    contradictory[62] = (uint8_t)((payload_crc >> 16) & 0xFFu);
+    contradictory[63] = (uint8_t)((payload_crc >> 24) & 0xFFu);
+    TEST_ASSERT_NULL(nd_ota_slots_decode(&restored_storage, contradictory));
 }
 
 static void test_ota_rollback_and_anti_rollback(void)
@@ -114,6 +137,7 @@ static void test_ota_rollback_and_anti_rollback(void)
     TEST_ASSERT_NOT_NULL(ctx);
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_stage(ctx, 1u, 2u, 5u, 1u));
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_request_test(ctx, 2u));
+    TEST_ASSERT_EQUAL_INT(1, nd_ota_slots_boot_select(ctx));
     TEST_ASSERT_EQUAL_INT(1, nd_ota_slots_boot_select(ctx));
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_boot_select(ctx));
     uint8_t state = 0u;
@@ -128,6 +152,7 @@ static void test_ota_rollback_and_anti_rollback(void)
     TEST_ASSERT_EQUAL_INT(-1, nd_ota_slots_request_test(ctx, 9u));
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_stage(ctx, 1u, 3u, 6u, 4u));
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_request_test(ctx, 1u));
+    TEST_ASSERT_EQUAL_INT(1, nd_ota_slots_boot_select(ctx));
     TEST_ASSERT_EQUAL_INT(0, nd_ota_slots_boot_select(ctx));
 }
 

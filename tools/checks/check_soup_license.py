@@ -17,6 +17,8 @@ LICENSE_NAMES = ("license", "license.txt", "license.md", "licence",
                  "licence.txt", "copying", "copying.txt", "notice")
 GPL_TEXT = re.compile(
     r"gnu\s+(?:lesser\s+|affero\s+)?general\s+public\s+license", re.I)
+SPDX_COPYLEFT = re.compile(
+    r"SPDX-License-Identifier:.*\b(?:A?L?GPL|GPL|AGPL|LGPL)\b", re.I)
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"}
 
 
@@ -79,11 +81,16 @@ def analyze(root: Path) -> tuple[list[str], dict[str, int]]:
         if not any(rel == path or rel.startswith(path + "/") for path in registered):
             errors.append(f"{rel}: unregistered under infra/third_party/ in {SBOM}")
         path = root / rel
-        if path.name.lower() in LICENSE_NAMES and path.is_file():
-            text = path.read_text(encoding="utf-8", errors="replace")
-            if GPL_TEXT.search(text) or COPYLEFT.search(text):
-                stats["copyleft"] += 1
-                errors.append(f"{rel}: GPL/AGPL/LGPL license text rejected")
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if SPDX_COPYLEFT.search(text):
+            stats["copyleft"] += 1
+            errors.append(f"{rel}: copyleft SPDX-License-Identifier rejected")
+        if path.name.lower() in LICENSE_NAMES and (
+                GPL_TEXT.search(text) or COPYLEFT.search(text)):
+            stats["copyleft"] += 1
+            errors.append(f"{rel}: GPL/AGPL/LGPL license text rejected")
     for path in sorted(registered):
         if path.startswith("infra/third_party/"):
             if not any(rel.startswith(path + "/") for rel in third_party):
@@ -130,6 +137,13 @@ def self_check() -> list[str]:
             failures.append("GPL license accepted")
         sbom["components"][0]["licenses"] = [{"license": {"id": "MIT"}}]
         _write(root / SBOM, json.dumps(sbom))
+        _write(root / "infra/third_party/vendor/mitlib/spdx.c",
+               "/* SPDX-License-Identifier: LGPL-2.1-only */\nint z;\n")
+        _git(root, "add", "-A")
+        errors, _ = analyze(root)
+        if not any("copyleft SPDX-License-Identifier" in error for error in errors):
+            failures.append("copyleft SPDX header accepted")
+        (root / "infra/third_party/vendor/mitlib/spdx.c").unlink()
         _write(root / "infra/third_party/vendor/unlisted/x.c", "int y;\n")
         _git(root, "add", "-A")
         errors, _ = analyze(root)
