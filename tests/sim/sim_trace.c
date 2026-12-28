@@ -263,8 +263,11 @@ void sim_stats_report(void)
     sim_trace_printf("[sim] stats cycles=%u stages=%u stage-max=%u "
                      "wake-latency-passes=%s power-off-entry-passes=%s "
                      "watchdog-kicks=%u watchdog-max-gap-passes=%u "
-                     "stack-high-water-bytes=%u",
+                     "stack-high-water-bytes=%u poweroff-eeprom-pages=%u "
+                     "poweroff-eeprom-ms=%u poweroff-snapshot-commits=%u",
                      cycle_index, stage_count_total, stage_count_max,
                      wake, power_off, watchdog_kicks, watchdog_max_gap,
-                     stack_high_water_bytes);
+                     stack_high_water_bytes, sim_eeprom_poweroff_pages(),
+                     sim_eeprom_poweroff_ms(),
+                     sim_eeprom_poweroff_snapshot_commits());
 }

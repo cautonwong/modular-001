@@ -331,11 +331,6 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
     if (update.energy_changed || update.month_changed) {
         export_arrays(ledger_handle, state, mbase_cb);
     }
-    if (update.energy_save_due || update.month_save_due) {
-        if (persist(ledger_handle, state) != 0) {
-            note_fault(ledger_handle);
-        }
-    }
     return update;
 }
 
@@ -422,6 +417,29 @@ int metering_energy_commit(stategrid_context_t *instance)
         return -1;
     }
     return energy_finish(handle, state);
+}
+
+int nd_storage_persist_block(stategrid_context_t *instance)
+{
+    uint32_t addr = STG_ENERGY_LEGACY_BLOCK_OFFSET;
+    uint32_t end = addr + nd_mbase_offset_persistent_section_end()
+                         - nd_mbase_offset_persistent_section_start() + 1u;
+    const uint8_t *src = (const uint8_t *)(const void *)instance->mbase
+                         + nd_mbase_offset_persistent_section_start();
+
+    while (addr < end) {
+        uint32_t len = 0x80u - (addr & 0x7Fu);
+        if (len > end - addr) {
+            len = end - addr;
+        }
+        if (nd_storage_write(instance, RES_DEV_EEPROM, addr, src,
+                             (uint16_t)len) < 0) {
+            return -1;
+        }
+        addr += len;
+        src += len;
+    }
+    return 1;
 }
 
 int metering_energy_restore_pending(stategrid_context_t *instance)

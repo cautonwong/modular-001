@@ -395,22 +395,6 @@
       "stategrid": null
     },
     {
-      "dimension": "e",
-      "idis": {
-        "config": "BOARD_EEPROM_PAGE_WRITE_MS",
-        "effective_ms": 5,
-        "max_write_ms": 6
-      },
-      "invariant": "Both use 128-byte pages and the meter_config static assert (5 ms macro -> 6 ms <= 10 ms half of 20 ms hold-up) holds; effective write windows 6 ms/4 ms remain within 20 ms hold-up.",
-      "key": "storage.eeprom_page_write_ms",
-      "reason": "IDIS configures page_write_ms = BOARD_EEPROM_PAGE_WRITE_MS (5 ms board assumption); stategrid leaves .page_write_ms omitted so the driver uses ND_EEPROM_DEFAULT_PAGE_WRITE_MS (3 ms), the documented timing-budget open item.",
-      "stategrid": {
-        "config": "<driver-default>",
-        "effective_ms": 3,
-        "max_write_ms": 4
-      }
-    },
-    {
       "dimension": "c",
       "idis": {
         "kind": "idis_eeprom_enum",
@@ -831,6 +815,11 @@
     "storage.eeprom_device_address": 160,
     "storage.eeprom_page_bytes": 128,
     "storage.eeprom_page_bytes_macro": 128,
+    "storage.eeprom_page_write_ms": {
+      "config": "5u",
+      "effective_ms": 5,
+      "max_write_ms": 6
+    },
     "storage.flash_geometry": {
       "config_size": 4194304,
       "mod_assert": true,

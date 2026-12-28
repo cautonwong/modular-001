@@ -33,6 +33,10 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
  * store is bound; -1 on a storage fault. */
 int metering_energy_commit(stategrid_context_t *instance);
 
+/* Mirror the RAM persistent section to its EEPROM mirror by physical 128-byte
+ * pages; the EEPROM driver's match pass skips unchanged pages. Returns 1/-1. */
+int nd_storage_persist_block(stategrid_context_t *instance);
+
 /* Boot restore service, called once per second from the composition root:
  * loads the durable base (or adopts the legacy mirror) with the instance work
  * area, retries while pending, and merges pulses counted in the window. */

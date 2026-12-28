@@ -184,6 +184,19 @@ int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
     return 0;
 }
 
+int nd_storage_write(stategrid_context_t *instance, uint8_t device_name,
+                     uint32_t addr, const uint8_t *buf, uint16_t len)
+{
+    (void)instance;
+    (void)device_name;
+    if (addr > sizeof(harness.eeprom)
+        || len > sizeof(harness.eeprom) - addr) {
+        return -1;
+    }
+    memcpy(harness.eeprom + addr, buf, len);
+    return 0;
+}
+
 uint32_t do_checksum(uint8_t *buf, uint16_t len)
 {
     uint16_t checksum = 0xA5A5u;

@@ -140,7 +140,7 @@ static void merge_update(nd_energy_update_t *total, nd_energy_update_t part) {
     total->energy_save_due |= part.energy_save_due;
     total->month_save_due |= part.month_save_due;
 }
-static void add_pulses(void *instance, nd_energy_update_t *update) {
+static __attribute__((noinline)) void add_pulses(void *instance, nd_energy_update_t *update) {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     nd_energy_ledger_t *ledger =
         metering_energy_ledger_from_instance((stategrid_context_t *)instance);
@@ -148,8 +148,7 @@ static void add_pulses(void *instance, nd_energy_update_t *update) {
         uint8_t *pulse = side == 0 ? &nd_mbase_p_pluse(m) : &nd_mbase_n_pluse(m);
         nd_energy_update_t part = metering_energy_add(
             ledger, side == 0 ? ND_ENERGY_FORWARD : ND_ENERGY_REVERSE, *pulse);
-        merge_update(update, part);
-        *pulse = 0;
+        merge_update(update, part); *pulse = 0;
     }
 }
 static void save_updates(void *instance, const nd_energy_update_t *update) {
@@ -165,6 +164,7 @@ static void save_updates(void *instance, const nd_energy_update_t *update) {
             Save_EC2(instance, type);
         }
     }
+    if (update->energy_save_due || update->month_save_due) (void)metering_energy_commit(instance);
 }
 void Energy_Meter(void *instance, void *pipeline) {
     (void)pipeline;

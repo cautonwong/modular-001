@@ -8,6 +8,10 @@ static uint16_t last_addr;
 static int read_failures;
 static int read_calls;
 static int write_calls;
+static int write_busy;
+static int write_noop;
+static unsigned long bus_ops;
+static unsigned long delay_calls;
 static uint16_t write_addr[8];
 static uint16_t write_len[8];
 static nd_eeprom_storage_t storage;
@@ -17,6 +21,7 @@ static int fake_write(void *ctx, uint8_t device, uint16_t addr,
                       const uint8_t *buf, uint16_t len)
 {
     (void)ctx;
+    bus_ops++;
     if (write_calls < 8) {
         write_addr[write_calls] = addr;
         write_len[write_calls] = len;
@@ -24,8 +29,13 @@ static int fake_write(void *ctx, uint8_t device, uint16_t addr,
     write_calls++;
     last_device = device;
     last_addr = addr;
-    for (uint16_t i = 0; i < len; i++) {
-        memory[addr + i] = buf[i];
+    if (write_busy) {
+        return -1;
+    }
+    if (!write_noop) {
+        for (uint16_t i = 0; i < len; i++) {
+            memory[addr + i] = buf[i];
+        }
     }
     return 0;
 }
@@ -34,6 +44,7 @@ static int fake_read(void *ctx, uint8_t device, uint16_t addr, uint8_t *buf,
                      uint16_t len)
 {
     (void)ctx;
+    bus_ops++;
     read_calls++;
     last_device = device;
     last_addr = addr;
@@ -51,6 +62,7 @@ static void fake_delay(void *ctx, uint32_t us)
 {
     (void)ctx;
     (void)us;
+    delay_calls++;
 }
 
 void setUp(void)
@@ -75,6 +87,10 @@ void setUp(void)
     read_failures = 0;
     read_calls = 0;
     write_calls = 0;
+    write_busy = 0;
+    write_noop = 0;
+    bus_ops = 0;
+    delay_calls = 0;
     dev = nd_eeprom_init(&storage, &config);
 }
 
@@ -199,6 +215,27 @@ static void test_access_above_the_16_bit_span_is_rejected(void)
     TEST_ASSERT_EQUAL_INT(reads, read_calls);
 }
 
+static void test_write_aborts_bounded_when_bus_is_busy(void)
+{
+    const uint8_t data[4] = {1, 2, 3, 4};
+
+    write_busy = 1;
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_write(dev, 0, data, sizeof(data)));
+    TEST_ASSERT_TRUE(bus_ops < 64ul);
+    TEST_ASSERT_EQUAL_UINT(0, delay_calls);
+}
+
+static void test_write_verify_nack_is_bounded_by_deadline(void)
+{
+    const uint8_t data[4] = {1, 2, 3, 4};
+
+    write_noop = 1;
+    TEST_ASSERT_EQUAL_INT(-1, nd_eeprom_write(dev, 0, data, sizeof(data)));
+    TEST_ASSERT_TRUE(bus_ops < 256ul);
+    TEST_ASSERT_TRUE(delay_calls > 0u);
+    TEST_ASSERT_TRUE(delay_calls < 256ul);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -209,6 +246,8 @@ int main(void)
     RUN_TEST(test_write_splits_pages);
     RUN_TEST(test_write_skips_when_content_matches);
     RUN_TEST(test_write_rejects_out_of_range);
+    RUN_TEST(test_write_aborts_bounded_when_bus_is_busy);
+    RUN_TEST(test_write_verify_nack_is_bounded_by_deadline);
     RUN_TEST(test_access_above_the_16_bit_span_is_rejected);
     return UNITY_END();
 }

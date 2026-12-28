@@ -192,7 +192,7 @@ The bus is injected by the board. The driver knows registers and pages, never pi
 
 - `ND_EEPROM_STORAGE_SIZE` = `64`
 - `ND_EEPROM_ASYNC_STORAGE_SIZE` = `96`
-- `ND_EEPROM_DEFAULT_PAGE_WRITE_MS` = `3u`
+- `ND_EEPROM_DEFAULT_PAGE_WRITE_MS` = `5u`
 - `ND_EEPROM_WRITE_ATTEMPTS` = `8u`
 - `ND_EEPROM_VERIFY_CHUNK` = `32u`
 
