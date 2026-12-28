@@ -1,0 +1,111 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "infra/soc/v85xxp/v8500/vendor",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNVERIFIED-LICENSE"
+          }
+        }
+      ],
+      "name": "infra/soc/v85xxp/v8500/vendor",
+      "properties": [
+        {
+          "name": "modular-001:path",
+          "value": "infra/soc/v85xxp/v8500/vendor"
+        },
+        {
+          "name": "modular-001:file-count",
+          "value": "54"
+        },
+        {
+          "name": "modular-001:license-status",
+          "value": "missing_license_file"
+        },
+        {
+          "name": "modular-001:license-file",
+          "value": ""
+        }
+      ],
+      "type": "library",
+      "version": "vendored"
+    },
+    {
+      "bom-ref": "infra/third_party/arm/cmsis",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNVERIFIED-LICENSE"
+          }
+        }
+      ],
+      "name": "infra/third_party/arm/cmsis",
+      "properties": [
+        {
+          "name": "modular-001:path",
+          "value": "infra/third_party/arm/cmsis"
+        },
+        {
+          "name": "modular-001:file-count",
+          "value": "6"
+        },
+        {
+          "name": "modular-001:license-status",
+          "value": "missing_license_file"
+        },
+        {
+          "name": "modular-001:license-file",
+          "value": ""
+        }
+      ],
+      "type": "library",
+      "version": "vendored"
+    },
+    {
+      "bom-ref": "tests/third_party/unity",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "tests/third_party/unity",
+      "properties": [
+        {
+          "name": "modular-001:path",
+          "value": "tests/third_party/unity"
+        },
+        {
+          "name": "modular-001:file-count",
+          "value": "13"
+        },
+        {
+          "name": "modular-001:license-status",
+          "value": "detected"
+        },
+        {
+          "name": "modular-001:license-file",
+          "value": "tests/third_party/unity/LICENSE.txt"
+        }
+      ],
+      "type": "library",
+      "version": "vendored"
+    }
+  ],
+  "metadata": {
+    "timestamp": "2026-12-28T00:00:00Z",
+    "tools": [
+      {
+        "name": "gen_sbom.py",
+        "vendor": "modular-001",
+        "version": "1.0"
+      }
+    ]
+  },
+  "serialNumber": "urn:uuid:bb237793-bffb-51b4-b8cb-02b43bec7df3",
+  "specVersion": "1.5",
+  "version": 1
+}

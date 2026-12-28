@@ -455,7 +455,7 @@ class Matrix:
     def _execute(self, label: str, command: list[str], cwd: Path | None,
                  key: str | None, outputs) -> bool:
         print(f"[{label}] {' '.join(command)}", flush=True)
-        result = subprocess.run(command, cwd=cwd or self.root)
+        result = subprocess.run(command, cwd=cwd or self.root, env=_child_env())
         if result.returncode != 0:
             self.failures.append(label)
             print(f"[{label}] FAILED ({result.returncode})", flush=True)
@@ -500,11 +500,12 @@ class Matrix:
             self._batch = None
         if not batch:
             return
-        workers = max_workers or min(4, os.cpu_count() or 1)
+        cap = compute_batch_workers()
+        workers = cap if max_workers is None else min(max_workers, cap)
         def _exec(item: tuple[str, list[str], str | None, tuple]):
             label, command, key, outputs = item
             res = subprocess.run(
-                command, cwd=self.root,
+                command, cwd=self.root, env=_child_env(),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             return label, command, res.returncode, res.stdout, key, outputs
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -539,8 +540,91 @@ def target_kind(path: Path) -> str:
     return "skip"
 
 
+def _positive_int_env(env: dict, key: str) -> int | None:
+    raw = (env.get(key) or "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def effective_memory_gib() -> float:
+    """Effective RAM in GiB: min(host MemTotal, cgroup v2/v1 memory limit)."""
+    limits: list[float] = []
+    try:
+        for line in Path("/proc/meminfo").read_text(
+                encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("MemTotal:"):
+                kib = int(line.split()[1])
+                limits.append(kib * 1024 / (1024 ** 3))
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    for candidate in (Path("/sys/fs/cgroup/memory.max"),
+                      Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")):
+        try:
+            text = candidate.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if not text or text == "max":
+            continue
+        try:
+            value = int(text)
+        except ValueError:
+            continue
+        # cgroup v1 uses a huge sentinel (PAGE_COUNTER_MAX) when unlimited.
+        if value <= 0 or value >= (1 << 60):
+            continue
+        limits.append(value / (1024 ** 3))
+    if not limits:
+        return 16.0
+    return min(limits)
+
+
+def _memory_worker_cap(mem_gib: float) -> int:
+    if mem_gib <= 6.5:
+        return 1
+    if mem_gib <= 10.0:
+        return 2
+    return min(4, os.cpu_count() or 1)
+
+
+def compute_parallel_jobs(mem_gib: float | None = None,
+                          env: dict | None = None) -> int:
+    environment = os.environ if env is None else env
+    for key in ("CI_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL"):
+        override = _positive_int_env(environment, key)
+        if override is not None:
+            return override
+    memory = effective_memory_gib() if mem_gib is None else mem_gib
+    return _memory_worker_cap(memory)
+
+
+def compute_batch_workers(mem_gib: float | None = None,
+                          env: dict | None = None) -> int:
+    environment = os.environ if env is None else env
+    for key in ("CI_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL"):
+        override = _positive_int_env(environment, key)
+        if override is not None:
+            return override
+    memory = effective_memory_gib() if mem_gib is None else mem_gib
+    return _memory_worker_cap(memory)
+
+
 def parallel_jobs() -> str:
-    return str(os.cpu_count() or 1)
+    return str(compute_parallel_jobs())
+
+
+def _child_env() -> dict:
+    env = os.environ.copy()
+    jobs = compute_parallel_jobs()
+    env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
+    if not env.get("FORMAL_JOBS"):
+        env["FORMAL_JOBS"] = str(jobs)
+    return env
 
 
 def ccache_args() -> list[str]:
@@ -1085,6 +1169,19 @@ def main() -> int:
         ("check:catalog", [sys.executable, str(root / "tools/generators/gen_catalog.py"), "--check"]),
         ("check:minimal-example", [sys.executable, str(root / "tools/checks/check_minimal_example.py")]),
         ("check:call-depth", [sys.executable, str(root / "tools/checks/check_call_depth.py")]),
+        ("check:safety-tier", [sys.executable, str(root / "tools/checks/check_safety_tier.py")]),
+        ("check:sbom-soup", [sys.executable, str(root / "tools/generators/gen_sbom.py"), "--check"]),
+        ("check:welmec-ln", [sys.executable, str(root / "tools/checks/check_welmec_ln.py")]),
+        ("check:coverage", [sys.executable, str(root / "tools/checks/check_coverage.py")]),
+        ("check:evidence-pack", [sys.executable, str(root / "tools/generators/gen_evidence_pack.py"), "--check"]),
+        ("check:customer-ifdefs", [sys.executable, str(root / "tools/checks/check_customer_ifdefs.py")]),
+        ("check:exception-registry", [sys.executable, str(root / "tools/checks/check_exception_registry.py")]),
+        ("check:board-static-resources", [sys.executable, str(root / "tools/checks/check_board_static_resources.py")]),
+        ("check:branch-policy", [sys.executable, str(root / "tools/checks/check_branch_policy.py")]),
+        ("check:port-registry", [sys.executable, str(root / "tools/checks/check_port_registry.py")]),
+        ("check:context-map", [sys.executable, str(root / "tools/checks/check_context_map.py")]),
+        ("check:customer-overlay", [sys.executable, str(root / "tools/checks/check_customer_overlay.py")]),
+        ("check:verification-tiers", [sys.executable, str(root / "tools/checks/check_verification_tiers.py")]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
