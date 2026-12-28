@@ -110,26 +110,32 @@ def self_check() -> list[str]:
     return failures
 
 
-def driver_dirs() -> list[Path]:
-    if not DRIVERS.is_dir():
+def driver_dirs(root: Path = ROOT) -> list[Path]:
+    base = Path(root) / "infra" / "drivers"
+    if not base.is_dir():
         return []
-    return sorted(path for path in DRIVERS.glob("*/*") if path.is_dir())
+    return sorted(path for path in base.glob("*/*") if path.is_dir())
 
 
 def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args()
+    root = args.root.resolve()
     errors = self_check()
     if errors:
         for error in errors:
             print(f"driver rule self-check: {error}", file=sys.stderr)
         return 1
     files = 0
-    units = modules.index(ROOT).values()
+    units = modules.index(root).values()
     owner = {source: unit for unit in units for source in unit["paths"]}
-    for directory in driver_dirs():
+    for directory in driver_dirs(root):
         sources = sorted(directory.glob("*.[ch]"))
         if not sources:
             continue
-        rel = directory.relative_to(ROOT).as_posix()
+        rel = directory.relative_to(root).as_posix()
         declared = {owner[f"{rel}/{path.name}"]["name"]
                     for path in sources if f"{rel}/{path.name}" in owner}
         if not declared:
@@ -143,7 +149,7 @@ def main() -> int:
                 errors.append(f"{rel}: {name} layer must be platform")
         for path in sources:
             files += 1
-            rel = path.relative_to(ROOT)
+            rel = path.relative_to(root)
             for number, line in enumerate(
                     path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 match = INCLUDE.match(line)
@@ -161,7 +167,7 @@ def main() -> int:
         print(error)
     if errors:
         return 1
-    print(f"driver boundary ok ({files} files in {len(driver_dirs())} drivers; "
+    print(f"driver boundary ok ({files} files in {len(driver_dirs(root))} drivers; "
           "start/step delay and unbounded-loop rules ok)")
     return 0
 

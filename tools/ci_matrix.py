@@ -1070,6 +1070,8 @@ def main() -> int:
         ("check:legacy-symbols", [sys.executable, str(root / "tools/checks/check_legacy_symbols.py")]),
         ("check:release-tag-tool", [sys.executable, str(root / "tools/nd.py"), "release", "tag", "--ci"]),
         ("check:affected-ci", [sys.executable, str(root / "tools/checks/check_affected_ci.py")]),
+        ("check:driver-contracts", [sys.executable, str(root / "tools/checks/check_driver_contracts.py")]),
+        ("check:scaffold-kpi", [sys.executable, str(root / "tools/checks/check_scaffold_kpi.py")]),
         ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
         ("check:domain-target-drift", [sys.executable, str(root / "tools/checks/check_domain_target_drift.py")]),
