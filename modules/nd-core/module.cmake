@@ -29,6 +29,15 @@ hfp_module_source(core.ports components/core/ports/platform.h)
 hfp_module_source(core.ports components/core/ports/record_storage.h)
 hfp_module_source(core.ports components/core/ports/resource_access.h)
 
+hfp_module_unit(core.rt_events core)
+hfp_module_source(core.rt_events components/core/rt_events/nd_rt_events.c)
+hfp_module_source(core.rt_events components/core/rt_events/nd_rt_events.h)
+hfp_module_uses(core.rt_events core.rt_sched)
+
+hfp_module_unit(core.rt_sched core)
+hfp_module_source(core.rt_sched components/core/rt_sched/nd_rt_sched.c)
+hfp_module_source(core.rt_sched components/core/rt_sched/nd_rt_sched.h)
+
 hfp_module_unit(core.types core)
 hfp_module_source(core.types components/core/types/measurement_scale.h)
 hfp_module_source(core.types components/core/types/nd_span.h)
