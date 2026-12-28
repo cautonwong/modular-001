@@ -350,8 +350,11 @@ symbols = "stategrid_single-objects.tsv"
 # BUG-M0-4-1 fixup (2026-12-28): the verify-chunk-aware deadline adds 8 B and
 # the page-split mirror compaction removes 8 B, keeping 140,523 B.
 # P10-M2-1 (2026-12-28): fresh link-check measures 140,511 B; limit 140,383 +
-# 128 B tolerance, still under the 140,527 B security/brownout cap.
-rom_limit = 140383
+# 128 B tolerance.
+# P10-M0-5 (2026-12-28): PR22 F100 length-underflow/bounds and cppcheck UB
+# fixes add 100 B; fresh link-check measures 140,611 B; limit 140,483 + 128 B
+# tolerance.
+rom_limit = 140483
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

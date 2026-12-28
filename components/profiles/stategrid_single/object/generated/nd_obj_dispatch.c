@@ -214,7 +214,10 @@ static int sg698_key_index(const uint8_t *stream, const uint16_t *offs,
                 c = *p++;
                 delta |= (uint32_t)(c & 0x7Fu) << shift;
                 shift = (uint8_t)(shift + 7u);
-            } while (c & 0x80u);
+            } while ((c & 0x80u) && shift < 32u);
+            if ((c & 0x80u) != 0u) {
+                return -1;
+            }
         } else {
             delta = c;
         }

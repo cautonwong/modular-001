@@ -2244,28 +2244,41 @@ static int esam_write_request(void *instance, uint8_t **pp, uint16_t buf_size,
                               uint8_t *buf, uint8_t *buffer, uint8_t *keybuf,
                               uint32_t *addr, uint16_t *txlen)
 {
-    uint8_t *p = *pp;
-    uint8_t len1, len2;
+    uint8_t *p = buf + 3;
+    uint8_t *end = buf + buf_size;
+    uint8_t len1, len2, form;
     uint16_t decoded = 0;
+    uint16_t prefix;
 
-    p += 3;
-    p += axdr_decode(TYPE_octet_string, p,
-                     (uint16_t)(buf_size - (uint16_t)(p - buf)), &decoded);
+    if (buf_size < 4u) {
+        return -DAR_OTHERS_ERROR;
+    }
+    form = axdr_decode(TYPE_octet_string, p, (uint16_t)(buf_size - 3u),
+                       &decoded);
+    p += form;
+    if (decoded > 162u || (size_t)(end - p) < (size_t)decoded + 8u) {
+        return -DAR_OTHERS_ERROR;
+    }
     len1 = (uint8_t)decoded;
     memcpy(buffer, p, len1);
     p += len1;
-    p++;
-    *addr = buf_to_uint32_msb(p);
-    p += 4;
-    len2 = *p++;
-    *txlen = buf_to_uint16_msb(p);
-    p += 2;
-    memcpy(keybuf, p, (size_t)(len2 - 2));
-    p += len2 - 2;
-    p++;
-    memcpy(keybuf + len2 - 2, buffer, len1);
-    memcpy(keybuf + len2 - 2 + len1, p, 4);
-    p += 4;
+    *addr = buf_to_uint32_msb(p + 1u);
+    len2 = p[5];
+    *txlen = buf_to_uint16_msb(p + 6u);
+    p += 8;
+    if (len2 < 2u || *txlen > 162u) {
+        return -DAR_OTHERS_ERROR;
+    }
+    prefix = (uint16_t)(len2 - 2u);
+    if ((size_t)(end - p) < (size_t)prefix + 5u
+        || (uint32_t)prefix + len1 + 4u > 162u) {
+        return -DAR_OTHERS_ERROR;
+    }
+    memcpy(keybuf, p, prefix);
+    p += prefix;
+    memcpy(keybuf + prefix, buffer, len1);
+    memcpy(keybuf + prefix + len1, p + 1u, 4);
+    p += 5;
     *pp = p;
     return write_esam(instance, *addr, keybuf, *txlen);
 }
@@ -2405,15 +2418,26 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
         return 22;
     case 0xF100:
         switch (method) {
-        case 0x03:
-            p++;
-            addr = buf_to_uint32_lsb(p);
-            p += 4;
+        case 0x03: {
+            uint16_t key_len;
+            if (buf_size < 5u) {
+                return -DAR_OTHERS_ERROR;
+            }
+            addr = buf_to_uint32_lsb(buf + 1u);
+            p = buf + 5u;
             p += axdr_decode(TYPE_octet_string, p,
-                             (uint16_t)(buf_size - (uint16_t)(p - buf)), &txlen);
+                             (uint16_t)(buf_size - 5u), &txlen);
+            if (txlen < 2u || txlen > 162u
+                || (size_t)(buf + buf_size - p) < (size_t)txlen) {
+                return -DAR_OTHERS_ERROR;
+            }
             memcpy(keybuf, p, txlen);
             p += txlen;
-            txlen = (uint16_t)(((uint16_t)keybuf[0] << 8) + keybuf[1]);
+            key_len = (uint16_t)(((uint16_t)keybuf[0] << 8) + keybuf[1]);
+            if (key_len < 2u || key_len > 160u) {
+                return -DAR_OTHERS_ERROR;
+            }
+            txlen = key_len;
             rxlen = read_esam_data(ctx, addr, &keybuf[2], txlen);
             if (rxlen < 0) {
                 return -DAR_OTHERS_ERROR;
@@ -2429,6 +2453,7 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
             }
             rsp->length = (uint16_t)(out - rsp->data);
             return (int)(p - buf);
+        }
         case 0x04:
         case 0x09:
             ret = esam_write_request(ctx, &p, buf_size, buf, buffer, keybuf,

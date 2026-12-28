@@ -11,6 +11,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "components/core/ports/resource_access.h"
@@ -77,8 +78,11 @@ static void unbcd_rev(uint8_t *dst, const uint8_t *src, uint8_t n)
 static unsigned long software_chk(void)
 {
     unsigned long sum = 0;
+    volatile uintptr_t base = 0u;
+    const volatile unsigned char *flash =
+        (const volatile unsigned char *)base;
     for (unsigned long i = 0; i < 0x1FFFF; i++) {
-        sum += *((const unsigned char *)(i));
+        sum += flash[i];
         mcu_clear_watchdog();
     }
     return sum;

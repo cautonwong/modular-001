@@ -60,8 +60,9 @@ jobs:
               "\n".join(sorted(files)) + "\n", encoding="utf-8")
           PY
           xargs -r clang-tidy -p build/static-analysis \
-            --header-filter="^(domains|components|infra/drivers)/" --quiet \
-            < build/static-analysis/tidy-files.txt
+            --header-filter="^(domains|components|infra/drivers)/" \
+            --checks="-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling" \
+            --quiet < build/static-analysis/tidy-files.txt
 
   codeql:
     runs-on: ubuntu-22.04

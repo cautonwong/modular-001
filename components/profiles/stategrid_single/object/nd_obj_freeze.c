@@ -142,16 +142,20 @@ typedef struct frozen_tables {
     uint8_t depth[FROZEN_DEPTH_LEN];
 } frozen_tables_t;
 
+static void frozen_clear_tables(frozen_tables_t *t)
+{
+    memset(t, 0, sizeof(*t));
+}
+
 static int frozen_load(void *ctx, uint32_t oad, frozen_tables_t *t, int load)
 {
     void *port;
 
+    frozen_clear_tables(t);
     t->record = nd_obj_record_find(oad);
     if (t->record == NULL || nd_obj_record_resolve(oad, &t->addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    memset(t->capture, 0, sizeof(t->capture) + sizeof(t->period)
-                         + sizeof(t->depth));
     if (load) {
         port = stategrid_resource_port((stategrid_context_t *)ctx);
         nd_get_index_port(port, t->addr.capture, t->capture,
@@ -255,11 +259,9 @@ static inline __attribute__((always_inline)) int frozen_delete_all(void *ctx, ui
     if (len < 1 || data[0] != TYPE_null) {
         return -DAR_TYPE_NOT_MATCH;
     }
-    if (frozen_load(ctx, oad, &t, 1) < 0) {
+    if (frozen_load(ctx, oad, &t, 0) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    memset(t.capture, 0, sizeof(t.capture) + sizeof(t.period)
-                         + sizeof(t.depth));
     if (frozen_store(ctx, oad, &t) < 0) {
         return -DAR_OTHERS_ERROR;
     }

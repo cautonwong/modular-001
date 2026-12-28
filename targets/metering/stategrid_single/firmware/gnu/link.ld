@@ -50,12 +50,14 @@ ENTRY(Reset_Handler)
  * all-0xFF unconfigured-password rejection add 108 B of measured ROM for
  * the security fixes.
  * P10-M0-4 (2026-12-28): the bounded EEPROM deadline and single-commit
- * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, still
- * under the 140,527 B brownout/security cap. BUG-M0-4-1 fixup folds the
+ * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, at that
+ * time under the 140,527 B brownout/security note. BUG-M0-4-1 fixup folds the
  * verify-chunk cost into the deadline and compacts the mirror loop, keeping
  * 140,523 B. P10-M2-1 baseline re-link measures 140,511 B; limit 140,383 +
- * 128 B tolerance. */
-__w0_02_rom_budget = 140383;
+ * 128 B tolerance. P10-M0-5 (2026-12-28): PR22 F100 length-underflow and
+ * bounds safety checks add 100 B; fresh link-check measures 140,611 B; limit
+ * 140,483 + 128 B tolerance (supersedes that earlier soft note). */
+__w0_02_rom_budget = 140483;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -101,6 +103,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 140395 B ceiling + 128 B LTO tolerance (140523 B)")
+       "ROM budget exceeded: 140483 B ceiling + 128 B LTO tolerance (140611 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

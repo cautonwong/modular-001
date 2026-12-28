@@ -4,7 +4,7 @@
 
 static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
     {
-        .ln = ND_OBIS_ACTIVE_POWER_IMPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_ACTIVE_POWER_IMPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_ACTIVE_POWER,
         .phase = 0u,
@@ -13,7 +13,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_ACTIVE_POWER_EXPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_ACTIVE_POWER_EXPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_ACTIVE_POWER_EXPORT,
         .phase = 0u,
@@ -22,7 +22,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_REACTIVE_POWER_IMPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_REACTIVE_POWER_IMPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_REACTIVE_POWER_IMPORT,
         .phase = 0u,
@@ -31,7 +31,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_REACTIVE_POWER_EXPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_REACTIVE_POWER_EXPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_REACTIVE_POWER_EXPORT,
         .phase = 0u,
@@ -40,7 +40,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_APPARENT_POWER_IMPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_APPARENT_POWER_IMPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_APPARENT_POWER_IMPORT,
         .phase = 0u,
@@ -49,7 +49,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_APPARENT_POWER_EXPORT,
+        .ln = ND_OBIS_INIT(ND_OBIS_APPARENT_POWER_EXPORT),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_APPARENT_POWER_EXPORT,
         .phase = 0u,
@@ -58,7 +58,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_POWER_FACTOR_MIN,
+        .ln = ND_OBIS_INIT(ND_OBIS_POWER_FACTOR_MIN),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_POWER_FACTOR_MIN,
         .phase = 0u,
@@ -67,7 +67,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_POWER_FACTOR_AVG,
+        .ln = ND_OBIS_INIT(ND_OBIS_POWER_FACTOR_AVG),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_POWER_FACTOR_AVG,
         .phase = 0u,
@@ -76,7 +76,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_POWER_FACTOR,
+        .ln = ND_OBIS_INIT(ND_OBIS_POWER_FACTOR),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_POWER_FACTOR,
         .phase = 0u,
@@ -85,7 +85,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_FREQUENCY,
+        .ln = ND_OBIS_INIT(ND_OBIS_FREQUENCY),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_FREQUENCY,
         .phase = 0u,
@@ -94,7 +94,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_ACTIVE_POWER_COMBINED,
+        .ln = ND_OBIS_INIT(ND_OBIS_ACTIVE_POWER_COMBINED),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_TOTAL_ACTIVE_POWER,
         .phase = 0u,
@@ -103,7 +103,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_ACTIVE_POWER_NET,
+        .ln = ND_OBIS_INIT(ND_OBIS_ACTIVE_POWER_NET),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_ACTIVE_POWER_NET,
         .phase = 0u,
@@ -112,7 +112,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_CURRENT_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_CURRENT_L1),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_CURRENT,
         .phase = 1u,
@@ -121,7 +121,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_CURRENT_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_CURRENT_L1),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 3u,
         .phase = 1u,
@@ -130,7 +130,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_VOLTAGE_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_VOLTAGE_L1),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_VOLTAGE,
         .phase = 1u,
@@ -139,7 +139,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_VOLTAGE_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_VOLTAGE_L1),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 0u,
         .phase = 1u,
@@ -148,7 +148,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_COUNT_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_COUNT_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_COUNT,
         .phase = 1u,
@@ -157,7 +157,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_DURATION_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_DURATION_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_DURATION,
         .phase = 1u,
@@ -166,7 +166,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SAG_MAGNITUDE_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_MAGNITUDE_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_MAGNITUDE,
         .phase = 1u,
@@ -175,7 +175,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_COUNT_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_COUNT_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_COUNT,
         .phase = 1u,
@@ -184,7 +184,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_DURATION_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_DURATION_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_DURATION,
         .phase = 1u,
@@ -193,7 +193,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_MAGNITUDE_L1,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_MAGNITUDE_L1),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE,
         .phase = 1u,
@@ -202,7 +202,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_CURRENT_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_CURRENT_L2),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_CURRENT,
         .phase = 2u,
@@ -211,7 +211,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_CURRENT_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_CURRENT_L2),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 4u,
         .phase = 2u,
@@ -220,7 +220,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_VOLTAGE_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_VOLTAGE_L2),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_VOLTAGE,
         .phase = 2u,
@@ -229,7 +229,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_VOLTAGE_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_VOLTAGE_L2),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 1u,
         .phase = 2u,
@@ -238,7 +238,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_COUNT_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_COUNT_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_COUNT,
         .phase = 2u,
@@ -247,7 +247,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_DURATION_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_DURATION_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_DURATION,
         .phase = 2u,
@@ -256,7 +256,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SAG_MAGNITUDE_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_MAGNITUDE_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_MAGNITUDE,
         .phase = 2u,
@@ -265,7 +265,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_COUNT_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_COUNT_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_COUNT,
         .phase = 2u,
@@ -274,7 +274,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_DURATION_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_DURATION_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_DURATION,
         .phase = 2u,
@@ -283,7 +283,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_MAGNITUDE_L2,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_MAGNITUDE_L2),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE,
         .phase = 2u,
@@ -292,7 +292,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_CURRENT_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_CURRENT_L3),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_CURRENT,
         .phase = 3u,
@@ -301,7 +301,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_CURRENT_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_CURRENT_L3),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 5u,
         .phase = 3u,
@@ -310,7 +310,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_VOLTAGE_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_VOLTAGE_L3),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_VOLTAGE,
         .phase = 3u,
@@ -319,7 +319,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_AVERAGE_VOLTAGE_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_AVERAGE_VOLTAGE_L3),
         .family = ND_REG_FAMILY_AVERAGE,
         .sub_id = 2u,
         .phase = 3u,
@@ -328,7 +328,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_COUNT_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_COUNT_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_COUNT,
         .phase = 3u,
@@ -337,7 +337,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_DURATION_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_DURATION_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_DURATION,
         .phase = 3u,
@@ -346,7 +346,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SAG_MAGNITUDE_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_MAGNITUDE_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SAG_MAGNITUDE,
         .phase = 3u,
@@ -355,7 +355,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_COUNT_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_COUNT_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_COUNT,
         .phase = 3u,
@@ -364,7 +364,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_DURATION_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_DURATION_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_DURATION,
         .phase = 3u,
@@ -373,7 +373,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_MAGNITUDE_L3,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_MAGNITUDE_L3),
         .family = ND_REG_FAMILY_PQ_STAT,
         .sub_id = ND_PQ_STAT_SWELL_MAGNITUDE,
         .phase = 3u,
@@ -382,7 +382,7 @@ static const nd_reg_obj_row_t nd_reg_obj_rows[ND_IDIS_REG_OBJ_COUNT] = {
         .flags = (ND_REG_OBJ_FLAG_HAS_UNIT),
     },
     {
-        .ln = ND_OBIS_CURRENT_SUM,
+        .ln = ND_OBIS_INIT(ND_OBIS_CURRENT_SUM),
         .family = ND_REG_FAMILY_MEASUREMENT,
         .sub_id = ND_MEASURE_CURRENT_SUM,
         .phase = 0u,
