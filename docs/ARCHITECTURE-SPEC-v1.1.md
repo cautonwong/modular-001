@@ -338,7 +338,7 @@ v1.1 补入的四件套治理：
 | C26a | board 同名文件禁止静默漂移，差异登记基线 | ENFORCED | `tools/checks/check_board_contract_drift.py` |
 | C26b | 防新增同名 `board/*.c` 重复棘轮已落地；存量 17 文件上收仍待建 | ENFORCED（防新增重复棘轮）/ PLANNED-M1（存量 17 文件上收） | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
 | C26c | board 数据化 + 总线/DMA 冲突静态校验 | ENFORCED | `tools/checks/check_board_static_resources.py` |
-| C27 | 驱动行为契约套件，6/6 驱动契约测试覆盖已落地 | ENFORCED | `tools/checks/check_driver_contracts.py`、`tests/unit` |
+| C27 | 驱动行为契约套件，11/11 驱动契约测试覆盖已落地 | ENFORCED | `tools/checks/check_driver_contracts.py`、`tests/unit` |
 | C28 | 热路径 `<= 4` 跳与递归静态门禁（drivers + components/core） | ENFORCED | `tools/checks/check_call_depth.py` |
 | C29 | 禁 `nd_rtos_*`；RTOS 内核置 `infra/third_party/` 或外部锁定 manifest | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_multi_soc_matrix.py` |
 | C30 | 一产品一 RTOS 不切换；target 直接 include 具体 RTOS | ENFORCED | `tools/checks/check_rtos_targets.py`、`tools/checks/check_multi_soc_matrix.py`、`tools/checks/check_platform_boundary.py` |

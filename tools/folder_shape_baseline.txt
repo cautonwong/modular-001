@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: P10-M3-2b: components/core/crash_dump/nd_* and components/storage/ota_slots/nd_* use repo prefixes in their own folders
+# --allow-raise: P10-M4-2a: new off-board driver folders use repo filename prefixes in their own directories
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
@@ -72,6 +72,7 @@ domains/telemetry/events/power_* 6
 domains/telemetry/events/program_* 2
 domains/telemetry/events/record_* 2
 domains/telemetry/events/switch_* 2
+infra/drivers/comm/can_transceiver/can_* 2
 infra/drivers/drive/pwm_adc_sync/pwm_* 2
 infra/drivers/storage/block/block_* 2
 infra/soc/v85xxp/v8500/clock_* 2
