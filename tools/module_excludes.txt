@@ -18,3 +18,7 @@ nd-core|examples/minimal_sensor_node/app/app_core.c|host-only
 nd-core|examples/minimal_sensor_node/app/app_core.h|host-only
 nd-core|examples/minimal_sensor_node/board/board_pins.h|host-only
 nd-core|examples/minimal_sensor_node/tests/test_minimal_sensor.c|host-only
+nd-core|examples/bldc_pump_demo/app/app_core.c|host-only
+nd-core|examples/bldc_pump_demo/app/app_core.h|host-only
+nd-core|examples/bldc_pump_demo/board/board_pins.h|host-only
+nd-core|examples/bldc_pump_demo/board/board_resources.h|host-only
