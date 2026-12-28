@@ -26,6 +26,7 @@ CHECKS = Path(__file__).resolve().parent
 sys.path.insert(0, str(CHECKS))
 import check_drivers
 import check_mutable_globals
+import modules
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 COND = re.compile(r'^\s*#\s*(if|ifdef|ifndef|elif)\b(.*)$')
@@ -83,6 +84,58 @@ def _unit_tests(root: Path, driver_rel: str) -> list[Path]:
         if needle in text:
             hits.append(path)
     return hits
+
+
+def catalog_records(root: Path = ROOT) -> list[dict]:
+    """Structured driver contract rows reused by gen_catalog.py."""
+    root = Path(root).resolve()
+    units, _ = modules.load(root)
+    owner = {source: unit for unit in units for source in unit["paths"]}
+    records: list[dict] = []
+    for directory in _driver_dirs(root):
+        rel = directory.relative_to(root / "infra" / "drivers").as_posix()
+        headers = sorted(directory.glob("*.h"))
+        sources = sorted(directory.glob("*.c"))
+        if not headers and not sources:
+            continue
+        header_text = "\n".join(path.read_text(encoding="utf-8", errors="replace")
+                                for path in headers)
+        header_rel = (headers[0].relative_to(root).as_posix()
+                      if headers else "")
+        unit_names = {owner[path.relative_to(root).as_posix()]["name"]
+                      for path in headers + sources
+                      if path.relative_to(root).as_posix() in owner}
+        unit = sorted(unit_names)[0] if len(unit_names) == 1 else "?"
+        has_storage = bool(re.search(r"_storage_t\b|_ops_t\b", header_text))
+        if rel in PURE_REGISTER_O1:
+            async_contract = "registered pure-register O(1)"
+        elif (re.search(r"\w*_start\s*\(", header_text)
+              and re.search(r"\w*step\s*\(", header_text)):
+            async_contract = "yes (start/step)"
+        elif re.search(r"\w*step\s*\(", header_text):
+            async_contract = "yes (step)"
+        else:
+            async_contract = "n/a"
+        tests = _unit_tests(root, rel)
+        zero_globals = all(not check_mutable_globals.mutable(
+            path.read_text(encoding="utf-8", errors="replace"))
+            for path in sources)
+        conditionals = []
+        for path in sources + headers:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            conditionals.extend(_strip_guard(text))
+        zero_ifdef = not conditionals
+        records.append({
+            "unit": unit,
+            "category": rel,
+            "header": header_rel,
+            "storage": has_storage,
+            "async": async_contract,
+            "tests": [path.relative_to(root).as_posix() for path in tests],
+            "zero_globals": zero_globals,
+            "zero_ifdef": zero_ifdef,
+        })
+    return sorted(records, key=lambda item: (item["category"], item["unit"]))
 
 
 def _registered_in_cmake(root: Path, test: Path) -> bool:

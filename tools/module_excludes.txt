@@ -14,3 +14,7 @@ nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_spi.c|vendor-superset
 nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_u32k.c|vendor-superset
 nd-core|infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_version.c|vendor-superset
 nd-core|targets/metering/stategrid_single/protocol645/ctl_11_read03.c|not-in-shipping-image
+nd-core|examples/minimal_sensor_node/app/app_core.c|host-only
+nd-core|examples/minimal_sensor_node/app/app_core.h|host-only
+nd-core|examples/minimal_sensor_node/board/board_pins.h|host-only
+nd-core|examples/minimal_sensor_node/tests/test_minimal_sensor.c|host-only

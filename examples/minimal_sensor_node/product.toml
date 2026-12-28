@@ -1,0 +1,29 @@
+# Minimal <32 KiB sensor-node example profile (examples/, not a firmware target).
+schema_version = 2
+name = "minimal_sensor_node"
+version = "0.1.0"
+line = "examples"
+target = "minimal_sensor_node"
+
+[platform]
+soc = "v85xxp/v8500"
+runtimes = ["baremetal"]
+
+[selection]
+domains = []
+profiles = []
+components = ["core.types", "core.fifo"]
+
+[[storage_wear]]
+region = "sensor_log"
+device = "eeprom"
+writes_per_day = 100
+endurance_cycles = 1000000
+sectors = 1
+design_life_years = 10
+
+[budgets.minimal_sensor_node]
+rom_bytes = 24576
+ram_bytes = 8192
+stack_bytes = 1024
+wcet_us = 1000
