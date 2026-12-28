@@ -16,7 +16,7 @@ ota_magic_check_bypassed@ota_header.c@components/services/ota_verify/ota_verify.
 ota_rollback_check_bypassed@ota_header.c@components/services/ota_verify/ota_verify.c@input@@--unwind 65 --unwinding-assertions@s/if (hdr.anti_rollback_counter < current_counter) {/if (0) {/
 ota_port_message_length_dropped@ota_header.c@components/services/ota_verify/ota_verify.c@input@@--unwind 65 --unwinding-assertions@s/sizeof(prefix)) != 1/0u) != 1/
 pulse_header_stale_generation_accepted@pulse_headers.c@components/storage/engine/pulse_store.c@input@@--nondet-static --unwind 16@s/|| header.generation != journal->generation) {/|| 0) {/
-profile_slot_length_bound_released@profile_slot.c@components/profiles/idis_pack3/cosem/nd_profile_store.c@include@domains/common/store.c@--nondet-static --unwind 129 --unwinding-assertions@s/length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE/length <= profile->slot_size/
+profile_slot_length_bound_released@profile_slot.c@components/profiles/idis_pack3/cosem/nd_profile_store.c@include@domains/common/store.c,components/storage/memory/blobstore.c@--nondet-static --unwind 129 --unwinding-assertions@s/length <= profile->slot_size - PROFILE_RECORD_HEADER_SIZE/length <= profile->slot_size/
 byte_store_offset_guard_dropped@byte_store.c@components/storage/memory/byte_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@s/if (offset > store->size || length > store->size - offset) {/if (length > store->size - offset) {/
 sector_store_erase_window_stale@sector_store.c@components/storage/memory/sector_store.c@include@domains/common/store.c@--nondet-static --unwind 9 --unwinding-assertions@/^static int store_write/,/^}/ s/    store->window_valid = 0u;//
 spsc_ring_full_check_released@spsc_ring.c@domains/common/spsc_ring.c@input@@-DND_SPSC_NO_ATOMICS --unwind 32 --unwinding-assertions@s/if (head - tail >= ring->capacity) {/if (head - tail > ring->capacity) {/
@@ -27,3 +27,4 @@ ai_model_weights_bound_released@ai_model_header.c@components/ai/runner/model.c@i
 mod_abi_meta_magic_bypassed@mod_abi_bounds.c@components/mod_abi/nd_mod_header.c@input@@--unwind 1@s/if (meta->magic != ND_MOD_META_MAGIC) {/if (0) {/
 mpu_slot_fault_active_bit_kept@mpu_slot_isolation.c@components/mod_abi/nd_mod_slot.c@input@@--unwind 5 --unwinding-assertions@s/table->active_mask &= ~bit;/table->active_mask |= bit;/
 block_transfer_last_block_stays_active@block_transfer.c@components/services/block_transfer/block_transfer.c@input@@--unwind 7 --unwinding-assertions@s/event->value < machine->total_blocks/1u < machine->total_blocks/
+store_queue_s0_busy_guard_removed@store_queue.c@components/storage/queue/nd_store_queue.c@include@@--unwind 9 --unwinding-assertions@s/if (request->tier == ND_STORE_TIER_S0) {/if (0) {/

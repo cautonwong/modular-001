@@ -71,6 +71,9 @@ class RunnerHarness:
         self.root = root
         self.timeout = timeout
 
+    def fork(self) -> "RunnerHarness":
+        return RunnerHarness(self.binary, self.root, self.timeout)
+
     def context(self, case_dir: Path) -> RunnerContext:
         return RunnerContext(self, case_dir)
 

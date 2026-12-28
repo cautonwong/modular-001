@@ -29,6 +29,9 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -Os -g
        -Werror=incompatible-pointer-types
        -Wno-error=implicit-function-declaration)
 
+workers="$(nproc 2>/dev/null || echo 1)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 status=0
 
 board_sources() {
@@ -62,9 +65,8 @@ compile_mode() {
     done < <(board_sources "$board")
     if [ "$mode_status" -eq 0 ]; then
         echo "ok $name"
-    else
-        status=1
     fi
+    return "$mode_status"
 }
 
 run_board() {
@@ -77,31 +79,58 @@ run_board() {
     if [ -f "$target_dir/app/entry_freertos.c" ]; then
         if [ ! -f "$freertos/tasks.c" ]; then
             echo "skip: $(basename "$target_dir") needs a FreeRTOS kernel checkout"
-            return
+            return 0
         fi
         freertos_extra="-I $freertos/include -I $freertos/portable/GCC/ARM_CM0 -I $target_dir/app"
         base_defines="-DND_BOARD_USE_FREERTOS=1"
     fi
     if [ ! -d "$target_dir" ]; then
         echo "FAIL: missing $target_dir"
-        status=1
-        return
+        return 1
     fi
 
-    compile_mode "$board" "POLL" "$freertos_extra" \
+    local names=(POLL UART-IRQ SPI-DMA IRQ-DMA IIC-STUB)
+    local extras=("$freertos_extra" "$freertos_extra" "$freertos_extra" "$freertos_extra" "$freertos_extra")
+    local defines=(
         "$base_defines -DND_BOARD_UART_MODE=0 -DND_BOARD_SPI_MODE=0 -DND_BOARD_IIC_MODE=0"
-    compile_mode "$board" "UART-IRQ" "$freertos_extra" \
         "$base_defines -DND_BOARD_UART_MODE=1 -DND_BOARD_SPI_MODE=0 -DND_BOARD_IIC_MODE=0"
-    compile_mode "$board" "SPI-DMA" "$freertos_extra" \
         "$base_defines -DND_BOARD_UART_MODE=0 -DND_BOARD_SPI_MODE=2 -DND_BOARD_IIC_MODE=0"
-    compile_mode "$board" "IRQ-DMA" "$freertos_extra" \
         "$base_defines -DND_BOARD_UART_MODE=1 -DND_BOARD_SPI_MODE=2 -DND_BOARD_IIC_MODE=0"
-    compile_mode "$board" "IIC-STUB" "$freertos_extra" \
         "$base_defines -DND_BOARD_UART_MODE=0 -DND_BOARD_SPI_MODE=0 -DND_BOARD_IIC_MODE=2"
+    )
+    local prefix="$work/$(basename "$target_dir")"
+    mkdir -p "$prefix"
+    local i log rc
+    for i in "${!names[@]}"; do
+        while [ "$(jobs -rp | wc -l)" -ge "$workers" ]; do
+            wait -n || true
+        done
+        log="$prefix/$i.log"
+        rc="$prefix/$i.rc"
+        (
+            rcval=0
+            compile_mode "$board" "${names[$i]}" "${extras[$i]}" "${defines[$i]}" || rcval=$?
+            echo "$rcval" >"$rc"
+        ) >"$log" 2>&1 &
+    done
+    wait
+
+    local board_status=0
+    for i in "${!names[@]}"; do
+        cat "$prefix/$i.log"
+        if [ "$(cat "$prefix/$i.rc" 2>/dev/null || echo 1)" -ne 0 ]; then
+            board_status=1
+        fi
+    done
+    return "$board_status"
 }
 
-run_board "$root/targets/metering/stategrid_single/board"
-run_board "$root/targets/metering/idis_single/board"
+if ! run_board "$root/targets/metering/stategrid_single/board"; then
+    status=1
+fi
+if ! run_board "$root/targets/metering/idis_single/board"; then
+    status=1
+fi
 
 echo "skip: UART-DMA (RN8209 byte protocol has no buffer API)"
 echo "skip: SPI-IRQ (no byte-interrupt transport; ESAM uses DMA, flash stays bit-bang)"

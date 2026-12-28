@@ -87,8 +87,8 @@ extern const uint8_t init_DayFreeze_period[];
 extern const uint8_t init_DayFroze_Time[];
 extern const uint8_t init_Day_Table00[];
 extern const uint8_t init_Event_ReportFlag_3[];
-extern const uint8_t init_Event_ReportMode_0[];
 extern const uint8_t init_Event_ReportMode_1[];
+extern const uint8_t init_zero_pool[];
 extern const uint8_t init_Extend_Info[];
 extern const uint8_t init_Factory_No[];
 extern const uint8_t init_HoliDay_Table[];
@@ -108,7 +108,6 @@ extern const uint8_t init_LoadRec_Inv1[];
 extern const uint8_t init_LoadRec_Mode[];
 extern const uint8_t init_LoadRec_Time[];
 extern const uint8_t init_MeterRunWord[];
-extern const uint8_t init_MeterWrS_oad[];
 extern const uint8_t init_Meter_02Password[];
 extern const uint8_t init_Meter_04Password[];
 extern const uint8_t init_Meter_CT[];
@@ -130,7 +129,6 @@ extern const uint8_t init_Protocol_List[];
 extern const uint8_t init_Pulse_Width[];
 extern const uint8_t init_Report3320_empty[];
 extern const uint8_t init_ReportRstTime[];
-extern const uint8_t init_Report_channel[];
 extern const uint8_t init_SeasonDay_Para[];
 extern const uint8_t init_SeasonTabCutFreeze_depth[];
 extern const uint8_t init_SeasonTabWrS_oad[];
@@ -138,12 +136,9 @@ extern const uint8_t init_SeasonTable_Changetime[];
 extern const uint8_t init_Season_Table0[];
 extern const uint8_t init_SecretKeyWrS_oad[];
 extern const uint8_t init_SecretKey_Num[];
-extern const uint8_t init_SecurityMode_EXData[];
 extern const uint8_t init_SoftWareNo[];
 extern const uint8_t init_SoftWareNo_645[];
 extern const uint8_t init_StepBillFreeze_oad[];
-extern const uint8_t init_StepCutFreeze_depth[];
-extern const uint8_t init_StepCutFreeze_oad[];
 extern const uint8_t init_SwitchErrS_oad[];
 extern const uint8_t init_TimeFroze_Mode[];
 extern const uint8_t init_User_Number[];
@@ -327,14 +322,14 @@ static inline uint8_t nd_sg_parameter_param_default_delta_at(uint8_t idx) {
 
 static const uint8_t *const k_sg_parameter_param_default_unique[92] = {
     init_MinuteFreeze_oad, init_HourFreeze_oad, init_DayFreeze_oad, init_BillFreeze_oad,
-    init_MonthFreeze_oad, init_StepCutFreeze_oad, init_StepBillFreeze_oad, init_MinuteFreeze_period,
+    init_MonthFreeze_oad, init_DayFreeze_oad, init_StepBillFreeze_oad, init_MinuteFreeze_period,
     init_HourFreeze_period, init_DayFreeze_period, init_BillFreeze_period, init_InstantFreeze_period,
     init_MinuteFreeze_depth, init_HourFreeze_depth, init_DayFreeze_depth, init_BillFreeze_depth,
-    init_MonthFreeze_depth, init_SeasonTabCutFreeze_depth, init_StepCutFreeze_depth, init_InstantFreeze_depth,
-    init_OverCurrentAS_oad, init_PowerOffS_oad, init_MeterWrS_oad, init_SeasonTabWrS_oad,
+    init_MonthFreeze_depth, init_SeasonTabCutFreeze_depth, init_SeasonTabCutFreeze_depth, init_InstantFreeze_depth,
+    init_OverCurrentAS_oad, init_PowerOffS_oad, init_zero_pool, init_SeasonTabWrS_oad,
     init_WeekTabWrS_oad, init_BillDayWrS_oad, init_CoverOpenS_oad, init_ActCombWrS_oad,
     init_SecretKeyWrS_oad, init_SwitchErrS_oad, init_ZeroLineErrS_oad, init_Event_ReportMode_1,
-    init_Event_ReportFlag_3, init_Event_ReportMode_0, init_AutoDisplayList, init_KeyDisplayList,
+    init_Event_ReportFlag_3, init_zero_pool, init_AutoDisplayList, init_KeyDisplayList,
     init_User_Number, init_Meter_Num, init_SeasonTable_Changetime, init_Alarm_Credit1,
     init_Alarm_Credit2, init_SeasonDay_Para, init_SecretKey_Num, init_Weekend,
     init_Season_Table0, init_Day_Table00, init_Meter_CT, init_Pulse_Width,
@@ -343,11 +338,11 @@ static const uint8_t *const k_sg_parameter_param_default_unique[92] = {
     init_ASCII_MeterType, init_MeterRunWord, init_SoftWareNo, init_Balance_Time,
     init_Meter_Password, init_Meter_Location1, init_Meter_Location3, init_Factory_No,
     init_Date_SoftWare, init_Extend_Info, init_Produced_Date, init_Protocol_List,
-    init_Report_channel, init_ImaxProtectValue, init_ImaxProtectTime, init_IrAuthenTime,
+    init_zero_pool, init_ImaxProtectValue, init_ImaxProtectTime, init_IrAuthenTime,
     init_HoliDay_Table, init_Blt_Alarm_Byte, init_HourFroze_StartTime, init_HourFroze_Inv,
     init_DayFroze_Time, init_ReportRstTime, init_ASCII_ptl645_Version, init_SoftWareNo_645,
     init_LoadRec_Mode, init_TimeFroze_Mode, init_HourFroze_Mode, init_LoadRec_Time,
-    init_LoadRec_Inv1, init_Meter_02Password, init_Meter_04Password, init_SecurityMode_EXData,
+    init_LoadRec_Inv1, init_Meter_02Password, init_Meter_04Password, init_zero_pool,
     init_BeforSet_SeasonT, init_Report3320_empty, init_AuthTime_DL645, init_ParaInitFinish_Flag,
 };
 static const uint8_t k_sg_parameter_param_default_data[207] = {

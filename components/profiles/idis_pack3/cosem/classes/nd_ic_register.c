@@ -617,9 +617,11 @@ int nd_ic_register_set(void *ctx, uint8_t client_sap, const nd_obis_t *ln,
         return ND_OK;
     case PARAM_POWER_THRESHOLD:
         power.threshold_seconds = (uint16_t)value;
+        nd_power_failure_state_set(state->power, &power);
         return ND_OK;
     case PARAM_POWER_DURATION:
         power.last_duration = value;
+        nd_power_failure_state_set(state->power, &power);
         return ND_OK;
     case PARAM_PQ_SAG:
         pq.voltage_sag = (int32_t)value;

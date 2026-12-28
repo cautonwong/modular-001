@@ -37,7 +37,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | domain | `domain.common`、`domain.common.security`、`domain.metering`、`domain.power_control.load_control`、`domain.power_control.tariff`、`domain.telemetry.ai`、`domain.telemetry.events`、`domain.telemetry.freeze` |
 | core | `ai.runner`、`core.buf`、`core.bus`、`core.fifo`、`core.ports`、`core.types`、`core.utils` |
 | driver | `driver.metering_rn8209`、`driver.npu_virtual_npu`、`driver.security_esam`、`driver.storage_block`、`driver.storage_eeprom`、`driver.storage_mx25l3206e` |
-| infra | `infra.boot.app`、`infra.boot.drivers`、`infra.boot.hd`、`infra.boot.updata`、`infra.soc` |
+| infra | `infra.boot.app`、`infra.boot.hd`、`infra.boot.updata`、`infra.soc` |
 | ipc / mod_abi | `ipc.amp`、`mod_abi` |
 | security | `security.ed25519`、`security.esam` |
 | services | `services.block_transfer`、`services.ip`、`services.maintenance`、`services.mbus`、`services.metering`、`services.ota_verify`、`services.push`、`services.time_format` |
@@ -124,7 +124,7 @@ hfp_module_uses(<unit-name> <dependency-unit>)
 | `tools/checks/check_board_contract_drift.py` | D5 两计量 target board 受控复制 7 维契约（59 shared / 15 intentional / 38 pins / 39 board files） |
 | `tools/checks/check_mutable_globals.py`、`check_port_bindings.py`、`check_public_structs.py` | 可变全局、ELF 遗留 `*_bind` 与公开结构兼容门禁 |
 | `tools/check_formal.sh --strict`、`tools/check_formal_negatives.sh --strict` | CBMC 16 harness（17 个验证项）与 18/18 变异负例；TLA+ 6 模型与 6 trace replay |
-| `tools/checks/check_fuzz.sh --strict --runs 10000` | 9 个 libFuzzer 目标 |
+| `tools/checks/check_fuzz.sh --strict --runs 10000` | 13 个 libFuzzer 目标 |
 | `tools/checks/check-persistence.sh`、`tools/checks/check_legacy_compat.py` | legacy probe 偏移与 `persistence.yaml` / 生成头 / golden 语料逐字节对齐 |
 | `tools/checks/check_rtos_targets.py`、`tools/checks/check_platform_boundary.py` | RTOS 入口、OS 隔离与平台边界 |
 | `tools/generators/gen_api_docs.py` | 从 module 描述符与公开头生成 5 个 Markdown API 页面，支持 `--check` |

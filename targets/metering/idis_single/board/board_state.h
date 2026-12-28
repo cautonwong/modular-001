@@ -31,6 +31,7 @@ struct nd_idis_board_state {
 #endif
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
     nd_board_spi_dma_t spi_dma;
+    nd_board_spi_dma_t *active_dma;
     uint8_t spi_dma_ready;
 #endif
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
@@ -45,8 +46,10 @@ struct nd_idis_board_state {
     uint8_t error_streak;
     volatile uint8_t key_event;
     uint8_t flash_sector[BOARD_FLASH_SECTOR];
-    struct fifo_t uart_fifo[CHL_NUM];
-    uint8_t uart_fifo_buffer[CHL_NUM][ND_IDIS_BOARD_UART_FIFO_BYTES];
+    struct fifo_t uart_rx_fifo[CHL_NUM];
+    struct fifo_t uart_tx_fifo[CHL_NUM];
+    uint8_t uart_rx_fifo_buffer[CHL_NUM][ND_IDIS_BOARD_UART_FIFO_BYTES];
+    uint8_t uart_tx_fifo_buffer[CHL_NUM][ND_IDIS_BOARD_UART_FIFO_BYTES];
     nd_eeprom_storage_t eeprom_storage;
     nd_eeprom_t *eeprom;
     nd_store_t store;

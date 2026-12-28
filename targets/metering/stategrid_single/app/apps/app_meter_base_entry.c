@@ -39,10 +39,12 @@ void upgrade_second_pro(void *instance);
 int auto_parameter_inital(void *instance);
 
 #ifdef ND_FIRMWARE_SIM
-void nd_sim_stage(const char *name);
+void nd_sim_stage(const char *name); void nd_sim_poweroff(int on);
 #define ND_SIM_STAGE(name) nd_sim_stage(name)
+#define ND_SIM_POWEROFF(on) nd_sim_poweroff(on)
 #else
 #define ND_SIM_STAGE(name)
+#define ND_SIM_POWEROFF(on) ((void)0)
 #endif
 //#define     P_BACKLIGHT_ON      GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT |= 0x10; //推挽输出高
 //#define     P_BACKLIGHT_OFF     GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT &=~0x10; //推挽输出低
@@ -50,12 +52,7 @@ void nd_sim_stage(const char *name);
 
 static int persist_mbase_block(stategrid_context_t *instance)
 {
-    size_t size = nd_mbase_offset_persistent_section_end()
-                  - nd_mbase_offset_persistent_section_start() + 1;
-    uint32_t addr = 0;
-    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent, &addr);
-    uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_persistent_eprom);
-    return nd_set_block(instance, res, (uint8_t *)addr, size) < 0 ? -1 : 1;
+    return nd_storage_persist_block(instance) < 0 ? -1 : 1;
 }
 
 static __attribute__((noinline)) void gpio_eeprom_power_on(void)
@@ -85,7 +82,7 @@ static __attribute__((noinline)) void restore_persistent_tail(
 
 int PowerOff_Save_data(stategrid_context_t *instance)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *port = stategrid_resource_port((stategrid_context_t *)instance); ND_SIM_POWEROFF(1);
 
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
     size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
@@ -100,7 +97,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     nd_demand_adapter_save(ctx->demand, nd_mbase_persistent_blank_space(mbase_cb),
                            nd_mbase_size_persistent_blank_space());
 
-    __disable_irq();
+    __disable_irq(); mcu_clear_watchdog();
     
     gpio_eeprom_power_on();
     
@@ -108,11 +105,11 @@ int PowerOff_Save_data(stategrid_context_t *instance)
     //先刷新停电时间ram
     ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_cb)),  (uint8_t *)&ctx->time,  sizeof(nd_mbase_powerdown_tm(mbase_cb)));
 
-    Energy_Meter_PowerOFF(instance, pipeline);
+    Energy_Meter_PowerOFF(instance, pipeline); mcu_clear_watchdog();
     /* The snapshot is the authoritative energy store; the legacy block write
      * below stays as the downgrade mirror. The commit must happen while the
      * supply is still up. */
-    (void)metering_energy_commit(instance);
+    (void)metering_energy_commit(instance); mcu_clear_watchdog();
 
     if (metering_energy_restore_pending(instance))
     {
@@ -141,7 +138,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
 
     if (mirror)
     {
-        (void)persist_mbase_block(instance);
+        (void)persist_mbase_block(instance); mcu_clear_watchdog();
     }
 
     //保存 冻结停电时间
@@ -150,7 +147,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
         tmp_u32 = rtc_mktime((&nd_mbase_powerdown_tm(mbase_cb)));
         addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
         nd_set_index_port(port, addr, (uint8_t *)(&tmp_u32), 4);
-        nd_mbase_frz_replenish_end(mbase_cb) = 0;
+        nd_mbase_frz_replenish_end(mbase_cb) = 0; mcu_clear_watchdog();
     }
 
     nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
@@ -169,7 +166,7 @@ int PowerOff_Save_data(stategrid_context_t *instance)
 
 
     
-    __enable_irq();
+    __enable_irq(); ND_SIM_POWEROFF(0);
     
     return true;
 }

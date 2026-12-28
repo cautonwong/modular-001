@@ -144,6 +144,44 @@ static void test_idis_lls_checks_password(void)
     TEST_ASSERT_TRUE(nd_dlms_assoc_can_access(&dlms.assoc, 16));
 }
 
+static void test_idis_lls_rejects_short_prefix(void)
+{
+    nd_idis_dlms_t dlms;
+    nd_dlms_aarq_t request = aarq(ND_DLMS_AUTH_LLS);
+    uint8_t pdu[128];
+    size_t length = 0;
+    static const uint8_t prefix_pdu[] = {
+        0x60, 0x19,
+        0xA1, 0x09, 0x06, 0x07, 0x60, 0x85, 0x74, 0x05, 0x08, 0x01, 0x01,
+        0x8B, 0x07, 0x60, 0x85, 0x74, 0x05, 0x08, 0x02, 0x01,
+        0xAC, 0x03, 0x80, 0x01, 'S',
+    };
+
+    nd_idis_dlms_init(&dlms, NULL);
+    memcpy(dlms.security.hls_secret, "SECRET_PW", 8);
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ACCESS_DENIED,
+                          nd_idis_dlms_aarq(&dlms, prefix_pdu,
+                                            sizeof(prefix_pdu), 16));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_IDLE, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(0, dlms.associated);
+
+    /* A one-byte configured secret must not match an eight-byte value that
+     * only carries that byte as a zero-padded prefix either. */
+    nd_idis_dlms_init(&dlms, NULL);
+    dlms.security.hls_secret[0] = 'S';
+    request.max_rx_pdu = 512;
+    request.max_tx_pdu = 512;
+    request.auth_value_len = 8;
+    memset(request.auth_value, 0, sizeof(request.auth_value));
+    request.auth_value[0] = 'S';
+    TEST_ASSERT_EQUAL_INT(0, nd_dlms_apdu_encode_aarq(&request, pdu, sizeof(pdu),
+                                                      &length));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_ACCESS_DENIED,
+                          nd_idis_dlms_aarq(&dlms, pdu, length, 16));
+    TEST_ASSERT_EQUAL_INT(ND_DLMS_ASSOC_IDLE, dlms.assoc.state);
+    TEST_ASSERT_EQUAL_UINT8(0, dlms.associated);
+}
+
 static void test_idis_hls_failure_stays_unassociated(void)
 {
     nd_idis_dlms_t dlms;
@@ -179,6 +217,7 @@ int main(void)
     RUN_TEST(test_frame_counter_rejects_replay);
     RUN_TEST(test_tx_counter_increments);
     RUN_TEST(test_idis_lls_checks_password);
+    RUN_TEST(test_idis_lls_rejects_short_prefix);
     RUN_TEST(test_idis_hls_failure_stays_unassociated);
     return UNITY_END();
 }

@@ -87,12 +87,9 @@ int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
     //tmp2 = tmp1 + 100;
 
     addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Protocol_List);
-    nd_get_index_port(port, addr, tmp2, 76); 
-
-
-    maxlen = (76 - 1) / 3;
+    if (nd_get_index_port(port, addr, tmp2, 76) <= 0) return -DAR_OTHERS_ERROR;
+    maxlen = (uint8_t)((76 - 1) / 3);
     count = *tmp2++;
-
     if ((index > count) || (count > 3))
     {
         return -DAR_OTHERS_ERROR;
@@ -106,7 +103,7 @@ int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
         for (i = 0; i < count; i++)
         {
             *tmp1++ = TYPE_visible_string;
-            len = tmp2[0] + 1;
+            len = (uint8_t)(tmp2[0] + 1u);
 
             if (len > maxlen)
             {
@@ -122,7 +119,7 @@ int get_support_protocol_list(void *instance, uint32_t id, uint8_t* buf)
     {
         tmp2 += (index - 1) * maxlen;
         *tmp1++ = TYPE_visible_string;
-        len = tmp2[0] + 1;
+        len = (uint8_t)(tmp2[0] + 1u);
 
         if (len > maxlen)
         {
@@ -224,7 +221,7 @@ int get4300_para(void *instance, uint32_t id, uint8_t* buf)
         addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Report_channel);
         ret = nd_get_index_port(port, addr, tmpbuf, 13); 
         num = tmpbuf[0];
-        if(ret < 0)
+        if (ret <= 0 || num > 3u)
         {
             num = 0;
         }

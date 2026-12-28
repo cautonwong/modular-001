@@ -39,12 +39,14 @@ static void test_optional_mac_accepts_absent_or_matching_mac(void)
 {
     uint8_t expected[4] = {1, 2, 3, 4};
     uint8_t actual[4] = {1, 2, 3, 4};
+    uint8_t first[4] = {9, 2, 3, 4};
     uint8_t wrong[4] = {1, 2, 3, 5};
 
     TEST_ASSERT_TRUE(nd_esam_mac_optional_matches(NULL, 0, NULL, 0));
     TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, NULL, 0));
     TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(NULL, 0, actual, 4));
     TEST_ASSERT_TRUE(nd_esam_mac_optional_matches(expected, 4, actual, 4));
+    TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, first, 4));
     TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, wrong, 4));
     TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 3, actual, 4));
     TEST_ASSERT_FALSE(nd_esam_mac_optional_matches(expected, 4, actual, 3));

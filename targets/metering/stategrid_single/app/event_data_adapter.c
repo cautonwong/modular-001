@@ -20,9 +20,24 @@
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h"
 
-static struct mbase_control_block_t *mbase_of(void *ctx)
+#define MBASE_OF(ctx) (((stategrid_context_t *)(ctx))->mbase)
+
+static const uint8_t k_event_kind_map[] = {
+    0x11, 0x32, 0x02, 0x02, 0x50, 0x02, 0x02, 0x02,
+    0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02,
+    0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02,
+    0x02, 0x02, 0x02, 0x02, 0x02, 0x50, 0x02, 0x02,
+    0x21, 0x42,
+};
+
+static int event_lookup_info(void *ctx, uint16_t record_id,
+                             nd_event_catalog_entry_t *entry,
+                             struct record_storage_id_info_t *info)
 {
-    return ((stategrid_context_t *)ctx)->mbase;
+    if (!nd_event_catalog_lookup(record_id, entry)) {
+        return -1;
+    }
+    return get_record_id_info(ctx, entry->oad, info);
 }
 
 int nd_event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
@@ -43,10 +58,7 @@ int nd_event_record_slot(void *ctx, uint16_t record_id,
     nd_event_catalog_entry_t entry;
     struct record_storage_id_info_t info;
 
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
-        return -1;
-    }
-    if (get_record_id_info(ctx, entry.oad, &info) <= 0) {
+    if (event_lookup_info(ctx, record_id, &entry, &info) <= 0) {
         return -1;
     }
     *save_index = info.save_index;
@@ -97,126 +109,74 @@ int nd_event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
     return 0;
 }
 
-/* Moved from gs_record.c: record-time capture rewrite. */
-static uint32_t event_capture_change(void *ctx, uint32_t obj,
-                                     uint16_t record_id)
-{
-    nd_record_capture_kind_t kind = ND_RECORD_CAPTURE_DEFAULT;
-
-    switch (record_id) {
-    case BroadcastTimeS:
-    case SetTimeS:
-        kind = ND_RECORD_CAPTURE_SET_TIME;
-        break;
-    case MeterWr645S:
-    case MeterWrS:
-        kind = ND_RECORD_CAPTURE_PROGRAM;
-        break;
-    default:
-        break;
-    }
-    return nd_record_capture_oad(kind, obj,
-                                 nd_mbase_MeterWr_SetTime_flag(mbase_of(ctx)) == 0x5A);
-}
-
-/* Moved from gs_record.c: scheme and attribute visibility. */
-static uint8_t event_check_scheme(uint8_t mode, uint32_t obj,
-                                  uint16_t record_id)
-{
-    nd_record_kind_t kind = ND_RECORD_KIND_DEFAULT;
-
-    switch (record_id) {
-    case MeterWrS:
-        kind = ND_RECORD_KIND_METER_WR;
-        break;
-    case MeterWr645S:
-        kind = ND_RECORD_KIND_METER_WR_645;
-        break;
-    case MeterWrR:
-        kind = ND_RECORD_KIND_METER_WR_R;
-        break;
-    case MeterWr645R:
-        kind = ND_RECORD_KIND_METER_WR_645_R;
-        break;
-    case SetTimeS:
-    case BroadcastTimeS:
-        kind = ND_RECORD_KIND_SET_TIME;
-        break;
-    default:
-        break;
-    }
-    return nd_record_capture_visible(mode, obj, kind);
-}
-
 int nd_event_capture_value(void *ctx, uint16_t record_id,
                                uint32_t capture_key, uint8_t mode,
                                const uint8_t *payload, uint8_t *out,
                                uint16_t capacity)
 {
     stategrid_context_t *sg = ctx;
-    uint8_t *tmpbuf;
     int16_t single_len = 0;
-    uint32_t obj;
-    uint8_t scheme_valid;
-    uint8_t scheme_invalid_wr_flag;
     int ret;
 
     if (sg == NULL) {
         return -1;
     }
-    tmpbuf = sg->work.work.record.capture_value;
+    uint8_t *tmpbuf = sg->work.work.record.capture_value;
     if (capacity > STG_EVENT_CAPTURE_VALUE_MAX) {
         capacity = STG_EVENT_CAPTURE_VALUE_MAX;
     }
-    obj = event_capture_change(ctx, capture_key, record_id);
-    scheme_valid = event_check_scheme(mode, obj, record_id);
-    scheme_invalid_wr_flag =
-        (uint8_t)((mode != ND_EVENT_MODE_END) || scheme_valid);
+    uint8_t km = (record_id >= MeterWrS && record_id <= MeterWr645R)
+                     ? k_event_kind_map[record_id - MeterWrS] : 0x02;
+    nd_record_capture_kind_t capture_kind =
+        (nd_record_capture_kind_t)(km & 0x0fu);
+    nd_record_kind_t scheme_kind = (nd_record_kind_t)(km >> 4);
+    uint32_t obj = nd_record_capture_oad(
+        capture_kind, capture_key,
+        nd_mbase_MeterWr_SetTime_flag(MBASE_OF(ctx)) == 0x5A);
+    uint8_t scheme_valid = nd_record_capture_visible(mode, obj, scheme_kind);
+    uint8_t wr_flag = (uint8_t)((mode != ND_EVENT_MODE_END) || scheme_valid);
+    uint8_t *des;
+    uint8_t *src;
+    enum format_conversion_mode fmt;
 
     if (scheme_valid) {
-        if (payload != NULL) {
-            if (obj == buf_to_uint32_msb((uint8_t *)&payload[0])) {
-                single_len = (int16_t)payload[4];
-                if (single_len > (int16_t)STG_EVENT_CAPTURE_VALUE_MAX) {
-                    single_len = 0;
-                } else {
-                    ndv_memcopy(tmpbuf, (uint8_t *)&payload[5], single_len);
-                }
+        if (payload != NULL &&
+            obj == buf_to_uint32_msb((uint8_t *)&payload[0])) {
+            single_len = (int16_t)payload[4];
+            if (single_len > (int16_t)STG_EVENT_CAPTURE_VALUE_MAX) {
+                single_len = 0;
+            } else {
+                ndv_memcopy(tmpbuf, (uint8_t *)&payload[5], single_len);
             }
         }
         if (single_len == 0) {
             single_len = nd_sg698_read_oad(ctx, obj, tmpbuf, capacity);
         }
-        if ((single_len > 0) && (single_len < (int16_t)STG_EVENT_CAPTURE_VALUE_MAX)) {
-            ret = record_change_format(ctx, out, tmpbuf, obj, 0, RFC_WRITE);
-            if (ret >= 0) {
-                single_len = (int16_t)ret;
-            } else {
-                memcpy(out, tmpbuf, single_len);
-            }
-        }
-        if (single_len > 0) {
-            return single_len;
-        }
-        out[0] = 0;
-        return 1;
+        des = out;
+        src = tmpbuf;
+        fmt = RFC_WRITE;
+    } else {
+        single_len = nd_size(ctx, tmpbuf, obj);
+        des = tmpbuf;
+        src = out;
+        fmt = RFC_GET_STORE_LEN;
     }
-
-    single_len = nd_size(ctx, tmpbuf, obj);
-    if (single_len > 0) {
-        ret = record_change_format(ctx, tmpbuf, out, obj, 0,
-                                   RFC_GET_STORE_LEN);
+    if (single_len > 0 &&
+        (!scheme_valid || single_len < (int16_t)STG_EVENT_CAPTURE_VALUE_MAX)) {
+        ret = record_change_format(ctx, des, src, obj, 0, fmt);
         if (ret >= 0) {
             single_len = (int16_t)ret;
-        }
-        if (single_len > 0) {
-            if (scheme_invalid_wr_flag) {
-                memset(out, 0xFF, single_len);
-            }
-            return single_len;
+        } else if (scheme_valid) {
+            memcpy(out, tmpbuf, single_len);
         }
     }
-    if (scheme_invalid_wr_flag) {
+    if (single_len > 0) {
+        if (!scheme_valid && wr_flag) {
+            memset(out, 0xFF, single_len);
+        }
+        return single_len;
+    }
+    if (scheme_valid || wr_flag) {
         out[0] = 0;
     }
     return 1;
@@ -224,31 +184,29 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
 
 int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
 {
-    void *port =
-        stategrid_resource_port((const stategrid_context_t *)ctx);
     nd_event_catalog_entry_t entry;
     struct record_storage_id_info_t info;
     uint32_t sequence = 0;
-    uint16_t seq_id;
 
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
+    if (event_lookup_info(ctx, record_id, &entry, &info) <= 0) {
         return -1;
     }
-    if (get_record_id_info(ctx, entry.oad, &info) <= 0) {
-        return -1;
-    }
-    seq_id = (uint16_t)info.sequence_index;
+    uint16_t seq_id = (uint16_t)info.sequence_index;
+    uint32_t *ram_seq = NULL;
     if ((seq_id >= MinuteFreeze1_seq) && (seq_id <= MinuteFreeze8_seq)) {
-        uint32_t *seq = &(nd_mbase_minute_freeze_seq(mbase_of(ctx)))[seq_id
-                                                              - MinuteFreeze1_seq];
-        mem_swap_cpy(out, (uint8_t *)seq, 4);
-        (*seq)++;
+        ram_seq = &(nd_mbase_minute_freeze_seq(MBASE_OF(ctx)))[
+            seq_id - MinuteFreeze1_seq];
+        sequence = *ram_seq;
     } else {
-        nd_get_index_port(port, info.sequence_index, (uint8_t *)&sequence,
+        nd_get_index_port(ctx, info.sequence_index, (uint8_t *)&sequence,
                           sizeof(sequence));
-        mem_swap_cpy(out, (uint8_t *)&sequence, 4);
-        sequence++;
-        nd_set_index_port(port, info.sequence_index, (uint8_t *)&sequence,
+    }
+    mem_swap_cpy(out, (uint8_t *)&sequence, 4);
+    sequence++;
+    if (ram_seq != NULL) {
+        *ram_seq = sequence;
+    } else {
+        nd_set_index_port(ctx, info.sequence_index, (uint8_t *)&sequence,
                           sizeof(sequence));
     }
     return 0;
@@ -256,57 +214,53 @@ int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
 
 int nd_event_report_committed(void *ctx, uint16_t record_id)
 {
-    void *port =
-        stategrid_resource_port((const stategrid_context_t *)ctx);
-    struct mbase_control_block_t *m = mbase_of(ctx);
+    struct mbase_control_block_t *m = MBASE_OF(ctx);
     nd_event_catalog_entry_t entry;
-    uint8_t event_scheme;
-    uint32_t oad;
-    uint32_t s_index, last_poweron_time = 0;
-
     if (!nd_event_catalog_lookup(record_id, &entry)) {
         return -1;
     }
-    oad = entry.oad;
-
+    uint32_t oad = entry.oad;
     if (entry.mode == ND_EVENT_MODE_START) {
-        event_scheme = 1;
         report_645state_judge(ctx, oad);
+        oad |= 1u << 13;
     } else {
-        event_scheme = 4;
+        oad |= 4u << 13;
     }
-    stategrid_report_3320_list_add(ctx, oad | (event_scheme << 13));
-    s_index = ((uint32_t)(DEV_EEPROM << 24)
-               + ((uint32_t)mbase_block_persistent_eprom << 16)
-               + nd_mbase_offset_power_on_sec_accum())
-              - nd_mbase_offset_persistent_section_start();
+    stategrid_report_3320_list_add(ctx, oad);
+    uint32_t s_index = ((uint32_t)(DEV_EEPROM << 24)
+                        + ((uint32_t)mbase_block_persistent_eprom << 16)
+                        + nd_mbase_offset_power_on_sec_accum())
+                       - nd_mbase_offset_persistent_section_start();
     if (PowerOffS == record_id) {
         if ((((stategrid_context_t *)ctx)->ac_power_status == ND_WIRE_POWER_ON)
             && (nd_mbase_power_on_sec_accum(m)
                 >= nd_mbase_active_report_sec_limit(m))) {
-            nd_mbase_active_report_CMDtype(m) |= ACTIVE_REPORT_3011_START;
-            nd_mbase_active_report_CMDtype(m) &= ~ACTIVE_REPORT_3011_END;
+            nd_mbase_active_report_CMDtype(m) =
+                (uint16_t)((nd_mbase_active_report_CMDtype(m) |
+                            ACTIVE_REPORT_3011_START) &
+                           ~ACTIVE_REPORT_3011_END);
             dl698_report_retry_clear(ctx, R_3011_START);
-
-            nd_set_offset_port(port, s_index,
+            nd_set_offset_port(ctx, s_index,
                                (uint8_t *)&nd_mbase_power_on_sec_accum(m), 4);
         }
     } else if (PowerOffE == record_id) {
-        nd_get_offset_port(port, s_index, (uint8_t *)&last_poweron_time, 4);
-
-        nd_mbase_active_report_CMDtype(m) &= ~ACTIVE_REPORT_3011_START;
-
-        if (last_poweron_time >= nd_mbase_active_report_sec_limit(m)) {
-            nd_mbase_active_report_CMDtype(m) |= ACTIVE_REPORT_3011_END;
+        uint32_t last_poweron_time = 0;
+        nd_get_offset_port(ctx, s_index, (uint8_t *)&last_poweron_time, 4);
+        uint16_t cmd = (uint16_t)(nd_mbase_active_report_CMDtype(m) &
+                                  ~ACTIVE_REPORT_3011_START);
+        int expired = last_poweron_time >= nd_mbase_active_report_sec_limit(m);
+        if (expired) {
+            cmd = (uint16_t)(cmd | ACTIVE_REPORT_3011_END);
+        }
+        nd_mbase_active_report_CMDtype(m) = cmd;
+        if (expired) {
             dl698_report_retry_clear(ctx, R_3011_END);
         }
-
         last_poweron_time = 0;
-        nd_set_offset_port(port, s_index, (uint8_t *)&last_poweron_time, 4);
+        nd_set_offset_port(ctx, s_index, (uint8_t *)&last_poweron_time, 4);
     }
     return 0;
 }
-
 
 int nd_event_report_commit_post(void *ctx, uint16_t record_id)
 {
@@ -316,15 +270,15 @@ int nd_event_report_commit_post(void *ctx, uint16_t record_id)
     if (sg == NULL) {
         return -1;
     }
-    next = (uint8_t)((sg->work.commit_head + 1u) % STG_REPORT_COMMIT_QUEUE);
-    if (next == sg->work.commit_tail) {
+    uint8_t *ht = &sg->work.commit_head;
+    next = (uint8_t)((ht[0] + 1u) % STG_REPORT_COMMIT_QUEUE);
+    if (next == ht[1]) {
         /* Full: the oldest pending id makes room, matching the legacy event
          * FIFO's overwrite-on-full policy. */
-        sg->work.commit_tail =
-            (uint8_t)((sg->work.commit_tail + 1u) % STG_REPORT_COMMIT_QUEUE);
+        ht[1] = (uint8_t)((ht[1] + 1u) % STG_REPORT_COMMIT_QUEUE);
     }
-    sg->work.commit_id[sg->work.commit_head] = record_id;
-    sg->work.commit_head = next;
+    sg->work.commit_id[ht[0]] = record_id;
+    ht[0] = next;
     return 1;
 }
 
@@ -335,12 +289,15 @@ int __attribute__((noinline)) nd_event_report_commit_step(void *ctx)
     stategrid_context_t *sg = ctx;
     uint16_t record_id;
 
-    if ((sg == NULL) || (sg->work.commit_tail == sg->work.commit_head)) {
+    if (sg == NULL) {
         return 0;
     }
-    record_id = sg->work.commit_id[sg->work.commit_tail];
-    sg->work.commit_tail =
-        (uint8_t)((sg->work.commit_tail + 1u) % STG_REPORT_COMMIT_QUEUE);
+    uint8_t *ht = &sg->work.commit_head;
+    if (ht[1] == ht[0]) {
+        return 0;
+    }
+    record_id = sg->work.commit_id[ht[1]];
+    ht[1] = (uint8_t)((ht[1] + 1u) % STG_REPORT_COMMIT_QUEUE);
     return nd_event_report_committed(ctx, record_id);
 }
 
@@ -370,27 +327,23 @@ int nd_event_clear_info(void *ctx, uint16_t record_id,
     nd_event_catalog_entry_t entry;
     struct record_storage_id_info_t info;
 
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
-        return -1;
-    }
-    if (get_record_id_info(ctx, entry.oad, &info) < 0) {
+    if (event_lookup_info(ctx, record_id, &entry, &info) < 0) {
         return -1;
     }
     out->save_index = info.save_index;
     out->sequence_index = info.sequence_index;
     out->acc_time = info.acc_time;
-    out->event_class = (uint8_t)((entry.oad & 0xF0000000u) == 0x30000000u);
+    out->event_class = (uint8_t)((entry.oad >> 28) == 3u);
     return 0;
 }
 
 int nd_event_report_switch_cleared(void *ctx, uint16_t record_id)
 {
-    uint32_t bit = (record_id == SwitchOffS) ? RPT_2015_SWITCH_OFF_SUCCEES
-                                             : RPT_2015_SWITCH_ON_SUCCEES;
-    uint8_t i;
+    uint32_t bit = ((uint32_t)(record_id == SwitchOffS) + 1u) << 16;
+    uint32_t *state = nd_mbase_report_2015state(MBASE_OF(ctx));
 
-    for (i = 0; i < 4; i++) {
-        (nd_mbase_report_2015state(mbase_of(ctx)))[i] &= ~bit;
+    for (uint8_t i = 0; i < 4; i++) {
+        state[i] &= ~bit;
         report_stat_reset_from_698(ctx, bit);
     }
     return 0;
@@ -420,14 +373,15 @@ int nd_event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
     }
     uint32_to_buf_msb(0x20200200, &out[0]);
     out[4] = 8;
-    out[5] = 0x1C;    rtc_format_change_from_tm((struct tm *)when, tmp);
+    out[5] = 0x1C;
+    rtc_format_change_from_tm((struct tm *)when, tmp);
     mem_swap_cpy(&out[6], &tmp[0], 7);
     return 13;
 }
 
 int nd_event_active_report_clear(void *ctx)
 {
-    nd_mbase_active_report_CMDtype(mbase_of(ctx)) &=
+    nd_mbase_active_report_CMDtype(MBASE_OF(ctx)) &=
         ~(ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
     return 0;
 }

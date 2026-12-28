@@ -34,6 +34,7 @@
 #define BOARD_IPC_TELEMETRY 0x1001u
 #define BOARD_IPC_TRIP 0x1002u
 #define BOARD_IPC_POLICY 0x2001u
+#define BOARD_IPC_COMMAND 0x2003u
 
 extern nd_amp_ipc_storage_t board_shared_ipc;
 

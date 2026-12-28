@@ -13,6 +13,11 @@ static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
                       size_t length)
 {
     nd_sector_store_t *store = ctx;
+    uint32_t read_offset = offset;
+    uint8_t *read_buffer = buffer;
+    size_t read_length = length;
+    int via_window = 0;
+
     if (!sector_range_ok(store, offset, length) || store->read == NULL
         || store->sector == NULL) {
         return -1;
@@ -24,20 +29,28 @@ static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
                         & ~(store->sector_size - 1u);
         if (last == base
             && store->capacity - base >= store->sector_size) {
-            if (store->window_valid == 0u || store->window_base != base) {
-                if (store->read(store->ctx, base, store->sector,
-                                store->sector_size) != 0) {
-                    store->window_valid = 0u;
-                    return -1;
-                }
-                store->window_base = base;
-                store->window_valid = 1u;
+            if (store->window_valid != 0u && store->window_base == base) {
+                memcpy(buffer, store->sector + (offset - base), length);
+                return 0;
             }
-            memcpy(buffer, store->sector + (offset - base), length);
-            return 0;
+            read_offset = base;
+            read_buffer = store->sector;
+            read_length = store->sector_size;
+            via_window = 1;
         }
     }
-    return store->read(store->ctx, offset, buffer, length);
+    if (store->read(store->ctx, read_offset, read_buffer, read_length) != 0) {
+        if (via_window != 0) {
+            store->window_valid = 0u;
+        }
+        return -1;
+    }
+    if (via_window != 0) {
+        store->window_base = read_offset;
+        store->window_valid = 1u;
+        memcpy(buffer, store->sector + (offset - read_offset), length);
+    }
+    return 0;
 }
 
 static int store_write(void *ctx, uint32_t offset, const uint8_t *buffer,

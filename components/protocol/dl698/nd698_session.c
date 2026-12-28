@@ -65,7 +65,7 @@ static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
 
 /* The session's RN is authentication state; release, timeout and forced
  * disconnect must not leave it for a later session. */
-static void clear_session_rn(nd698_session_t *session)
+static inline __attribute__((always_inline)) void clear_session_rn(nd698_session_t *session)
 {
     nd_secure_wipe(session->rn, sizeof(session->rn));
     session->rn_len = 0;
@@ -133,7 +133,7 @@ static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
     }
 }
 
-static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
+static inline __attribute__((always_inline)) uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
                                       uint8_t client)
 {
     if (bind->meter != NULL) {
@@ -143,7 +143,7 @@ static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
 }
 
 /* Visible-string password after the 38-byte body. */
-static int password_extract(nd_span_t request, const uint8_t **data,
+static inline __attribute__((always_inline)) int password_extract(nd_span_t request, const uint8_t **data,
                             uint16_t *data_len)
 {
     const uint8_t *p;
@@ -180,7 +180,7 @@ typedef struct {
     uint8_t channel;
 } session_start_args_t;
 
-static void session_start(const session_start_args_t *args,
+static inline __attribute__((always_inline)) void session_start(const session_start_args_t *args,
                           uint8_t invalidate_term, uint32_t current)
 {
     nd698_session_t *session = args->session;
@@ -251,7 +251,7 @@ static int connect_refuse(nd698_session_t *session,
 
 /* Refused CONNECT after the body was consulted: answer and drop the trial
  * configuration so the next session starts from the saved one. */
-static int connect_reply(nd698_session_t *session,
+static inline __attribute__((always_inline)) int connect_reply(nd698_session_t *session,
                          const nd698_connect_t *saved, nd_mut_span_t out,
                          uint16_t *out_len, uint8_t result)
 {

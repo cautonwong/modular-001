@@ -9,7 +9,6 @@ infra/boot/App/Source/config.c	I2C_Buffer	1
 infra/boot/App/Source/main.c	CodeBuff	1
 infra/boot/App/Source/main.c	FileCtrl	1
 infra/boot/App/Source/target_isr.c	Ir_Cou	1
-infra/boot/Drivers/Libraries/Lib_Driver/src/lib_clk.c	ana_reg3_tmp	1
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h	AlarmLed_t	1
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h	Downkey_t	1
 infra/boot/HD/HD_GPIO/hd_gpio_typedef.h	FlashCtrl	1

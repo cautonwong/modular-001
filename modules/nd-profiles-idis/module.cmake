@@ -91,6 +91,7 @@ hfp_module_source(profiles.idis_pack3 components/profiles/idis_pack3/mapper_idis
 hfp_module_source(profiles.idis_pack3 components/profiles/idis_pack3/mapper_idis/nd_idis_energy.h)
 hfp_module_source(profiles.idis_pack3 components/profiles/idis_pack3/mapper_idis/nd_idis_ids.c)
 hfp_module_source(profiles.idis_pack3 components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h)
+hfp_module_uses(profiles.idis_pack3 storage.memory)
 hfp_module_uses(profiles.idis_pack3 protocol.dlms)
 hfp_module_uses(profiles.idis_pack3 services.mbus)
 hfp_module_uses(profiles.idis_pack3 services.push)

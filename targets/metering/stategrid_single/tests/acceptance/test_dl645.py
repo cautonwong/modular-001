@@ -20,6 +20,13 @@ DATA_OFFSET = protocol.DATA_OFFSET
 # (meter_record.h offsets 1313 and 849), so 17408 + 2 * 133 + 464 = 18138
 # (app_meter_base_entry.c restores that section on MSG_POWERON).
 PASS02_ERR_CNT_OFFSET = 18138
+DEFAULT_PASSWORD_02 = b"\x02\x56\x34\x12"
+
+
+def _password_seed(password: bytes, errors: int) -> bytes:
+    seed = bytearray([0xFF]) * EEPROM_SIZE
+    seed[PASS02_ERR_CNT_OFFSET] = errors
+    return parameters.set_parameters(bytes(seed), {"password02": password})
 
 
 def _frame(address: bytes, control: int, data: bytes) -> bytes:
@@ -403,19 +410,18 @@ def password_checked(ctx):
     right = _frame(
         BLANK_ADDRESS,
         0x1B,
-        bytes([0x02, 0xFF, 0xFF, 0xFF])
+        DEFAULT_PASSWORD_02
         + b"\x00\x00\x00\x00"
         + b"\xff\xff\xff\xff",
     )
 
-    seed = bytearray([0xFF]) * EEPROM_SIZE
-    seed[PASS02_ERR_CNT_OFFSET] = 0
+    seed = _password_seed(DEFAULT_PASSWORD_02, 0)
 
     run = _run(
         ctx,
         [wrong],
         cycles=10,
-        seed_eeprom=bytes(seed),
+        seed_eeprom=seed,
         tail="at 4 power off\nat 6 power on\n",
     )
     assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"
@@ -427,12 +433,11 @@ def password_checked(ctx):
     assert data == b"\x04", data.hex()
     assert run.eeprom[PASS02_ERR_CNT_OFFSET] == 1, run.eeprom[PASS02_ERR_CNT_OFFSET]
 
-    seed[PASS02_ERR_CNT_OFFSET] = 1
     run = _run(
         ctx,
         [right],
         cycles=10,
-        seed_eeprom=bytes(seed),
+        seed_eeprom=_password_seed(DEFAULT_PASSWORD_02, 1),
         tail="at 4 power off\nat 6 power on\n",
     )
     assert run.exit_code == 0, f"firmware_sim exited {run.exit_code}"

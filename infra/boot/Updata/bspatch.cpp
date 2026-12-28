@@ -1,7 +1,6 @@
 #include <string.h>
 #include "file_handler.h"
 #include <stdio.h>
-#include <stdlib.h>
 
 //static off_t unzip_data_pos;
 //static off_t unzip_data_maxlen;
@@ -17,9 +16,20 @@ int Patchdata_handler(structpatch_data handle_data, FILE_ID *old_file, FILE_ID *
     uint8_t read_data;
     uint8_t write_data;
     int i;
+
+    if ((old_file == NULL) || (new_file == NULL)
+        || (handle_data.patchctrl_data.patchdata1_len < 0)
+        || (handle_data.patchctrl_data.patchdata2_len < 0)
+        || (handle_data.patchctrl_data.patchdata1_len > PATCHDATA_LEN)
+        || (handle_data.patchctrl_data.patchdata2_len
+            > (PATCHDATA_LEN - handle_data.patchctrl_data.patchdata1_len))){
+        return -1;
+    }
     if(handle_data.patchctrl_data.patchdata1_len){
         if(handle_data.patchctrl_data.patchdata1_pos != old_file->offset){
-            file_lseek(old_file, handle_data.patchctrl_data.patchdata1_pos);
+            if (file_lseek(old_file, handle_data.patchctrl_data.patchdata1_pos) < 0){
+                return -1;
+            }
         }
         for(i = 0; i < handle_data.patchctrl_data.patchdata1_len; i++){
             if(file_read(old_file, &read_data, 1) != 1)
@@ -40,6 +50,7 @@ int Patchdata_handler(structpatch_data handle_data, FILE_ID *old_file, FILE_ID *
 
 
 void Handle_Data_Init(off_t data){
+    (void)data;
     //unzip_data_pos = 0;
     data_counter = 0;
     //unzip_data_maxlen = data;
@@ -67,15 +78,15 @@ int Unzipdata_Handle(uint8_t data, FILE_ID *old_file, FILE_ID *new_file){
             data_counter = 1;
             break;
         case 1:
-            Patch_Unzip_Ctrl_Data.Olddata_Index += data << 8;
+            Patch_Unzip_Ctrl_Data.Olddata_Index += (off_t)((unsigned int)data << 8);
             data_counter = 2;
             break;
         case 2:
-            Patch_Unzip_Ctrl_Data.Olddata_Index += data << 16;
+            Patch_Unzip_Ctrl_Data.Olddata_Index += (off_t)((unsigned int)data << 16);
             data_counter = 3;
             break;
         case 3:
-            Patch_Unzip_Ctrl_Data.Olddata_Index += data << 24;
+            Patch_Unzip_Ctrl_Data.Olddata_Index += (off_t)((unsigned int)data << 24);
             data_counter = 4;
             break;
         default:
@@ -105,15 +116,15 @@ int Unzipdata_Handle(uint8_t data, FILE_ID *old_file, FILE_ID *new_file){
             data_counter = 1;
             break;
         case 1:
-            Patch_Unzip_Ctrl_Data.Diffdata_Len += data << 8;
+            Patch_Unzip_Ctrl_Data.Diffdata_Len += (off_t)((unsigned int)data << 8);
             data_counter = 2;
             break;
         case 2:
-            Patch_Unzip_Ctrl_Data.Diffdata_Len += data << 16;
+            Patch_Unzip_Ctrl_Data.Diffdata_Len += (off_t)((unsigned int)data << 16);
             data_counter = 3;
             break;
         case 3:
-            Patch_Unzip_Ctrl_Data.Diffdata_Len += data << 24;
+            Patch_Unzip_Ctrl_Data.Diffdata_Len += (off_t)((unsigned int)data << 24);
             data_counter = 4;
             break;
         default:
@@ -136,15 +147,15 @@ int Unzipdata_Handle(uint8_t data, FILE_ID *old_file, FILE_ID *new_file){
             data_counter = 1;
             break;
         case 1:
-            Patch_Unzip_Ctrl_Data.Extradata_Len += data << 8;
+            Patch_Unzip_Ctrl_Data.Extradata_Len += (off_t)((unsigned int)data << 8);
             data_counter = 2;
             break;
         case 2:
-            Patch_Unzip_Ctrl_Data.Extradata_Len += data << 16;
+            Patch_Unzip_Ctrl_Data.Extradata_Len += (off_t)((unsigned int)data << 16);
             data_counter = 3;
             break;
         case 3:
-            Patch_Unzip_Ctrl_Data.Extradata_Len += data << 24;
+            Patch_Unzip_Ctrl_Data.Extradata_Len += (off_t)((unsigned int)data << 24);
             data_counter = 4;
             break;
         default:
@@ -157,11 +168,22 @@ int Unzipdata_Handle(uint8_t data, FILE_ID *old_file, FILE_ID *new_file){
         break;
     case Handle_Unzip_Data:
         if(Patch_Unzip_Ctrl_Data.Diffdata_Len > 0){
+            if ((data_counter < 0) || (data_counter >= PATCHDATA_LEN)
+                || (handle_data.patchctrl_data.patchdata1_len >= PATCHDATA_LEN)){
+                return -1;
+            }
             Patch_Unzip_Ctrl_Data.Diffdata_Len--;
             handle_data.patchctrl_data.patchdata1_len++;
             handle_data.patchdata[data_counter++] = data;
         }
         else if(Patch_Unzip_Ctrl_Data.Extradata_Len > 0){
+            if ((data_counter < 0) || (data_counter >= PATCHDATA_LEN)
+                || (handle_data.patchctrl_data.patchdata2_len >= PATCHDATA_LEN)
+                || (handle_data.patchctrl_data.patchdata1_len
+                    + handle_data.patchctrl_data.patchdata2_len
+                    >= PATCHDATA_LEN)){
+                return -1;
+            }
             Patch_Unzip_Ctrl_Data.Extradata_Len--;
             handle_data.patchctrl_data.patchdata2_len++;
             handle_data.patchdata[data_counter++] = data;
@@ -211,11 +233,16 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
     uint8_t matchlen_compen;
     int Index_Mask;
     int Match_Mask;
-    int ctrl_data;
+    unsigned int ctrl_data;
     int Singledata_Len;
     uint8_t right_len;
 
-    file_lseek(patch_file, 4);
+    if ((old_file == NULL) || (patch_file == NULL) || (new_file == NULL)){
+        return -1;
+    }
+    if (file_lseek(patch_file, 4) < 0){
+        return -1;
+    }
     if(file_read(patch_file, &read_data, 1) != 1){
         return -1;
     }
@@ -223,26 +250,29 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
     if(file_read(patch_file, &read_data, 1) != 1){
         return -1;
     }
-    ctrl_data = ctrl_data | read_data << 8;
+    ctrl_data = ctrl_data | ((unsigned int)read_data << 8);
     if(file_read(patch_file, &read_data, 1) != 1){
         return -1;
     }
-    ctrl_data = ctrl_data | read_data << 16;
+    ctrl_data = ctrl_data | ((unsigned int)read_data << 16);
     if(file_read(patch_file, &read_data, 1) != 1){
         return -1;
     }
-    ctrl_data = ctrl_data | read_data << 24;
-    Handle_Data_Init(ctrl_data);
+    ctrl_data = ctrl_data | ((unsigned int)read_data << 24);
+    Handle_Data_Init((off_t)ctrl_data);
 
     if(file_read(patch_file, &read_data, 1) != 1){
         return -1;
     }
     zip_flag = read_data;
-    databuff_len = 1 << (10 + zip_flag);
+    if (zip_flag > 2u){
+        return -1;
+    }
+    databuff_len = 1 << (10u + zip_flag);
     if(databuff_len != 4096)
       return -1;
     
-    data_buff = data;//new uint8_t[databuff_len];
+    data_buff = data;
 
 
     databuff_pos = 0;
@@ -259,8 +289,8 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
     while(file_read(patch_file, &read_data, 1) == 1){
 
         ctrl_data = read_data;
-        if(ctrl_data >> 4 == 0x0f){
-            Singledata_Len = (ctrl_data & 0x0f) + 1;
+        if((ctrl_data >> 4) == 0x0f){
+            Singledata_Len = (int)((ctrl_data & 0x0fu) + 1u);
             for(int i = 0; i < Singledata_Len; i++){
                 if(file_read(patch_file, &read_data, 1) != 1){
                     return -1;
@@ -273,27 +303,27 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
             }
             continue;
         }
-         else if(ctrl_data >> 7 == 0){
+        else if((ctrl_data >> 7) == 0u){
             right_len = 1;
             matchlen_compen = 2;
             Index_Mask = 0x3F << 1;
             Match_Mask = 0x1;
         }
-        else if(ctrl_data >> 6 == 2){
+        else if((ctrl_data >> 6) == 2u){
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
-            ctrl_data = ((ctrl_data & 0x3f) << 8) | read_data;
+            ctrl_data = ((ctrl_data & 0x3fu) << 8) | read_data;
             right_len = 4 - (int)(zip_flag / 2);
             matchlen_compen = 3;
             Index_Mask = ((1 << (10 + (int)(zip_flag / 2))) - 1) << (4 - (int)(zip_flag / 2));
             Match_Mask = (1 << (4 - (int)(zip_flag / 2))) - 1;
         }
-        else if(ctrl_data >> 5 == 6){
+        else if((ctrl_data >> 5) == 6u){
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
-            ctrl_data = ((ctrl_data & 0x1f) << 16) | (read_data << 8);
+            ctrl_data = ((ctrl_data & 0x1fu) << 16) | ((unsigned int)read_data << 8);
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
@@ -307,11 +337,11 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
-            ctrl_data = ((ctrl_data & 0xf) << 24) | (read_data << 16);
+            ctrl_data = ((ctrl_data & 0xfu) << 24) | ((unsigned int)read_data << 16);
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
-            ctrl_data = ctrl_data | (read_data << 8);
+            ctrl_data = ctrl_data | ((unsigned int)read_data << 8);
             if(file_read(patch_file, &read_data, 1) != 1){
                 return -1;
             }
@@ -322,20 +352,19 @@ int BsPatch(FILE_ID *old_file, FILE_ID *patch_file, FILE_ID *new_file)
             Match_Mask = (1 << (18 - zip_flag)) - 1;
         }
 
-        index_pos = (ctrl_data & Index_Mask) >> right_len;
-        match_len = (ctrl_data & Match_Mask) + matchlen_compen;
-        index_pos = (databuff_pos + databuff_len - index_pos - 1) % databuff_len;
+        index_pos = (int)((ctrl_data & (unsigned int)Index_Mask) >> right_len);
+        match_len = (int)(ctrl_data & (unsigned int)Match_Mask) + matchlen_compen;
+        index_pos = (int)((databuff_pos + databuff_len - index_pos - 1) % databuff_len);
         for (int i = 0; i < match_len; i++){
             data_buff[databuff_pos++] = out_data = data_buff[index_pos++];
             if(Unzipdata_Handle(out_data, old_file, new_file) == -1){
                 return -1;
             }
-            index_pos = index_pos % databuff_len;
+            index_pos = index_pos % (int)databuff_len;
             databuff_pos = databuff_pos % databuff_len;
         }
     }
 
-    //delete []data_buff;
     return 1;
 }
 

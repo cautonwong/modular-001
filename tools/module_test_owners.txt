@@ -17,6 +17,7 @@ nd-profiles-stategrid|formal/cbmc/profile_slot.c
 nd-proto-dl698|formal/cbmc/pulse_headers.c
 nd-core|formal/cbmc/sector_store.c
 nd-core|formal/cbmc/spsc_ring.c
+nd-core|formal/cbmc/store_queue.c
 nd-core|formal/tla/replay/block_transfer_replay.c
 nd-core|formal/tla/replay/dual_core_ipc_replay.c
 nd-core|formal/tla/replay/energy_pulse_replay.c
@@ -97,6 +98,9 @@ nd-proto-modbus|tests/fuzz/fuzz_modbus.c
 nd-core|tests/fuzz/fuzz_model_header.c
 nd-core|tests/fuzz/fuzz_ota_header.c
 nd-core|tests/fuzz/fuzz_recovery.c
+nd-proto-dlms|tests/fuzz/fuzz_nd_dlms_security.c
+product-metering-stategrid|tests/fuzz/fuzz_ctl_03_SafeAuthen.c
+product-metering-stategrid|tests/fuzz/fuzz_nd_sg698_set_action.c
 nd-core|tests/gen/obis_audit_methods.h
 nd-core|tests/gen/obis_audit_table.h
 nd-core|tests/platform/adapters/mcxn947_port.c
@@ -147,6 +151,8 @@ nd-core|tests/sim/sim_main.c
 nd-core|tests/sim/sim_script.c
 nd-core|tests/sim/sim_stubs.c
 nd-core|tests/sim/sim_trace.c
+nd-core|tests/sim/store_timing_model.c
+nd-core|tests/sim/store_timing_model.h
 nd-core|tests/support/ai_model_fixture.c
 nd-core|tests/support/ai_model_fixture.h
 nd-core|tests/support/fake_mb.h
@@ -171,6 +177,7 @@ nd-core|tests/unit/test_async_storage.c
 nd-proto-dl698|tests/unit/test_axdr.c
 nd-core|tests/unit/test_bitarithm.c
 nd-core|tests/unit/test_block_transfer.c
+nd-core|tests/unit/test_block_ops.c
 nd-core|tests/unit/test_board_transport.c
 nd-core|tests/unit/test_brownout_delta.c
 nd-core|tests/unit/test_byte_store.c
@@ -253,6 +260,7 @@ nd-core|tests/unit/test_neutral_current.c
 nd-core|tests/unit/test_nor_flash.c
 nd-core|tests/unit/test_npu_virtual.c
 nd-core|tests/unit/test_ota_verify.c
+nd-core|tests/unit/test_boot_guard.c
 nd-core|tests/unit/test_over_current.c
 nd-core|tests/unit/test_parameter_store.c
 nd-core|tests/unit/test_power_event.c
@@ -288,6 +296,7 @@ nd-core|tests/unit/test_security_mode_map.c
 nd-core|tests/unit/test_security_request.c
 nd-core|tests/unit/test_smoke.c
 nd-core|tests/unit/test_spsc_rtc.c
+nd-core|tests/unit/test_store_queue.c
 nd-core|tests/unit/test_switch_err.c
 nd-core|tests/unit/test_tariff.c
 nd-proto-dl645|tests/unit/test_tariff_check_645.c
@@ -301,3 +310,19 @@ nd-profiles-stategrid|tests/fixtures/sg698_order_overlay/overlay_check.c
 nd-profiles-stategrid|tests/unit/test_stategrid_698_regression.c
 nd-profiles-idis|tests/host/host_idis_esam.c
 nd-profiles-idis|tests/host/host_idis_esam.h
+nd-core|tests/unit/test_ai_parity.c
+product-energy-bms-pcs|tests/unit/test_core1_safety.c
+product-edge-arc-diag|tests/unit/test_core1_safety_arc.c
+nd-core|tests/unit/test_rt_sched_events.c
+nd-core|formal/cbmc/rt_sched.c
+nd-core|tests/unit/test_sample_block_dwt.c
+nd-core|formal/cbmc/sample_block.c
+nd-core|tests/unit/test_pwm_adc_sync.c
+nd-core|tests/unit/test_bldc_pump_demo.c
+nd-core|formal/cbmc/drive_foc.c
+nd-core|tests/unit/test_crash_dump_ota_slots.c
+nd-core|formal/cbmc/ota_slots.c
+nd-core|tests/unit/test_pca9555.c
+nd-core|tests/unit/test_can_transceiver.c
+nd-core|tests/unit/test_ssd1306.c
+nd-core|tests/unit/test_ads1115.c

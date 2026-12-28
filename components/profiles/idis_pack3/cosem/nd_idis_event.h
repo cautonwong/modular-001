@@ -2,6 +2,7 @@
 #define ND_IDIS_EVENT_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #include "domains/common/profile_status.h"
 #include "domains/telemetry/events/event_log.h"
@@ -98,6 +99,8 @@ void nd_idis_event_communication(nd_idis_event_state_t *state,
 
 int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset);
+int nd_idis_event_encode(const nd_idis_event_state_t *state, uint8_t *buffer,
+                         size_t capacity, size_t *length);
 
 int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset);

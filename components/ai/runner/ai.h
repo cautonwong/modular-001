@@ -73,6 +73,7 @@ typedef struct {
     nd_ai_emit_fn emit;
     void *emit_ctx;
     uint32_t timeout_ms; /* 0 selects ND_AI_DEFAULT_TIMEOUT_MS */
+    uint32_t max_age_epochs; /* 0 disables stale-result dropping */
 } nd_ai_config_t;
 
 typedef union {
@@ -95,6 +96,23 @@ nd_ai_status_t nd_ai_load_model(nd_ai_runner_t *runner);
 /* Start one inference. The input must stay valid until the next step. */
 nd_ai_status_t nd_ai_run(nd_ai_runner_t *runner, const uint8_t *input,
                          size_t input_bytes, uint32_t now_ms);
+
+/* Start one inference tagged with a monotonic observation epoch. A
+ * regression below the previous submission is rejected with
+ * ND_AI_ERR_ARGUMENT. When max_age_epochs is non-zero and the current epoch
+ * has advanced more than that window before completion, the stale result is
+ * dropped without emitting and stale_drop_count increments. */
+nd_ai_status_t nd_ai_submit(nd_ai_runner_t *runner, const uint8_t *input,
+                            size_t input_bytes, uint32_t now_ms,
+                            uint32_t obs_epoch);
+
+/* Advance the current observation epoch. Returns 0 on a monotonic advance,
+ * -1 on a regression. Equal epochs are accepted. */
+int nd_ai_observe(nd_ai_runner_t *runner, uint32_t obs_epoch);
+
+/* Number of inference results discarded because their observation epoch was
+ * older than max_age_epochs at completion. */
+uint32_t nd_ai_stale_drop_count(const nd_ai_runner_t *runner);
 
 /* Advance the non-blocking state machine. Completed runs enter AI_DONE or
  * AI_FAULT and report through the emit port; the next step returns to

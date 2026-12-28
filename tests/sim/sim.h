@@ -86,6 +86,10 @@ void sim_stats_power(int on, unsigned cycle);
 void sim_stats_watchdog_kick(void);
 void sim_stats_stack_high_water(unsigned bytes);
 void sim_stats_report(void);
+void nd_sim_poweroff(int on);
+unsigned sim_eeprom_poweroff_pages(void);
+unsigned sim_eeprom_poweroff_ms(void);
+unsigned sim_eeprom_poweroff_snapshot_commits(void);
 
 void sim_trace_open(void);
 void sim_trace_close(void);

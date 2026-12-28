@@ -33,7 +33,7 @@ static const uint8_t follow_head[] = { 0x01, 0x01 };
 /* Replace the one-byte length placeholder at apdu.ptr[at] with the A-XDR
  * form of the body that starts at at+1, moving the body when the form grows.
  * Returns the new total length, or 0 when the span cannot hold the form. */
-static uint16_t put_body_length(nd_mut_span_t apdu, uint16_t at,
+static inline __attribute__((always_inline)) uint16_t put_body_length(nd_mut_span_t apdu, uint16_t at,
                                 uint16_t total)
 {
     uint16_t body_len = (uint16_t)(total - at - 1u);
@@ -119,7 +119,7 @@ static int read_list(const nd698_engine_bind_t *bind, uint16_t channel,
     return nd698_report_list_parse(
         list, (nd_span_t){ buffer, REPORT_LIST_BYTES });
 }
-static int write_list(const nd698_engine_bind_t *bind, uint16_t channel,
+static inline __attribute__((always_inline)) int write_list(const nd698_engine_bind_t *bind, uint16_t channel,
                       uint8_t *buffer)
 {
     return list_io(bind, channel, ND_DL698_REPORT_STORAGE_WRITE, buffer);
@@ -144,7 +144,7 @@ static int report_tail(nd_wire_w_t *w, nd_mut_span_t apdu, uint8_t prefixed)
     return (int)w->len;
 }
 
-static void put_rcsd(nd_wire_w_t *w, const nd_dl698_report_source_t *src)
+static inline __attribute__((always_inline)) void put_rcsd(nd_wire_w_t *w, const nd_dl698_report_source_t *src)
 {
     uint8_t i;
     for (i = 0; i < src->rcsd_n; i++) {
@@ -273,35 +273,33 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     uint8_t buffer[REPORT_LIST_BYTES];
     nd_wire_w_t w;
     const nd_dl698_report_port_t *port;
+    int (*follow)(void *, nd_dl698_report_follow_action_t, uint16_t,
+                  const nd_dl698_report_list_t *, nd_dl698_report_value_t *);
     void *ctx;
     uint8_t num = 0;
-    uint8_t flag = 0;
+    uint8_t has_oad = 0;
     if ((bind == NULL) || (bind->report_port == NULL)) {
         return 0;
     }
     port = bind->report_port;
+    follow = port->follow;
     ctx = bind->report_ctx;
-    if ((port->follow == NULL) || (out.ptr == NULL)
+    if ((follow == NULL) || (out.ptr == NULL)
         || ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0))
-        || (port->follow(ctx, ND_DL698_REPORT_CHANNEL_ENABLED, channel,
-                         NULL, NULL) == 0)
-        || (port->follow(ctx, ND_DL698_REPORT_FOLLOW_ENABLED, 0, NULL,
-                         NULL) == 0)) {
+        || (follow(ctx, ND_DL698_REPORT_CHANNEL_ENABLED, channel,
+                   NULL, NULL) == 0)
+        || (follow(ctx, ND_DL698_REPORT_FOLLOW_ENABLED, 0, NULL,
+                   NULL) == 0)) {
         return 0;
     }
     value = (nd_dl698_report_value_t){ 0, 0, 0 };
     if ((read_list(bind, channel, buffer, &list) == 0)
-        && (port->follow(ctx, ND_DL698_REPORT_LATEST_OAD, 0, &list,
-                         &value) != 0)
-        && (value.oad != 0u)) {
-        num++;
-        flag |= 0x01u;
-    }
-    (void)port->follow(ctx, ND_DL698_REPORT_MASK_2015, channel, NULL,
-                       &value);
+        && (follow(ctx, ND_DL698_REPORT_LATEST_OAD, 0, &list,
+                   &value) != 0)
+        && (value.oad != 0u)) { num++; has_oad = 1u; }
+    (void)follow(ctx, ND_DL698_REPORT_MASK_2015, channel, NULL, &value);
     if (value.mask != 0u) {
         num++;
-        flag |= 0x02u;
     }
     if (num == 0u) {
         return 0;
@@ -309,18 +307,18 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     nd_w_init(&w, out);
     nd_w_bytes(&w, follow_head, 2);
     nd_w_u8(&w, num);
-    if ((flag & 0x01u) != 0u) {
+    if (has_oad != 0u) {
         nd_w_bytes(&w, head_follow_oad, sizeof(head_follow_oad));
         nd_w_u32_be(&w, value.oad);
     }
-    if ((flag & 0x02u) != 0u) {
+    if (value.mask != 0u) {
         nd_w_bytes(&w, head_2015, sizeof(head_2015));
         nd_w_u32_be(&w, value.mask);
     }
     return (w.err != 0u) ? 0 : (int)w.len;
 }
 
-static void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid,
+static inline __attribute__((always_inline)) void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid,
                          uint8_t *abnormal, uint8_t random[12])
 {
     *piid = 0;

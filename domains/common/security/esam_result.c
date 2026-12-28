@@ -1,6 +1,6 @@
 #include "domains/common/security/esam_result.h"
 
-#include <string.h>
+#include "domains/common/secure_wipe.h"
 
 #define ESAM_STATUS_OK 0x9000
 
@@ -41,5 +41,5 @@ int nd_esam_mac_optional_matches(const uint8_t *expected,
         || (actual_len < 4u)) {
         return 0;
     }
-    return memcmp(expected, actual, 4) == 0;
+    return nd_consttime_eq(expected, actual, 4);
 }

@@ -48,6 +48,7 @@
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 #include "infra/drivers/storage/block/block_ops.h"
 #include "components/storage/engine/pulse_store.h"
+#include "components/storage/queue/nd_store_queue.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/metering/idis_single/board/board_eeprom.h"
@@ -128,6 +129,14 @@ typedef struct {
     nd_eeprom_async_t *brownout_op;
     nd_eeprom_t *brownout_dev;
     uint32_t brownout_generation;
+    /* Non-power-off periodic event log goes through the static store queue;
+     * the image is the exact blobstore payload + CRC tail. */
+    nd_store_queue_storage_t store_queue_storage;
+    nd_store_queue_t *store_queue;
+    nd_eeprom_async_storage_t store_queue_async;
+    nd_eeprom_async_t *store_queue_op;
+    uint8_t event_log_image[sizeof(nd_idis_event_record_t) + 2u];
+    uint16_t event_log_generation;
 } idis_storage_state_t;
 
 typedef enum {

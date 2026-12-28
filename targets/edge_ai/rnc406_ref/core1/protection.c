@@ -30,7 +30,7 @@ int core1_run(void)
     }
     for (;;) {
         nd_ipc_msg_t message;
-        if (nd_amp_core1_recv(s_core1.ipc, &message) == 1) {
+        while (nd_amp_core1_recv(s_core1.ipc, &message) == 1) {
             nd_ipc_msg_t ack = {0};
             s_core1.seen++;
             ack.seq = s_core1.seen;

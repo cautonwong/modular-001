@@ -38,6 +38,7 @@
 #define BOARD_IPC_TRIP 0x1002u
 #define BOARD_IPC_POLICY 0x2001u
 #define BOARD_IPC_POLICY_ACK 0x2002u
+#define BOARD_IPC_COMMAND 0x2003u
 
 /* The shared blob is placed by each image in .shared_ipc_sram; both images
  * map the same physical address. */

@@ -48,50 +48,31 @@
 void UartReceiveHandle(void *para)
 {
     struct uart_chl_init_t *dev = (struct uart_chl_init_t *)para;
-    uint8_t rcv_data = 0;
-    uint8_t uartIndex;
+    uint8_t rcv_data;
 
-    if (dev == NULL) {
-        return;
-    }
-    uartIndex = dev->mcu_uart_index;
-    if(uartIndex < MCU_UART_NUM)
-    {
-        if(true == mcu_uart_recive_byte(&rcv_data , uartIndex))
-        {
-            fifoBuf_putByte(dev->rx_fifo, rcv_data);
-            dev->rx_time_out = UART_RX_TIME_OUT;
-        }
+    if (dev != NULL && dev->mcu_uart_index < MCU_UART_NUM
+        && mcu_uart_recive_byte(&rcv_data, dev->mcu_uart_index)) {
+        fifoBuf_putByte(dev->rx_fifo, rcv_data);
+        dev->rx_time_out = UART_RX_TIME_OUT;
     }
 }
 
 void UartTransmissionHandle(void *para)
 {
     struct uart_chl_init_t *dev = (struct uart_chl_init_t *)para;
-    uint8_t tx_data = 0;
-    uint8_t uartIndex;
 
-    if (dev == NULL) {
+    if (dev == NULL || dev->mcu_uart_index >= MCU_UART_NUM) {
         return;
     }
-    uartIndex = dev->mcu_uart_index;
-    if(uartIndex < MCU_UART_NUM)
-    {
-        if(fifoBuf_getUsed(dev->tx_fifo) > 0 )
-        {
-            tx_data = (uint8_t)fifoBuf_getByte(dev->tx_fifo);
-            mcu_uart_send_byte(tx_data, uartIndex);
-            dev->tx_time_out = UART_TX_TIME_OUT;
-        }
-        else
-        {
-            mcu_uart_send_enable(false, uartIndex);
-
-            if(dev->CallBackSendTimeOut)
-            {
-                dev->CallBackSendTimeOut(dev->CallBackSendPara);
-            }
-        }
+    if (fifoBuf_getUsed(dev->tx_fifo) > 0) {
+        mcu_uart_send_byte((uint8_t)fifoBuf_getByte(dev->tx_fifo),
+                           dev->mcu_uart_index);
+        dev->tx_time_out = UART_TX_TIME_OUT;
+        return;
+    }
+    mcu_uart_send_enable(false, dev->mcu_uart_index);
+    if (dev->CallBackSendTimeOut) {
+        dev->CallBackSendTimeOut(dev->CallBackSendPara);
     }
 }
 

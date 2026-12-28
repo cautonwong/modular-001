@@ -5,6 +5,7 @@
 #include "components/core/ports/meter_base_queries.h"
 #include "support/fake_mb.h"
 #include "components/protocol/dl698/nd698_session.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.h"
 
 static uint8_t password_ok;
 static uint8_t symmetry_ok;
@@ -15,6 +16,47 @@ static uint32_t *meter_timeout;
 static uint8_t *meter_status;
 static uint8_t fake_meter_ctx;
 static uint8_t scratch[80];
+static const uint8_t port_password[8] = {
+    0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
+};
+static int port_parameter_result;
+static unsigned port_parameter_calls;
+static int port_stored_all_ff;
+
+int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
+                         uint8_t *buffer, size_t length)
+{
+    (void)ctx;
+    port_parameter_calls++;
+    if (parameter != DL698_PARAM_CONNECT_PASSWORD
+        || length != sizeof(port_password)
+        || port_parameter_result != 0) {
+        return -1;
+    }
+    memcpy(buffer, port_password, sizeof(port_password));
+    if (port_stored_all_ff) {
+        memset(buffer, 0xFF, sizeof(port_password));
+    }
+    return 0;
+}
+
+int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
+{
+    (void)instance;
+    (void)cmd;
+    (void)p;
+    return 0;
+}
+
+int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
+                   uint8_t index)
+{
+    (void)instance;
+    (void)esam_info;
+    (void)capacity;
+    (void)index;
+    return 0;
+}
 
 void setUp(void)
 {
@@ -23,6 +65,9 @@ void setUp(void)
     info_timeout = 120;
     info_status = ND_DL698_CONNECT_OK;
     dropped = 0;
+    port_parameter_result = 0;
+    port_parameter_calls = 0;
+    port_stored_all_ff = 0;
     test_meter_base_reset();
     meter_timeout = test_meter_base_connect_timeout();
     meter_status = test_meter_base_connect_status();
@@ -570,6 +615,63 @@ static void test_tick_keeps_a_deadline_across_uint32_wrap(void)
     TEST_ASSERT_TRUE(has_effect(&sink, ND698_EFFECT_SESSION_TIMEOUT));
 }
 
+static void test_connect_port_password_compare_boundaries(void)
+{
+    const nd_dl698_connect_security_port_t *port =
+        dl698_connect_security_port();
+    uint8_t parameter;
+    nd_dl698_connect_ctx_t connect = { &fake_meter_ctx, &parameter };
+    uint8_t same[8];
+    uint8_t first[8];
+    uint8_t last[8];
+    uint8_t short_password[7];
+    uint8_t long_password[9];
+    nd_dl698_connect_password_t req;
+
+    memcpy(same, port_password, sizeof(same));
+    memcpy(first, port_password, sizeof(first));
+    memcpy(last, port_password, sizeof(last));
+    memcpy(short_password, port_password, sizeof(short_password));
+    memcpy(long_password, port_password, sizeof(port_password));
+    long_password[8] = 0x99;
+    first[0] ^= 0xFFu;
+    last[7] ^= 0xFFu;
+
+    req.password = (nd_span_t){ same, sizeof(same) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_OK,
+                          port->password_check(&connect, &req));
+
+    req.password = (nd_span_t){ first, sizeof(first) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+
+    req.password = (nd_span_t){ last, sizeof(last) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+
+    req.password = (nd_span_t){ short_password, sizeof(short_password) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+
+    req.password = (nd_span_t){ long_password, sizeof(long_password) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+
+    uint8_t all_ff[8];
+    memset(all_ff, 0xFF, sizeof(all_ff));
+    port_stored_all_ff = 1;
+    req.password = (nd_span_t){ all_ff, sizeof(all_ff) };
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+    port_stored_all_ff = 0;
+
+    req.password = (nd_span_t){ same, sizeof(same) };
+    port_parameter_result = -1;
+    TEST_ASSERT_EQUAL_INT(ND_DL698_CONNECT_BAD_PASSWORD,
+                          port->password_check(&connect, &req));
+    TEST_ASSERT_EQUAL_UINT(5u, port_parameter_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -588,5 +690,6 @@ int main(void)
     RUN_TEST(test_disconnect_keeps_program_list_when_other_connected);
     RUN_TEST(test_disconnect_rejects_bad_client_and_channel);
     RUN_TEST(test_disconnect_keeps_other_client_session);
+    RUN_TEST(test_connect_port_password_compare_boundaries);
     return UNITY_END();
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and run all eight libFuzzer targets under ASan+UBSan.
+# Build and run all thirteen libFuzzer targets under ASan+UBSan.
 #
 # Each target runs its seed corpus at startup plus -runs mutations (default
 # 10000). Text seeds live in tests/fuzz/seeds/<target>.txt (hex, one frame per
@@ -59,7 +59,7 @@ elif [ "$BUILD_STATUS" -ne 0 ]; then
     exit 1
 fi
 
-TARGETS="dl698 dl645 dlms esam ota_header mod_header recovery model_header modbus"
+TARGETS="dl698 dl645 dlms esam ota_header mod_header recovery model_header modbus nd_dlms_security bspatch ctl_03_SafeAuthen nd_sg698_set_action"
 ARTIFACTS="$FUZZ_BUILD_DIR/artifacts"
 mkdir -p "$ARTIFACTS"
 FAILED=0
@@ -148,4 +148,4 @@ done
 if [ "$FAILED" -ne 0 ]; then
     exit 1
 fi
-echo "check_fuzz: all 9 targets passed ($RUNS runs each)"
+echo "check_fuzz: all 13 targets passed ($RUNS runs each)"

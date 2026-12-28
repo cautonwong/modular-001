@@ -349,9 +349,11 @@
                     <state>$PROJ_DIR$\..\HD</state>
                     <state>$TOOLKIT_DIR$\inc</state>
                     <state>$PROJ_DIR$\..\HD\HD_ADC</state>
-                    <state>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\inc</state>
-                    <state>$PROJ_DIR$\..\Drivers\Libraries\CMSIS\include</state>
-                    <state>$PROJ_DIR$\..\Drivers</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\inc</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
+                    <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\Updata</state>
                 </option>
                 <option>
@@ -1407,9 +1409,11 @@
                     <state>$PROJ_DIR$\..\HD</state>
                     <state>$TOOLKIT_DIR$\inc</state>
                     <state>$PROJ_DIR$\..\HD\HD_ADC</state>
-                    <state>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\inc</state>
-                    <state>$PROJ_DIR$\..\Drivers\Libraries\CMSIS\include</state>
-                    <state>$PROJ_DIR$\..\Drivers</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\inc</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor</state>
+                    <state>$PROJ_DIR$\..\..\soc\v85xxp\v8500</state>
+                    <state>$PROJ_DIR$\..\..\..\infra\third_party\arm\cmsis</state>
+                    <state>$PROJ_DIR$\..\..\..</state>
                     <state>$PROJ_DIR$\..\Fota</state>
                     <state>$PROJ_DIR$\..\Fota\lzma</state>
                     <state>$PROJ_DIR$\..\reco\common\crc</state>
@@ -2215,47 +2219,62 @@
         <file>
             <name>$PROJ_DIR$\..\App\Source\target_isr.c</name>
         </file>
+        <file>
+            <name>$PROJ_DIR$\..\App\Source\boot_guard.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\App\Source\boot_port.c</name>
+        </file>
     </group>
     <group>
         <name>V85xx_Lib</name>
         <group>
             <name>Device</name>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\CMSIS\device\lib_CodeRAM.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\lib_CodeRAM.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\CMSIS\device\lib_cortex.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\lib_cortex.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\CMSIS\device\lib_LoadNVR.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\lib_LoadNVR.c</name>
             </file>
         </group>
         <group>
             <name>Lib_Driver</name>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_clk.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_clk.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_crypt.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_crypt.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_flash.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_flash.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_pmu.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_pmu.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_spi.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_spi.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Lib_Driver\src\lib_wdt.c</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\vendor\Lib_Driver\src\lib_wdt.c</name>
             </file>
         </group>
         <group>
             <name>Startup</name>
             <file>
-                <name>$PROJ_DIR$\..\Drivers\Libraries\Config\IAR\startup_target.s</name>
+                <name>$PROJ_DIR$\..\..\soc\v85xxp\v8500\startup_target.s</name>
             </file>
         </group>
+    </group>
+    <group>
+        <name>Security</name>
+        <file>
+            <name>$PROJ_DIR$\..\..\..\components\services\ota_verify\ota_verify.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\..\components\security\ed25519\src\ed25519_impl.c</name>
+        </file>
     </group>
 </project>

@@ -5,6 +5,26 @@
 #include "components/protocol/dlms/include/nd_dlms_apdu.h"
 #include "components/profiles/idis_pack3/mapper_idis/nd_idis_ids.h"
 
+static int lls_secret_matches(const nd_dlms_security_ctx_t *security,
+                              const uint8_t *value, uint8_t length)
+{
+    size_t configured = 0u;
+
+    while (configured < sizeof(security->hls_secret)
+           && security->hls_secret[configured] != 0u) {
+        configured++;
+    }
+    if (configured == 0u || (size_t)length != configured
+        || value == NULL) {
+        return 0;
+    }
+    uint8_t diff = 0u;
+    for (size_t index = 0; index < configured; index++) {
+        diff |= (uint8_t)(value[index] ^ security->hls_secret[index]);
+    }
+    return diff == 0u;
+}
+
 void nd_idis_dlms_init(nd_idis_dlms_t *dlms, void *cosem_port)
 {
     if (dlms == NULL) {
@@ -30,13 +50,10 @@ int nd_idis_dlms_aarq(nd_idis_dlms_t *dlms, const uint8_t *pdu, size_t length,
     aarq.security_suite = dlms->security.suite;
     /* Low-level security is a password check, not a challenge: the wrong
      * secret must never reach an associated state. */
-    if (aarq.auth == ND_DLMS_AUTH_LLS) {
-        if ((aarq.auth_value_len == 0u)
-            || (aarq.auth_value_len > sizeof(dlms->security.hls_secret))
-            || (memcmp(aarq.auth_value, dlms->security.hls_secret,
-                       aarq.auth_value_len) != 0)) {
-            return ND_ERR_ACCESS_DENIED;
-        }
+    if (aarq.auth == ND_DLMS_AUTH_LLS
+        && !lls_secret_matches(&dlms->security, aarq.auth_value,
+                               aarq.auth_value_len)) {
+        return ND_ERR_ACCESS_DENIED;
     }
     if (nd_dlms_assoc_begin(&dlms->assoc, &aarq) != 0) {
         return ND_ERR_ACCESS_DENIED;
@@ -133,12 +150,12 @@ int nd_idis_dlms_bind_crypto(nd_idis_dlms_t *dlms,
     return ND_OK;
 }
 
-int nd_idis_dlms_protect(nd_idis_dlms_t *dlms, uint32_t frame_counter,
+int nd_idis_dlms_protect(nd_idis_dlms_t *dlms,
                          const uint8_t *plain, size_t plain_len,
                          uint8_t *out, size_t capacity, size_t *out_len)
 {
     if (dlms == NULL
-        || nd_dlms_security_seal(dlms->crypto, &dlms->security, frame_counter,
+        || nd_dlms_security_seal(dlms->crypto, &dlms->security,
                                  plain, plain_len, out, capacity,
                                  out_len) != 0) {
         return ND_ERR_OPERATION_NOT_POSSIBLE;
@@ -155,8 +172,7 @@ int nd_idis_dlms_unprotect(nd_idis_dlms_t *dlms,
     if (dlms == NULL
         || nd_dlms_security_open(dlms->crypto, &dlms->security, frame,
                                  frame_len, plain, capacity, plain_len,
-                                 &frame_counter) != 0
-        || nd_dlms_security_accept_fc(&dlms->security, frame_counter, 0) != 0) {
+                                 &frame_counter) != 0) {
         return ND_ERR_ACCESS_DENIED;
     }
     return ND_OK;

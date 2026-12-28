@@ -174,7 +174,7 @@ python3 tools/checks/check_domain_target_drift.py
 - 只允许常规文件副本；board 目录和文件禁止 symlink、跨 target include、共享驱动 include 及禁用抽象 token。
 - 相同行为双边必须一致；单边变化报 `unregistered intentional diff`，双边同步变化报 `contract value drift`。新增或改变有意差异时更新 baseline 的 `intentional_diffs`（含 `key`、`dimension`、`idis`/`stategrid` 精确值、`reason`、`invariant`）并同步 [Domain vs Target 边界台账](../../../docs/design/domain-target-boundary.md) 第 9 节。
 - 增删 board 文件登记 `structure.board_files` intentional diff，并重新评估 D5 文件集。
-- 当前共享事实包含 EEPROM 容量 `65535`、页宽 `128`、Flash `4194304 B / 4096 B`、`BOARD_HOLDUP_MS = 20 ms` 下 `max_write_ms = 6 ms` 的静态断言；`meter_config.h` 的 5 ms 宏只用于静态断言，board 驱动当前未设置 `page_write_ms`，实际使用 driver 默认 3 ms，差异与完整掉电保存窗口见 [运行预算](../../../docs/design/timing-budget.md)。
+- 当前共享事实包含 EEPROM 容量 `65535`、页宽 `128`、Flash `4194304 B / 4096 B`、`BOARD_HOLDUP_MS = 20 ms` 下 `max_write_ms = 6 ms` 的静态断言；`board_eeprom.c` 与驱动默认统一为 `page_write_ms = 5u`（AT24C256 最大页写时间），完整掉电保存窗口与仍待实测的保持电容见 [运行预算](../../../docs/design/timing-budget.md)。
 
 ```sh
 python3 tools/checks/check_board_contract_drift.py --self-check

@@ -207,18 +207,18 @@ static void test_write_multiple_setpoint_block(void)
     request[4] = 0x00u;
     request[5] = 0x02u;
     request[6] = 0x04u;
-    request[7] = 0x00u;
-    request[8] = 0x64u;
+    request[7] = 0x86u;
+    request[8] = 0x3Cu;
     request[9] = 0x00u;
-    request[10] = 0x32u;
+    request[10] = 0x01u;
     finish_crc(request, 11u);
     length = 13u;
     TEST_ASSERT_EQUAL_UINT32(8u, nd_modbus_handle(&server, request, length,
                                                   response,
                                                   sizeof(response)));
     TEST_ASSERT_EQUAL_UINT32(2u, fake.writes);
-    TEST_ASSERT_EQUAL_UINT32(3002u, fake.last_field);
-    TEST_ASSERT_EQUAL_HEX16(50u, fake.last_value);
+    TEST_ASSERT_EQUAL_UINT32(3001u, fake.last_field);
+    TEST_ASSERT_EQUAL_HEX16(1u, fake.last_value);
 }
 
 static void test_write_multiple_byte_count_mismatch(void)
@@ -325,17 +325,17 @@ static void test_read_block_spans_single_and_multi_register_fields(void)
 
 static void test_write_multiple_is_atomic_on_address_exception(void)
 {
-    uint8_t request[19];
+    uint8_t request[21];
     uint8_t response[8];
     size_t length;
 
     request[0] = 0x01u;
     request[1] = 0x10u;
     request[2] = 0x00u;
-    request[3] = 0x0Au; /* 3001..3003 are writable; 0x000D is unmapped. */
+    request[3] = 0x0Au; /* 3001..3003 are writable; 0x000E is unmapped. */
     request[4] = 0x00u;
-    request[5] = 0x04u;
-    request[6] = 0x08u;
+    request[5] = 0x05u;
+    request[6] = 0x0Au;
     request[7] = 0x11u;
     request[8] = 0x11u;
     request[9] = 0x22u;
@@ -344,8 +344,10 @@ static void test_write_multiple_is_atomic_on_address_exception(void)
     request[12] = 0x33u;
     request[13] = 0x44u;
     request[14] = 0x44u;
-    finish_crc(request, 15u);
-    length = 17u;
+    request[15] = 0x55u;
+    request[16] = 0x55u;
+    finish_crc(request, 17u);
+    length = 19u;
     TEST_ASSERT_EQUAL_UINT32(5u, nd_modbus_handle(&server, request, length,
                                                   response,
                                                   sizeof(response)));
@@ -396,6 +398,9 @@ static void test_generated_bms_mapping_tables_are_sorted_and_unique(void)
         TEST_ASSERT_EQUAL_UINT32(k_bms_mb_handles[i],
                                  k_bms_mb_entries[i].handle);
         TEST_ASSERT_EQUAL_UINT16((uint16_t)i, k_bms_mb_handle_to_idx[i]);
+        if (k_bms_mb_handles[i] == 3001u) {
+            TEST_ASSERT_EQUAL_UINT32(2u, k_bms_mb_entries[i].aux_param);
+        }
         TEST_ASSERT_TRUE(bms_mb_find_by_proto_key(k_bms_mb_proto_keys[i])
                          == &k_bms_mb_entries[i]);
         TEST_ASSERT_TRUE(bms_mb_find_by_handle(k_bms_mb_handles[i])

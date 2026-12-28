@@ -11,13 +11,31 @@
 #define ND_MPU_WORD_RNR 2u
 #define ND_MPU_WORD_RBAR 3u
 #define ND_MPU_WORD_RLAR 4u
-#define ND_MPU_WORD_MAIR0 5u
+#define ND_MPU_WORD_MAIR0 12u
+
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, CTRL) ==
+                   ND_MPU_WORD_CTRL * sizeof(uint32_t),
+               "MPU CTRL word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RNR) ==
+                   ND_MPU_WORD_RNR * sizeof(uint32_t),
+               "MPU RNR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RBAR) ==
+                   ND_MPU_WORD_RBAR * sizeof(uint32_t),
+               "MPU RBAR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, RLAR) ==
+                   ND_MPU_WORD_RLAR * sizeof(uint32_t),
+               "MPU RLAR word offset drifted");
+_Static_assert(offsetof(nd_armv8m_mpu_regs_t, MAIR0) ==
+                   ND_MPU_WORD_MAIR0 * sizeof(uint32_t),
+               "MPU MAIR0 word offset drifted");
 
 #define ND_MPU_MAIR_NORMAL_WBWA 0xFFu
 #define ND_MPU_RLAR_DISABLED 0u
 
 /* ARMv8-M SCB: only SHCSR is used here (MEMFAULTENA, bit 16). */
+#ifndef ND_SCB_SHCSR
 #define ND_SCB_SHCSR (*(volatile uint32_t *)(uintptr_t)0xE000ED24u)
+#endif
 #define ND_SHCSR_MEMFAULTENA ((uint32_t)1u << 16)
 
 static volatile uint32_t *mpu_regs(void)
@@ -48,8 +66,8 @@ void nd_mcxn947_mpu_setup(void)
 {
     volatile uint32_t *mpu = mpu_regs();
 
-    mpu[ND_MPU_WORD_MAIR0] = ND_MPU_MAIR_NORMAL_WBWA;
     mpu[ND_MPU_WORD_CTRL] = 0u;
+    mpu[ND_MPU_WORD_MAIR0] = ND_MPU_MAIR_NORMAL_WBWA;
     ND_SCB_SHCSR |= ND_SHCSR_MEMFAULTENA;
     mpu_enable();
 }

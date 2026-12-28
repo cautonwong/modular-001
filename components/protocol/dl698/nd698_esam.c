@@ -9,7 +9,7 @@
 #include "domains/common/secure_wipe.h"
 #include "domains/common/security/security_mode.h"
 
-static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
+static inline __attribute__((always_inline)) int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
                       uint16_t *encoded_len)
 {
     uint16_t remaining;
@@ -32,7 +32,7 @@ static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
     return 0;
 }
 
-static int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
+static inline __attribute__((always_inline)) int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
 {
     if ((uint32_t)*offset + 4u > apdu.len) {
         return -1;
@@ -58,36 +58,34 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
     }
     {
         static const uint8_t flags[4] = { 0x0Bu, 0x04u, 0x0Cu, 0x03u };
+        static const uint8_t octet_off[3] = {
+            (uint8_t)offsetof(nd698_esam_fields_t, attach),
+            (uint8_t)offsetof(nd698_esam_fields_t, rn),
+            (uint8_t)offsetof(nd698_esam_fields_t, mac)
+        };
         uint8_t ops = flags[raw_verification];
+        uint8_t i;
         fields->choice = raw_verification;
         if ((ops & 0x01u) != 0u) {
             if (take_sid(apdu, &offset, &fields->sid) != 0) {
                 return -1;
             }
         }
-        if ((ops & 0x02u) != 0u) {
-            if (take_octet(apdu, &offset, &fields->attach,
-                           &fields->attach_encoded_len) != 0) {
-                return -1;
-            }
-        }
-        if ((ops & 0x04u) != 0u) {
-            if (take_octet(apdu, &offset, &fields->rn,
-                           &fields->rn_encoded_len) != 0) {
-                return -1;
-            }
-        }
-        if ((ops & 0x08u) != 0u) {
-            if (take_octet(apdu, &offset, &fields->mac,
-                           &fields->mac_encoded_len) != 0) {
-                return -1;
+        for (i = 0; i < 3u; i++) {
+            if ((ops & (uint8_t)(2u << i)) != 0u) {
+                uint8_t *f = (uint8_t *)fields + octet_off[i];
+                if (take_octet(apdu, &offset, (nd_span_t *)(void *)f,
+                               (uint16_t *)(void *)(f + sizeof(nd_span_t)))
+                    != 0) {
+                    return -1;
+                }
             }
         }
         return 0;
     }
 }
 
-static void fill_request(nd_dl698_esam_verify_req_t *req,
+static inline __attribute__((always_inline)) void fill_request(nd_dl698_esam_verify_req_t *req,
                          const nd698_esam_fields_t *fields)
 {
     req->choice = fields->choice;
@@ -139,7 +137,7 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
     req.mac_capacity = mac_capacity;
     req.rn_store = rn_store;
     req.rn_store_capacity = rn_capacity;
-    memset(&rsp, 0, sizeof(rsp));
+    rsp = (nd_dl698_esam_verify_rsp_t){ 0 };
     if (port->verify(ctx, &req, &rsp) != 0) {
         goto reject;
     }
@@ -197,11 +195,9 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
     req.capacity = apdu.cap;
     req.mac_out = mac_out;
     req.mac_capacity = mac_capacity;
-    memset(&rsp, 0, sizeof(rsp));
-    if (port->encode(ctx, &req, &rsp) != 0) {
-        return -1;
-    }
-    if (rsp.result != 1) {
+    rsp = (nd_dl698_esam_encode_rsp_t){ 0 };
+    if ((port->encode(ctx, &req, &rsp) != 0) || (rsp.result != 1)
+        || ((rsp.mac_len != 0u) && (rsp.mac_len != 4u))) {
         return -1;
     }
     if (rsp.mac_len == 4u) {
@@ -209,12 +205,10 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
             return -1;
         }
         protected_len = (rsp.out_len > apdu.len) ? rsp.out_len : apdu.len;
-        length = 7;
-    } else if (rsp.mac_len == 0u) {
-        protected_len = rsp.out_len;
-        length = 1;
+        length = 7u;
     } else {
-        return -1;
+        protected_len = rsp.out_len;
+        length = 1u;
     }
     if ((uint32_t)protected_len + length > apdu.cap) {
         return -1;

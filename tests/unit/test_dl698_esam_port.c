@@ -322,6 +322,40 @@ static void test_rn_mac_compares_the_chip_mac(void)
     TEST_ASSERT_EACH_EQUAL_UINT8(0x00, chip_mac, sizeof(chip_mac));
 }
 
+static void test_rn_mac_rejects_first_byte_and_length_mismatch(void)
+{
+    nd_dl698_esam_verify_req_t req;
+    nd_dl698_esam_verify_rsp_t rsp;
+    uint8_t rn[16] = { 1 };
+    uint8_t mac[4] = { 0x00, 0xBB, 0xCC, 0xDD };
+
+    chip_mac[0] = 0xAA;
+    chip_mac[1] = 0xBB;
+    chip_mac[2] = 0xCC;
+    chip_mac[3] = 0xDD;
+    make_request(&req, ND_DL698_ESAM_RN_MAC);
+    req.security_choice = 0;
+    req.rn = rn;
+    req.rn_len = sizeof(rn);
+    req.rn_encoded_len = 17;
+    req.mac = mac;
+    req.mac_len = sizeof(mac);
+    req.mac_encoded_len = 5;
+    req.rn_store = cache;
+    req.rn_store_capacity = 64;
+
+    verify(&req, &rsp);
+    TEST_ASSERT_EQUAL_INT(-1, rsp.result);
+    TEST_ASSERT_EACH_EQUAL_UINT8(0x00, chip_mac, sizeof(chip_mac));
+
+    mac[0] = 0xAA;
+    memcpy(chip_mac, mac, sizeof(mac));
+    req.mac_len = 3;
+    verify(&req, &rsp);
+    TEST_ASSERT_EQUAL_INT(-1, rsp.result);
+    TEST_ASSERT_EACH_EQUAL_UINT8(0x00, chip_mac, sizeof(chip_mac));
+}
+
 static void test_rn_mac_ciphertext_returns_the_plaintext(void)
 {
     nd_dl698_esam_verify_req_t req;
@@ -483,6 +517,7 @@ int main(void)
     RUN_TEST(test_rn_clamps_the_store_to_its_capacity);
     RUN_TEST(test_report_ack_verifies_and_fails_silently);
     RUN_TEST(test_rn_mac_compares_the_chip_mac);
+    RUN_TEST(test_rn_mac_rejects_first_byte_and_length_mismatch);
     RUN_TEST(test_rn_mac_ciphertext_returns_the_plaintext);
     RUN_TEST(test_tampered_ciphertext_is_rejected_and_wiped);
     RUN_TEST(test_rn_mac_chip_failure_wipes_the_output);

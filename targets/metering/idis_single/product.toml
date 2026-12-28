@@ -2,6 +2,7 @@
 # metal and FreeRTOS images with the full DLMS/COSEM profile; the transport is
 # a build switch, not a copied source tree. tools/product_manifest.py resolves
 # the component closure and emits the CMake source lists.
+schema_version = 2
 name = "meter_electricity_single_phase_idis"
 version = "0.1.0"
 line = "metering"
@@ -35,6 +36,7 @@ components = [
     "protocol.dlms",
     "storage.engine",
     "storage.memory",
+    "storage.queue",
     "driver.storage_block",
     "driver.storage_eeprom",
     "driver.storage_mx25l3206e",
@@ -45,52 +47,42 @@ components = [
 # Four images share this recipe. Ceilings match tools/elf_budgets.toml;
 # stack_bytes is the ENDSTATE 20% stack reserve of physical RAM; WCET is the
 # ENDSTATE single-step budget.
-order = [
-    "core.types",
-    "domain.common",
-    "domain.metering",
-    "domain.power_control.tariff",
-    "domain.telemetry.freeze",
-    "domain.telemetry.events",
-    "domain.power_control.load_control",
-    "services.mbus",
-    "services.push",
-    "soc.v85xxp_v8500",
-    "storage.engine",
-    "driver.storage_eeprom",
-    "driver.storage_mx25l3206e",
-    "driver.storage_block",
-    "driver.metering_rn8209",
-    "driver.security_esam",
-    "core.fifo",
-    "services.maintenance",
-    "services.block_transfer",
-    "protocol.dlms",
-    "profiles.idis_pack3",
-    "storage.memory",
-    "third_party.arm_cmsis",
-]
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 91380
+rom_bytes = 90516
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 92936
+rom_bytes = 92100
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 96204
+rom_bytes = 95336
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 98024
+rom_bytes = 97168
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
+
+[[queues]]
+name = "event_log"
+tier = "background"
+depth = 8
+full_policy = "coalesce"
+step_budget_us = 200
+
+[[storage_wear]]
+region = "event_log"
+device = "eeprom"
+writes_per_day = 288
+endurance_cycles = 1000000
+sectors = 4
+design_life_years = 10

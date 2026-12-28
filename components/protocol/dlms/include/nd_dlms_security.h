@@ -60,20 +60,20 @@ int nd_dlms_security_next_tx(nd_dlms_security_ctx_t *ctx,
 
 /* Protected APDU envelope: magic/version, big-endian frame counter, payload
  * length, AES-GCM ciphertext and its 16-byte authentication tag (MAC). The
- * 8-byte header is authenticated as AAD; the IV uses the client system title
- * plus the frame counter. Both operations call the injected crypto port and
- * never embed a key. */
+ * 8-byte header is authenticated as AAD. seal allocates the next TX counter
+ * and uses the server system title; open authenticates with the client system
+ * title and enforces the unicast replay window before returning. Both
+ * operations call the injected crypto port and never embed a key. */
 #define ND_DLMS_SECURE_HEADER_BYTES 8u
 #define ND_DLMS_SECURE_TAG_BYTES 16u
 #define ND_DLMS_SECURE_OVERHEAD (ND_DLMS_SECURE_HEADER_BYTES + ND_DLMS_SECURE_TAG_BYTES)
 
 int nd_dlms_security_seal(const nd_crypto_port_t *crypto,
-                          const nd_dlms_security_ctx_t *security,
-                          uint32_t frame_counter,
+                          nd_dlms_security_ctx_t *security,
                           const uint8_t *plain, size_t plain_len,
                           uint8_t *out, size_t capacity, size_t *out_len);
 int nd_dlms_security_open(const nd_crypto_port_t *crypto,
-                          const nd_dlms_security_ctx_t *security,
+                          nd_dlms_security_ctx_t *security,
                           const uint8_t *frame, size_t frame_len,
                           uint8_t *plain, size_t capacity, size_t *plain_len,
                           uint32_t *frame_counter);

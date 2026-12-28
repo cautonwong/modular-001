@@ -17,6 +17,7 @@ import configparser
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -88,12 +89,24 @@ def build_zephyr(build: Path, workspace: Path) -> bool:
     config = configparser.ConfigParser()
     config.read(workspace / ".west/config")
     env = os.environ.copy()
-    if "ZEPHYR_BASE" not in env:
+    zephyr_base = env.get("ZEPHYR_BASE", "")
+    if not zephyr_base:
         manifest = config.get("manifest", "path", fallback="")
         if not manifest:
             return False
-        env["ZEPHYR_BASE"] = str(workspace / manifest)
+        zephyr_base = str(workspace / manifest)
+    # Resolve workspace symlinks: CMake writes depfiles relative to the real
+    # Zephyr path, so a symlinked ZEPHYR_BASE makes the generated linker
+    # scripts look stale on every run.
+    env["ZEPHYR_BASE"] = str(Path(zephyr_base).resolve())
     zbuild = build / "zephyr"
+    cache = zbuild / "CMakeCache.txt"
+    if cache.is_file():
+        cached = re.search(r"^ZEPHYR_BASE:PATH=(.+)$",
+                           cache.read_text(encoding="utf-8", errors="replace"),
+                           re.M)
+        if cached and cached.group(1) != env["ZEPHYR_BASE"]:
+            shutil.rmtree(zbuild)
     if run([sys.executable, "-m", "west", "build", "-b", "b_u585i_iot02a",
             "-d", str(zbuild), "-s", str(ROOT / "tests/platform/zephyr")],
            cwd=workspace, env=env) != 0:

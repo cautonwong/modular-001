@@ -38,7 +38,10 @@ static int fake_program(void *ctx, uint32_t offset, const uint8_t *buffer,
     if (offset > MEDIA_BYTES || length > MEDIA_BYTES - offset) {
         return -1;
     }
-    memcpy(media + offset, buffer, length);
+    for (size_t i = 0u; i < length; i++)
+    {
+        media[offset + i] &= buffer[i];
+    }
     return 0;
 }
 

@@ -325,7 +325,8 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 
 int esam_self_check(void *instance, void *pipeline)
 {
-    uint8_t result = 0, temp[42] = {0};
+    int result = 0;
+    uint8_t temp[42] = {0};
 
     (void)pipeline;
 

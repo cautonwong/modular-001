@@ -88,6 +88,7 @@ static void worker_task(void *argument)
 static int freertos_request_critical_save(void)
 {
     uint8_t item = SAVE_WORK_ITEM;
+    (void)xSemaphoreTake(save_done_handle(), 0);
     idis_power()->freertos_critical_pending = 1;
     /* Depth-1 coalescing: a queued periodic item is promoted to the critical
      * save because the worker checks this flag before it saves. */

@@ -40,8 +40,8 @@ _Static_assert(sizeof(struct nd_eeprom_async)
                    <= sizeof(nd_eeprom_async_storage_t),
                "eeprom async storage too small");
 
-static int read_once(nd_eeprom_t *dev, uint16_t addr, uint8_t *buf,
-                     uint16_t len)
+static __attribute__((noinline)) int read_once(nd_eeprom_t *dev, uint16_t addr,
+                                               uint8_t *buf, uint16_t len)
 {
     return dev->config.bus.read(dev->config.bus.ctx, dev->config.device_address,
                                 addr, buf, len);
@@ -123,7 +123,6 @@ nd_eeprom_async_t *nd_eeprom_write_start(nd_eeprom_t *dev,
         return NULL;
     }
     op->state = EEPROM_ASYNC_MATCH;
-    op->attempts = 0u;
     op->page_size = dev->config.page_size;
     op->page_write_ms = dev->config.page_write_ms;
     op->base_addr = addr;
@@ -132,9 +131,7 @@ nd_eeprom_async_t *nd_eeprom_write_start(nd_eeprom_t *dev,
     op->buf = buf;
     op->base_len = len;
     op->len = len;
-    op->seg_len = 0u;
     op->offset = 0u;
-    op->wait_until_ms = 0u;
     if (len == 0u) {
         op->state = EEPROM_ASYNC_DONE;
     }
@@ -205,7 +202,6 @@ int nd_eeprom_write_step(nd_eeprom_t *dev, nd_eeprom_async_t *op,
                 op->state = EEPROM_ASYNC_FAILED;
                 return -1;
             }
-            op->offset = 0u;
             op->state = EEPROM_ASYNC_WRITE;
             return 0;
         }
@@ -251,14 +247,21 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
     nd_eeprom_async_storage_t storage;
     nd_eeprom_async_t *op;
     uint32_t now = 0u;
-    uint32_t guard = 0u;
+    uint32_t pages;
+    uint32_t chunks;
+    uint32_t max_ms;
     int result;
 
     op = nd_eeprom_write_start(dev, &storage, addr, buf, len, now);
     if (op == NULL) {
         return -1;
     }
-    for (;;) {
+    pages = ((uint32_t)op->base_len + op->page_size - 1u) / op->page_size + 1u;
+    chunks = ((uint32_t)op->page_size + ND_EEPROM_VERIFY_CHUNK - 1u)
+             / ND_EEPROM_VERIFY_CHUNK;
+    max_ms = pages * (chunks + ND_EEPROM_WRITE_ATTEMPTS
+                                 * ((uint32_t)op->page_write_ms + chunks + 2u));
+    for (now = 0u; now <= max_ms; now++) {
         result = nd_eeprom_write_step(dev, op, now);
         if (result != 0) {
             return result > 0 ? 0 : -1;
@@ -266,10 +269,7 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
         if (nd_eeprom_async_waiting(op) && dev->config.bus.delay_us != NULL) {
             dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
-        now++;
-        if (++guard > 2000000u) {
-            nd_eeprom_async_abort(op);
-            return -1;
-        }
     }
+    nd_eeprom_async_abort(op);
+    return -1;
 }

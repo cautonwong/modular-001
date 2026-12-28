@@ -16,10 +16,6 @@ const  uint8_t FirmWareVersion[20] =
  * while storing identical initializer blobs once in ROM. */
 const uint8_t init_zero_pool[101] = { 0 };
 
-extern const uint8_t init_Report_channel[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_Event_ReportMode_0[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_MeterWrS_oad[] __attribute__((alias("init_zero_pool")));
-extern const uint8_t init_SecurityMode_EXData[101] __attribute__((alias("init_zero_pool")));
 
 
 //参数配置 
@@ -386,9 +382,17 @@ const uint8_t  init_ASCII_MeterType[] =
 const uint8_t  init_SoftWareNo[] = { 16, 'A', 'A', 'A', 'A', 'A', 'A',  'A', 'A', 'A', 'A', 'A', 'A', 'A', 'A',  'A', 'A' }; /**< 软件备案号 */
 const uint8_t  init_Measure_Mode[] = {1, 0xA0 }; /**< 有功组合方式特征字 */
 const uint8_t  init_Balance_Time[] = { 6,  1, 0, 0x63, 0x63, 0x63, 0x63 }; /**< 结算日 */
+#if defined(ND_FIRMWARE_SIM)
 const uint8_t  init_Meter_Password[] = {8, '0', '0', '0', '0', '0', '0', '0', '0' }; /**< 认证密码 */
 const uint8_t  init_Meter_02Password[] ={4, 0x02, 0x56, 0x34, 0x12};    //02级密码
-const uint8_t  init_Meter_04Password[] ={4, 0x04, 0x78, 0x56, 0x34};    //02级密码
+const uint8_t  init_Meter_04Password[] ={4, 0x04, 0x78, 0x56, 0x34};    //04级密码
+#else
+/* Production images ship unconfigured all-0xFF passwords; factory tooling
+ * must inject the site credentials before deployment. */
+const uint8_t  init_Meter_Password[] = {8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }; /**< 认证密码 */
+const uint8_t  init_Meter_02Password[] ={4, 0xFF, 0xFF, 0xFF, 0xFF};    //02级密码
+const uint8_t  init_Meter_04Password[] ={4, 0xFF, 0xFF, 0xFF, 0xFF};    //04级密码
+#endif
 const uint8_t  init_MeterRunWord[] = { 1,0 };//运行特征字
 
 

@@ -8,7 +8,7 @@
 
 `protocol645/`、`protocol698/`、`app/apps/`、`app/events/`、`app/freeze/`、`app/metering/`、`app/protocol/`、`app/tariff/`、`app/adapters/`、`security/`、`tools/`。
 
-基线在 `tools/checks/domain_target_drift_baseline.txt`，当前 **78 个文件 / 13,470 逻辑行**。逻辑行口径是去掉 C 注释、拼接反斜杠续行后的非空行数。冻结内容包括 `protocol645/generated/nd_sg645_record_table.inc`。
+基线在 `tools/checks/domain_target_drift_baseline.txt`，当前 **78 个文件 / 13,456 逻辑行**。逻辑行口径是去掉 C 注释、拼接反斜杠续行后的非空行数。冻结内容包括 `protocol645/generated/nd_sg645_record_table.inc`。
 
 - 新协议或业务功能放到 `components/`、`domains/` 或允许扩展的 target 组件，不要放进冻结目录。
 - 冻结目录禁止新增文件、symlink 或总逻辑行增长；允许整文件删除与重写瘦身，但文件集合必须是基线的子集且总文件数、总逻辑行都不得超过基线。也不要把 `components/profiles/stategrid_single` 或 `components/profiles/idis_pack3` 移到 `domains/`。profiles 共 147 个 `.c/.h` 保持原位。

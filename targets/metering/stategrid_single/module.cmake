@@ -56,6 +56,7 @@ hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_si
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display/backlight_control.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display/display_data_port.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display.c)
+hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/test_hil_snapshot.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display_control_adapter.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display_control_adapter.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/display_data_adapter.c)

@@ -69,6 +69,7 @@ static int read_clock_datetime(nd_axdr_reader_t *in, nd_clock_datetime_t *out)
     uint8_t data[12];
     nd_axdr_get_octets(in, data, sizeof(data));
     *out = (nd_clock_datetime_t){0};
+    out->year = (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
     if (data[2] == 0xFF) {
         out->wildcard_mask |= ND_CLOCK_WILD_MONTH;
     } else {

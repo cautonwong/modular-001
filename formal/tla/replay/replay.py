@@ -75,6 +75,7 @@ MODELS = {
         "base": ["ProfileGet.tla"],
         "sources": [
             "domains/common/store.c",
+            "components/storage/memory/blobstore.c",
             "components/profiles/idis_pack3/cosem/nd_profile_store.c",
             "components/profiles/idis_pack3/cosem/classes/nd_ic_profile_generic.c",
         ],
@@ -441,10 +442,14 @@ def dual_core_ipc_steps(states: list) -> list[tuple[str, dict]]:
             command = "RELEASE"
         elif action == "Ready":
             command = "READY"
-        elif action == "Send":
-            command = f"SEND {state['sent'][-1]}"
-        elif action == "Recv":
-            command = "RECV"
+        elif action == "Send01":
+            command = f"SEND01 {state['sent01'][-1]}"
+        elif action == "Recv01":
+            command = "RECV01"
+        elif action == "Send10":
+            command = f"SEND10 {state['sent10'][-1]}"
+        elif action == "Recv10":
+            command = "RECV10"
         elif action == "Idle":
             command = "IDLE"
         elif action == "RequestGate":
@@ -453,16 +458,26 @@ def dual_core_ipc_steps(states: list) -> list[tuple[str, dict]]:
             command = "ACK_GATE"
         elif action == "Gate":
             command = "GATE"
+        elif action == "Wake":
+            command = "WAKE"
+        elif action == "Brownout":
+            command = "BROWNOUT"
+        elif action == "Restore":
+            command = "RESTORE"
         else:
             raise SystemExit(f"replay: unknown dual-core IPC action {action}")
         expected = {
-            "SENT": len(state["sent"]),
-            "RECEIVED": len(state["received"]),
-            "RING": len(state["ring"]),
+            "SENT01": len(state["sent01"]),
+            "RECV01": len(state["received01"]),
+            "RING01": len(state["ring01"]),
+            "SENT10": len(state["sent10"]),
+            "RECV10": len(state["received10"]),
+            "RING10": len(state["ring10"]),
             "IDLE": 1 if state["core1Idle"] else 0,
             "RELEASE": 1 if state["boot"] in ("RELEASED", "READY") else 0,
             "READY": 1 if state["boot"] == "READY" else 0,
             "GATE": 1 if state["gated"] else 0,
+            "BROWNOUT": 1 if state["power"] == "BROWNOUT" else 0,
         }
         steps.append((command, expected))
     return steps

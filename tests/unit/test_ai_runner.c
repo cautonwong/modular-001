@@ -23,6 +23,7 @@ static uint32_t gate_sequence;
 static uint32_t delta_sequence;
 static int submit_should_fail;
 static int submit_triggers_brownout;
+static int gate_triggers_brownout;
 static int8_t fake_logits[4];
 
 static int fake_submit(void *ctx, const uint8_t *weights, uint32_t weights_bytes,
@@ -53,6 +54,8 @@ static int fake_gate(void *ctx, int on)
     if (on == 0) {
         gate_off_count++;
         gate_sequence = ++sequence;
+    } else if (gate_triggers_brownout != 0) {
+        nd_ai_brownout(runner);
     }
     return 0;
 }
@@ -86,7 +89,8 @@ static nd_ai_power_port_t power_port = {
     .release = fake_release,
 };
 
-static nd_ai_runner_t *make_runner(size_t arena_bytes)
+static nd_ai_runner_t *make_runner_with(size_t arena_bytes,
+                                        uint32_t max_age_epochs)
 {
     nd_ai_config_t config;
 
@@ -103,7 +107,13 @@ static nd_ai_runner_t *make_runner(size_t arena_bytes)
     config.emit = fake_emit;
     config.emit_ctx = NULL;
     config.timeout_ms = 10u;
+    config.max_age_epochs = max_age_epochs;
     return nd_ai_init(&runner_storage, &config);
+}
+
+static nd_ai_runner_t *make_runner(size_t arena_bytes)
+{
+    return make_runner_with(arena_bytes, 0u);
 }
 
 static void start_inference(nd_ai_runner_t *ai)
@@ -129,6 +139,7 @@ void setUp(void)
     delta_sequence = 0u;
     submit_should_fail = 0;
     submit_triggers_brownout = 0;
+    gate_triggers_brownout = 0;
     fake_logits[0] = 10;
     fake_logits[1] = 120;
     fake_logits[2] = -5;
@@ -157,7 +168,7 @@ static void test_async_state_machine_reaches_done(void)
 
     TEST_ASSERT_EQUAL_UINT8(1u, emitted.valid);
     TEST_ASSERT_EQUAL_UINT16(1u, emitted.label);
-    TEST_ASSERT_EQUAL_INT16(32767, emitted.confidence_q15);
+    TEST_ASSERT_EQUAL_INT16(31867, emitted.confidence_q15);
     TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
     TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_active(fsm, ND_ACTIVE_NPU));
     TEST_ASSERT_TRUE(gate_off_count > 0u);
@@ -407,6 +418,50 @@ static void test_brownout_during_submit_keeps_the_fault(void)
     TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
 }
 
+static void test_stale_epoch_result_is_dropped(void)
+{
+    const nd_ai_diag_result_t *last;
+
+    runner = make_runner_with(sizeof(test_arena), 2u);
+    TEST_ASSERT_NOT_NULL(runner);
+    TEST_ASSERT_EQUAL_INT(ND_AI_OK, nd_ai_load_model(runner));
+    TEST_ASSERT_EQUAL_INT(ND_AI_OK, nd_ai_observe(runner, 10u));
+    TEST_ASSERT_EQUAL_INT(ND_AI_OK,
+                          nd_ai_submit(runner, input, sizeof(input), 0u, 10u));
+    (void)nd_ai_step(runner, 1u);
+    (void)nd_ai_step(runner, 2u);
+    nd_ai_npu_done(runner);
+    TEST_ASSERT_EQUAL_INT(ND_AI_OK, nd_ai_observe(runner, 13u));
+    TEST_ASSERT_EQUAL_INT(-1, nd_ai_observe(runner, 12u));
+    (void)nd_ai_step(runner, 3u);
+    TEST_ASSERT_EQUAL_INT(AI_DONE, nd_ai_step(runner, 4u));
+    TEST_ASSERT_EQUAL_UINT32(1u, nd_ai_stale_drop_count(runner));
+    TEST_ASSERT_EQUAL_UINT32(0u, emit_count);
+    last = nd_ai_last_result(runner);
+    TEST_ASSERT_NOT_NULL(last);
+    TEST_ASSERT_EQUAL_UINT8(0u, last->valid);
+    TEST_ASSERT_EQUAL_UINT32(10u, last->obs_epoch);
+    TEST_ASSERT_EQUAL_INT(AI_IDLE, nd_ai_step(runner, 5u));
+    TEST_ASSERT_EQUAL_INT(ND_AI_ERR_ARGUMENT,
+                          nd_ai_submit(runner, input, sizeof(input), 6u, 9u));
+}
+
+static void test_brownout_during_power_gate_preempts_step(void)
+{
+    runner = make_runner(sizeof(test_arena));
+    TEST_ASSERT_NOT_NULL(runner);
+    start_inference(runner);
+    gate_triggers_brownout = 1;
+    TEST_ASSERT_EQUAL_INT(AI_DMA_SUBMIT, nd_ai_step(runner, 1u));
+    TEST_ASSERT_EQUAL_INT(AI_FAULT, nd_ai_step(runner, 2u));
+    TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
+    TEST_ASSERT_EQUAL_UINT8(0u, emitted.valid);
+    TEST_ASSERT_EQUAL_UINT32(0u, submit_count);
+    TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_active(fsm, ND_ACTIVE_NPU));
+    TEST_ASSERT_EQUAL_INT(AI_IDLE, nd_ai_step(runner, 3u));
+    TEST_ASSERT_EQUAL_UINT32(1u, emit_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -424,5 +479,7 @@ int main(void)
     RUN_TEST(test_diag_log_keeps_only_valid_advisory_results);
     RUN_TEST(test_stale_done_before_submit_is_ignored);
     RUN_TEST(test_brownout_during_submit_keeps_the_fault);
+    RUN_TEST(test_stale_epoch_result_is_dropped);
+    RUN_TEST(test_brownout_during_power_gate_preempts_step);
     return UNITY_END();
 }

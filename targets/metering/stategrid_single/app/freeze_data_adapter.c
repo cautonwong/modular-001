@@ -23,94 +23,76 @@ static const uint16_t k_freeze_record[6] = {
     InstantFreeze,
 };
 
-static uint32_t freeze_oad(nd_freeze_key_t key)
-{
-    if (key.kind >= 6u) {
-        return 0;
-    }
-    return k_freeze_oad[key.kind] +
-           (key.kind == ND_FREEZE_MINUTE
-                ? ((uint32_t)(key.scheme & 0x07u) << 13) : 0u);
-}
-
-static uint16_t freeze_record_id(nd_freeze_key_t key)
-{
-    if (key.kind >= 6u) {
-        return 0;
-    }
-    return key.kind == ND_FREEZE_MINUTE
-               ? (uint16_t)(MinuteFreeze1 + (key.scheme & 0x07u))
-               : k_freeze_record[key.kind];
-}
-
 static int freeze_record_info(void *ctx, nd_freeze_key_t key,
                               nd_freeze_record_info_t *out)
 {
     struct record_storage_id_info_t info;
-    uint32_t addr = 0, size = 0, depth = 0;
-    uint32_t oad = freeze_oad(key);
-    int ret = 0;
-    uint8_t on_flash = (uint8_t)(key.kind <= ND_FREEZE_MONTH);
+    uint8_t kind = key.kind;
+    uint8_t scheme = key.scheme;
 
-    if (oad == 0 || out == NULL) {
+    if (out == NULL || kind >= 6u) {
         return -1;
     }
-    ret = get_record_id_info(ctx, oad, &info);
-    if (ret < 0) {
+    uint32_t oad = k_freeze_oad[kind];
+    if (kind == ND_FREEZE_MINUTE) {
+        oad += (uint32_t)(scheme & 0x07u) << 13;
+    }
+    if (get_record_id_info(ctx, oad, &info) < 0) {
         return -1;
     }
+    uint8_t on_flash = (uint8_t)(kind <= ND_FREEZE_MONTH);
     uint16_t record_id = (uint16_t)info.save_index;
-
-    if (key.kind == ND_FREEZE_MINUTE) {
-        size = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
-        depth = 0;
-    } else if (on_flash) {
-        ret = supply_event_flash_2_info(ctx, record_id, &addr, &size, &depth);
-    } else {
-        ret = supply_event_info(ctx, record_id, &addr, &size, &depth);
-    }
-
+    int ret = 0;
     out->save_index = info.save_index;
     out->sequence_index = info.sequence_index;
     out->capture_index = info.capture_index;
     out->depth_index = info.depth_index;
-    out->area_bytes = size;
-    out->default_depth = depth;
     out->on_flash = on_flash;
+    if (kind == ND_FREEZE_MINUTE) {
+        out->area_bytes = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
+        out->default_depth = 0;
+    } else {
+        uint32_t addr = 0;
+        out->area_bytes = 0;
+        out->default_depth = 0;
+        if (on_flash) {
+            ret = supply_event_flash_2_info(ctx, record_id, &addr,
+                                            &out->area_bytes,
+                                            &out->default_depth);
+        } else {
+            ret = supply_event_info(ctx, record_id, &addr, &out->area_bytes,
+                                    &out->default_depth);
+        }
+    }
     return ret < 0 ? -1 : 0;
 }
 
 static int freeze_capture_bytes(void *ctx, uint8_t scheme,
                                 const uint8_t *capture, uint32_t *out)
 {
-    uint8_t obj_num;
-    uint8_t tmpbuf[220] = {0};
-    uint32_t k;
+    uint8_t tmpbuf[220];
     uint32_t offset = 5 + 5;
-    int16_t single_len;
-    int ret;
 
     if (capture == NULL || out == NULL) {
         return -1;
     }
-    obj_num = capture[0];
-    for (k = 0; k < obj_num; k++) {
-        uint32_t obj = buf_to_uint32_msb((uint8_t *)&capture[4 * k + 1]);
-
+    const uint8_t *p = capture + 1;
+    for (uint8_t n = capture[0]; n != 0; n--, p += 4) {
+        uint32_t obj = buf_to_uint32_msb((uint8_t *)p);
         if ((uint8_t)((obj >> 13) & 0x07) != scheme) {
             continue;
         }
-        single_len = nd_size(ctx, tmpbuf, obj);
-        if (single_len > 0) {
-            ret = record_change_format(ctx, NULL, NULL, obj, 0,
-                                       RFC_GET_STORE_LEN);
-            if (ret >= 0) {
-                single_len = (int16_t)ret;
-            }
+        int16_t len = nd_size(ctx, tmpbuf, obj);
+        if (len <= 0) {
+            len = 1;
         } else {
-            single_len = 1;
+            int ret = record_change_format(ctx, NULL, NULL, obj, 0,
+                                           RFC_GET_STORE_LEN);
+            if (ret >= 0) {
+                len = (int16_t)ret;
+            }
         }
-        offset += (uint32_t)single_len;
+        offset += (uint32_t)len;
     }
     *out = offset;
     return 0;
@@ -120,37 +102,43 @@ static int freeze_record_create(void *ctx, nd_freeze_key_t key,
                                 const struct tm *when)
 {
     uint8_t tmp[7];
-    uint8_t payload[20] = {0};
-    uint16_t record_id = freeze_record_id(key);
+    uint8_t payload[20];
+    uint8_t kind = key.kind;
+    uint8_t scheme = key.scheme;
+    uint8_t *arg = NULL;
 
-    if (record_id == 0) {
+    if (kind >= 6u) {
         return -1;
     }
-    if (when == NULL) {
-        (void)recv_record_process(ctx, record_id, NULL);
-        return 0;
+    uint16_t record_id = kind == ND_FREEZE_MINUTE
+                             ? (uint16_t)(MinuteFreeze1 + (scheme & 0x07u))
+                             : k_freeze_record[kind];
+    if (when != NULL) {
+        uint32_to_buf_msb(0x20210200, &payload[0]);
+        payload[4] = 8;
+        payload[5] = 0x1C; /* TYPE_date_time_s */
+        rtc_format_change_from_tm((struct tm *)when, tmp);
+        if (kind == ND_FREEZE_INSTANT) {
+            tmp[0] = 0; /* instant freeze rounds the timestamp to the minute */
+        }
+        mem_swap_cpy(&payload[6], &tmp[0], 7);
+        arg = payload;
     }
-
-    uint32_to_buf_msb(0x20210200, &payload[0]);
-    payload[4] = 8;
-    payload[5] = 0x1C; /* TYPE_date_time_s */    rtc_format_change_from_tm((struct tm *)when, tmp);
-    if (key.kind == ND_FREEZE_INSTANT) {
-        tmp[0] = 0; /* instant freeze rounds the timestamp to the minute */
-    }
-    mem_swap_cpy(&payload[6], &tmp[0], 7);
-    (void)recv_record_process(ctx, record_id, payload);
+    (void)recv_record_process(ctx, record_id, arg);
     return 0;
 }
 
 static int freeze_last_sequence(void *ctx, uint8_t scheme, uint32_t *out)
 {
-    uint8_t buf[20] = {0};
-    int ret;
-
+    uint8_t buf[20];
+    buf[2] = 0;
+    buf[3] = 0;
+    buf[4] = 0;
+    buf[5] = 0;
     if (out == NULL) {
         return -1;
     }
-    ret = stategrid_dl698_read_record_data(
+    int ret = stategrid_dl698_read_record_data(
         ctx, buf, 0x50020200u,
         0x20230200u + ((uint32_t)(scheme & 0x07u) << 13), 1, sizeof(buf));
     if (ret <= 0) {
@@ -163,30 +151,20 @@ static int freeze_last_sequence(void *ctx, uint8_t scheme, uint32_t *out)
 static int freeze_time_change_markers(void *ctx, uint32_t *before_seconds,
                                       uint32_t *after_seconds)
 {
-    void *port =
-        stategrid_resource_port((const stategrid_context_t *)ctx);
     uint8_t buffer[7];
-    uint32_t addr;
-    int ret;
+    uint32_t *out[2] = {before_seconds, after_seconds};
 
     if (before_seconds == NULL || after_seconds == NULL) {
         return -1;
     }
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-            + BeforSetT_Time);
-    ret = nd_get_index_port(port, addr, buffer, sizeof(buffer));
-    if (ret < 0) {
-        return -1;
+    uint32_t base = ((uint32_t)(DEV_EEPROM) << 24) +
+                    ((uint32_t)mbase_block_parameter << 16) + BeforSetT_Time;
+    for (uint8_t i = 0; i < 2; i++) {
+        if (nd_get_index_port(ctx, base + i, buffer, sizeof(buffer)) < 0) {
+            return -1;
+        }
+        *out[i] = dt_buf_to_second(buffer);
     }
-    *before_seconds = dt_buf_to_second(buffer);
-
-    addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-            + AfterSetT_Time);
-    ret = nd_get_index_port(port, addr, buffer, sizeof(buffer));
-    if (ret < 0) {
-        return -1;
-    }
-    *after_seconds = dt_buf_to_second(buffer);
     return 0;
 }
 

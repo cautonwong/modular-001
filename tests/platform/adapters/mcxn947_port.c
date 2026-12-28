@@ -22,7 +22,8 @@ void soc_dma_smoke(void)
     uint8_t src[4] = {1u, 2u, 3u, 4u};
     uint8_t dst[4] = {0u, 0u, 0u, 0u};
 
-    nd_mcxn947_dma_copy(dst, src, sizeof(dst));
+    int rc = nd_mcxn947_dma_copy(dst, src, sizeof(dst));
+    (void)rc;
 }
 
 int soc_lvd_triggered(void)

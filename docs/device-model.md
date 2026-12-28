@@ -261,3 +261,62 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 - `application/apps` 已清空；事件和 tick 入口在 target 里直接调用。
 - 还没有 Zephyr 组合根、devicetree overlay 或 Zephyr board 实现。
 - 还没有主机假 board 实现。
+
+## 11. 可执行条款（V16 无驱动模型治理四段）
+
+状态：2026-12-28，基线 `a13f39d3`。本节把无驱动模型治理从原则落成可执行条款，
+与 [docs/ARCHITECTURE-SPEC-v1.1.md](ARCHITECTURE-SPEC-v1.1.md) §5.1 同步。
+「必须/禁止」由下方度量门禁强制或标注计划里程碑，未门禁的宣称视为缺陷。
+
+### 11.1 禁止（不许加层）
+
+- 禁止新增通用设备驱动模型：`device_ops`、`bus_ops`、`driver_ops_t`、vtable 总线、
+  运行期驱动注册表、运行期板型/SoC 探测。
+- 禁止新增通用 HAL 包装层或共享 `infra/boards/`；厂商 HAL/SDK 原样放
+  `infra/soc/<vendor>/<soc>/`，板级数据放 `targets/<line>/<product>/board/`。
+- 禁止共享层（`domains/`、`components/`）include 厂商/SoC/RTOS 头或直接调用 HAL/RTOS API。
+- 禁止驱动源文件出现 `#ifdef 某SoC`、内部 `delay` 轮询等待或无界忙等。
+- 禁止在 `domains/common/` 或共享组件新增可变全局/单例；驱动状态必须是调用方分配的
+  定长不透明 storage，可多实例。
+- 禁止同一 board 同名源文件在两个 target 间静默漂移；任何有意差异必须登记理由与不变量。
+- 禁止推高 `unresolved_indirect_calls`（只降不升）；新增函数指针表/回调必须走评审例外。
+
+### 11.2 允许（契约与数据）
+
+- 允许且只允许：消费者定义端口（基数 1 链接期静态端口；基数 ≥2 极小 Flash `const`
+  操作表加 `void *ctx`；跨分区走 `components/mod_abi` 版本化 POD ABI）。
+- 允许 `board/` 收缩为引脚/总线/时钟/DMA/存储几何数据表，由组合根静态选择；中断与
+  DMA 完成由 board 适配绑定到消费者端口。
+- 允许 SoC 外设 LL 库上收 `infra/soc/<vendor>/<soc>/`，供两个计量 target 共用，
+  消除同名 board 文件复制；厂商目录结构原样保留。
+- 允许板外器件驱动自定总线端口（如 `nd_eeprom_bus_t`、`nd_rn8209_bus_t`）与非阻塞
+  `start`/`step` 形态；同步接口仅是带时间截止期的薄壳。
+- 允许 host 测试链接假 board/假总线实现，按合同回放寄存器级行为；不引入运行期函数表。
+- 允许产品在 `product.toml` 选择 SoC/board/RTOS/驱动与模式；换 SoC 只重写 board 适配，
+  驱动文件零改动。
+
+### 11.3 例外情形（须评审登记）
+
+例外必须登记：条款、理由、最小范围、失效条件与负责人；例外不扩散成惯例。
+
+- 第三方中间件边界（如经 `infra/third_party/` 隔离的密码/文件系统栈）。
+- 运行期硬件变体：仅编译期无法覆盖且确有热切换需求的板级差异，优先仍用不同 target 配置。
+- 异构子系统（双核 AMP/Profile M 隔离模块）跨边界 ABI 与安全隔离例外。
+- 驱动接口若确需受控完成回调，仅允许在登记例外处存在，且回调内禁止同步慢活，
+  不得推高 `unresolved_indirect_calls` 基线；默认完成通知走静态 `done_event_id` /
+  事件位 / 状态轮询并在组合根静态分发。
+- board 同名文件的受控差异必须登记在 `tools/checks/board_contract_baseline.json`
+  （当前 59 项共享事实、15 条 intentional diff），新增差异或改动共享事实即失败。
+
+### 11.4 度量（进门禁）
+
+| 度量 | 当前基线（`a13f39d3`） | 执行者 |
+| --- | --- | --- |
+| `unresolved_indirect_calls` 只降不升 | IDIS 四镜像各 `68`；国网 `stategrid_gnu_linkcheck` `94` | `tools/check_elf_budgets.py` 每次报告（只降不升自动棘轮 `PLANNED-M2`：`tools/checks/check_indirect_calls.py`） |
+| board 同名文件漂移报警 | 2 计量 target 受控副本，59 共享事实 + 15 intentional diff | `tools/checks/check_board_contract_drift.py`（ENFORCED） |
+| board 数据化与总线/DMA 冲突静态校验 | 目标态：board 只留数据表，构建期校验冲突 | `PLANNED-M1`：`tools/checks/check_board_static_resources.py` |
+| SoC LL 上收消除同名 board 复制 | 目标态：`infra/soc/v85xxp/v8500/` 统一 LL，board 不再复制 | `PLANNED-M1`：`tools/checks/check_board_duplicate_sources.py` |
+| 驱动名录 100% 契约测试覆盖 | 目标态：每个 `infra/drivers/<class>/<chip>` 过行为契约套件并进自动名录 | `PLANNED-M1`：`tools/checks/check_driver_contracts.py` + `tests/contract/driver/` |
+| 驱动边界与步进形态 | 目录驱动均为声明 unit；`start/step` 禁 delay/无界循环 | `tools/checks/check_drivers.py`、`check_soc_bounded_waits.py`（ENFORCED） |
+| 热路径 `<= 4` 跳抽查 | 目标态：关键端口调用链跳数抽查进门禁 | `PLANNED-M1`：`tools/checks/check_call_depth.py` |
+| 驱动兼容矩阵 | 目标态：自动生成 `docs/catalog/` 兼容矩阵且字节一致 | `PLANNED-M1`：`tools/generators/gen_catalog.py` |

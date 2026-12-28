@@ -261,15 +261,15 @@ static int record_data_package645_packageAA(void *instance, uint8_t *dest,
     if (info->package_num == 0 || info->package_num > 50
         || info->rd_645obj_package_len == NULL) return -1;
     uint8_t mode = get_freeze_mode(instance, (uint8_t)(ID >> 16));
-    for (uint8_t i = 0; i < info->package_num; i++) {
+    for (unsigned int i = 0; i < info->package_num; i++) {
         uint16_t raw = nd_sg645_lens_at(info->rd_645obj_package_len, i);
         uint16_t slen = get_645record_rate_obj_len(instance, raw);
-        uint16_t dlen = slen;
-        if (!(mode & get_freeze_shift_value(i)) || (raw & BIT14)) dlen = 0;
-        ndv_memcopy(p, ps, dlen);
-        p += dlen; ps += slen; *p++ = 0xAA;
         if (datalen < slen) return -1;
         datalen = (uint16_t)(datalen - slen);
+        uint16_t dlen = (!(mode & get_freeze_shift_value(i))
+                         || (raw & BIT14)) ? 0 : slen;
+        ndv_memcopy(p, ps, dlen);
+        p += dlen; ps += slen; *p++ = 0xAA;
     }
     return (int)(p - dest);
 }
@@ -343,7 +343,7 @@ static int record_package_common(void *instance, uint32_t ID, uint8_t *buf,
         }
         ci.curr_num = 0; ci.valid_num = 0;
     }
-    if (ctx && number) {
+    if (ctx && number && one_len > 0) {
         uint8_t first = (uint8_t)(((MAX_READ_DATAFILED_LEN - 9) / one_len) * one_len + 9);
         uint8_t follow = (uint8_t)(((MAX_READ_DATAFILED_LEN - 5) / one_len) * one_len + 5);
         if (first < 100 || follow < 100
@@ -453,9 +453,9 @@ static int load_scheme(void *instance, uint32_t req, uint8_t *scheme,
     uint32_t src[50] = { 0 };
     uint8_t period_buf[1 + 3 * 8];
     uint8_t no = 0;
-    for (uint8_t i = 0; i < 8; i++) {
+    for (unsigned int i = 0; i < 8; i++) {
         get_capture_list(instance, info->oad698 + (i << 13), src, 2);
-        for (uint8_t k = 1; k <= src[0]; k++) {
+        for (unsigned int k = 1; k <= src[0]; k++) {
             if (check_capture_exist(req, ignore_OAD_Schem(src[k]))) no = i;
         }
     }
@@ -472,8 +472,8 @@ static void all_columns(const struct record_storage_645_id_info_t *info,
 {
     uint8_t n = info->rd_645obj[0];
     req[0] = n;
-    for (uint8_t ci = 1; ci <= n; ci++) req[ci] = nd_sg645_col_oad(info->rd_645obj, ci);
-    for (uint8_t i = 0; i <= n; i++) caplen[i] = nd_sg645_lens_at(info->rd_645obj_len, i);
+    for (unsigned int ci = 1; ci <= n; ci++) req[ci] = nd_sg645_col_oad(info->rd_645obj, ci);
+    for (unsigned int i = 0; i <= n; i++) caplen[i] = nd_sg645_lens_at(info->rd_645obj_len, i);
 }
 
 static void one_column(const struct record_storage_645_id_info_t *info,
@@ -561,7 +561,7 @@ int nd_sg645_read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
         else HEX_BCD(p_tx, tmp);
         total += 4; p_tx += 4;
     }
-    for (uint8_t i = 0; i < cycles; i++) {
+    for (unsigned int i = 0; i < cycles; i++) {
         int data_len = record_data_package645(instance, ID, ptr, &rsd, req,
                                               caplen, info.package_type, NULL);
         if (data_len < 0) { err_code = (uint8_t)(-data_len); goto err_ret; }
@@ -610,7 +610,7 @@ int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     load_scheme(instance, req[1], &scheme, &period, &info);
     info.oad698 |= ((uint32_t)scheme << 13);
     get_record_id_info(instance, info.oad698, &info.id_info);
-    for (uint8_t i = 1; i <= req[0]; i++) req[i] |= ((uint32_t)scheme << 13);
+    for (unsigned int i = 1; i <= req[0]; i++) req[i] |= ((uint32_t)scheme << 13);
     uint8_t *pr = p_rx + 4;
     uint8_t read_num = *pr++;
     if (read_num > 99) read_num = 99;

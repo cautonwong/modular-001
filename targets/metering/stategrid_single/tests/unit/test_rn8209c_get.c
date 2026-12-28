@@ -18,7 +18,10 @@
 #include "infra/drivers/metering/rn8209/rn8209.h"
 #include "infra/soc/v85xxp/v8500/cpu_surport.h"
 #include "targets/metering/stategrid_single/app/metering/rn8209_target.h"
+#include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "components/profiles/stategrid_single/include/port.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "targets/metering/stategrid_single/board/board_rn8209.h"
 #include "targets/metering/stategrid_single/board/meter_status.h"
 
@@ -58,6 +61,9 @@ static uint32_t mb_volt_60;
 static uint32_t mb_volt_78;
 static uint32_t mb_voltage_ac;
 static uint32_t mb_voltage_battery;
+static uint32_t adj_k_words[4];
+static int adj_k_override;
+static struct mbase_control_block_t fake_mbase;
 
 int32_t *nd_mb_active_avg_power_ptr(void *instance)
 {
@@ -204,6 +210,13 @@ int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buffer,
     reads++;
     last_index = index;
     last_length = length;
+    if (adj_k_override
+        && index == ((uint32_t)(DEV_EEPROM << 24)
+                     + ((uint32_t)mbase_block_parameter_1 << 16) + ADJ_K)
+        && (length >= sizeof(adj_k_words))) {
+        memcpy(buffer, adj_k_words, sizeof(adj_k_words));
+        return 0;
+    }
     size_t bytes = length < sizeof(block) ? length : sizeof(block);
     memcpy(buffer, block, bytes);
     return 0;
@@ -415,6 +428,37 @@ static void test_set_rejects_out_of_range_sub_addresses(void)
     }
 }
 
+static void test_q24_conversion_boundaries(void)
+{
+    static const struct {
+        uint32_t bits;
+        int32_t expected;
+    } cases[] = {
+        { 0x00000000u, 0 },
+        { 0x007FFFFFu, 0 },
+        { 0x3FC00000u, 25165824 },
+        { 0x3F000000u, 8388608 },
+        { (133u << 23), 1073741824 },
+        { (134u << 23), INT32_MAX },
+        { (149u << 23), INT32_MAX },
+        { 0xC3000000u, -INT32_MAX },
+    };
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        memset(&fake_mbase, 0, sizeof(fake_mbase));
+        memset(&stategrid_board.app.rn8209_adj_k, 0,
+               sizeof(stategrid_board.app.rn8209_adj_k));
+        memset(adj_k_words, 0, sizeof(adj_k_words));
+        test_ctx.mbase = &fake_mbase;
+        adj_k_words[0] = cases[index].bits;
+        adj_k_override = 1;
+        Electrical_measurement_poweron(&test_ctx, NULL);
+        adj_k_override = 0;
+        TEST_ASSERT_EQUAL_INT32(cases[index].expected,
+                                stategrid_board.app.rn8209_adj_k.u);
+    }
+}
+
 void setUp(void)
 {
     for (size_t index = 0; index < 15; index++) {
@@ -440,5 +484,6 @@ int main(void)
     RUN_TEST(test_set_writes_the_05l_block);
     RUN_TEST(test_set_writes_the_10l_block);
     RUN_TEST(test_set_rejects_out_of_range_sub_addresses);
+    RUN_TEST(test_q24_conversion_boundaries);
     return UNITY_END();
 }

@@ -24,16 +24,21 @@ static int bus_transfer(void *ctx, uint8_t tx, uint8_t *rx)
 {
     nd_idis_board_state_t *state = (nd_idis_board_state_t *)ctx;
 
+    if (state == NULL) {
+        return -1;
+    }
     if (rx == NULL) {
-        (void)nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, &tx, NULL, 1);
-        return 0;
+        return nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, &tx, NULL, 1) == 0
+                   ? 0
+                   : -1;
     }
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP)) {
         return ND_ESAM_BUS_POWER_DOWN;
     }
     mcu_clear_watchdog();
-    (void)nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, NULL, rx, 1);
-    return 0;
+    return nd_board_spi_transfer(state, ND_BOARD_SPI_ESAM, NULL, rx, 1) == 0
+               ? 0
+               : -1;
 }
 
 static void bus_cs(void *ctx, int high)
