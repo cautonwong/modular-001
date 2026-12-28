@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "8339cd5cd093148a25801ec2c0c50af523da0376918013675d2a64f85c472ce3",
+  "elf_budgets_sha256": "afc437592781dc6ccb548bf4871b620bc9cb139a04110e8cdfecc88203dfab37",
   "endstate": "v0.8",
   "gates": [
     {
@@ -28,7 +28,7 @@
     },
     {
       "evidence": [
-        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,516 / 92,100 / 95,336 / 97,168 B load span)",
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,412 / 91,996 / 95,228 / 97,060 B load span)",
         "tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources",
         "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked",
         "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget",
@@ -55,7 +55,7 @@
       "sub_items": [
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 140,511 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 140,611 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

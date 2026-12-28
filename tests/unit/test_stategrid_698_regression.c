@@ -1472,6 +1472,49 @@ static void test_f100_esam_write_and_f001_f101(void)
         nd_obj_action_other(fake_ctx, &row, &req, &rsp));
 }
 
+static void test_f100_esam_short_len2_rejected(void)
+{
+    nd_dl698_object_req_t req;
+    nd_dl698_object_rsp_t rsp;
+    nd_obj_row_t row;
+    uint8_t buf[16];
+
+    memset(&row, 0, sizeof(row));
+    memset(&rsp, 0, sizeof(rsp));
+    memset(buf, 0, sizeof(buf));
+    rsp.data = fake_scratch;
+    rsp.capacity = sizeof(fake_scratch);
+
+    /* len2 < 2 in esam_write_request must be rejected, not underflow. */
+    make_req(&req, 0xF1000400u, ND_DL698_ACCESS_ACTION);
+    buf[3] = 0;
+    buf[4] = 0;
+    buf[9] = 1;
+    req.data = buf;
+    req.data_len = 12;
+    rsp.req = &req;
+    TEST_ASSERT_EQUAL_INT(-DAR_OTHERS_ERROR,
+                          nd_obj_action_other(fake_ctx, &row, &req, &rsp));
+
+    make_req(&req, 0xF1000900u, ND_DL698_ACCESS_ACTION);
+    req.data = buf;
+    req.data_len = 12;
+    rsp.req = &req;
+    TEST_ASSERT_EQUAL_INT(-DAR_OTHERS_ERROR,
+                          nd_obj_action_other(fake_ctx, &row, &req, &rsp));
+
+    /* F100 method 3 rejects an octet-string length below the 2-byte prefix. */
+    make_req(&req, 0xF1000300u, ND_DL698_ACCESS_ACTION);
+    memset(buf, 0, sizeof(buf));
+    buf[5] = 1;
+    buf[6] = 0x00;
+    req.data = buf;
+    req.data_len = 7;
+    rsp.req = &req;
+    TEST_ASSERT_EQUAL_INT(-DAR_OTHERS_ERROR,
+                          nd_obj_action_other(fake_ctx, &row, &req, &rsp));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1483,5 +1526,6 @@ int main(void)
     RUN_TEST(test_f20x_f30x_and_event_methods);
     RUN_TEST(test_f100_action_methods);
     RUN_TEST(test_f100_esam_write_and_f001_f101);
+    RUN_TEST(test_f100_esam_short_len2_rejected);
     return UNITY_END();
 }

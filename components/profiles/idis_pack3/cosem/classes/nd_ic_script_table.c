@@ -176,7 +176,13 @@ int nd_idis_script_load(nd_script_state_t *state, nd_store_t *store,
 static int find_table_index(const nd_script_state_t *state,
                             const nd_obis_t *ln)
 {
-    for (uint8_t index = 0; state != NULL && index < state->count; index++) {
+    if (state == NULL || state->tables == NULL || ln == NULL) {
+        return -1;
+    }
+    for (uint8_t index = 0; index < state->count; index++) {
+        if ((uint32_t)index >= ND_SCRIPT_TABLE_MAX) {
+            break;
+        }
         if (nd_obis_eq(ln, &state->tables[index].ln)) {
             return index;
         }
@@ -187,6 +193,9 @@ static int find_table_index(const nd_script_state_t *state,
 static uint8_t table_script_count(const nd_script_state_t *state,
                                   uint8_t table)
 {
+    if (state == NULL || state->tables == NULL || table >= ND_SCRIPT_TABLE_MAX) {
+        return 0;
+    }
     return state->ram_valid[table] ? state->ram_script_count[table]
                                    : state->tables[table].script_count;
 }
@@ -194,6 +203,10 @@ static uint8_t table_script_count(const nd_script_state_t *state,
 static uint16_t table_script_id(const nd_script_state_t *state, uint8_t table,
                                 uint8_t index)
 {
+    if (state == NULL || state->tables == NULL || table >= ND_SCRIPT_TABLE_MAX
+        || index >= ND_SCRIPT_RAM_SCRIPTS) {
+        return 0;
+    }
     return state->ram_valid[table] ? state->ram_scripts[table][index].id
                                    : state->tables[table].scripts[index].id;
 }
@@ -202,9 +215,17 @@ static uint8_t table_script_actions(const nd_script_state_t *state,
                                     uint8_t table, uint8_t index,
                                     const nd_script_action_t **actions)
 {
+    if (actions == NULL) {
+        return 0;
+    }
+    *actions = NULL;
+    if (state == NULL || state->tables == NULL || table >= ND_SCRIPT_TABLE_MAX
+        || index >= ND_SCRIPT_RAM_SCRIPTS) {
+        return 0;
+    }
     if (state->ram_valid[table]) {
         const nd_script_slot_t *slot = &state->ram_scripts[table][index];
-        if (slot->action_count == 0) {
+        if (slot->action_count == 0 || slot->first_action >= ND_SCRIPT_RAM_ACTIONS) {
             *actions = NULL;
             return 0;
         }
