@@ -313,3 +313,5 @@ nd-profiles-idis|tests/host/host_idis_esam.h
 nd-core|tests/unit/test_ai_parity.c
 product-energy-bms-pcs|tests/unit/test_core1_safety.c
 product-edge-arc-diag|tests/unit/test_core1_safety_arc.c
+nd-core|tests/unit/test_rt_sched_events.c
+nd-core|formal/cbmc/rt_sched.c

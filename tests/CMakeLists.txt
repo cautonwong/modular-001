@@ -348,6 +348,12 @@ foreach(src ${TEST_SOURCES})
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering_energy_adapter.c)
     endif()
+    if(name STREQUAL "test_rt_sched_events")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE

@@ -284,6 +284,17 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: RT scheduler admission and event guards =="
+if need cbmc; then
+    cbmc_check "RT scheduler admission and event guards" 1985 \
+        "$ROOT/formal/cbmc/rt_sched.c" \
+        -I "$ROOT" \
+        --unwind 20 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: SPSC ring =="
 if need cbmc; then
     cbmc_check "SPSC ring" 132 \

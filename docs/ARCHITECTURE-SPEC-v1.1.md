@@ -352,34 +352,34 @@ v1.1 补入的四件套治理：
 | C38 | 慢器件驱动必须 async start/step，一步至多一总线事务 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_soc_bounded_waits.py` |
 | C39 | 换 SoC 驱动零改动，禁 `#ifdef 某SoC`/直调 HAL/RTOS | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_layers.py` |
 | C40 | 驱动验收：host 假总线单测 + 契约测试 + 名录登记 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_units.py`、`tests/unit/`（契约套件见 C27） |
-| C41 | 三级分工：硬实时直通/软实时队列/后台队列 | PLANNED-M2 | `tools/checks/check_rt_blocking.py` |
-| C42 | 队列定长有界静态 0 malloc，POD 描述符，禁拷贝大块（存储队列已落地） | ENFORCED（存储队列）/ PLANNED-M2（调度队列） | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
+| C41 | 三级分工：硬实时直通/软实时队列/后台队列 | ENFORCED | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
+| C42 | 队列定长有界静态 0 malloc，POD 描述符，禁拷贝大块（存储队列与调度队列已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`components/core/rt_sched/nd_rt_sched.h`、`formal/cbmc/rt_sched.c` |
 | C43 | 满策略五选一、合并优先、丢弃计数、禁静默丢（S0 背压已证明） | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
-| C44 | 按时限域分队；裸机/RTOS 双宿主同代码 | PLANNED-M2 | `tools/checks/check_rt_scheduler.py` |
-| C45 | 步进预算/handler max_time 实测进门禁，水位/丢弃/耗时可见 | PLANNED-M2 | `tools/checks/check_rt_visibility.py` |
-| C46 | 完成通知默认静态 `done_event_id`/事件位/轮询，禁任意回调 | PLANNED-M2 | `tools/checks/check_rt_events.py`、`tools/checks/check_indirect_calls.py` |
-| C47 | 事件五分类必须落地 | PLANNED-M2 | `tools/checks/check_rt_events.py` |
-| C48 | 异步完成携带 `generation` 代次号防迟到 | PLANNED-M2 | `tools/checks/check_rt_events.py` |
+| C44 | 按时限域分队；裸机/RTOS 双宿主同代码 | ENFORCED | `components/core/rt_sched/nd_rt_sched.c`、`tests/unit/test_rt_sched_events.c` |
+| C45 | 步进预算/handler max_time 实测进门禁，水位/丢弃/耗时可见 | ENFORCED | `components/core/rt_events/nd_rt_events.c`、`tests/unit/test_rt_sched_events.c`、`tools/checks/check_rt_blocking.py` |
+| C46 | 完成通知默认静态 `done_event_id`/事件位/轮询，禁任意回调 | ENFORCED | `components/core/rt_sched/nd_rt_sched.h`、`components/core/rt_events/nd_rt_events.h`、`tests/unit/test_rt_sched_events.c` |
+| C47 | 事件五分类必须落地 | ENFORCED | `components/core/rt_events/nd_rt_events.h`、`tests/unit/test_rt_sched_events.c` |
+| C48 | 异步完成携带 `generation` 代次号防迟到 | ENFORCED | `components/core/rt_events/nd_rt_events.c`、`formal/cbmc/rt_sched.c` |
 | C49 | 驱动步进禁 delay 轮询/无界忙等超时 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_soc_bounded_waits.py` |
-| C50 | 主环禁同步存储/网络/delay/忙等；掉电紧急路径须能量账 | PLANNED-M2 | `tools/checks/check_rt_blocking.py` |
+| C50 | 主环禁同步存储/网络/delay/忙等；掉电紧急路径须能量账 | ENFORCED | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
 | C51 | `step` 状态机唯一内核，同步仅带截止期薄壳，禁两套状态机 | PLANNED-M2 | `tools/checks/check_sync_wrapper.py` |
 | C52 | 禁异步框架层；队列 + 步进即全部机制 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_modules.py` |
-| C52a | A 档预算准入主循环（declared_max_us+guard/衰减实测/老化/overrun/slip/70% 线） | PLANNED-M2 | `tools/checks/check_rt_scheduler.py` |
-| C52b | 一条命令全量 dump 队列与 handler 可见性指标 | PLANNED-M2 | `tools/checks/check_rt_visibility.py` |
+| C52a | A 档预算准入主循环（declared_max_us+guard/衰减实测/老化/overrun/slip/70% 线） | ENFORCED | `components/core/rt_sched/nd_rt_sched.c`、`formal/cbmc/rt_sched.c`、`tests/unit/test_rt_sched_events.c` |
+| C52b | 一条命令全量 dump 队列与 handler 可见性指标 | ENFORCED | `components/core/rt_events/nd_rt_events.c`、`tests/unit/test_rt_sched_events.c` |
 | C53 | 存储 S0–S4 分级，永远后台级 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
-| C54 | 慢等待必须离开主循环（异步存储队列与步进已落地；全仓阻塞扫描待 M2-2） | ENFORCED（存储队列）/ PLANNED-M2（全仓阻塞门禁） | `tools/checks/check_store_queue.py` |
+| C54 | 慢等待必须离开主循环（异步存储队列与全仓阻塞扫描已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
 | C55 | 擦除不在写路径；预擦池/后台回收/双槽+CRC+代际 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C56 | RAM 影子延迟合并，同记录只写最新 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C57 | 掉电路径能量账（EEPROM 5 ms/页、有界写、单快照提交、分阶段喂狗与编译期断言）；硬件保持电容待 HIL | ENFORCED（静态与 sim 能量账门禁）/ HIL-PENDING（真实保持电容） | `tools/checks/check_brownout_budget.py`、`docs/design/timing-budget.md` |
 | C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
 | C59 | sim 注入器件时序模型（5ms/3ms/200ms 已落地）；发布门抖动直方图待 M2-2 | ENFORCED（sim 器件时序模型）/ PLANNED-M2（发布门抖动直方图） | `tools/checks/check_store_queue.py`、`tests/sim/store_timing_model.c` |
-| C60 | 消费者存储端口异步 submit/step（队列端口已落地；全仓阻塞扫描待 M2-2） | ENFORCED（存储队列端口）/ PLANNED-M2（全仓阻塞门禁） | `tools/checks/check_store_queue.py`、`docs/port-registry.md` |
+| C60 | 消费者存储端口异步 submit/step（队列端口与全仓阻塞扫描已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py`、`docs/port-registry.md` |
 | C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
 | C62 | 块长写进 `product.toml`，快慢通道分离 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
-| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | PLANNED-M2 | `tools/checks/check_rt_scheduler.py`、`tools/checks/check_wcet_evidence.py` |
+| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化内核）/ PLANNED-M2（product.toml 实时分级与临界区实测） | `components/core/rt_sched/nd_rt_sched.c`、`tools/checks/check_rt_blocking.py` |
 | C64 | 过载必须显式丢弃策略与 deadline-miss 计数 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
 | C65 | `wcet_us` 必须有 DWT 实测支撑，禁只声明不测量 | PLANNED-M2 | `tools/checks/check_wcet_evidence.py` |
-| C66 | 强实时直连例外通道必须登记路径/预算/测量 | PLANNED-M2 | `tools/checks/check_rt_scheduler.py` |
+| C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED（热路径同步直连阻塞扫描）/ PLANNED-M2（直连例外通道登记表） | `tools/checks/check_rt_blocking.py`、`docs/rt-blocking-checklist.md` |
 | C67 | 采样率升档计算前移；双核 AMP 传块描述符不传字节流 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
 | C68 | 覆盖矩阵诚实，禁止夸大非 Linux 嵌入式覆盖 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_multi_soc_matrix.py` |
 | C69 | `nd new` 五类脚手架已落地；完整新成品验证流程仍待建 | ENFORCED（nd new 五类脚手架）/ PLANNED-M1（完整新成品流程） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/checks/check_scaffold_kpi.py` |
