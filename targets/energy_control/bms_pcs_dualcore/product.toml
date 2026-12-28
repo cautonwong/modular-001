@@ -4,6 +4,7 @@
 # and mailbox contract live under components/ipc/amp.
 name = "energy_control_bms_pcs_dualcore"
 version = "0.1.0"
+schema_version = 2
 line = "energy_control"
 target = "bms_pcs_dualcore"
 
@@ -22,17 +23,6 @@ components = [
     "ipc.amp",
     "protocol.modbus",
     "services.mbus",
-    "soc.nxp_mcxn947",
-]
-
-order = [
-    "domain.common",
-    "domain.metering",
-    "domain.power_control.load_control",
-    "domain.telemetry.events",
-    "protocol.modbus",
-    "services.mbus",
-    "ipc.amp",
     "soc.nxp_mcxn947",
 ]
 

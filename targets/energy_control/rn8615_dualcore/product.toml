@@ -6,6 +6,7 @@
 # RISC-V GNU port plus the target's trap/timer glue.
 name = "energy_control_rn8615_dualcore"
 version = "0.1.0"
+schema_version = 2
 line = "energy_control"
 target = "rn8615_dualcore"
 
@@ -20,14 +21,6 @@ domains = [
     "domain.telemetry.events",
 ]
 components = [
-    "ipc.amp",
-    "soc.renergy_rn8615",
-]
-
-order = [
-    "domain.common",
-    "domain.metering",
-    "domain.telemetry.events",
     "ipc.amp",
     "soc.renergy_rn8615",
 ]

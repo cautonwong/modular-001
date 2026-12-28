@@ -8,6 +8,7 @@ Subcommands:
   nd flash <line>/<product> [--elf PATH] [--tool auto|probe-rs|openocd|esptool|uf2]
            [--dry-run] [--json]
   nd rtt <line>/<product> [--dry-run] [--json]
+  nd config explain <line>/<product> [--elf-budgets-json PATH] [--json]
   nd release tag ...        (validate/create rel/<line>/<product>/vX.Y.Z tags)
   nd branch check [--max-age-days 3] [--strict] [--self-check]
 """
@@ -25,6 +26,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "lib"))
 import affected
+import config_solver
 import flasher
 import release_tag
 import scaffold
@@ -217,6 +219,32 @@ def _run_flasher(argv: list[str], rtt: bool) -> int:
     return result.returncode
 
 
+def _cmd_config(argv: list[str]) -> int:
+    if not argv or argv[0] != "explain":
+        print("nd config: expected 'explain' subcommand", file=sys.stderr)
+        return 2
+    parser = argparse.ArgumentParser(prog="nd config explain")
+    parser.add_argument("spec")
+    parser.add_argument("--elf-budgets-json")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args(argv[1:])
+    try:
+        report = config_solver.explain(args.root.resolve(), args.spec,
+                                       args.elf_budgets_json)
+    except Exception as error:  # noqa: BLE001 - product/solver diagnostics
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(error)}, indent=2))
+        else:
+            print(f"nd config explain: {error}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(config_solver.json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(config_solver.explain_text(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):
@@ -235,6 +263,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_flasher(rest, rtt=False)
     if command == "rtt":
         return _run_flasher(rest, rtt=True)
+    if command == "config":
+        return _cmd_config(rest)
     print(f"nd: unknown command {command!r}", file=sys.stderr)
     return 2
 

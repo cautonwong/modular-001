@@ -315,15 +315,15 @@ v1.1 补入的四件套治理：
 | C03 | 实时/通用/安全三性必须有测量/门禁/HIL 证据 | ENFORCED | `tools/checks/check_evidence_stale.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py` |
 | C04 | 单主干，禁止产品线分支 | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
 | C05 | 每产品 `product.toml` ROM/RAM 上限，超账阻断合并 | ENFORCED | `tools/check_elf_budgets.py`、`tools/product_manifest.py --check-all`、`tools/checks/check_idis_firmware.py` |
-| C06 | 每产品预算只降不升棘轮 | PLANNED-M1 | `tools/checks/check_budget_ratchet.py` |
+| C06 | 每产品预算只降不升棘轮（product.toml vs elf_budgets 基线） | ENFORCED | `tools/checks/check_product_toml_schema.py`、`tools/lib/config_solver.py`、`tools/check_elf_budgets.py` |
 | C07 | 加目录不加层，禁止运行期中间层 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_modules.py` |
 | C08 | 四平面依赖单向无环 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_units.py`、`tools/checks/check_build_visibility.py` |
 | C09 | `infra/` 与 `domains/`、`components/` 互不 include | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_units.py` |
 | C10 | `domains/` 纯，禁协议/厂商/RTOS 头与 IO | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_domain_contracts.py`、`tools/checks/check_platform_boundary.py` |
 | C11 | 共享层 0 可变全局，静态不透明存储，0 malloc/0 destroy | ENFORCED | `tools/checks/check_mutable_globals.py`、`tools/checks/check_user_alloc.py`、`tools/checks/check_public_structs.py` |
 | C12 | 生产代码禁不安全分配/字符串函数，尺寸 `_Static_assert` | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_conversion.py`、`tools/ci_matrix.py`（`host:strict` / `-Werror`） |
-| C13 | `product.toml` 唯一事实源，求解器负责闭包 | PLANNED-M1 | `tools/product_manifest.py`（求解器升级）、`tools/nd.py config explain` |
-| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order` | PLANNED-M1 | `tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
+| C13 | `product.toml` 唯一事实源，求解器负责闭包与 `nd config explain` | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/nd.py` |
+| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order`（4 非计量已迁，2 计量 v1 兼容） | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
 | C15 | 消费者定义极小端口（≤4 方法）表达业务动作 | ENFORCED | `tools/checks/check_public_structs.py`、`tools/checks/check_port_bindings.py`、`tools/checks/check_build_visibility.py` |
 | C16 | 基数分流：1 静态 / ≥2 const 表 / 跨分区 POD ABI | ENFORCED | `tools/checks/check_port_bindings.py`、`tools/checks/check_units.py`、`tools/checks/check_layers.py` |
 | C17 | 端口随能力增长；新增端口必须登记消费者/时限/形态 | PLANNED-M1 | `tools/checks/check_port_registry.py` |
@@ -371,7 +371,7 @@ v1.1 补入的四件套治理：
 | C55 | 擦除不在写路径；预擦池/后台回收/双槽+CRC+代际 | PLANNED-M2 | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C56 | RAM 影子延迟合并，同记录只写最新 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
 | C57 | 掉电路径能量账 <= hold-up 一半，断言 + HIL，未闭环禁发布 | PLANNED-M0 | `tools/checks/check_brownout_budget.py` |
-| C58 | 磨损寿命账进 `product.toml`，超账红灯 | PLANNED-M2 | `tools/checks/check_storage_wear.py` |
+| C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
 | C59 | sim 注入器件时序模型，抖动直方图进发布门 | PLANNED-M2 | `tools/checks/check_storage_sim_jitter.py` |
 | C60 | 消费者存储端口必须异步 submit/step | PLANNED-M2 | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
 | C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | PLANNED-M2 | `tools/checks/check_sample_block.py` |
@@ -402,7 +402,7 @@ v1.1 补入的四件套治理：
 | C85 | 受影响测试选择与 L0–L3 计划/合并队列部分已落地；tree-sheriff/完整队列切换待建 | ENFORCED（受影响选择与 L0-L3 计划）/ PLANNED-M1（其余） | `tools/nd.py`、`tools/lib/affected.py`、`tools/checks/check_affected_ci.py`、`tools/ci_matrix.py`、`.github/workflows/ci.yml` |
 | C86 | 痛的解法永远不是分支（受影响选择/tag 证据/overlay/小步/数据化） | PLANNED-M1 | `tools/nd.py` |
 | C87 | 3 天口径与诚实分档 | PLANNED-M1 | `tools/checks/check_delivery_kpi.py` |
-| C88 | `nd new` 五类脚手架、首构建计时与外部烧录路由已落地；求解器/最小示例仍待建 | ENFORCED（脚手架/首构建计时/nd flash+rtt）/ PLANNED-M1（求解器/最小示例） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/lib/flasher.py`、`tools/checks/check_scaffold_kpi.py` |
+| C88 | 五类脚手架、首构建计时、nd flash+rtt、v2 求解与 explain 已落地；最小示例仍待建 | ENFORCED（脚手架/首构建计时/flash/求解/explain）/ PLANNED-M1（最小示例） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/lib/flasher.py`、`tools/lib/config_solver.py`、`tools/checks/check_scaffold_kpi.py`、`tools/checks/check_product_toml_schema.py` |
 | C89 | 禁中心硬编码白名单拒绝新行业，靠目录发现（13 核心模块仅作防删底线） | ENFORCED | `tools/lib/modules.py`、`tools/checks/check_modules.py`、`tools/generators/new_module.py` |
 | C90 | 首构建 <60s 计时 KPI 与分支寿命提醒已进门禁；夜间/验收/3 天挑战计时仍待建 | ENFORCED（首构建 <60s KPI/分支提醒）/ PLANNED-M1（其余 KPI） | `tools/checks/check_scaffold_kpi.py`、`tools/nd.py`、`tools/checks/check_affected_ci.py` |
 | C91 | 文档是任务手册；状态数字必须与代码一致，过期即缺陷 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py` |

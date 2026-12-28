@@ -1,5 +1,6 @@
 name = "edge_ai_rnc406_ref"
 version = "0.1.0"
+schema_version = 2
 line = "edge_ai"
 target = "rnc406_ref"
 
@@ -10,7 +11,6 @@ runtimes = ["baremetal", "freertos", "threadx"]
 [selection]
 domains = []
 components = ["ipc.amp", "soc.renergy_rnc406"]
-order = ["ipc.amp", "soc.renergy_rnc406"]
 
 # Ceilings are provisional until the first measured link; tools/elf_budgets.toml
 # is the gate and product_manifest --check-all keeps the two in sync.

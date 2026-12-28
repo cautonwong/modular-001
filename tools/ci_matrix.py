@@ -1078,6 +1078,7 @@ def main() -> int:
         ("check:board-contract-drift", [sys.executable, str(root / "tools/checks/check_board_contract_drift.py")]),
         ("check:board-duplicate-sources", [sys.executable, str(root / "tools/checks/check_board_duplicate_sources.py")]),
         ("check:products", [sys.executable, str(root / "tools/product_manifest.py"), "--check-all"]),
+        ("check:product-toml-schema", [sys.executable, str(root / "tools/checks/check_product_toml_schema.py")]),
         ("check:port-bindings-sim", [sys.executable, str(root / "tools/checks/check_port_bindings.py"),
                                      "--product", "meter_electricity_single_phase_cn",
                                      "--elf", str(host_build / "firmware_sim")]),
