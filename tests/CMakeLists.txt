@@ -168,6 +168,7 @@ add_library(blade_infra STATIC
     ${BLADE_ROOT}/components/storage/engine/pulse_snapshot.c
     ${BLADE_ROOT}/components/storage/engine/block_memory.c
     ${BLADE_ROOT}/components/storage/engine/freeze_layout.c
+    ${BLADE_ROOT}/components/storage/queue/nd_store_queue.c
 )
 target_include_directories(blade_infra PUBLIC ${BLADE_ROOT})
 target_link_libraries(blade_infra PUBLIC blade_domain)
@@ -346,6 +347,12 @@ foreach(src ${TEST_SOURCES})
     if(name MATCHES "^test_metering_energy_")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/metering_energy_adapter.c)
+    endif()
+    if(name STREQUAL "test_store_queue")
+        find_package(Threads REQUIRED)
+        target_sources(${name} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/sim/store_timing_model.c)
+        target_link_libraries(${name} PRIVATE Threads::Threads)
     endif()
     if(NOT name STREQUAL "test_meter_base_port"
        AND NOT name STREQUAL "test_stategrid_698_regression")

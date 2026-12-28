@@ -247,7 +247,7 @@ def rtos_and_budgets(ctx):
     assert "infra/rtos/freertos" not in cmake
     selection = recipe["selection"]
     assert "infra.rtos.freertos" not in selection["components"]
-    assert "infra.rtos.freertos" not in selection["order"]
+    assert "infra.rtos.freertos" not in selection.get("order", [])
     assert "threadx" in recipe["platform"]["runtimes"]
 
     images = recipe["budgets"]

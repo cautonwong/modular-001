@@ -307,6 +307,42 @@ int nd_idis_event_save(const nd_idis_event_state_t *state, nd_store_t *store,
                              sizeof(record));
 }
 
+int nd_idis_event_encode(const nd_idis_event_state_t *state, uint8_t *buffer,
+                         size_t capacity, size_t *length)
+{
+    if (state == NULL || buffer == NULL
+        || capacity < sizeof(nd_idis_event_record_t)
+                          + ND_BLOBSTORE_CRC_BYTES) {
+        return -1;
+    }
+    nd_idis_event_record_t record = {0};
+    record.magic = ND_IDIS_EVENT_MAGIC;
+    record.latest_event_code = state->latest_event_code;
+    record.profile_status = state->profile_status;
+    record.log_count =
+        (uint8_t)nd_event_log_count(nd_event_log_of_const(&state->log));
+    record.log_head =
+        (uint8_t)nd_event_log_head(nd_event_log_of_const(&state->log));
+    nd_event_log_export(nd_event_log_of_const(&state->log), record.log);
+    memcpy(record.log_codes, state->log_codes, sizeof(record.log_codes));
+    memcpy(record.counters, state->counters, sizeof(record.counters));
+    memcpy(record.registers, state->alarm.registers,
+           sizeof(record.registers));
+    memcpy(record.filters, state->alarm.filters, sizeof(record.filters));
+    memcpy(record.descriptors, state->descriptors,
+           sizeof(record.descriptors));
+    record.error_register = state->error_register;
+    memcpy(buffer, &record, sizeof(record));
+    uint16_t crc = nd_blobstore_crc16(ND_BLOBSTORE_CRC16_INIT, buffer,
+                                      sizeof(record));
+    buffer[sizeof(record)] = (uint8_t)(crc >> 8);
+    buffer[sizeof(record) + 1u] = (uint8_t)crc;
+    if (length != NULL) {
+        *length = sizeof(record) + ND_BLOBSTORE_CRC_BYTES;
+    }
+    return 0;
+}
+
 int nd_idis_event_load(nd_idis_event_state_t *state, nd_store_t *store,
                        uint32_t offset)
 {

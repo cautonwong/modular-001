@@ -283,6 +283,10 @@ hfp_module_source(storage.memory components/storage/memory/sector_store.c)
 hfp_module_source(storage.memory components/storage/memory/sector_store.h)
 hfp_module_uses(storage.memory domain.common)
 
+hfp_module_unit(storage.queue storage)
+hfp_module_source(storage.queue components/storage/queue/nd_store_queue.c)
+hfp_module_source(storage.queue components/storage/queue/nd_store_queue.h)
+
 hfp_module_unit(target.host product)
 hfp_module_source(target.host tests/host/composition.c)
 hfp_module_source(target.host tests/host/composition.h)

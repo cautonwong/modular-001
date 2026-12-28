@@ -33,10 +33,10 @@ FALLBACK_MEASURED = {
     "bms_pcs_dualcore_core0": {"rom_span": 6896, "static_ram": 2444, "worst_stack": 544, "total_ram": 2988, "ram_percent": 2.3},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536, "static_ram": 2552, "worst_stack": 416, "total_ram": 2968, "ram_percent": 2.3},
     "bms_pcs_dualcore_core1": {"rom_span": 2524, "static_ram": 0, "worst_stack": 448, "total_ram": 448, "ram_percent": 0.3},
-    "idis_single_baremetal_irq": {"rom_span": 91048, "static_ram": 39836, "worst_stack": 3952, "total_ram": 43788, "ram_percent": 66.8},
-    "idis_single_baremetal_poll": {"rom_span": 89460, "static_ram": 38292, "worst_stack": 3952, "total_ram": 42244, "ram_percent": 64.5},
-    "idis_single_freertos_irq": {"rom_span": 96008, "static_ram": 47272, "worst_stack": 3584, "total_ram": 50856, "ram_percent": 77.6},
-    "idis_single_freertos_poll": {"rom_span": 94280, "static_ram": 44720, "worst_stack": 3584, "total_ram": 48304, "ram_percent": 73.7},
+    "idis_single_baremetal_irq": {"rom_span": 91936, "static_ram": 40900, "worst_stack": 3928, "total_ram": 44828, "ram_percent": 68.4},
+    "idis_single_baremetal_poll": {"rom_span": 90372, "static_ram": 39356, "worst_stack": 3928, "total_ram": 43284, "ram_percent": 66.0},
+    "idis_single_freertos_irq": {"rom_span": 96964, "static_ram": 48336, "worst_stack": 3568, "total_ram": 51904, "ram_percent": 79.2},
+    "idis_single_freertos_poll": {"rom_span": 95152, "static_ram": 45784, "worst_stack": 3568, "total_ram": 49352, "ram_percent": 75.3},
     "rn8615_dualcore_core0_baremetal": {"rom_span": 6964, "static_ram": 104, "worst_stack": 352, "total_ram": 456, "ram_percent": 0.6},
     "rn8615_dualcore_core0_freertos": {"rom_span": 10488, "static_ram": 2052, "worst_stack": 352, "total_ram": 2404, "ram_percent": 2.9},
     "rn8615_dualcore_core0_threadx": {"rom_span": 10864, "static_ram": 1612, "worst_stack": 352, "total_ram": 1964, "ram_percent": 2.4},
@@ -45,7 +45,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core0_freertos": {"rom_span": 6032, "static_ram": 3992, "worst_stack": 224, "total_ram": 4216, "ram_percent": 0.8},
     "rnc406_ref_core0_threadx": {"rom_span": 6600, "static_ram": 2544, "worst_stack": 224, "total_ram": 2768, "ram_percent": 0.5},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
-    "stategrid_gnu_linkcheck": {"rom_span": 140523, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
+    "stategrid_gnu_linkcheck": {"rom_span": 140511, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
 }
 FALLBACK_INDIRECT_CALLS = {
     "arc_diag_node_core0": 6,

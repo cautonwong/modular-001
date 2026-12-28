@@ -6,6 +6,116 @@ _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0, "the energy pulse blo
  * that layout from drifting. */
 _Static_assert(offsetof(nd_idis_objects_t, load_control_2) == offsetof(nd_idis_objects_t, load_control_1) + sizeof(nd_disconnect_snapshot_storage_t), "relay snapshots must stay contiguous");
 _Static_assert(offsetof(nd_idis_objects_t, mbus_disconnect) == offsetof(nd_idis_objects_t, load_control_1) + 2u * sizeof(nd_disconnect_snapshot_storage_t), "relay snapshots must stay contiguous");
+static int idis_queue_write_start(void *ctx, uint8_t device_id, uint32_t offset,
+                                  const uint8_t *buf, uint16_t len,
+                                  uint32_t now_us)
+{
+    (void)ctx;
+    (void)device_id;
+    idis_storage()->store_queue_op = nd_eeprom_write_start(
+        board_eeprom(&idis_storage()->board),
+        &idis_storage()->store_queue_async, offset, buf, len,
+        now_us / 1000u);
+    return idis_storage()->store_queue_op != NULL ? 0 : -1;
+}
+static int idis_queue_write_step(void *ctx, uint32_t now_us)
+{
+    (void)ctx;
+    if (idis_storage()->store_queue_op == NULL) {
+        return -1;
+    }
+    int result = nd_eeprom_write_step(board_eeprom(&idis_storage()->board),
+                                      idis_storage()->store_queue_op,
+                                      now_us / 1000u);
+    if (result != 0) {
+        idis_storage()->store_queue_op = NULL;
+    }
+    return result;
+}
+static int idis_queue_erase_start(void *ctx, uint8_t device_id, uint32_t offset,
+                                  uint32_t len, uint32_t now_us)
+{
+    (void)ctx;
+    (void)device_id;
+    (void)offset;
+    (void)len;
+    (void)now_us;
+    return -1;
+}
+static int idis_queue_erase_step(void *ctx, uint32_t now_us)
+{
+    (void)ctx;
+    (void)now_us;
+    return -1;
+}
+static const nd_store_queue_port_t idis_store_queue_port = {
+    .ctx = NULL,
+    .write_start = idis_queue_write_start,
+    .write_step = idis_queue_write_step,
+    .erase_start = idis_queue_erase_start,
+    .erase_step = idis_queue_erase_step,
+};
+/* Single-product direct port binding: keeps the IDIS call graph free of
+ * indirect calls through the static port table. */
+int nd_store_queue_port_write_start(const nd_store_queue_port_t *port,
+                                    uint8_t device_id, uint32_t offset,
+                                    const uint8_t *buf, uint16_t len,
+                                    uint32_t now_us)
+{
+    (void)port;
+    return idis_queue_write_start(NULL, device_id, offset, buf, len, now_us);
+}
+int nd_store_queue_port_write_step(const nd_store_queue_port_t *port,
+                                   uint32_t now_us)
+{
+    (void)port;
+    return idis_queue_write_step(NULL, now_us);
+}
+int nd_store_queue_port_erase_start(const nd_store_queue_port_t *port,
+                                    uint8_t device_id, uint32_t offset,
+                                    uint32_t len, uint32_t now_us)
+{
+    (void)port;
+    return idis_queue_erase_start(NULL, device_id, offset, len, now_us);
+}
+int nd_store_queue_port_erase_step(const nd_store_queue_port_t *port,
+                                   uint32_t now_us)
+{
+    (void)port;
+    return idis_queue_erase_step(NULL, now_us);
+}
+static int idis_event_queue_save(void)
+{
+    nd_store_queue_t *queue = idis_storage()->store_queue;
+    size_t length = 0u;
+    if (queue == NULL) {
+        return -1;
+    }
+    if (nd_idis_event_encode(&idis_metering()->objects.event,
+                             idis_storage()->event_log_image,
+                             sizeof(idis_storage()->event_log_image),
+                             &length) != 0
+        || length == 0u || length > 0xFFFFu) {
+        return -1;
+    }
+    idis_storage()->event_log_generation++;
+    if (idis_storage()->event_log_generation == 0u) {
+        idis_storage()->event_log_generation = 1u;
+    }
+    nd_store_queue_request_t request = {
+        .device_id = 0u,
+        .op = ND_STORE_OP_WRITE,
+        .tier = ND_STORE_TIER_S2,
+        .full_policy = ND_STORE_POLICY_COALESCE,
+        .key_hash = 0x45564E4Cu,
+        .offset = EEPROM_EVENT,
+        .len = (uint16_t)length,
+        .caller_buf = idis_storage()->event_log_image,
+        .generation = idis_storage()->event_log_generation,
+        .done_event_id = 1u,
+    };
+    return nd_store_queue_submit(queue, &request);
+}
 int energy_pulse_store_init(void)
 {
     nd_eeprom_block_init(&idis_storage()->energy_eeprom_block, board_eeprom(&idis_storage()->board), BOARD_EEPROM_SIZE);
@@ -42,7 +152,20 @@ int energy_pulse_store_init(void)
          * power cut at 7 pulses and cuts byte programs by 8. */
         .granularity = 8u,
     };
-    return nd_pulse_store_init(&idis_storage()->energy_pulse_storage, &config);
+    if (nd_pulse_store_init(&idis_storage()->energy_pulse_storage, &config) != 0) {
+        return -1;
+    }
+    static const nd_store_queue_config_t queue_config = {
+        .port = &idis_store_queue_port,
+        .depth = ND_STORE_QUEUE_MAX_DEPTH,
+        .preerase_sectors = 0u,
+        .erase_device_id = 0u,
+        .sector_size = 0u,
+        .sector_base = 0u,
+    };
+    idis_storage()->store_queue = nd_store_queue_init(
+        &idis_storage()->store_queue_storage, &queue_config);
+    return idis_storage()->store_queue != NULL ? 0 : -1;
 }
 int load_persisted(void)
 {
@@ -82,6 +205,9 @@ int load_persisted(void)
 void idis_app_save_periodic_now(void)
 {
     mcu_clear_watchdog();
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_abort_active(idis_storage()->store_queue);
+    }
     nd_store_t *eeprom = board_store_port(&idis_storage()->board);
     (void)nd_idis_clock_save(&idis_metering()->objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), eeprom, EEPROM_ENERGY);
@@ -104,13 +230,16 @@ void idis_app_save_periodic_now(void)
     (void)nd_idis_image_save(&idis_metering()->objects.image, eeprom, EEPROM_IMAGE);
     (void)nd_idis_setup_save(&idis_metering()->objects.setup, eeprom, EEPROM_SETUP);
     mcu_clear_watchdog();
-    (void)nd_idis_event_save(&idis_metering()->objects.event, eeprom, EEPROM_EVENT);
+    (void)idis_event_queue_save();
     mcu_clear_watchdog();
 }
 int save_energy_book(void *ctx)
 {
     (void)ctx;
     mcu_clear_watchdog();
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_cancel(idis_storage()->store_queue);
+    }
     /* A reset is not a pulse: fold it into a new base and reset the journal
      * before reporting success, or replay would resurrect the cleared bills. */
     int result = nd_idis_energy_commit(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), board_store_port(&idis_storage()->board), EEPROM_ENERGY);
@@ -123,6 +252,9 @@ int save_energy_book(void *ctx)
 }
 void idis_app_save_critical_now(void)
 {
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_cancel(idis_storage()->store_queue);
+    }
     nd_store_t *eeprom = board_store_port(&idis_storage()->board);
     /* Power-off folds the accepted pulses that only the journal holds. With
      * none since the last commit, the base is already current. */

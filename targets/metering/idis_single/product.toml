@@ -36,6 +36,7 @@ components = [
     "protocol.dlms",
     "storage.engine",
     "storage.memory",
+    "storage.queue",
     "driver.storage_block",
     "driver.storage_eeprom",
     "driver.storage_mx25l3206e",
@@ -48,25 +49,40 @@ components = [
 # ENDSTATE single-step budget.
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 89460
+rom_bytes = 90372
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 91048
+rom_bytes = 91936
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 94280
+rom_bytes = 95152
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 96008
+rom_bytes = 96964
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
+
+[[queues]]
+name = "event_log"
+tier = "background"
+depth = 8
+full_policy = "coalesce"
+step_budget_us = 200
+
+[[storage_wear]]
+region = "event_log"
+device = "eeprom"
+writes_per_day = 288
+endurance_cycles = 1000000
+sectors = 4
+design_life_years = 10

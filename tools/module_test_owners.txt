@@ -17,6 +17,7 @@ nd-profiles-stategrid|formal/cbmc/profile_slot.c
 nd-proto-dl698|formal/cbmc/pulse_headers.c
 nd-core|formal/cbmc/sector_store.c
 nd-core|formal/cbmc/spsc_ring.c
+nd-core|formal/cbmc/store_queue.c
 nd-core|formal/tla/replay/block_transfer_replay.c
 nd-core|formal/tla/replay/dual_core_ipc_replay.c
 nd-core|formal/tla/replay/energy_pulse_replay.c
@@ -150,6 +151,8 @@ nd-core|tests/sim/sim_main.c
 nd-core|tests/sim/sim_script.c
 nd-core|tests/sim/sim_stubs.c
 nd-core|tests/sim/sim_trace.c
+nd-core|tests/sim/store_timing_model.c
+nd-core|tests/sim/store_timing_model.h
 nd-core|tests/support/ai_model_fixture.c
 nd-core|tests/support/ai_model_fixture.h
 nd-core|tests/support/fake_mb.h
@@ -293,6 +296,7 @@ nd-core|tests/unit/test_security_mode_map.c
 nd-core|tests/unit/test_security_request.c
 nd-core|tests/unit/test_smoke.c
 nd-core|tests/unit/test_spsc_rtc.c
+nd-core|tests/unit/test_store_queue.c
 nd-core|tests/unit/test_switch_err.c
 nd-core|tests/unit/test_tariff.c
 nd-proto-dl645|tests/unit/test_tariff_check_645.c

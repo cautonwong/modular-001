@@ -53,8 +53,9 @@ ENTRY(Reset_Handler)
  * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, still
  * under the 140,527 B brownout/security cap. BUG-M0-4-1 fixup folds the
  * verify-chunk cost into the deadline and compacts the mirror loop, keeping
- * 140,523 B. */
-__w0_02_rom_budget = 140395;
+ * 140,523 B. P10-M2-1 baseline re-link measures 140,511 B; limit 140,383 +
+ * 128 B tolerance. */
+__w0_02_rom_budget = 140383;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured

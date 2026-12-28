@@ -26,17 +26,17 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 89460},
-    "idis_single_baremetal_irq": {"rom_span": 91048},
-    "idis_single_freertos_poll": {"rom_span": 94280},
-    "idis_single_freertos_irq": {"rom_span": 96008},
+    "idis_single_baremetal_poll": {"rom_span": 90372},
+    "idis_single_baremetal_irq": {"rom_span": 91936},
+    "idis_single_freertos_poll": {"rom_span": 95152},
+    "idis_single_freertos_irq": {"rom_span": 96964},
     "arc_diag_node_core0": {"rom_span": 15052},
     "arc_diag_node_core1": {"rom_span": 3180},
     "bms_pcs_dualcore_core0": {"rom_span": 6896},
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 140523,
+        "rom_span": 140511,
         "static_ram": 24176,
         "worst_stack": 1272,
         "total_ram": 25448,
@@ -169,9 +169,9 @@ def document(elf_budgets: dict | None = None,
                 "title": "G4 形式化证明、C Trace 回放与模糊测试。",
                 "status": "pass",
                 "evidence": [
-                    "tools/check_formal.sh --strict: CBMC 17 verification "
-                    "items (16 harnesses)",
-                    "tools/check_formal_negatives.sh --strict: 18/18 "
+                    "tools/check_formal.sh --strict: CBMC 18 verification "
+                    "items (17 harnesses)",
+                    "tools/check_formal_negatives.sh --strict: 19/19 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "

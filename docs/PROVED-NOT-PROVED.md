@@ -8,8 +8,8 @@
 
 | 项目 | 实测证据（`a13f39d3`） | 复现入口 |
 | --- | --- | --- |
-| CBMC 源码级有界证明 | `formal/cbmc/*.c` **16** 个 harness；`tools/check_formal.sh` 共 **17** 个验证项（含 store 共享路径分项） | `tools/check_formal.sh --strict` |
-| CBMC 变异负例 | `formal/cbmc/negative/cases.txt` **18** 条可执行负例，control 必过、mutant 必失败 | `tools/check_formal_negatives.sh --strict` |
+| CBMC 源码级有界证明 | `formal/cbmc/*.c` **17** 个 harness；`tools/check_formal.sh` 共 **18** 个验证项（含 store 共享路径与静态存储队列分项） | `tools/check_formal.sh --strict` |
+| CBMC 变异负例 | `formal/cbmc/negative/cases.txt` **19** 条可执行负例，control 必过、mutant 必失败 | `tools/check_formal_negatives.sh --strict` |
 | TLA+ 模型与真实 C Trace 回放 | `formal/tla/*.tla` **6** 个模型；`formal/tla/replay/*Trace.tla` **6** 个 trace replay，另有 6 个 `*_replay.c` 与 `replay.py` | `tools/check_formal.sh --strict`、`tools/checks/check_tla_replay.sh` |
 | libFuzzer 模糊测试 | `tests/fuzz/fuzz_*` **13** 个目标（含 `fuzz_bspatch.cpp`），ASan+UBSan，每目标 seed corpus + 10,000 runs | `tools/checks/check_fuzz.sh --strict --runs 10000` |
 | 单元测试资产 | `tests/unit/*.c` **137** 个源文件（其中 `test_*.c` **134** 个）；target 单测：`idis_single` **40** 个 `test_*.c`、`stategrid_single` **17** 个 `test_*.c`；全仓 `test_*.c` **191** 个 | `ctest`（`tools/ci_matrix.py` `host:test`、`host:strict`、`host:sim-san`） |
@@ -33,5 +33,5 @@
 | G5 HIL 台架 | `status.json` G5 共 **6** 项全部 `pending_hil`（掉电保持、睡眠 µA、LSE/CSS、ESAM 时序、STM32U5/MCXN947 外设、计量台架校准） | 未接台架，不得宣称量产就绪或物理指标达标 |
 | 覆盖率/许可/安全证据包 | 尚无 CycloneDX SBOM/SOUP 自动生成、审计证据包、[safety] tier/market 门禁；标准密码库隔离区未引入 | EU CRA 与 L1–L3 安全分级未证明；计划 M3 闭合 |
 | 驱动模型治理四件套 | SoC LL 上收、board 数据化与总线/DMA 冲突静态校验、驱动契约套件、热路径 `<=4` 跳抽查尚未完全落地 | 当前仅由 `check_board_contract_drift.py` 守住受控副本漂移；计划 M1 闭合 |
-| 异步存储队列与实时调度 | `components/storage/queue/` 与 A 档预算准入主循环未实现；现有同步等待/保存路径仍是风险面 | 擦除阻塞与完成通知代次未证明；计划 M2 落地并做注入测试 |
+| 异步存储队列与实时调度 | `components/storage/queue/` 静态异步提交队列、S0–S4/满策略/合并/预擦池、5/3/200 ms 时序模型与 CBMC 已落地，IDIS 事件日志试点接入；A 档预算准入主循环与全产品异步迁移未实现 | 全产品主环存储/网络异步化与 RTOS 调度预算仍未证明；按 M2 后续单元推进 |
 | 三档产品交付 KPI | 3 天二开脚手架、`nd check --affected` 分级 CI、`nd config explain` ΔROM 未实现 | 3 天交付仅为口径承诺，无自动计时证据；计划 M1 落地 |

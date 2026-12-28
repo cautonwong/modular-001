@@ -270,6 +270,20 @@ if need cbmc; then
         || FAILED=1
 fi
 
+echo "== cbmc: static store commit queue =="
+if need cbmc; then
+    # A depth-4 ring, coalescing key and generation latch; --unwind 9 covers
+    # the 8 bounded step calls plus the ring and cache loops. The mutation
+    # removes the S0 busy guard and must break the no-silent-loss assertion.
+    cbmc_check "static store commit queue" 1763 \
+        "$ROOT/formal/cbmc/store_queue.c" \
+        -I "$ROOT" \
+        --unwind 9 --unwinding-assertions \
+        --bounds-check --pointer-check \
+        --div-by-zero-check --signed-overflow-check --conversion-check \
+        || FAILED=1
+fi
+
 echo "== cbmc: SPSC ring =="
 if need cbmc; then
     cbmc_check "SPSC ring" 132 \

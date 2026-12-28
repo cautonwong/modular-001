@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: D1b/D2a: profile 645/698 helper headers and backends use the nd_* family in include/ and protocol645/
+# --allow-raise: D1b/D2a: profile 645/698 helper headers and backends use the nd_* family in include/ and protocol645/; P10-M2-1: components/storage/queue/nd_store_queue.{c,h} keeps the repo-wide nd_* component prefix in its own storage/queue folder
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/mod_abi/nd_* 5
@@ -36,6 +36,7 @@ components/storage/memory/byte_* 2
 components/storage/memory/file_* 2
 components/storage/memory/parameter_* 2
 components/storage/memory/sector_* 2
+components/storage/queue/nd_* 2
 domains/common/brownout_* 2
 domains/common/clock_* 3
 domains/common/power_* 2
