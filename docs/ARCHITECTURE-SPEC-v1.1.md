@@ -396,10 +396,10 @@ v1.1 补入的四件套治理：
 | C79 | 永远单主干，禁产品线分支/长期 release；RC 例外 `<= 2` 周 | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
 | C80 | 差异阶梯，共享层禁 `#ifdef 客户X` | PLANNED-M1 | `tools/checks/check_customer_ifdefs.py` |
 | C81 | 未选 component 不进镜像，零 ROM 成本 | ENFORCED | `tools/checks/check_product_component_usage.py`、`tools/checks/check_product_callers.py`、`tools/product_manifest.py --check-all` |
-| C82 | 发布即 tag `rel/<line>/<product>/vX.Y.Z`，主干 commit，hotfix 先主干 | ENFORCED | `tools/release_tag.py`（`check:release-tag-tool`）、`tools/checks/check_ci_registry.py` |
+| C82 | 发布即 tag `rel/<line>/<product>/vX.Y.Z`，主干 commit，hotfix 先主干 | ENFORCED | `tools/nd.py`（`nd release tag` / `check:release-tag-tool`）、`tools/lib/release_tag.py`、`tools/checks/check_ci_registry.py` |
 | C83 | 客户定制三档（overlay/私有 target 仓/插件 ABI） | PLANNED-M1 | `tools/checks/check_customer_overlay.py` |
-| C84 | 分支建议 `<=2` 天、`>3` 天提醒；Branch-by-Abstraction；expand-contract | PLANNED-M1 | `tools/checks/check_branch_policy.py` |
-| C85 | 合并队列测合并结果、受影响测试、CODEOWNERS、tree-sheriff、L0–L3 | PLANNED-M1 | `tools/nd.py --affected`、`tools/checks/check_ci_tiers.py` |
+| C84 | 分支寿命提醒已落地（`>3` 天告警）；Branch-by-Abstraction/expand-contract 仍待建 | ENFORCED（分支寿命提醒）/ PLANNED-M1（其余） | `tools/nd.py`（`nd branch check`）、`tools/checks/check_affected_ci.py` |
+| C85 | 受影响测试选择与 L0–L3 计划/合并队列部分已落地；tree-sheriff/完整队列切换待建 | ENFORCED（受影响选择与 L0-L3 计划）/ PLANNED-M1（其余） | `tools/nd.py`、`tools/lib/affected.py`、`tools/checks/check_affected_ci.py`、`tools/ci_matrix.py`、`.github/workflows/ci.yml` |
 | C86 | 痛的解法永远不是分支（受影响选择/tag 证据/overlay/小步/数据化） | PLANNED-M1 | `tools/nd.py` |
 | C87 | 3 天口径与诚实分档 | PLANNED-M1 | `tools/checks/check_delivery_kpi.py` |
 | C88 | 二开五件套地基按优先级落地 | PLANNED-M1 | `tools/nd.py`、`tools/checks/check_product_toml_schema.py` |
@@ -409,7 +409,7 @@ v1.1 补入的四件套治理：
 | C92 | 验证资产共享；新增领域必须带不变量证明或不可证说明 | ENFORCED | `tools/checks/check_formal_docs.py`、`tools/check_formal.sh`、`tools/checks/check_fuzz.sh`、`tools/checks/check_acceptance_matrix.py` |
 | C93a | 必须有 Proved / Not Proved 声明 | ENFORCED | `tools/check_doc_evidence.py`、`docs/PROVED-NOT-PROVED.md` |
 | C93b | 覆盖率门禁必须有 | PLANNED-M3 | `tools/checks/check_coverage.py`（gcov/lcov） |
-| C94 | 门禁分级与受影响测试选择（单主干前提） | PLANNED-M1 | `tools/nd.py --affected`、`tools/checks/check_ci_tiers.py` |
+| C94 | 门禁分级（L0–L3 计划）与受影响测试选择 | ENFORCED | `tools/nd.py`（`nd check --affected`）、`tools/lib/affected.py`、`tools/checks/check_affected_ci.py`、`tools/ci_matrix.py`、`.github/workflows/ci.yml` |
 | C95 | 验证资产分 `REFERENCE`/`LEGACY` 两档共享 | PLANNED-M1 | `tools/checks/check_verification_tiers.py` |
 | C96 | HIL 是发布门，pending 禁宣称量产就绪 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/checks/check_risk_register.py`、`status.json`（G5 6 项 pending） |
 | C97 | 文档宣称与代码不一致是缺陷；计数类可脚本复现 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_acceptance_matrix.py` |

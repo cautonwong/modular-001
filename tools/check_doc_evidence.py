@@ -11,6 +11,7 @@ in the guides, not in a design or plan record.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -53,16 +54,22 @@ EPHEMERAL = re.compile(
 LINK_TARGET = re.compile(r"\]\(([^)]+)\)")
 
 
-def strip_internal_links(line: str, path: Path, root: Path) -> str:
+def strip_internal_links(line: str, path: Path, root: Path,
+                         root_resolved: Path | None = None) -> str:
     """Markdown links that resolve inside the repo are not out-of-repo paths."""
-    root_resolved = root.resolve()
+    if "](" not in line:
+        return line
+    if root_resolved is None:
+        root_resolved = root.resolve()
+    root_str = str(root_resolved)
 
     def keep_internal(match: re.Match[str]) -> str:
         target = match.group(1)
         if target.startswith(("http://", "https://", "#", "mailto:")):
             return match.group(0)
-        resolved = (path.parent / target.split("#", 1)[0]).resolve()
-        if resolved == root_resolved or root_resolved in resolved.parents:
+        resolved = os.path.normpath(
+            os.path.join(str(path.parent), target.split("#", 1)[0]))
+        if resolved == root_str or resolved.startswith(root_str + os.sep):
             return "](repo-link)"
         return match.group(0)
 
@@ -135,6 +142,7 @@ def link_failures(root: Path) -> list[str]:
         cwd=root, check=True, capture_output=True, text=True)
     known = {name for name in result.stdout.split("\0") if name}
     errors: list[str] = []
+    root_str = str(root.resolve())
     for path in tracked_markdown(root):
         relative = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -146,13 +154,13 @@ def link_failures(root: Path) -> list[str]:
                 target = target.split("#", 1)[0]
                 if not target:
                     continue
-                resolved = (path.parent / target).resolve()
-                try:
-                    ref = resolved.relative_to(root.resolve()).as_posix()
-                except ValueError:
+                resolved = os.path.normpath(
+                    os.path.join(str(path.parent), target))
+                if resolved != root_str and not resolved.startswith(root_str + os.sep):
                     errors.append(
                         f"{relative}:{number}: broken internal link {match.group(1)!r}")
                     continue
+                ref = os.path.relpath(resolved, root_str).replace(os.sep, "/")
                 if ref not in known:
                     errors.append(
                         f"{relative}:{number}: broken internal link {match.group(1)!r}")
@@ -166,11 +174,13 @@ def link_failures(root: Path) -> list[str]:
 
 def failures(root: Path) -> list[str]:
     errors: list[str] = []
+    root_resolved = root.resolve()
     for path in tracked_markdown(root):
         for number, line in enumerate(
                 path.read_text(encoding="utf-8", errors="replace").splitlines(),
                 start=1):
-            if ephemeral_reference(strip_internal_links(line, path, root)):
+            if ephemeral_reference(strip_internal_links(line, path, root,
+                                                        root_resolved)):
                 errors.append(
                     f"{path.relative_to(root)}:{number}: design and plan "
                     "records must cite a repo path or a gate, not temporary "

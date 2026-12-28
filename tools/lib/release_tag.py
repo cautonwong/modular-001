@@ -22,7 +22,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 LINE = re.compile(r"^[a-z0-9_]+$")
 PRODUCT = re.compile(r"^[a-z0-9_]+$")
 VERSION = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
@@ -172,7 +172,7 @@ def repo_check(root: Path, quiet: bool = False) -> list[str]:
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", nargs="?", help="rel/<line>/<product>/v<major>.<minor>.<patch>")
     parser.add_argument("--tag", dest="tag_option",
@@ -188,7 +188,7 @@ def main() -> int:
     parser.add_argument("--self-check", action="store_true")
     parser.add_argument("--ci", action="store_true",
                         help="run the embedded self-check and validate existing rel/* tags")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     root = args.root.resolve()
 
     failures = self_check()

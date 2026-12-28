@@ -25,8 +25,10 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "checks"))
 from check_idis_firmware import elf_sections, section_totals
+import affected
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -846,8 +848,55 @@ def main() -> int:
                         help="verify the CI lock exclusivity and exit")
     parser.add_argument("--no-cache", action="store_true",
                         help="ignore cached verification results")
+    parser.add_argument("--affected", action="store_true",
+                        help="select checks from the dependency graph")
+    parser.add_argument("--tier", choices=("L0", "L1", "L2", "L3"))
+    parser.add_argument("--only-target",
+                        help="restrict the plan/execution to one target")
+    parser.add_argument("--base", help="git base ref for <base>...HEAD diff")
+    parser.add_argument("--changed-files",
+                        help="comma-separated deterministic changed-file input")
+    parser.add_argument("--plan", action="store_true",
+                        help="print the affected plan without executing")
+    parser.add_argument("--json", action="store_true",
+                        help="machine-readable plan JSON (use with --plan)")
     args = parser.parse_args()
     root = args.root.resolve()
+    affected_requested = (args.affected or args.plan or args.tier is not None
+                          or args.only_target is not None
+                          or args.base is not None
+                          or args.changed_files is not None)
+    if affected_requested:
+        changed = args.changed_files.split(",") if args.changed_files else None
+        try:
+            plan = affected.compute_plan(root, changed_files=changed,
+                                         base=args.base)
+            if args.only_target:
+                valid = {record["id"] for record in affected.product_records(root)}
+                name = args.only_target
+                if name not in valid:
+                    matches = [item for item in valid
+                               if item.split("/")[-1] == name]
+                    if len(matches) == 1:
+                        name = matches[0]
+                if name not in valid:
+                    print(f"ci: unknown target {args.only_target!r}; "
+                          f"valid: {sorted(valid)}", file=sys.stderr)
+                    return 2
+                plan = affected.with_only_target(plan, name)
+        except affected.AffectedError as error:
+            print(f"ci: affected plan failed: {error}", file=sys.stderr)
+            return 2
+        if (args.plan
+                or (args.only_target and args.tier is None
+                    and not args.affected and args.base is None
+                    and args.changed_files is None)):
+            print(plan.to_json() if args.json else plan.to_text())
+            return 0
+        tier = args.tier or "L0"
+        if tier in ("L0", "L1", "L2"):
+            return affected.execute_tier(plan, root, tier)
+        # L3 intentionally falls through to the existing full matrix below.
     riscv = os.environ.get("RISCV_TOOLCHAIN_DIR")
     if riscv and os.path.isdir(os.path.join(riscv, "bin")):
         # check_elf_budgets selects the RISC-V objdump by name for the
@@ -1019,7 +1068,8 @@ def main() -> int:
         ("check:ram-budget-counts", [sys.executable, str(root / "tools/checks/check_ram_budget_counts.py")]),
         ("check:dead-code", [sys.executable, str(root / "tools/checks/check_dead_code.py")]),
         ("check:legacy-symbols", [sys.executable, str(root / "tools/checks/check_legacy_symbols.py")]),
-        ("check:release-tag-tool", [sys.executable, str(root / "tools/release_tag.py"), "--ci"]),
+        ("check:release-tag-tool", [sys.executable, str(root / "tools/nd.py"), "release", "tag", "--ci"]),
+        ("check:affected-ci", [sys.executable, str(root / "tools/checks/check_affected_ci.py")]),
         ("check:unused-result", [sys.executable, str(root / "tools/checks/check_unused_result.py")]),
         ("check:mutable-globals", [sys.executable, str(root / "tools/checks/check_mutable_globals.py")]),
         ("check:domain-target-drift", [sys.executable, str(root / "tools/checks/check_domain_target_drift.py")]),
