@@ -25,6 +25,8 @@ V2_TARGETS = {
     "targets/energy_control/rn8615_dualcore/product.toml",
     "targets/edge_ai/arc_diag_node/product.toml",
     "targets/edge_ai/rnc406_ref/product.toml",
+    "targets/metering/idis_single/product.toml",
+    "targets/metering/stategrid_single/product.toml",
 }
 VALID_PRODUCT = '''schema_version = 2
 name = "line_t"
@@ -316,15 +318,10 @@ def real_check() -> list[str]:
         except product_manifest.ProductError as error:
             errors.append(str(error))
             continue
-        if relative in V2_TARGETS:
-            if data.get("schema_version", 1) != 2:
-                errors.append(f"{relative}: non-metering target must be schema_version = 2")
-            if "order" in data["selection"]:
-                errors.append(f"{relative}: schema_version = 2 must not carry selection.order")
-        if relative not in V2_TARGETS:
-            # V1 targets keep hand order for the build; solver set equivalence
-            # is checked explicitly below.
-            pass
+        if data.get("schema_version", 1) != 2:
+            errors.append(f"{relative}: product target must be schema_version = 2")
+        if "order" in data["selection"]:
+            errors.append(f"{relative}: schema_version = 2 must not carry selection.order")
         selected = []
         for key in ("domains", "profiles", "components"):
             selected.extend(data["selection"].get(key, []))
@@ -393,8 +390,8 @@ def main() -> int:
     if errors:
         return 1
     count = len(product_manifest.product_paths(ROOT))
-    print(f"product toml schema ok ({count} products: 4 v2 without hand order, "
-          f"2 v1 compatible; solver closures and explain JSON valid)")
+    print(f"product toml schema ok ({count} products: all {count} at schema_version = 2 "
+          f"without hand order; solver closures and explain JSON valid)")
     return 0
 
 

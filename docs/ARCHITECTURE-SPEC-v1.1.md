@@ -323,7 +323,7 @@ v1.1 补入的四件套治理：
 | C11 | 共享层 0 可变全局，静态不透明存储，0 malloc/0 destroy | ENFORCED | `tools/checks/check_mutable_globals.py`、`tools/checks/check_user_alloc.py`、`tools/checks/check_public_structs.py` |
 | C12 | 生产代码禁不安全分配/字符串函数，尺寸 `_Static_assert` | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_conversion.py`、`tools/ci_matrix.py`（`host:strict` / `-Werror`） |
 | C13 | `product.toml` 唯一事实源，求解器负责闭包与 `nd config explain` | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/nd.py` |
-| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order`（4 非计量已迁，2 计量 v1 兼容） | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
+| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order`（全部 6/6 产品已迁 v2，0 手抄 order） | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
 | C15 | 消费者定义极小端口（≤4 方法）表达业务动作 | ENFORCED | `tools/checks/check_public_structs.py`、`tools/checks/check_port_bindings.py`、`tools/checks/check_build_visibility.py` |
 | C16 | 基数分流：1 静态 / ≥2 const 表 / 跨分区 POD ABI | ENFORCED | `tools/checks/check_port_bindings.py`、`tools/checks/check_units.py`、`tools/checks/check_layers.py` |
 | C17 | 端口随能力增长；新增端口必须登记消费者/时限/形态 | PLANNED-M1 | `tools/checks/check_port_registry.py` |
@@ -370,7 +370,7 @@ v1.1 补入的四件套治理：
 | C54 | 慢等待必须离开主循环：异步队列 + 步进 + DMA/中断 | PLANNED-M2 | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
 | C55 | 擦除不在写路径；预擦池/后台回收/双槽+CRC+代际 | PLANNED-M2 | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C56 | RAM 影子延迟合并，同记录只写最新 | PLANNED-M2 | `tools/checks/check_store_queue.py` |
-| C57 | 掉电路径能量账 <= hold-up 一半，断言 + HIL，未闭环禁发布 | PLANNED-M0 | `tools/checks/check_brownout_budget.py` |
+| C57 | 掉电路径能量账（EEPROM 5 ms/页、有界写、单快照提交、分阶段喂狗与编译期断言）；硬件保持电容待 HIL | ENFORCED（静态与 sim 能量账门禁）/ HIL-PENDING（真实保持电容） | `tools/checks/check_brownout_budget.py`、`docs/design/timing-budget.md` |
 | C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
 | C59 | sim 注入器件时序模型，抖动直方图进发布门 | PLANNED-M2 | `tools/checks/check_storage_sim_jitter.py` |
 | C60 | 消费者存储端口必须异步 submit/step | PLANNED-M2 | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py` |
@@ -389,7 +389,7 @@ v1.1 补入的四件套治理：
 | C73 | 无锚点硬件禁宣称产品；四级证据分开写 | ENFORCED | `tools/generate_status_report.py --verify`、`tools/check_doc_evidence.py` |
 | C74 | 功能安全/法制/独立评估域有界宣称 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_risk_register.py` |
 | C75 | `[safety] tier` 进 `product.toml`，L0–L3 门禁随级升级 | PLANNED-M3 | `tools/checks/check_safety_tier.py` |
-| C76a | 禁硬编码默认口令；口令/MAC/HLS 常数时间比较 | PLANNED-M0 | `tools/checks/check_default_password.py`、`tools/checks/check_constant_time_compare.py` |
+| C76a | 禁硬编码默认口令；口令/MAC/HLS 常数时间比较 | ENFORCED | `tools/checks/check_default_password.py`、`tools/checks/check_constant_time_compare.py` |
 | C76b | 禁自研密码信封替代审计库 | PLANNED-M3 | `tools/checks/check_crypto_envelope.py` |
 | C77 | EU CRA 绑定 market+tier；L0 无默认口令/常量时间/签名启动 OTA 底线 | PLANNED-M3 | `tools/checks/check_safety_tier.py`、`tools/generators/gen_evidence_pack.py` |
 | C78 | 证据包随 CI 生成，证据是产品一部分 | PLANNED-M3 | `tools/generators/gen_evidence_pack.py` |
