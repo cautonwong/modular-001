@@ -1,0 +1,49 @@
+modular-001
+Copyright 2021-2026 The modular-001 Authors
+
+This product includes software developed by the modular-001 project.
+
+Licensing
+---------
+Except as noted below, the modular-001 source code in this
+repository (platform base, domains, components, and the shared
+foundation layer) is licensed under the Apache License, Version 2.0.
+See the LICENSE file in this repository for the full text.
+
+Trademark reservation
+---------------------
+"modular-001" and "EdgeC", together with any associated names,
+logos, and certification marks, are trademarks / trade names of the
+project owner. The Apache License 2.0 does NOT grant any right to
+use these names or marks (see Section 6 of the License). In
+particular, no certification, endorsement, or directory-listing
+status may be claimed by using these names without prior written
+permission. Code may be copied under the License; the name may not.
+
+Commercial layer exclusion
+--------------------------
+The commercial semantic layer (including the Chinese protocol
+semantic dictionary, the certification directory, and high-value
+proprietary algorithms) is NOT part of this repository and is not
+licensed under the Apache License 2.0. It is distributed separately
+under commercial terms.
+
+Third-party and vendor code exclusion
+-------------------------------------
+The following are NOT covered by the Apache License 2.0 grant above,
+and all rights in them remain with their respective owners:
+
+  - ARM CMSIS and other third-party code under infra/third_party/
+    (e.g. infra/third_party/arm/cmsis). Each such component remains
+    under its own license as stated in its original files.
+  - Vendor / SoC vendor headers and code under infra/soc/ (for
+    example infra/soc/v85xxp/v8500/vendor/ and other SoC vendor
+    directories). These files are the property of their respective
+    silicon vendors, are included for build compatibility only, and
+    are NOT licensed to you under the Apache License 2.0 by this
+    project. Redistribution of those files requires the respective
+    vendor's own authorization.
+
+If you redistribute this repository or firmware built from it, you
+must separately satisfy the license terms of the third-party and
+vendor components above.
