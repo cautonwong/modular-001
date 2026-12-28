@@ -37,6 +37,7 @@ int nd_pwm_adc_sync_step(nd_pwm_adc_sync_t *dev, uint16_t *out_current_ma,
                          uint16_t *out_bus_mv, uint16_t *out_temp_c);
 /* Emergency all-off: writes 0,0,0 immediately and latches a trip flag. */
 int nd_pwm_adc_sync_trip_zero(nd_pwm_adc_sync_t *dev);
+int nd_pwm_adc_sync_clear_trip(nd_pwm_adc_sync_t *dev);
 int nd_pwm_adc_sync_tripped(const nd_pwm_adc_sync_t *dev);
 
 #endif

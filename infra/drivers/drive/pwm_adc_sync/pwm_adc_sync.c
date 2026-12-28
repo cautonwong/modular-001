@@ -55,14 +55,16 @@ nd_pwm_adc_sync_t *nd_pwm_adc_sync_start(nd_pwm_adc_sync_t *dev,
 {
     if (dev == NULL || duty_u > ND_PWM_ADC_SYNC_MAX_DUTY
         || duty_v > ND_PWM_ADC_SYNC_MAX_DUTY
-        || duty_w > ND_PWM_ADC_SYNC_MAX_DUTY) {
+        || duty_w > ND_PWM_ADC_SYNC_MAX_DUTY || dev->tripped != 0u) {
+        return NULL;
+    }
+    if (dev->state == PWM_ADC_WRITE_PWM || dev->state == PWM_ADC_READ_ADC) {
         return NULL;
     }
     dev->duty_u = duty_u;
     dev->duty_v = duty_v;
     dev->duty_w = duty_w;
     dev->state = PWM_ADC_WRITE_PWM;
-    dev->tripped = 0u;
     return dev;
 }
 
@@ -139,6 +141,16 @@ int nd_pwm_adc_sync_trip_zero(nd_pwm_adc_sync_t *dev)
     dev->state = PWM_ADC_IDLE;
     result = dev->config.bus.write_pwm(dev->config.bus.ctx, 0u, 0u, 0u);
     return result == 0 ? 0 : -1;
+}
+
+int nd_pwm_adc_sync_clear_trip(nd_pwm_adc_sync_t *dev)
+{
+    if (dev == NULL) {
+        return -1;
+    }
+    dev->tripped = 0u;
+    dev->state = PWM_ADC_IDLE;
+    return 0;
 }
 
 int nd_pwm_adc_sync_tripped(const nd_pwm_adc_sync_t *dev)

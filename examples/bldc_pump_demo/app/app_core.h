@@ -39,6 +39,7 @@ int nd_bldc_pump_take_latest(nd_bldc_pump_t *pump, uint32_t *value);
 int nd_bldc_pump_timing_stats(nd_bldc_pump_t *pump,
                               nd_rt_cycle_stats_t *cycle,
                               nd_rt_crit_stats_t *crit);
+int nd_bldc_pump_pwm_tripped(nd_bldc_pump_t *pump);
 size_t nd_bldc_pump_diag_dump(nd_bldc_pump_t *pump, char *out, size_t cap);
 
 #endif

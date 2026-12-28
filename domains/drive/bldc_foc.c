@@ -23,7 +23,8 @@ static uint32_t sample_faults(const nd_bldc_foc_config_t *config,
                               const nd_bldc_foc_input_t *input)
 {
     uint32_t faults = 0u;
-    if (input->i_peak_ma > config->limit_ma) {
+    if (input->i_peak_ma > config->limit_ma
+        || input->i_peak_ma < -config->limit_ma) {
         faults |= ND_BLDC_FAULT_OVERCURRENT;
     }
     if (input->temp_c > config->limit_c) {

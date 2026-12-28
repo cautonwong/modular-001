@@ -57,6 +57,7 @@ static void test_pwm_adc_sync_normal_async_step(void)
     nd_pwm_adc_sync_t *dev = nd_pwm_adc_sync_init(&storage, &config);
     TEST_ASSERT_NOT_NULL(dev);
     TEST_ASSERT_NOT_NULL(nd_pwm_adc_sync_start(dev, 100u, 200u, 300u));
+    TEST_ASSERT_NULL(nd_pwm_adc_sync_start(dev, 9u, 9u, 9u));
     uint16_t current = 0u;
     uint16_t mv = 0u;
     uint16_t temp = 0u;
@@ -66,6 +67,7 @@ static void test_pwm_adc_sync_normal_async_step(void)
     TEST_ASSERT_EQUAL_UINT16(100u, fake.last_u);
     TEST_ASSERT_EQUAL_UINT16(200u, fake.last_v);
     TEST_ASSERT_EQUAL_UINT16(300u, fake.last_w);
+    TEST_ASSERT_NULL(nd_pwm_adc_sync_start(dev, 9u, 9u, 9u));
     TEST_ASSERT_EQUAL_INT(1, nd_pwm_adc_sync_step(dev, &current, &mv, &temp));
     TEST_ASSERT_EQUAL_UINT32(1u, fake.writes);
     TEST_ASSERT_EQUAL_UINT32(1u, fake.reads);
@@ -116,15 +118,23 @@ static void test_pwm_adc_sync_trip_zero(void)
     nd_pwm_adc_sync_t *dev = nd_pwm_adc_sync_init(&storage, &config);
     TEST_ASSERT_NOT_NULL(dev);
     TEST_ASSERT_NOT_NULL(nd_pwm_adc_sync_start(dev, 900u, 800u, 700u));
-    TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_trip_zero(dev));
+    TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_step(dev, NULL, NULL, NULL));
     TEST_ASSERT_EQUAL_UINT32(1u, fake.writes);
+    TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_trip_zero(dev));
+    TEST_ASSERT_EQUAL_UINT32(2u, fake.writes);
     TEST_ASSERT_EQUAL_UINT16(0u, fake.last_u);
     TEST_ASSERT_EQUAL_UINT16(0u, fake.last_v);
     TEST_ASSERT_EQUAL_UINT16(0u, fake.last_w);
     TEST_ASSERT_EQUAL_INT(1, nd_pwm_adc_sync_tripped(dev));
+    TEST_ASSERT_NULL(nd_pwm_adc_sync_start(dev, 100u, 100u, 100u));
     TEST_ASSERT_EQUAL_INT(-1, nd_pwm_adc_sync_step(dev, NULL, NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(-1, nd_pwm_adc_sync_clear_trip(NULL));
+    TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_clear_trip(dev));
+    TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_tripped(dev));
+    TEST_ASSERT_NOT_NULL(nd_pwm_adc_sync_start(dev, 100u, 200u, 300u));
     fake.write_result = -1;
     TEST_ASSERT_EQUAL_INT(-1, nd_pwm_adc_sync_trip_zero(dev));
+    TEST_ASSERT_EQUAL_INT(1, nd_pwm_adc_sync_tripped(dev));
     TEST_ASSERT_EQUAL_INT(-1, nd_pwm_adc_sync_trip_zero(NULL));
     TEST_ASSERT_EQUAL_INT(0, nd_pwm_adc_sync_tripped(NULL));
 }

@@ -297,7 +297,7 @@ fi
 
 echo "== cbmc: BLDC FOC hard protection latch =="
 if need cbmc; then
-    cbmc_check "BLDC FOC hard protection latch" 582 \
+    cbmc_check "BLDC FOC hard protection latch" 602 \
         "$ROOT/formal/cbmc/drive_foc.c" \
         -I "$ROOT" \
         --unwind 20 --unwinding-assertions \

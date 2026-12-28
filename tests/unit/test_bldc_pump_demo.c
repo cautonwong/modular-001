@@ -117,6 +117,7 @@ static void test_bldc_pump_loop_dma_fault_modbus_and_dump(void)
     TEST_ASSERT_EQUAL_UINT32(0u, output.duty_v);
     TEST_ASSERT_EQUAL_UINT32(0u, output.duty_w);
     TEST_ASSERT_TRUE((output.fault_mask & ND_BLDC_FAULT_OVERCURRENT) != 0u);
+    TEST_ASSERT_EQUAL_INT(1, nd_bldc_pump_pwm_tripped(pump));
     TEST_ASSERT_EQUAL_UINT16(0u, fake.u);
     TEST_ASSERT_EQUAL_UINT16(0u, fake.v);
     TEST_ASSERT_EQUAL_UINT16(0u, fake.w);
@@ -138,6 +139,7 @@ static void test_bldc_pump_loop_dma_fault_modbus_and_dump(void)
                                                         &unsafe));
     TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_modbus_write(pump, 0x000Au, 1u,
                                                        &input));
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_pwm_tripped(pump));
     TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_step(pump, &input, 120u, &output));
     TEST_ASSERT_TRUE((output.duty_u | output.duty_v | output.duty_w) != 0u);
     TEST_ASSERT_EQUAL_UINT32(0u, output.fault_mask);
@@ -147,7 +149,7 @@ static void test_bldc_pump_loop_dma_fault_modbus_and_dump(void)
     TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_timing_stats(pump, &cycle, &crit));
     TEST_ASSERT_EQUAL_UINT8(0u, cycle.hw_backed);
     TEST_ASSERT_EQUAL_UINT32(4u, cycle.invocations);
-    TEST_ASSERT_EQUAL_UINT32(3u, cycle.max_us);
+    TEST_ASSERT_EQUAL_UINT32(0u, cycle.max_us);
     TEST_ASSERT_EQUAL_UINT32(4u, crit.invocations);
     TEST_ASSERT_EQUAL_UINT32(0u, crit.budget_violations);
     char text[512];
@@ -157,6 +159,49 @@ static void test_bldc_pump_loop_dma_fault_modbus_and_dump(void)
     TEST_ASSERT_NOT_NULL(strstr(text, "handler[0] name=foc_loop"));
 }
 
+static void test_bldc_pump_negative_overcurrent_including_int32_min(void)
+{
+    fake_bus_t fake = {0};
+    nd_pwm_adc_sync_config_t pwm_config = {
+        .bus = {.ctx = &fake, .write_pwm = fake_write,
+                .read_adc = fake_read},
+    };
+    nd_bldc_foc_config_t foc_config = {
+        .limit_ma = 1000,
+        .limit_c = 80,
+        .stall_limit = 3u,
+    };
+    nd_bldc_pump_storage_t storage;
+    nd_bldc_pump_t *pump = nd_bldc_pump_init(&storage, &foc_config,
+                                             &pwm_config);
+    TEST_ASSERT_NOT_NULL(pump);
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_modbus_write(pump, 0x0000u, 600u,
+                                                       NULL));
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_modbus_write(pump, 0x0009u, 1u,
+                                                       NULL));
+    nd_bldc_foc_input_t input = safe_input();
+    nd_bldc_foc_output_t output;
+    input.i_peak_ma = -1500;
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_step(pump, &input, 0u, &output));
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_u);
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_v);
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_w);
+    TEST_ASSERT_TRUE((output.fault_mask & ND_BLDC_FAULT_OVERCURRENT) != 0u);
+    TEST_ASSERT_EQUAL_INT(1, nd_bldc_pump_pwm_tripped(pump));
+    input = safe_input();
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_modbus_write(pump,
+                                                       ND_DRIVE_REG_CLEAR_FAULT,
+                                                       1u, &input));
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_step(pump, &input, 40u, &output));
+    TEST_ASSERT_TRUE((output.duty_u | output.duty_v | output.duty_w) != 0u);
+    input.i_peak_ma = INT32_MIN;
+    TEST_ASSERT_EQUAL_INT(0, nd_bldc_pump_step(pump, &input, 80u, &output));
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_u);
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_v);
+    TEST_ASSERT_EQUAL_UINT32(0u, output.duty_w);
+    TEST_ASSERT_TRUE((output.fault_mask & ND_BLDC_FAULT_OVERCURRENT) != 0u);
+}
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -164,5 +209,6 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_bldc_pump_loop_dma_fault_modbus_and_dump);
+    RUN_TEST(test_bldc_pump_negative_overcurrent_including_int32_min);
     return UNITY_END();
 }

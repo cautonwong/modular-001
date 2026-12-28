@@ -85,20 +85,26 @@ int nd_bldc_pump_step(nd_bldc_pump_t *pump,
     if (task != 0) {
         return task == ND_RT_SCHED_NONE ? 1 : -1;
     }
-    nd_rt_crit_enter(&state->crit, 0xFFFFFFF0u);
-    if (nd_bldc_foc_step(state->foc, input, output) != 0) {
+    uint32_t start_cycles = nd_cycle_counter_read();
+    nd_rt_crit_enter(&state->crit, start_cycles);
+    int foc_result = nd_bldc_foc_step(state->foc, input, output);
+    uint32_t end_cycles = nd_cycle_counter_read();
+    nd_rt_crit_exit(&state->crit, end_cycles, 1000000u, 5u);
+    nd_rt_cycle_record(&state->cycle, start_cycles, end_cycles, 1000000u,
+                       40u);
+    nd_rt_sched_finish(state->sched, task, now_us,
+                       start_cycles == end_cycles ? 0u : 1u);
+    if (foc_result != 0) {
         return -1;
     }
-    nd_rt_crit_exit(&state->crit, 0xFFFFFFF3u, 1000000u, 5u);
-    nd_rt_cycle_record(&state->cycle, 0xFFFFFFF0u, 0xFFFFFFF3u,
-                       1000000u, 40u);
-    if (nd_pwm_adc_sync_start(state->pwm, output->duty_u, output->duty_v,
-                              output->duty_w) != NULL) {
+    if (output->fault_mask != 0u) {
+        (void)nd_pwm_adc_sync_trip_zero(state->pwm);
+    } else if (nd_pwm_adc_sync_start(state->pwm, output->duty_u,
+                                      output->duty_v, output->duty_w) != NULL) {
         if (nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL) == 0) {
             (void)nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL);
         }
     }
-    nd_rt_sched_finish(state->sched, task, now_us, 3u);
     nd_evt_latest_publish(&state->fault_latest, output->fault_mask);
     nd_progress_wdog_heartbeat(&state->wdog, 0x1u);
     (void)nd_progress_wdog_ready_and_reset(&state->wdog, NULL);
@@ -120,8 +126,16 @@ int nd_bldc_pump_modbus_write(nd_bldc_pump_t *pump, uint16_t reg_addr,
                               const nd_bldc_foc_input_t *current_input)
 {
     struct nd_bldc_pump *state = (struct nd_bldc_pump *)pump;
-    return state == NULL ? -1
-        : nd_drive_modbus_write(state->foc, reg_addr, value, current_input);
+    int result;
+    if (state == NULL) {
+        return -1;
+    }
+    result = nd_drive_modbus_write(state->foc, reg_addr, value,
+                                   current_input);
+    if (result == 0 && reg_addr == ND_DRIVE_REG_CLEAR_FAULT && value != 0u) {
+        (void)nd_pwm_adc_sync_clear_trip(state->pwm);
+    }
+    return result;
 }
 
 int nd_bldc_pump_take_sample(nd_bldc_pump_t *pump,
@@ -150,6 +164,12 @@ int nd_bldc_pump_timing_stats(nd_bldc_pump_t *pump,
     *cycle = state->cycle;
     *crit = state->crit;
     return 0;
+}
+
+int nd_bldc_pump_pwm_tripped(nd_bldc_pump_t *pump)
+{
+    struct nd_bldc_pump *state = (struct nd_bldc_pump *)pump;
+    return state == NULL ? 0 : nd_pwm_adc_sync_tripped(state->pwm);
 }
 
 size_t nd_bldc_pump_diag_dump(nd_bldc_pump_t *pump, char *out, size_t cap)
