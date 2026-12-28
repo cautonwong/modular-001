@@ -158,20 +158,51 @@ static int cache_matches(const nd_store_queue_t *queue,
     return 0;
 }
 
+static int range_overlaps(uint32_t a, uint32_t a_len, uint32_t b,
+                          uint32_t b_len)
+{
+    return a <= b ? (b - a) < a_len : (a - b) < b_len;
+}
+
+static void cache_invalidate_range(nd_store_queue_t *queue, uint8_t device_id,
+                                   uint32_t offset, uint32_t len)
+{
+    for (uint8_t index = 0u; index < ND_STORE_QUEUE_CACHE_ENTRIES; index++) {
+        nd_store_queue_cache_entry_t *entry = &queue->cache[index];
+        if (entry->valid != 0u && entry->device_id == device_id
+            && range_overlaps(entry->offset, entry->len, offset, len)) {
+            entry->valid = 0u;
+        }
+    }
+}
+
 static void cache_record(nd_store_queue_t *queue,
                          const nd_store_queue_request_t *request)
 {
-    nd_store_queue_cache_entry_t *entry =
-        &queue->cache[queue->cache_next];
+    uint32_t hash = content_hash(request->caller_buf, request->len);
+    nd_store_queue_cache_entry_t *entry = NULL;
 
+    for (uint8_t index = 0u; index < ND_STORE_QUEUE_CACHE_ENTRIES; index++) {
+        nd_store_queue_cache_entry_t *candidate = &queue->cache[index];
+        if (candidate->device_id == request->device_id
+            && candidate->key_hash == request->key_hash
+            && candidate->offset == request->offset
+            && candidate->len == request->len) {
+            entry = candidate;
+            break;
+        }
+    }
+    if (entry == NULL) {
+        entry = &queue->cache[queue->cache_next];
+        queue->cache_next = (uint8_t)((queue->cache_next + 1u)
+                                      % ND_STORE_QUEUE_CACHE_ENTRIES);
+    }
     entry->valid = 1u;
     entry->device_id = request->device_id;
     entry->key_hash = request->key_hash;
     entry->offset = request->offset;
     entry->len = request->len;
-    entry->content_hash = content_hash(request->caller_buf, request->len);
-    queue->cache_next = (uint8_t)((queue->cache_next + 1u)
-                                  % ND_STORE_QUEUE_CACHE_ENTRIES);
+    entry->content_hash = hash;
 }
 
 static void push_completion(nd_store_queue_t *queue, uint8_t event_id,
@@ -315,6 +346,13 @@ static void advance_active(nd_store_queue_t *queue, uint32_t now_us)
                 queue->sector_ready[sector] = 1u;
                 queue->stats.preerased_ready++;
             }
+            if (sector < ND_STORE_QUEUE_MAX_SECTORS) {
+                cache_invalidate_range(
+                    queue, queue->erase_device_id,
+                    queue->sector_base
+                        + (uint32_t)sector * queue->sector_size,
+                    queue->sector_size);
+            }
             queue->active_started = 0u;
             queue->active_phase = 0u;
             return;
@@ -326,6 +364,8 @@ static void advance_active(nd_store_queue_t *queue, uint32_t now_us)
             queue->sector_ready[sector] = 1u;
             queue->stats.preerased_ready++;
         }
+        cache_invalidate_range(queue, queue->active.device_id,
+                               queue->active.offset, queue->active.len);
         complete_active(queue, ND_STORE_QUEUE_OK, 0);
         return;
     }
@@ -348,6 +388,15 @@ static void advance_background(nd_store_queue_t *queue, uint32_t now_us)
             && queue->sector_ready[queue->background_sector] == 0u) {
             queue->sector_ready[queue->background_sector] = 1u;
             queue->stats.preerased_ready++;
+        }
+        if (result > 0
+            && queue->background_sector < ND_STORE_QUEUE_MAX_SECTORS) {
+            cache_invalidate_range(
+                queue, queue->erase_device_id,
+                queue->sector_base
+                    + (uint32_t)queue->background_sector
+                          * queue->sector_size,
+                queue->sector_size);
         }
         queue->background_active = 0u;
         return;
@@ -413,10 +462,16 @@ int nd_store_queue_submit(nd_store_queue_t *queue,
         uint8_t index = ring_index(queue, offset);
         nd_store_queue_request_t *queued = &queue->ring[index];
         if (queued->device_id == request->device_id
+            && queued->op == request->op
             && queued->key_hash == request->key_hash
             && queued->offset == request->offset
             && queued->len == request->len) {
+            uint8_t tier = queued->tier;
+            if (tier_rank(request->tier) < tier_rank(tier)) {
+                tier = request->tier;
+            }
             *queued = *request;
+            queued->tier = tier;
             queue->stats.coalesced++;
             return ND_STORE_QUEUE_OK;
         }
@@ -452,15 +507,28 @@ int nd_store_queue_submit(nd_store_queue_t *queue,
             queue->stats.dropped++;
         } else {
             switch (request->full_policy) {
-            case ND_STORE_POLICY_DROP_OLD:
-                if (queue->count > 0u) {
-                    remove_at(queue, 0u);
-                    queue->stats.dropped++;
-                } else {
-                    queue->stats.busy_rejects++;
-                    return ND_ERR_BUSY;
+            case ND_STORE_POLICY_DROP_OLD: {
+                uint8_t victim = 0u;
+                int found = 0;
+                for (uint8_t offset = 0u; offset < queue->count; offset++) {
+                    uint8_t tier =
+                        queue->ring[ring_index(queue, offset)].tier;
+                    if (tier == ND_STORE_TIER_S0
+                        || tier == ND_STORE_TIER_S4) {
+                        continue;
+                    }
+                    victim = offset;
+                    found = 1;
+                    break;
                 }
+                if (!found) {
+                    queue->stats.dropped++;
+                    return ND_ERR_DROPPED;
+                }
+                remove_at(queue, victim);
+                queue->stats.dropped++;
                 break;
+            }
             case ND_STORE_POLICY_BLOCK_TIMEOUT:
                 queue->stats.busy_rejects++;
                 return ND_ERR_BUSY;
@@ -515,6 +583,10 @@ int nd_store_queue_step(nd_store_queue_t *queue, uint32_t now_us,
 {
     if (queue == NULL) {
         return ND_ERR_INVALID;
+    }
+    if (queue->background_active != 0u) {
+        advance_background(queue, now_us);
+        return ND_STORE_QUEUE_OK;
     }
     if (!queue->active_valid) {
         if (queue->count > 0u) {

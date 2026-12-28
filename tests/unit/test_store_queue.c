@@ -617,6 +617,265 @@ void setUp(void) {}
 
 void tearDown(void) {}
 
+static void test_background_preerase_blocks_foreground_s0_until_idle(void)
+{
+    fake_port_t port;
+    nd_store_queue_storage_t storage;
+    fake_port_init(&port);
+    nd_store_queue_config_t config = {
+        .port = &port.port,
+        .depth = 2u,
+        .preerase_sectors = 1u,
+        .erase_device_id = SIM_STORE_DEVICE_NOR,
+        .sector_size = SIM_STORE_NOR_SECTOR_BYTES,
+        .sector_base = 0u,
+    };
+    nd_store_queue_t *queue = nd_store_queue_init(&storage, &config);
+    uint8_t data[8] = {0x11, 0x22, 0x33, 0x44};
+    nd_store_queue_request_t request =
+        make_write(data, 1u, 0u, sizeof(data), 1u, 9u);
+    uint32_t now = 0u;
+
+    request.tier = ND_STORE_TIER_S0;
+    request.device_id = SIM_STORE_DEVICE_NOR;
+    TEST_ASSERT_NOT_NULL(queue);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_step(queue, now, 200u));
+    TEST_ASSERT_EQUAL_UINT8(2u, port.active_kind);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.erases_started);
+    now += 1000u;
+
+    nd_store_queue_stats_t stats;
+    nd_store_queue_stats(queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(0u, stats.preerased_ready);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &request));
+
+    int completed = 0;
+    int status = -99;
+    uint8_t event_id = 0u;
+    uint16_t generation = 0u;
+    for (uint32_t step = 0u; step < 32u; step++) {
+        TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                              nd_store_queue_step(queue, now, 200u));
+        now += 1000u;
+        if (nd_store_queue_poll_done(queue, &event_id, &generation,
+                                     &status) != 0) {
+            completed = 1;
+            break;
+        }
+    }
+    TEST_ASSERT_EQUAL_INT(1, completed);
+    TEST_ASSERT_EQUAL_UINT8(9u, event_id);
+    TEST_ASSERT_EQUAL_UINT16(1u, generation);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK, status);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.writes_started);
+    TEST_ASSERT_EQUAL_UINT32(0u, port.write_offset);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(data, port.written_bytes[0], sizeof(data));
+    TEST_ASSERT_EQUAL_INT(1, nd_store_queue_empty(queue));
+}
+
+static void test_drop_old_never_evicts_s0_or_s4(void)
+{
+    fake_port_t port;
+    nd_store_queue_storage_t storage;
+    fake_port_init(&port);
+    nd_store_queue_config_t config = queue_config(&port, 2u);
+    nd_store_queue_t *queue = nd_store_queue_init(&storage, &config);
+    uint8_t a[8] = {1};
+    uint8_t b[8] = {2};
+    uint8_t c[8] = {3};
+    nd_store_queue_request_t s0 = make_write(a, 30u, 0u, 8u, 1u, 1u);
+    nd_store_queue_request_t old = make_write(b, 31u, 8u, 8u, 1u, 2u);
+    nd_store_queue_request_t fresh = make_write(c, 32u, 16u, 8u, 1u, 3u);
+
+    s0.tier = ND_STORE_TIER_S0;
+    old.tier = ND_STORE_TIER_S2;
+    old.full_policy = ND_STORE_POLICY_DROP_OLD;
+    fresh.tier = ND_STORE_TIER_S2;
+    fresh.full_policy = ND_STORE_POLICY_DROP_OLD;
+    TEST_ASSERT_NOT_NULL(queue);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK, nd_store_queue_submit(queue, &s0));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK, nd_store_queue_submit(queue, &old));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &fresh));
+
+    nd_store_queue_stats_t stats;
+    nd_store_queue_stats(queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(1u, stats.dropped);
+    uint32_t now = 0u;
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(2u, port.writes_started);
+    uint8_t events[8] = {0};
+    uint8_t event_id = 0u;
+    uint16_t generation = 0u;
+    int status = 0;
+    uint32_t event_count = 0u;
+    while (nd_store_queue_poll_done(queue, &event_id, &generation,
+                                    &status) != 0) {
+        if (event_count < sizeof(events)) {
+            events[event_count] = event_id;
+        }
+        event_count++;
+    }
+    TEST_ASSERT_EQUAL_UINT32(2u, event_count);
+    TEST_ASSERT_EQUAL_UINT8(1u, events[0]);
+    TEST_ASSERT_EQUAL_UINT8(3u, events[1]);
+
+    nd_store_queue_storage_t protected_storage;
+    nd_store_queue_t *protected =
+        nd_store_queue_init(&protected_storage, &config);
+    nd_store_queue_request_t s4 = make_write(c, 34u, 24u, 8u, 1u, 5u);
+    s4.tier = ND_STORE_TIER_S4;
+    fresh.key_hash = 35u;
+    fresh.offset = 32u;
+    fresh.done_event_id = 6u;
+    TEST_ASSERT_NOT_NULL(protected);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(protected, &s0));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(protected, &s4));
+    TEST_ASSERT_EQUAL_INT(ND_ERR_DROPPED,
+                          nd_store_queue_submit(protected, &fresh));
+    nd_store_queue_stats(protected, &stats);
+    TEST_ASSERT_EQUAL_UINT32(2u, stats.current);
+    TEST_ASSERT_EQUAL_UINT32(1u, stats.dropped);
+}
+
+static void test_change_detection_aba_and_erase_invalidation(void)
+{
+    fake_port_t port;
+    nd_store_queue_storage_t storage;
+    fake_port_init(&port);
+    nd_store_queue_config_t config = queue_config(&port, 4u);
+    nd_store_queue_t *queue = nd_store_queue_init(&storage, &config);
+    uint8_t a[8] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA};
+    uint8_t b[8] = {0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB};
+    nd_store_queue_request_t write_a = make_write(a, 60u, 16u, 8u, 1u, 1u);
+    nd_store_queue_request_t write_b = make_write(b, 60u, 16u, 8u, 2u, 1u);
+    nd_store_queue_request_t write_a_again =
+        make_write(a, 60u, 16u, 8u, 3u, 1u);
+    uint32_t now = 0u;
+
+    TEST_ASSERT_NOT_NULL(queue);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &write_a));
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &write_b));
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &write_a_again));
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(3u, port.writes_started);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(a, port.written_bytes[2], 8u);
+    nd_store_queue_stats_t stats;
+    nd_store_queue_stats(queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(0u, stats.skipped_unchanged);
+
+    nd_store_queue_request_t erase = write_a;
+    erase.op = ND_STORE_OP_ERASE;
+    erase.key_hash = 61u;
+    erase.caller_buf = NULL;
+    erase.generation = 4u;
+    erase.done_event_id = 2u;
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &erase));
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.erases_started);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.erases_finished);
+
+    write_a_again.generation = 5u;
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &write_a_again));
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(4u, port.writes_started);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(a, port.written_bytes[3], 8u);
+    nd_store_queue_stats(queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(0u, stats.skipped_unchanged);
+}
+
+static void test_coalesce_checks_op_and_keeps_higher_tier(void)
+{
+    fake_port_t port;
+    nd_store_queue_storage_t storage;
+    fake_port_init(&port);
+    nd_store_queue_config_t config = queue_config(&port, 4u);
+    nd_store_queue_t *queue = nd_store_queue_init(&storage, &config);
+    uint8_t a[8] = {1, 2, 3, 4};
+    uint8_t b[8] = {5, 6, 7, 8};
+    nd_store_queue_request_t write = make_write(a, 70u, 0u, 8u, 1u, 1u);
+    nd_store_queue_request_t erase = write;
+    erase.op = ND_STORE_OP_ERASE;
+    erase.caller_buf = NULL;
+    erase.done_event_id = 2u;
+    uint32_t now = 0u;
+
+    TEST_ASSERT_NOT_NULL(queue);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &write));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(queue, &erase));
+    nd_store_queue_stats_t stats;
+    nd_store_queue_stats(queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(2u, stats.current);
+    TEST_ASSERT_EQUAL_UINT32(0u, stats.coalesced);
+    run_until_empty(queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.writes_started);
+    TEST_ASSERT_EQUAL_UINT32(1u, port.erases_started);
+
+    nd_store_queue_storage_t tier_storage;
+    fake_port_t tier_port;
+    fake_port_init(&tier_port);
+    nd_store_queue_config_t tier_config = queue_config(&tier_port, 4u);
+    nd_store_queue_t *tier_queue =
+        nd_store_queue_init(&tier_storage, &tier_config);
+    nd_store_queue_request_t high = make_write(a, 71u, 32u, 8u, 1u, 3u);
+    nd_store_queue_request_t low = make_write(b, 71u, 32u, 8u, 2u, 3u);
+    nd_store_queue_request_t other = make_write(b, 72u, 40u, 8u, 1u, 4u);
+    high.tier = ND_STORE_TIER_S0;
+    low.tier = ND_STORE_TIER_S2;
+    other.tier = ND_STORE_TIER_S1;
+    TEST_ASSERT_NOT_NULL(tier_queue);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue, &high));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue, &low));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue, &other));
+    nd_store_queue_stats(tier_queue, &stats);
+    TEST_ASSERT_EQUAL_UINT32(1u, stats.coalesced);
+    TEST_ASSERT_EQUAL_UINT32(2u, stats.current);
+    run_until_empty(tier_queue, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(2u, tier_port.writes_started);
+    TEST_ASSERT_EQUAL_UINT32(32u, tier_port.last_write_offset[0]);
+    TEST_ASSERT_EQUAL_UINT32(40u, tier_port.last_write_offset[1]);
+
+    nd_store_queue_storage_t tier_storage2;
+    fake_port_t port2;
+    fake_port_init(&port2);
+    nd_store_queue_config_t config2 = queue_config(&port2, 4u);
+    nd_store_queue_t *tier_queue2 =
+        nd_store_queue_init(&tier_storage2, &config2);
+    low.tier = ND_STORE_TIER_S2;
+    low.generation = 1u;
+    high.tier = ND_STORE_TIER_S0;
+    high.generation = 2u;
+    TEST_ASSERT_NOT_NULL(tier_queue2);
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue2, &low));
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue2, &high));
+    other.offset = 48u;
+    other.done_event_id = 5u;
+    TEST_ASSERT_EQUAL_INT(ND_STORE_QUEUE_OK,
+                          nd_store_queue_submit(tier_queue2, &other));
+    run_until_empty(tier_queue2, &now, 200u);
+    TEST_ASSERT_EQUAL_UINT32(2u, port2.writes_started);
+    TEST_ASSERT_EQUAL_UINT32(32u, port2.last_write_offset[0]);
+    TEST_ASSERT_EQUAL_UINT32(48u, port2.last_write_offset[1]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -629,5 +888,9 @@ int main(void)
     RUN_TEST(test_stats_snapshot_and_bounds);
     RUN_TEST(test_baremetal_and_rtos_worker_share_the_step_kernel);
     RUN_TEST(test_sim_device_delays_keep_step_within_200us);
+    RUN_TEST(test_background_preerase_blocks_foreground_s0_until_idle);
+    RUN_TEST(test_drop_old_never_evicts_s0_or_s4);
+    RUN_TEST(test_change_detection_aba_and_erase_invalidation);
+    RUN_TEST(test_coalesce_checks_op_and_keeps_higher_tier);
     return UNITY_END();
 }

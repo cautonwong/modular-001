@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "b5d2ee4a8ef214bfbbfd231f5ca1a9ef6cdce95a9c1f2fc6a04c9386e16e572d",
+  "elf_budgets_sha256": "8339cd5cd093148a25801ec2c0c50af523da0376918013675d2a64f85c472ce3",
   "endstate": "v0.8",
   "gates": [
     {
@@ -28,7 +28,7 @@
     },
     {
       "evidence": [
-        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,372 / 91,936 / 95,152 / 96,964 B load span)",
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,516 / 92,100 / 95,336 / 97,168 B load span)",
         "tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources",
         "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked",
         "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget",

@@ -275,7 +275,7 @@ if need cbmc; then
     # A depth-4 ring, coalescing key and generation latch; --unwind 9 covers
     # the 8 bounded step calls plus the ring and cache loops. The mutation
     # removes the S0 busy guard and must break the no-silent-loss assertion.
-    cbmc_check "static store commit queue" 1763 \
+    cbmc_check "static store commit queue" 1903 \
         "$ROOT/formal/cbmc/store_queue.c" \
         -I "$ROOT" \
         --unwind 9 --unwinding-assertions \
