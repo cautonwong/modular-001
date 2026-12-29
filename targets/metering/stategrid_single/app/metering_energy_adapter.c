@@ -147,12 +147,7 @@ static void sync_legacy_view(nd_energy_ledger_t *handle,
     struct mbase_control_block_t *mbase_cb = handle->mbase_cb;
 
     export_arrays(handle, state, mbase_cb);
-    nd_mbase_Energy_chksum(mbase_cb) =
-        do_checksum((uint8_t *)nd_mbase_active_p(mbase_cb),
-                    (uint16_t)legacy_energy_checksum_span());
-    nd_mbase_UseEnergy_chksum(mbase_cb) =
-        do_checksum((uint8_t *)&nd_mbase_MonthEnegery_dec(mbase_cb),
-                    (uint16_t)legacy_energy_use_checksum_span());
+    legacy_energy_seal(legacy_record(mbase_cb));
 }
 
 static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)

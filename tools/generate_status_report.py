@@ -36,7 +36,7 @@ DEFAULT_ELF_BUDGETS = {
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 140611,
+        "rom_span": 140451,
         "static_ram": 24176,
         "worst_stack": 1272,
         "total_ram": 25448,
