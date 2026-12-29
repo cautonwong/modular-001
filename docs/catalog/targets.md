@@ -6,6 +6,7 @@
 
 | Target | schema_version | SoC | RTOS | Solved closure | ROM / RAM budget ceilings | Hand-written order |
 | --- | --- | --- | --- | --- | --- | --- |
+| `drive/bldc_pump` | 2 | `nxp/mcxn947` | baremetal | 8 | `bldc_pump_baremetal`: ROM 6356 / RAM 32768 | no |
 | `edge_ai/arc_diag_node` | 2 | `nxp/mcxn947` | freertos, baremetal | 12 | `arc_diag_node_core0`: ROM 15052 / RAM 131072; `arc_diag_node_core1`: ROM 3180 / RAM 131072 | no |
 | `edge_ai/rnc406_ref` | 2 | `renergy/rnc406` | baremetal, freertos, threadx | 2 | `rnc406_ref_core0_baremetal`: ROM 2440 / RAM 524288; `rnc406_ref_core0_freertos`: ROM 6032 / RAM 524288; `rnc406_ref_core0_threadx`: ROM 6600 / RAM 524288; `rnc406_ref_core1_baremetal`: ROM 2120 / RAM 507904 | no |
 | `energy_control/bms_pcs_dualcore` | 2 | `nxp/mcxn947` | freertos, baremetal, rtthread | 8 | `bms_pcs_dualcore_core0`: ROM 6896 / RAM 131072; `bms_pcs_dualcore_core0_rtthread`: ROM 10536 / RAM 131072; `bms_pcs_dualcore_core1`: ROM 2524 / RAM 131072 | no |

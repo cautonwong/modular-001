@@ -323,7 +323,7 @@ v1.1 补入的四件套治理：
 | C11 | 共享层 0 可变全局，静态不透明存储，0 malloc/0 destroy | ENFORCED | `tools/checks/check_mutable_globals.py`、`tools/checks/check_user_alloc.py`、`tools/checks/check_public_structs.py` |
 | C12 | 生产代码禁不安全分配/字符串函数，尺寸 `_Static_assert` | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_conversion.py`、`tools/ci_matrix.py`（`host:strict` / `-Werror`） |
 | C13 | `product.toml` 唯一事实源，求解器负责闭包与 `nd config explain` | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/nd.py` |
-| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order`（全部 6/6 产品已迁 v2，0 手抄 order） | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
+| C14 | `schema_version = 2`、按剖面可选节、删手抄 `order`（全部 7/7 产品已迁 v2，0 手抄 order） | ENFORCED | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py`、`tools/nd.py` |
 | C15 | 消费者定义极小端口（≤4 方法）表达业务动作 | ENFORCED | `tools/checks/check_public_structs.py`、`tools/checks/check_port_bindings.py`、`tools/checks/check_build_visibility.py` |
 | C16 | 基数分流：1 静态 / ≥2 const 表 / 跨分区 POD ABI | ENFORCED | `tools/checks/check_port_bindings.py`、`tools/checks/check_units.py`、`tools/checks/check_layers.py` |
 | C17 | 端口随能力增长；新增端口必须登记消费者/时限/形态 | ENFORCED | `tools/checks/check_port_registry.py`、`docs/port-registry.md` |

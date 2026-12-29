@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `afc437592781dc6ccb548bf4871b620bc9cb139a04110e8cdfecc88203dfab37`
+- `elf_budgets_sha256`: `2711e327cb291b1fd2ef21e8f997f44c5a18d37afe2634cb850536873bcdc83c`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -34,9 +34,10 @@
 - tools/ci_matrix.py host:sim-san (firmware_sim and idis_host_runner)
 - stategrid_single acceptance 143/143
 - idis_single acceptance 17/17
+- drive_bldc_pump target acceptance 1/1
 - tools/checks/check_legacy_compat.py
 
-## 3. 全部 18 镜像 ELF 实测表
+## 3. 全部 19 镜像 ELF 实测表
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -58,8 +59,9 @@
 | `rnc406_ref_core0_freertos` | 6,032 | 6,032 + 0 = 6,032 | 3,992 | 224 | 4,216 | 0.8% | 0 |
 | `rnc406_ref_core0_threadx` | 6,600 | 6,600 + 0 = 6,600 | 2,544 | 224 | 2,768 | 0.5% | 0 |
 | `rnc406_ref_core1_baremetal` | 2,120 | 2,120 + 0 = 2,120 | 8 | 224 | 232 | 0.0% | 0 |
+| `bldc_pump_baremetal` | 6,356 | 6,228 + 128 = 6,356 | 2,080 | 512 | 2,592 | 7.9% | 3 |
 
-ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B` 仅用于 IDIS（4 条镜像）与 `stategrid_gnu_linkcheck` 的 LTO 分区哈希 tolerance。间接调用计数来自 `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。
+ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B` 仅用于 IDIS（4 条镜像）、`stategrid_gnu_linkcheck` 与 `bldc_pump_baremetal` 的 LTO 分区哈希 tolerance。间接调用计数来自 `tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。
 
 `status.json` G3 证据：
 
@@ -69,7 +71,8 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget
 - tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget
 - tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget
-- tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)
+- tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)
+- tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 19 measured images (11 ARM + 8 RV32)
 - IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)
 - tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink
 

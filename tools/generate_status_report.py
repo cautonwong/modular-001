@@ -52,6 +52,8 @@ DEFAULT_ELF_BUDGETS = {
     "rnc406_ref_core0_freertos": {"rom_span": 6032},
     "rnc406_ref_core0_threadx": {"rom_span": 6600},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120},
+    # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
+    "bldc_pump_baremetal": {"rom_span": 6356},
 }
 
 
@@ -119,6 +121,7 @@ def document(elf_budgets: dict | None = None,
                     "idis_host_runner)",
                     "stategrid_single acceptance 143/143",
                     "idis_single acceptance 17/17",
+                    "drive_bldc_pump target acceptance 1/1",
                     "tools/checks/check_legacy_compat.py",
                 ],
                 "sub_items": [],
@@ -153,8 +156,12 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('rnc406_ref_core0_freertos'))} / "
                     f"{fmt(rom('rnc406_ref_core0_threadx'))} / "
                     f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/drive/bldc_pump bldc_pump_baremetal "
+                    f"{fmt(rom('bldc_pump_baremetal'))} B load span "
+                    "(2,080 B static RAM, 512 B stack, 3 indirect calls)",
                     "tools/ci_matrix.py check:elf-budgets --json binds this "
-                    "manifest to all 18 measured images (10 ARM + 8 RV32)",
+                    "manifest to all 19 measured images (11 ARM + 8 RV32)",
                     "IDIS tests/host/idis_host_main.c --dlms-check drives "
                     "AARQ/AARE, association, APDU AES-GCM sealing through "
                     "the host ESAM twin and rejects tampered and replayed frames "
