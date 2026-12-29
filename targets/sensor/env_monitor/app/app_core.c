@@ -124,6 +124,7 @@ int nd_env_monitor_app_step(nd_env_monitor_app_t *app, uint32_t now_us,
     nd_sample_block_desc_t desc;
     uint8_t line[8];
     uint32_t start_cycles, end_cycles, elapsed_us;
+    uint32_t crit_start_cycles, crit_end_cycles;
     int task;
 
     if (state == NULL) {
@@ -134,12 +135,10 @@ int nd_env_monitor_app_step(nd_env_monitor_app_t *app, uint32_t now_us,
         return task == ND_RT_SCHED_NONE ? 1 : -1;
     }
     start_cycles = nd_cycle_counter_read();
-    nd_rt_crit_enter(&state->crit, start_cycles);
     memset(&input, 0, sizeof(input));
     memset(&local_status, 0, sizeof(local_status));
     (void)env_sample(state, &input);
     (void)nd_env_monitor_step(state->monitor, &input, &local_status);
-    nd_evt_latest_publish(&state->alarm_latest, local_status.alarm_mask);
     desc.seq = state->seq;
     desc.timestamp_us = now_us;
     desc.buffer_addr = 0x20000000u + ((state->seq & 1u) * 0x400u);
@@ -148,7 +147,14 @@ int nd_env_monitor_app_step(nd_env_monitor_app_t *app, uint32_t now_us,
     desc.channel_id = 0u;
     desc.flags = (uint8_t)(local_status.alarm_mask != 0u ? 1u : 0u);
     desc.reserved = 0u;
+    /* The 10 us critical section covers only the shared-state handoff;
+     * bus I/O stays outside it. */
+    crit_start_cycles = nd_cycle_counter_read();
+    nd_rt_crit_enter(&state->crit, crit_start_cycles);
+    nd_evt_latest_publish(&state->alarm_latest, local_status.alarm_mask);
     (void)nd_sample_block_isr_submit(state->sample_ring, &desc);
+    crit_end_cycles = nd_cycle_counter_read();
+    nd_rt_crit_exit(&state->crit, crit_end_cycles, ENV_CPU_HZ, 10u);
     if (state->oled_frame != 0u) {
         for (uint8_t i = 0u; i < 8u; i++) {
             line[i] = (uint8_t)(local_status.alarm_mask >> (i & 3u));
@@ -162,7 +168,6 @@ int nd_env_monitor_app_step(nd_env_monitor_app_t *app, uint32_t now_us,
     }
     end_cycles = nd_cycle_counter_read();
     elapsed_us = nd_rt_cycles_to_us(end_cycles - start_cycles, ENV_CPU_HZ);
-    nd_rt_crit_exit(&state->crit, end_cycles, ENV_CPU_HZ, 10u);
     nd_rt_cycle_record(&state->cycle, start_cycles, end_cycles, ENV_CPU_HZ,
                        ENV_STEP_BUDGET_US);
     nd_jitter_hist_record(&state->jitter, elapsed_us, ENV_STEP_BUDGET_US);

@@ -55,7 +55,7 @@ DEFAULT_ELF_BUDGETS = {
     # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
     "bldc_pump_baremetal": {"rom_span": 6356},
     # Fifth product line: environment monitor on STM32U5 Cortex-M33 baremetal.
-    "env_monitor_baremetal": {"rom_span": 7348},
+    "env_monitor_baremetal": {"rom_span": 7312},
 }
 
 

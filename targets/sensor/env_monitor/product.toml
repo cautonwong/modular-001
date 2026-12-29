@@ -47,7 +47,7 @@ sectors = 2
 design_life_years = 10
 
 [budgets.env_monitor_baremetal]
-rom_bytes = 7348
+rom_bytes = 7312
 ram_bytes = 32768
 stack_bytes = 2048
 wcet_us = 1000

@@ -1,6 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
+# --allow-raise: P10-M4-2 adds domain.sensor and profiles.env_modbus
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
@@ -10,6 +11,7 @@ components/core/rt_timing/nd_* 5
 components/core/sample_block/nd_* 2
 components/mod_abi/nd_* 5
 components/profiles/drive_pump/nd_* 2
+components/profiles/env_modbus/nd_* 2
 components/profiles/idis_pack3/cosem/classes/nd_* 43
 components/profiles/idis_pack3/cosem/nd_* 40
 components/profiles/idis_pack3/mapper_idis/nd_* 4
@@ -62,6 +64,7 @@ domains/metering/run_* 2
 domains/power_control/load_control/load_* 2
 domains/power_control/load_control/relay_* 2
 domains/power_control/tariff/activity_* 2
+domains/sensor/env_* 2
 domains/telemetry/events/cover_* 2
 domains/telemetry/events/event_* 4
 domains/telemetry/events/mac_* 2

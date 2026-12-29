@@ -30,7 +30,7 @@
 - 自动发现模块：`modules/nd-domain-sensor/module.cmake`（`domain.sensor` 与
   `profiles.env_modbus`，无中心白名单改动）；
 - host ASan/UBSan 单测：`test_target_env_monitor` 通过；
-- 交叉编译 ELF：`env_monitor_baremetal` 实测 ROM 7,348 B，静态 RAM 2,612 B，
+- 交叉编译 ELF：`env_monitor_baremetal` 实测 ROM 7,312 B，静态 RAM 2,612 B，
   最坏栈 440 B，RAM+stack 3,052 B（9.3%），间接调用 7，0 递归边；
 - 证据边界：host 孪生与交叉编译签收；ADS1115/SSD1306 物理总线台架为
   `HIL-PENDING`（`status.json` G5 `pending_hil`）。

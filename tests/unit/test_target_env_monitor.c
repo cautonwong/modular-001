@@ -143,6 +143,49 @@ static void test_domain_threshold_alarm_latch_and_clear(void)
     TEST_ASSERT_EQUAL_UINT32(3u, debounce);
 }
 
+static void test_domain_extreme_threshold_hysteresis_boundaries(void)
+{
+    nd_env_monitor_storage_t storage;
+    nd_env_monitor_status_t status;
+    nd_env_monitor_input_t input = safe_input();
+    nd_env_monitor_config_t high_near_min = default_config();
+    nd_env_monitor_config_t low_near_max = default_config();
+
+    /* High limit near INT32_MIN with positive hysteresis: old int32
+     * limit - hysteresis underflowed. */
+    high_near_min.temp_low_mc = INT32_MIN;
+    high_near_min.temp_high_mc = INT32_MIN + 500;
+    high_near_min.hysteresis_milli = 1000;
+    high_near_min.debounce_samples = 1u;
+    nd_env_monitor_t *mon = nd_env_monitor_init(&storage, &high_near_min);
+    TEST_ASSERT_NOT_NULL(mon);
+    input.temp_mc = INT32_MIN + 500;
+    TEST_ASSERT_EQUAL_INT(0, nd_env_monitor_step(mon, &input, &status));
+    TEST_ASSERT_EQUAL_UINT32(ND_ENV_ALARM_TEMP_HIGH,
+                             status.alarm_mask & ND_ENV_ALARM_TEMP_HIGH);
+    input.temp_mc = INT32_MIN;
+    TEST_ASSERT_EQUAL_INT(0, nd_env_monitor_step(mon, &input, &status));
+    TEST_ASSERT_EQUAL_UINT32(ND_ENV_ALARM_TEMP_LOW,
+                             status.alarm_mask & ND_ENV_ALARM_TEMP_LOW);
+
+    /* Low limit near INT32_MAX with positive hysteresis: old int32
+     * limit + hysteresis overflowed. */
+    low_near_max.temp_low_mc = INT32_MAX - 500;
+    low_near_max.temp_high_mc = INT32_MAX;
+    low_near_max.hysteresis_milli = 1000;
+    low_near_max.debounce_samples = 1u;
+    mon = nd_env_monitor_init(&storage, &low_near_max);
+    TEST_ASSERT_NOT_NULL(mon);
+    input.temp_mc = INT32_MAX - 500;
+    TEST_ASSERT_EQUAL_INT(0, nd_env_monitor_step(mon, &input, &status));
+    TEST_ASSERT_EQUAL_UINT32(ND_ENV_ALARM_TEMP_LOW,
+                             status.alarm_mask & ND_ENV_ALARM_TEMP_LOW);
+    input.temp_mc = INT32_MAX;
+    TEST_ASSERT_EQUAL_INT(0, nd_env_monitor_step(mon, &input, &status));
+    TEST_ASSERT_EQUAL_UINT32(ND_ENV_ALARM_TEMP_HIGH,
+                             status.alarm_mask & ND_ENV_ALARM_TEMP_HIGH);
+}
+
 static void test_modbus_register_table_and_bounds(void)
 {
     nd_env_monitor_config_t config = default_config();
@@ -208,7 +251,6 @@ static void test_app_core_ads_oled_jitter_sample_and_diag(void)
     nd_env_monitor_config_t config = default_config();
     nd_env_board_state_t board;
     nd_env_monitor_app_storage_t storage;
-    nd_env_monitor_app_t *bad_app;
     nd_env_monitor_status_t status;
     nd_sample_block_desc_t desc;
 
@@ -219,7 +261,6 @@ static void test_app_core_ads_oled_jitter_sample_and_diag(void)
     TEST_ASSERT_NULL(nd_env_monitor_app_init(NULL, &config, &board));
     TEST_ASSERT_NULL(nd_env_monitor_app_init(&storage, NULL, &board));
     TEST_ASSERT_NULL(nd_env_monitor_app_init(&storage, &config, NULL));
-    (void)bad_app;
     nd_env_monitor_app_t *app =
         nd_env_monitor_app_init(&storage, &config, &board);
     TEST_ASSERT_NOT_NULL(app);
@@ -288,6 +329,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_domain_threshold_alarm_latch_and_clear);
+    RUN_TEST(test_domain_extreme_threshold_hysteresis_boundaries);
     RUN_TEST(test_modbus_register_table_and_bounds);
     RUN_TEST(test_app_core_ads_oled_jitter_sample_and_diag);
     return UNITY_END();

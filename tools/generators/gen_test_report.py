@@ -47,7 +47,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core1_baremetal": {"rom_span": 2120, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
     "stategrid_gnu_linkcheck": {"rom_span": 140451, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
     "bldc_pump_baremetal": {"rom_span": 6356, "static_ram": 2080, "worst_stack": 512, "total_ram": 2592, "ram_percent": 7.9},
-    "env_monitor_baremetal": {"rom_span": 7348, "static_ram": 2612, "worst_stack": 440, "total_ram": 3052, "ram_percent": 9.3},
+    "env_monitor_baremetal": {"rom_span": 7312, "static_ram": 2612, "worst_stack": 440, "total_ram": 3052, "ram_percent": 9.3},
 }
 FALLBACK_INDIRECT_CALLS = {
     "arc_diag_node_core0": 6,

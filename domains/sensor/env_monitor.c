@@ -75,11 +75,12 @@ static void env_alarm_step(uint8_t bit, int32_t value, int32_t limit,
                            uint8_t *release_count)
 {
     uint32_t mask = 1u << bit;
-    int32_t span = high != 0u ? (int32_t)(hysteresis) : -(int32_t)hysteresis;
-    int32_t release_limit = limit - span; /* high: limit-hyst, low: limit+hyst */
+    int64_t release_limit = high != 0u
+        ? (int64_t)limit - (int64_t)hysteresis
+        : (int64_t)limit + (int64_t)hysteresis;
     int asserted = high != 0u ? (value >= limit) : (value <= limit);
-    int released = high != 0u ? (value < release_limit)
-                              : (value > release_limit);
+    int released = high != 0u ? ((int64_t)value < release_limit)
+                              : ((int64_t)value > release_limit);
 
     if ((*active & mask) == 0u) {
         if (asserted) {

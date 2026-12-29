@@ -41,30 +41,26 @@ static uint16_t clamp_u16(int32_t value)
     return (uint16_t)value;
 }
 
-/* Fixed-point register scaling shared by the metric and threshold rows. */
-static uint16_t scale_milli(uint8_t kind, int32_t milli)
+/* Fixed-point register scaling comes from the table row's scale column so
+ * the static table is the single source of truth. */
+static uint16_t scale_milli(const nd_env_reg_entry_t *entry, int32_t milli)
 {
-    int32_t divisor = (kind == ND_ENV_KIND_PRESSURE
-                       || kind == ND_ENV_KIND_PRESS_HIGH
-                       || kind == ND_ENV_KIND_PRESS_LOW) ? 10000
-                      : (kind == ND_ENV_KIND_HYSTERESIS
-                         || kind == ND_ENV_KIND_DEBOUNCE) ? 1 : 100;
+    int32_t divisor = entry->scale == 0u ? 1 : (int32_t)entry->scale;
     int32_t raw = milli / divisor;
-    if (kind == ND_ENV_KIND_TEMP || kind == ND_ENV_KIND_TEMP_HIGH
-        || kind == ND_ENV_KIND_TEMP_LOW) {
+    if (entry->kind == ND_ENV_KIND_TEMP
+        || entry->kind == ND_ENV_KIND_TEMP_HIGH
+        || entry->kind == ND_ENV_KIND_TEMP_LOW) {
         raw += ND_ENV_MODBUS_TEMP_BIAS;
     }
     return clamp_u16(raw);
 }
 
-static int32_t unscale_milli(uint8_t kind, uint16_t raw)
+static int32_t unscale_milli(const nd_env_reg_entry_t *entry, uint16_t raw)
 {
     int32_t value = (int32_t)raw;
-    int32_t factor = (kind == ND_ENV_KIND_PRESS_HIGH
-                      || kind == ND_ENV_KIND_PRESS_LOW) ? 10000
-                     : (kind == ND_ENV_KIND_HYSTERESIS
-                        || kind == ND_ENV_KIND_DEBOUNCE) ? 1 : 100;
-    if (kind == ND_ENV_KIND_TEMP_HIGH || kind == ND_ENV_KIND_TEMP_LOW) {
+    int32_t factor = entry->scale == 0u ? 1 : (int32_t)entry->scale;
+    if (entry->kind == ND_ENV_KIND_TEMP_HIGH
+        || entry->kind == ND_ENV_KIND_TEMP_LOW) {
         value -= ND_ENV_MODBUS_TEMP_BIAS;
     }
     return value * factor;
@@ -107,11 +103,11 @@ int nd_env_modbus_read(const nd_env_monitor_t *mon, uint16_t reg_addr,
         return -1;
     }
     switch (entry->kind) {
-    case ND_ENV_KIND_TEMP: raw = (uint32_t)scale_milli(entry->kind,
+    case ND_ENV_KIND_TEMP: raw = (uint32_t)scale_milli(entry,
                                                        status.temp_mc); break;
-    case ND_ENV_KIND_HUMIDITY: raw = (uint32_t)scale_milli(entry->kind,
+    case ND_ENV_KIND_HUMIDITY: raw = (uint32_t)scale_milli(entry,
                                                            status.humidity_mp); break;
-    case ND_ENV_KIND_PRESSURE: raw = (uint32_t)scale_milli(entry->kind,
+    case ND_ENV_KIND_PRESSURE: raw = (uint32_t)scale_milli(entry,
                                                            status.pressure_mpa); break;
     case ND_ENV_KIND_ALARM: raw = status.alarm_mask; break;
     case ND_ENV_KIND_LATCHED: raw = status.latched_mask; break;
@@ -131,7 +127,7 @@ int nd_env_modbus_read(const nd_env_monitor_t *mon, uint16_t reg_addr,
                    threshold_high(entry->kind), &milli) != 0) {
             return -1;
         }
-        raw = (uint32_t)scale_milli(entry->kind, milli);
+        raw = (uint32_t)scale_milli(entry, milli);
         break;
     }
     *value = (uint16_t)raw;
@@ -162,7 +158,7 @@ int nd_env_modbus_write(nd_env_monitor_t *mon, uint16_t reg_addr,
         return nd_env_monitor_set_threshold(
             mon, threshold_metric(entry->kind),
             threshold_high(entry->kind),
-            unscale_milli(entry->kind, value));
+            unscale_milli(entry, value));
     }
 }
 
