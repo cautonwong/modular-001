@@ -1,8 +1,37 @@
 #include "wiring_state.h"
 #include "wiring_idis.h"
-nd_app_core_t *idis_app_core(void) {
-    return &idis_power()->core; }
-void poll_gpio(void) {
+
+/* Host power tests link wiring_power without wiring_storage; the strong
+ * implementations live in wiring_storage.c and override these in firmware.
+ * The fallback must not reference the real EEPROM driver object because the
+ * host test provides its own EEPROM stubs. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((weak))
+#endif
+void idis_store_queue_abort_active(void)
+{
+    idis_storage()->store_queue_op = NULL;
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_abort_active(idis_storage()->store_queue);
+    }
+}
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((weak))
+#endif
+void idis_store_queue_cancel_all(void)
+{
+    idis_storage()->store_queue_op = NULL;
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_cancel(idis_storage()->store_queue);
+    }
+}
+
+nd_app_core_t *idis_app_core(void)
+{
+    return &idis_power()->core;
+}
+void poll_gpio(void)
+{
     int open = !nd_board_cover_closed();
     if (open && !idis_power()->cover_open) {
         (void)nd_idis_event_raise(&idis_metering()->objects.event, 40);
@@ -13,17 +42,21 @@ void poll_gpio(void) {
         idis_power()->backlight = !idis_power()->backlight;
         nd_board_backlight_set(idis_power()->backlight);
     }
-    idis_power()->key_down = pressed; }
+    idis_power()->key_down = pressed;
+}
 typedef struct {
     uint32_t counts[ND_PULSE_LANES];
 } brownout_journal_counts_t;
 _Static_assert(ND_PULSE_LANES == ND_BROWNOUT_DELTA_PULSE_LANES, "brownout journal lanes must match the delta lane map");
-static void brownout_journal_count(void *ctx, uint8_t lane, uint32_t count) {
+static void brownout_journal_count(void *ctx, uint8_t lane, uint32_t count)
+{
     brownout_journal_counts_t *counts = (brownout_journal_counts_t *)ctx;
     if (counts != NULL && lane < ND_PULSE_LANES) {
         counts->counts[lane] += count;
-    } }
-static int brownout_journal_replay(brownout_journal_counts_t *counts) {
+    }
+}
+static int brownout_journal_replay(brownout_journal_counts_t *counts)
+{
     nd_pulse_store_t *store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     nd_pulse_status_t status;
     memset(counts, 0, sizeof(*counts));
@@ -33,10 +66,14 @@ static int brownout_journal_replay(brownout_journal_counts_t *counts) {
     mcu_clear_watchdog();
     status = nd_pulse_store_replay(store, brownout_journal_count, counts);
     mcu_clear_watchdog();
-    return status == ND_PULSE_OK || status == ND_PULSE_EMPTY ? 0 : -1; }
-static void brownout_seed_live(const brownout_journal_counts_t *counts) {
-    nd_brownout_delta_merge_lanes(&idis_storage()->brownout_delta, counts->counts); }
-static int brownout_recover(const nd_brownout_delta_t *newest) {
+    return status == ND_PULSE_OK || status == ND_PULSE_EMPTY ? 0 : -1;
+}
+static void brownout_seed_live(const brownout_journal_counts_t *counts)
+{
+    nd_brownout_delta_merge_lanes(&idis_storage()->brownout_delta, counts->counts);
+}
+static int brownout_recover(const nd_brownout_delta_t *newest)
+{
     brownout_journal_counts_t journal;
     nd_pulse_store_t *store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     int missing_pulses = 0;
@@ -81,8 +118,10 @@ static int brownout_recover(const nd_brownout_delta_t *newest) {
         brownout_seed_live(&journal);
         return 0;
     }
-    return nd_idis_energy_commit(idis_metering()->objects.energy, store, board_store_port(&idis_storage()->board), EEPROM_ENERGY) == 0 ? 0 : -1; }
-int brownout_seed(void) {
+    return nd_idis_energy_commit(idis_metering()->objects.energy, store, board_store_port(&idis_storage()->board), EEPROM_ENERGY) == 0 ? 0 : -1;
+}
+int brownout_seed(void)
+{
     uint8_t bytes[ND_BROWNOUT_DELTA_BYTES];
     nd_brownout_delta_t first;
     nd_brownout_delta_t second;
@@ -105,8 +144,10 @@ int brownout_seed(void) {
         newest = &second;
     }
     idis_storage()->brownout_generation = newest != NULL ? newest->gen_seq : 0u;
-    return brownout_recover(newest); }
-int brownout_capture(void) {
+    return brownout_recover(newest);
+}
+int brownout_capture(void)
+{
     uint32_t now_ms;
     uint32_t address;
     uint32_t base_generation = 0u;
@@ -115,9 +156,7 @@ int brownout_capture(void) {
     if (idis_storage()->brownout_op != NULL || idis_storage()->brownout_dev == NULL) {
         return 0;
     }
-    if (idis_storage()->store_queue != NULL) {
-        nd_store_queue_cancel(idis_storage()->store_queue);
-    }
+    idis_store_queue_cancel_all();
     store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     if (store != NULL) {
         base_generation = nd_pulse_store_journal_generation(store);
@@ -137,8 +176,10 @@ int brownout_capture(void) {
         return 0;
     }
     (void)nd_power_fsm_hold(app_core_power(&idis_power()->core), ND_ACTIVE_STORAGE);
-    return 1; }
-void brownout_step(void) {
+    return 1;
+}
+void brownout_step(void)
+{
     nd_power_event_t event = {.kind = ND_POWER_EVENT_DELTA_COMMITTED};
     int result;
     if (idis_power()->brownout_event_pending != 0u) {
@@ -162,28 +203,38 @@ void brownout_step(void) {
     if (idis_power()->critical_save_deferred != 0u) {
         idis_power()->critical_save_deferred = 0u;
         request_critical_save();
-    } }
-void request_critical_save(void) {
+    }
+}
+void request_critical_save(void)
+{
     if (idis_storage()->brownout_op != NULL || idis_power()->brownout_event_pending != 0u) {
         idis_power()->critical_save_deferred = 1u;
         return;
     }
     if (idis_power()->core.critical_save != NULL) {
         (void)idis_power()->core.critical_save();
-    } }
-void request_periodic_save(void) {
+    }
+}
+void request_periodic_save(void)
+{
     if (idis_storage()->brownout_op != NULL || idis_power()->brownout_event_pending != 0u || idis_power()->critical_save_deferred != 0u) {
         return;
     }
     if (idis_power()->core.periodic_save != NULL) {
         idis_power()->core.periodic_save();
-    } }
-int default_critical_save(void) {
+    }
+}
+int default_critical_save(void)
+{
     idis_app_save_critical_now();
-    return 0; }
-void default_periodic_save(void) {
-    idis_app_save_periodic_now(); }
-void on_second(uint32_t seconds) {
+    return 0;
+}
+void default_periodic_save(void)
+{
+    idis_app_save_periodic_now();
+}
+void on_second(uint32_t seconds)
+{
     mcu_clear_watchdog();
     uint8_t maintenance_byte;
     while (board_ir_read(&idis_storage()->board, &maintenance_byte)) {
@@ -209,7 +260,10 @@ void on_second(uint32_t seconds) {
     int failed = ac_power_off_monitor() != 0u;
     int was_failed = nd_power_fsm_state(app_core_power(&idis_power()->core)) != ND_POWER_RUN_FULL;
     if (failed != was_failed) {
-nd_power_event_t event = { .kind = failed ? ND_POWER_EVENT_AC_LOST : ND_POWER_EVENT_AC_RESTORED, .value = 0u, };
+        nd_power_event_t event = {
+            .kind = failed ? ND_POWER_EVENT_AC_LOST : ND_POWER_EVENT_AC_RESTORED,
+            .value = 0u,
+        };
         (void)nd_power_fsm_dispatch(app_core_power(&idis_power()->core), &event, app_core_rings_empty(&idis_power()->core));
     }
     if (failed && !was_failed) {
@@ -243,7 +297,12 @@ nd_power_event_t event = { .kind = failed ? ND_POWER_EVENT_AC_LOST : ND_POWER_EV
     for (uint8_t index = 0; index < 3; index++) {
         (void)nd_idis_calendar_tick(&idis_metering()->objects.calendar_extra[index], &now);
     }
-const nd_idis_calendar_state_t *calendars[4] = { &idis_metering()->objects.calendar, &idis_metering()->objects.calendar_extra[0], &idis_metering()->objects.calendar_extra[1], &idis_metering()->objects.calendar_extra[2], };
+    const nd_idis_calendar_state_t *calendars[4] = {
+        &idis_metering()->objects.calendar,
+        &idis_metering()->objects.calendar_extra[0],
+        &idis_metering()->objects.calendar_extra[1],
+        &idis_metering()->objects.calendar_extra[2],
+    };
     (void)nd_idis_scheduler_on_second_multi(&idis_metering()->objects.scheduler, calendars, 4, &idis_metering()->objects.scripts, idis_comm()->port, 1, &now);
     (void)nd_push_on_second(idis_metering()->objects.push.state, &now);
     (void)nd_idis_single_action_on_second(&idis_metering()->objects.single_action, idis_comm()->port, &idis_metering()->objects.scripts, 1, &now);
@@ -281,16 +340,16 @@ const nd_idis_calendar_state_t *calendars[4] = { &idis_metering()->objects.calen
         request_periodic_save();
     }
     if (idis_metering()->energy_commit_pending && idis_storage()->brownout_op == NULL && idis_power()->brownout_event_pending == 0u && idis_power()->critical_save_deferred == 0u) {
-        if (idis_storage()->store_queue != NULL) {
-            nd_store_queue_cancel(idis_storage()->store_queue);
-        }
+        idis_store_queue_cancel_all();
         if (nd_idis_energy_commit(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), board_store_port(&idis_storage()->board), EEPROM_ENERGY) == 0) {
             idis_metering()->energy_commit_pending = 0;
             idis_metering()->energy_appends_pending = 0;
             nd_brownout_delta_init(&idis_storage()->brownout_delta);
         }
-    } }
-int idis_app_init(void) {
+    }
+}
+int idis_app_init(void)
+{
     idis_power()->relay_connected = -1;
     app_core_init(&idis_power()->core);
     board_bind(&idis_storage()->board);
@@ -319,21 +378,29 @@ int idis_app_init(void) {
     }
     mcu_clear_watchdog();
     app_core_set_save_hooks(&idis_power()->core, default_critical_save, default_periodic_save);
-    return 0; }
-void idis_app_meter_periodic(void) {
-    idis_app_second_step(); }
-void idis_app_poll(void) {
+    return 0;
+}
+void idis_app_meter_periodic(void)
+{
+    idis_app_second_step();
+}
+void idis_app_poll(void)
+{
     nd_app_core_t *core = &idis_power()->core;
     uint32_t stalled = 0u;
+
     (void)app_core_sched_run(core, app_core_now_us(core), 2000u);
     if (app_core_wdog_ready_and_reset(core, &stalled) != 0) {
         mcu_clear_watchdog();
     }
-    brownout_step(); }
-void idis_app_second_step(void) {
+    brownout_step();
+}
+void idis_app_second_step(void)
+{
     uint32_t seconds = idis_runtime_uptime_seconds();
     if (seconds == idis_power()->last_second) {
         return;
     }
     idis_power()->last_second = seconds;
-    on_second(seconds); }
+    on_second(seconds);
+}

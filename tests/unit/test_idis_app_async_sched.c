@@ -141,6 +141,27 @@ static void test_scheduler_cycles_admits_and_accounts_tasks(void)
     TEST_ASSERT_EQUAL_UINT32(2u, stats.invocations);
 }
 
+
+static void test_urgent_event_drains_without_waiting_for_period(void)
+{
+    nd_app_core_t core;
+    uint32_t stalled = 0u;
+
+    memset(&core, 0, sizeof(core));
+    raw_counter = 0u;
+    app_core_init(&core);
+    TEST_ASSERT_EQUAL_INT(3, app_core_sched_run(&core, 0u, 5000u));
+    TEST_ASSERT_EQUAL_INT(1, app_core_wdog_ready_and_reset(&core, &stalled));
+    TEST_ASSERT_EQUAL_INT(0, app_core_post_from_isr(&core, EVT_CLOCK_FAULT,
+                                                    ND_WAKE_CLOCK_FAULT));
+    TEST_ASSERT_EQUAL_INT(0, app_core_rings_empty(&core));
+    TEST_ASSERT_EQUAL_INT(0, app_core_sched_run(&core, 0u, 5000u));
+    TEST_ASSERT_EQUAL_INT(1, app_core_rings_empty(&core));
+    TEST_ASSERT_TRUE((core.wdog.seen_mask
+                      & APP_CORE_TASK_BIT(APP_CORE_TASK_EVENTS_POLL)) != 0u);
+    TEST_ASSERT_EQUAL_INT(1, core.latest.dirty);
+}
+
 static void test_async_storage_completes_through_storage_step(void)
 {
     nd_app_core_t core;
@@ -165,16 +186,21 @@ static void test_async_storage_completes_through_storage_step(void)
     nd_store_queue_t *queue = nd_store_queue_init(&storage, &config);
     TEST_ASSERT_NOT_NULL(queue);
     app_core_bind_store_queue(&core, queue);
+    TEST_ASSERT_EQUAL_INT(1, app_core_can_sleep(&core));
     submit_write(queue, buffer);
+    TEST_ASSERT_EQUAL_INT(0, app_core_can_sleep(&core));
 
     TEST_ASSERT_EQUAL_INT(3, app_core_sched_run(&core, 0u, 5000u));
     TEST_ASSERT_EQUAL_INT(1, write_start_calls);
     TEST_ASSERT_EQUAL_INT(1, nd_store_queue_active(queue));
+    TEST_ASSERT_EQUAL_INT(0, app_core_can_sleep(&core));
     TEST_ASSERT_EQUAL_INT(2, app_core_sched_run(&core, 10000u, 5000u));
     TEST_ASSERT_EQUAL_INT(1, write_step_calls);
+    TEST_ASSERT_EQUAL_INT(0, app_core_can_sleep(&core));
     TEST_ASSERT_EQUAL_INT(2, app_core_sched_run(&core, 20000u, 5000u));
     TEST_ASSERT_EQUAL_INT(2, write_step_calls);
     TEST_ASSERT_EQUAL_INT(1, nd_store_queue_empty(queue));
+    TEST_ASSERT_EQUAL_INT(1, app_core_can_sleep(&core));
     TEST_ASSERT_EQUAL_UINT32(1u << 1u, nd_store_queue_done_events(queue));
     uint8_t done_id = 0u;
     uint16_t generation = 0u;
@@ -296,6 +322,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_scheduler_cycles_admits_and_accounts_tasks);
+    RUN_TEST(test_urgent_event_drains_without_waiting_for_period);
     RUN_TEST(test_async_storage_completes_through_storage_step);
     RUN_TEST(test_finish_accounts_measured_overrun);
     RUN_TEST(test_watchdog_stalled_mask_and_recovery);

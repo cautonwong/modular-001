@@ -5,21 +5,30 @@
 #include "wiring_state.h"
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
-uint32_t idis_runtime_uptime_seconds(void) {
-    return idis_power()->systick_ticks / 100u; }
-void SysTick_Handler(void) {
+uint32_t idis_runtime_uptime_seconds(void)
+{
+    return idis_power()->systick_ticks / 100u;
+}
+void SysTick_Handler(void)
+{
     idis_power()->systick_ticks++;
     ndv_timer_tick(nd_idis_board_time_link(&idis_storage()->board));
-    app_core_tick_from_isr(idis_app_core()); }
+    app_core_tick_from_isr(idis_app_core());
+}
 /* Bare metal never uses SVC or PendSV; named entries keep the shared vector
  * table explicit. entry_freertos.c gets them from the kernel port instead. */
-void SVC_Handler(void) {
+void SVC_Handler(void)
+{
     for (;;) {
-    } }
-void PendSV_Handler(void) {
+    }
+}
+void PendSV_Handler(void)
+{
     for (;;) {
-    } }
-int main(void) {
+    }
+}
+int main(void)
+{
     mcu_init(NULL);
     cm0_systick_init(1);
     ndv_timer_init(nd_idis_board_time_link(&idis_storage()->board));
@@ -33,4 +42,5 @@ int main(void) {
             __asm volatile("wfi" ::: "memory");
         }
         idis_app_second_step();
-    } }
+    }
+}

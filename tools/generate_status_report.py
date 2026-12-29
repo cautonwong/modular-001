@@ -26,10 +26,10 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 92896},
-    "idis_single_baremetal_irq": {"rom_span": 94484},
-    "idis_single_freertos_poll": {"rom_span": 97612},
-    "idis_single_freertos_irq": {"rom_span": 99464},
+    "idis_single_baremetal_poll": {"rom_span": 92908},
+    "idis_single_baremetal_irq": {"rom_span": 94496},
+    "idis_single_freertos_poll": {"rom_span": 97628},
+    "idis_single_freertos_irq": {"rom_span": 99480},
     "arc_diag_node_core0": {"rom_span": 15052},
     "arc_diag_node_core1": {"rom_span": 3180},
     "bms_pcs_dualcore_core0": {"rom_span": 6896},
@@ -139,7 +139,7 @@ def document(elf_budgets: dict | None = None,
                     "P10-M2-4a: IDIS main loop links nd_rt_sched "
                     "(EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), "
                     "nd_progress_wdog_t and async nd_store_queue_step with "
-                    "66 unresolved indirect calls; app non-test C 1,445 LOC",
+                    "66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)",
                     "tools/generators/build_soc_matrix.py: 7 platform images "
                     "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
                     "Zephyr) build live with identical shared sources",

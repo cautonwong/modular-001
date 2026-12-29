@@ -1,24 +1,47 @@
 #include "wiring_state.h"
 #include "wiring_idis.h"
-void set_product_identity(void) {
+void set_product_identity(void)
+{
     static const uint8_t ldn[] = "HXE1040000000001";
     static const uint8_t device_id[] = "00000001";
-static const uint8_t server_title[8] = { 'H', 'X', 'E', 0x68, 0x00, 0x00, 0x00, 0x01, };
+    static const uint8_t server_title[8] = {
+        'H', 'X', 'E', 0x68, 0x00, 0x00, 0x00, 0x01,
+    };
     idis_metering()->objects.ldn_len = sizeof(ldn) - 1;
     memcpy(idis_metering()->objects.ldn, ldn, idis_metering()->objects.ldn_len);
     idis_metering()->objects.device_id_len[0] = sizeof(device_id) - 1;
     memcpy(idis_metering()->objects.device_id[0], device_id, idis_metering()->objects.device_id_len[0]);
     memcpy(idis_metering()->objects.association.security.server_title, server_title, sizeof(server_title));
-    memcpy(idis_metering()->objects.association.consumer.server_title, server_title, sizeof(server_title)); }
-int init_objects(nd_idis_calibration_status_t calibration) {
+    memcpy(idis_metering()->objects.association.consumer.server_title, server_title, sizeof(server_title));
+}
+int init_objects(nd_idis_calibration_status_t calibration)
+{
     memset(&idis_metering()->objects, 0, sizeof(idis_metering()->objects));
-idis_comm()->clock_port = (nd_clock_port_t){ .ctx = NULL, .read = clock_read, .write = clock_write, };
-idis_metering()->measurement_ctx = (board_measurement_ctx_t){ .calibration = &idis_metering()->measurement_calibration, .state = &idis_storage()->board, };
-idis_metering()->measurement = (nd_measurement_port_t){ .ctx = &idis_metering()->measurement_ctx, .read = board_measurement_read, };
+    idis_comm()->clock_port = (nd_clock_port_t){
+        .ctx = NULL,
+        .read = clock_read,
+        .write = clock_write,
+    };
+    idis_metering()->measurement_ctx = (board_measurement_ctx_t){
+        .calibration = &idis_metering()->measurement_calibration,
+        .state = &idis_storage()->board,
+    };
+    idis_metering()->measurement = (nd_measurement_port_t){
+        .ctx = &idis_metering()->measurement_ctx,
+        .read = board_measurement_read,
+    };
     nd_idis_clock_init(&idis_metering()->objects.clock, &idis_comm()->clock_port);
     idis_metering()->objects.energy = nd_energy_set_init(&idis_metering()->objects.energy_storage, 2000);
     nd_idis_average_init(&idis_metering()->objects.average, &idis_metering()->measurement);
-nd_pq_config_t pq_config = { .voltage_sag = 2000, .voltage_swell = 2500, .frequency_min = 4900, .frequency_max = 5100, .unbalance_permille = 50, .debounce_seconds = 1, .phase_count = 3, };
+    nd_pq_config_t pq_config = {
+        .voltage_sag = 2000,
+        .voltage_swell = 2500,
+        .frequency_min = 4900,
+        .frequency_max = 5100,
+        .unbalance_permille = 50,
+        .debounce_seconds = 1,
+        .phase_count = 3,
+    };
     nd_idis_pq_init(nd_pq_state_of(&idis_metering()->objects.pq), &pq_config);
     nd_power_failure_init(nd_power_failure_state_of(&idis_metering()->objects.power_failure), 60);
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
@@ -54,7 +77,10 @@ nd_pq_config_t pq_config = { .voltage_sag = 2000, .voltage_swell = 2500, .freque
     idis_metering()->objects.access_enforced = 1;
     nd_idis_scheduler_init(&idis_metering()->objects.scheduler);
     nd_idis_event_init(&idis_metering()->objects.event, nd_idis_event_rules, (uint16_t)nd_idis_event_rule_count);
-nd_profile_watchdog_t profile_watchdog = { .ctx = NULL, .feed = profile_watchdog_feed, };
+    nd_profile_watchdog_t profile_watchdog = {
+        .ctx = NULL,
+        .feed = profile_watchdog_feed,
+    };
     /* Fail closed on a pre-v4 image: keep it, hold appends, and let the bench
      * reset/migration discard it. See docs/design/record-retrieval.md.
      * A device error instead stops the boot: running with zero profiles
@@ -107,8 +133,10 @@ nd_profile_watchdog_t profile_watchdog = { .ctx = NULL, .feed = profile_watchdog
     if (calibration_event != 0) {
         (void)nd_idis_event_raise(&idis_metering()->objects.event, calibration_event);
     }
-    return 0; }
-void poll_adc(void) {
+    return 0;
+}
+void poll_adc(void)
+{
     int32_t battery = 0;
     if (board_adc_read(ND_ADC_CHANNEL_BATTERY, &battery) != 0) {
         return;
@@ -118,8 +146,10 @@ void poll_adc(void) {
         (void)nd_idis_event_raise(&idis_metering()->objects.event, 8);
     } else if (battery >= 25000) {
         idis_power()->battery_low = 0;
-    } }
-void accumulate_energy(void) {
+    }
+}
+void accumulate_energy(void)
+{
     nd_measurement_value_t power;
     if (board_measurement_read(&idis_metering()->measurement_ctx, ND_MEASURE_ACTIVE_POWER, 0, &power) != 0) {
         return;
@@ -147,12 +177,17 @@ void accumulate_energy(void) {
                 (void)nd_brownout_delta_count_pulse(&idis_storage()->brownout_delta, direction == ND_ENERGY_REVERSE ? 1u : 0u, tariff, 1u);
             }
         }
-    } }
-void accumulate_demand(void) {
-static const nd_measure_quantity_t quantities[ND_IDIS_DEMAND_MAX] = { ND_MEASURE_ACTIVE_POWER, ND_MEASURE_ACTIVE_POWER_EXPORT, ND_MEASURE_REACTIVE_POWER_IMPORT, ND_MEASURE_REACTIVE_POWER_EXPORT, ND_MEASURE_APPARENT_POWER_IMPORT, ND_MEASURE_APPARENT_POWER_EXPORT, };
+    }
+}
+void accumulate_demand(void)
+{
+    static const nd_measure_quantity_t quantities[ND_IDIS_DEMAND_MAX] = {
+        ND_MEASURE_ACTIVE_POWER, ND_MEASURE_ACTIVE_POWER_EXPORT, ND_MEASURE_REACTIVE_POWER_IMPORT, ND_MEASURE_REACTIVE_POWER_EXPORT, ND_MEASURE_APPARENT_POWER_IMPORT, ND_MEASURE_APPARENT_POWER_EXPORT,
+    };
     for (uint8_t group = 0; group < ND_IDIS_DEMAND_MAX; group++) {
         nd_measurement_value_t power;
         if (board_measurement_read(&idis_metering()->measurement_ctx, quantities[group], 0, &power) == 0) {
             nd_idis_demand_accumulate(&idis_metering()->objects.demand_acc[group], (int32_t)power.value);
         }
-    } }
+    }
+}

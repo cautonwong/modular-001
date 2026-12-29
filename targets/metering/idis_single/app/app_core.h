@@ -37,7 +37,6 @@ typedef struct {
     nd_progress_wdog_t wdog;
     nd_evt_latest_t latest;
     nd_store_queue_t *store_queue;
-    uint32_t task_due[APP_CORE_TASK_COUNT];
     nd_power_effects_t last_effects;
     /* Runtime-owned persistence. The bare-metal entry installs the direct
      * writers; the FreeRTOS entry installs its worker queue requests. */
@@ -52,8 +51,9 @@ void app_core_tick_from_isr(nd_app_core_t *core);
 int app_core_post_from_isr(nd_app_core_t *core, nd_rtc_event_type_t type,
                            uint32_t data);
 int app_poll_once(nd_app_core_t *core);
-/* Runs the due tasks admitted by nd_rt_sched within slice_us. Returns the
- * number of executed tasks, 0 when none, -1 on invalid arguments. */
+/* Drains one RTC event immediately when the rings are non-empty, then runs
+ * the due tasks admitted by nd_rt_sched within slice_us. Returns the number
+ * of executed scheduled tasks, 0 when none, -1 on invalid arguments. */
 int app_core_sched_run(nd_app_core_t *core, uint32_t now_us,
                        uint32_t slice_us);
 uint32_t app_core_now_us(const nd_app_core_t *core);
@@ -64,8 +64,9 @@ nd_power_fsm_t *app_core_power(nd_app_core_t *core);
 int app_core_rings_empty(const nd_app_core_t *core);
 uint32_t app_core_now_ms(const nd_app_core_t *core);
 
-/* Sleep vote: active_mask == 0, no pending brownout delta, and every event
- * ring empty. The entries may enter WFI / Tickless Idle only when this is 1. */
+/* Sleep vote: active_mask == 0, no pending brownout delta, every event ring
+ * empty, and the async store queue idle. The entries may enter WFI / Tickless
+ * Idle only when this is 1. */
 int app_core_can_sleep(const nd_app_core_t *core);
 
 /* Called once on EVT_BROWNOUT when the delta is not already pending. The

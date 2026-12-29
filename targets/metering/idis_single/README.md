@@ -114,16 +114,16 @@ python3 tools/checks/check_idis_audit.py build/ci-host/idis_host_runner
 
 | 镜像 | 实测 ROM (B) | Raw limit + tolerance (B) | 距 102,400 B 硬上限 (B) | 静态 RAM (B) | 最坏栈 (B) | RAM+stack (B) / % | 距 80% 上限 52,428 B (B) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 92,896 | 92,768 + 128 = 92,896 | 9,504 | 39,788 | 3,592 | 43,380 / 66.2% | 9,048 |
-| `idis_single_baremetal_irq` | 94,484 | 94,356 + 128 = 94,484 | 7,916 | 41,332 | 3,592 | 44,924 / 68.5% | 7,504 |
-| `idis_single_freertos_poll` | 97,612 | 97,484 + 128 = 97,612 | 4,788 | 46,216 | 3,584 | 49,800 / 76.0% | 2,628 |
-| `idis_single_freertos_irq` | 99,464 | 99,336 + 128 = 99,464 | 2,936 | 48,768 | 3,584 | 52,352 / 79.9% | 76 |
+| `idis_single_baremetal_poll` | 92,908 | 92,780 + 128 = 92,908 | 9,492 | 39,772 | 3,584 | 43,356 / 66.2% | 9,072 |
+| `idis_single_baremetal_irq` | 94,496 | 94,368 + 128 = 94,496 | 7,904 | 41,316 | 3,584 | 44,900 / 68.5% | 7,528 |
+| `idis_single_freertos_poll` | 97,628 | 97,500 + 128 = 97,628 | 4,772 | 46,200 | 3,584 | 49,784 / 76.0% | 2,644 |
+| `idis_single_freertos_irq` | 99,480 | 99,352 + 128 = 99,480 | 2,920 | 48,752 | 3,584 | 52,336 / 79.9% | 92 |
 
 约束：
 
-- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 2,936 B。
+- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 2,920 B。
 - **预算上界是零增长线。** 四条镜像的有效 ROM 上界都等于当前实测值；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 不允许静默升高。任何增长必须先减重并重新测量，流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
-- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 52,352 B（79.9%），距 ENDSTATE 80% 上限 52,428 B 只剩 76 B。
+- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 52,336 B（79.9%），距 ENDSTATE 80% 上限 52,428 B 只剩 92 B。
 - **静态分配。** FreeRTOS 任务栈/TCB、保存队列、二值信号量和 idle 存储都在 `entry_freertos.c` 静态声明；`unresolved_indirect_calls` 当前四条均为 66，保持不增。
 
 ## 5. 持久化布局
