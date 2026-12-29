@@ -392,14 +392,16 @@ analysis = ["ci-bms_pcs_dualcore"]
 # atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
 # whole-program LTO (their PC-relative literals overflowed at -O0 once the
 # closure grew) measure 6,848 B; ceiling follows the measurement.
-rom_limit = 6896
+# P10-M2-4b: Core 0 links nd_rt_sched/nd_rt_events/nd_rt_timing with a
+# pure-index static task table (IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT,
+# 0 function pointers), embedded storage, progress watchdog, latest-event
+# cell, jitter histogram and app_core_diag_dump; measured ROM 9,328 B,
+# static RAM 3,572 B, worst stack 544 B, RAM+stack 4,116 B, 3 indirect calls,
+# 0 recursion edges. Ceilings follow the measurement.
+rom_limit = 9328
 rom_tolerance = 0
 ram_bytes = 131072
-# W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
-# RAM+stack is 2,976 B; the ceiling is the corrected measurement.
-# INTERROGATE R2: the epoch ack path adds 8 B of RAM+stack (2,976 -> 2,984);
-# the ceiling follows the measurement.
-ram_limit = 2996
+ram_limit = 4116
 
 [[target]]
 name = "bms_pcs_dualcore_core0_rtthread"
@@ -411,11 +413,14 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # RT-Thread 5.1.0 cortex-m33 kernel adds 3,648 B of ROM over the FreeRTOS
 # image (6,848 -> 10,496 B); static RAM 2,552 B, worst stack 416 B,
 # RAM+stack 2,968 B. Builds in its own directory (ci-bms_pcs_dualcore-rtthread)
-# so the LTO analysis stays per-image. Ceilings follow the measurement.
-rom_limit = 10536
+# so the LTO analysis stays per-image. P10-M2-4b adds the same M2 async main
+# loop on the RT-Thread image: measured ROM 12,952 B, static RAM 3,680 B,
+# worst stack 416 B, RAM+stack 4,096 B, 7 indirect calls, 0 recursion edges.
+# Ceilings follow the measurements.
+rom_limit = 12952
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 2968
+ram_limit = 4096
 
 [[target]]
 name = "bms_pcs_dualcore_core1"
@@ -479,10 +484,16 @@ analysis = [
 # follows the measurement.
 # INTERROGATE R2 P2R-F1..F3: the privileged return/park and the gate epoch
 # measure 14,700 B core0 and 2,304 B core1; ceilings follow.
-rom_limit = 15052
+# P10-M2-4b: Core 0 links nd_rt_sched/nd_rt_events/nd_rt_timing with a
+# pure-index NPU_EVENTS/AI_INFERENCE/IPC_POWER table (0 new function pointers,
+# MemManage_Handler and Core 1 untouched), embedded watchdog/latest/jitter
+# storage and app_core_diag_dump; measured ROM 17,740 B, static RAM 4,188 B,
+# worst stack 1,184 B, RAM+stack 5,372 B, 6 indirect calls, 0 recursion edges.
+# Ceilings follow the measurements.
+rom_limit = 17740
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 4236
+ram_limit = 5372
 
 [[target]]
 name = "arc_diag_node_core1"

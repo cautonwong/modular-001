@@ -3,6 +3,7 @@
 hfp_module_unit(target.energy_control.bms_pcs_dualcore product)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.c)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.h)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board_resources.h)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/FreeRTOSConfig.h)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/app_core.c)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c)

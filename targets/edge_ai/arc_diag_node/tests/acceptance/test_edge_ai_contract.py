@@ -103,13 +103,13 @@ def dual_core_npu_contract(ctx):
 
     # Both images are registered with non-rising measured ceilings.
     budgets = read(repo / "tools/elf_budgets.toml")
-    for name, rom in (("arc_diag_node_core0", 15052),
+    for name, rom in (("arc_diag_node_core0", 17740),
                       ("arc_diag_node_core1", 3180)):
         assert f'name = "{name}"' in budgets, f"{name} missing from elf_budgets"
         block = budgets.split(f'name = "{name}"', 1)[1].split("[[target]]", 1)[0]
         assert f"rom_limit = {rom}" in block
         assert "rom_tolerance = 0" in block
-    assert "rom_bytes = 15052" in read(root / "product.toml")
+    assert "rom_bytes = 17740" in read(root / "product.toml")
     assert "rom_bytes = 3180" in read(root / "product.toml")
 
     # Per-slot MPU isolation: the composition root starts with every module

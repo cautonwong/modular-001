@@ -444,6 +444,40 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_mcxn947_m2_async")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/app_core.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/app_core.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/module_slots.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/wiring_ai.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/model_asset.c)
+        set_source_files_properties(
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/app_core.c
+            PROPERTIES COMPILE_DEFINITIONS
+            "app_core_instance=bms_app_core_instance;app_init=bms_app_init;app_tick=bms_app_tick;app_poll_once=bms_app_poll_once;app_core_active_mask=bms_app_core_active_mask;app_core_rings_empty=bms_app_core_rings_empty;app_core_sched_run=bms_app_core_sched_run;app_core_now_us=bms_app_core_now_us;app_core_wdog_ready_and_reset=bms_app_core_wdog_ready_and_reset;app_core_diag_dump=bms_app_core_diag_dump;app_core_sched=bms_app_core_sched;app_core_jitter=bms_app_core_jitter;app_core_cycles=bms_app_core_cycles;app_core_power=bms_app_core_power")
+        set_source_files_properties(
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/app_core.c
+            PROPERTIES COMPILE_DEFINITIONS
+            "app_core_instance=arc_app_core_instance;app_init=arc_app_init;app_tick=arc_app_tick;app_poll_once=arc_app_poll_once;app_core_active_mask=arc_app_core_active_mask;app_core_rings_empty=arc_app_core_rings_empty;app_core_sched_run=arc_app_core_sched_run;app_core_now_us=arc_app_core_now_us;app_core_wdog_ready_and_reset=arc_app_core_wdog_ready_and_reset;app_core_diag_dump=arc_app_core_diag_dump;app_core_sched=arc_app_core_sched;app_core_jitter=arc_app_core_jitter;app_core_cycles=arc_app_core_cycles;app_core_power=arc_app_core_power;app_core_post_event=arc_app_core_post_event;app_core_npu_powered=arc_app_core_npu_powered;app_core_ai_state=arc_app_core_ai_state;app_core_delta=arc_app_core_delta")
+        target_compile_definitions(${name} PRIVATE
+            ND_MOD_MAX_MODULES=4
+            ND_MOD_SLOT_FLASH_BASE=0x00040000
+            ND_MOD_SLOT_FLASH_BYTES=65536
+            ND_MOD_SLOT_RAM_BASE=0x20018000
+            ND_MOD_SLOT_RAM_BYTES=8192
+            ND_MOD_MPU_ALIGN_BYTES=32)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0
+            ${BLADE_ROOT}/infra/soc/nxp/mcxn947)
+        target_link_libraries(${name} PRIVATE
+            blade_ipc blade_ai blade_npu blade_modbus blade_components
+            blade_mod_abi blade_ed25519 blade_ota blade_domain)
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE

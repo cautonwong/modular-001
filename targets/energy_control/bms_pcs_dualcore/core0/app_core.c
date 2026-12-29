@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#include "components/core/rt_events/nd_rt_events.h"
+#include "components/core/rt_sched/nd_rt_sched.h"
+#include "components/core/rt_timing/nd_jitter_hist.h"
+#include "components/core/rt_timing/nd_rt_timing.h"
 #include "components/ipc/amp/dualcore.h"
 #include "components/protocol/modbus/include/nd_modbus.h"
 #include "components/services/mbus/mbus_client.h"
@@ -15,6 +19,44 @@
 #define MODBUS_MAX_FRAME 256u
 #define MODBUS_RESPONSE_BYTES 256u
 
+#define APP_CORE_CPU_HZ 16000000u
+#define APP_CORE_HARD_LOOP_US 10000u
+#define APP_CORE_SLICE_US 2000u
+#define APP_CORE_SCHED_GUARD_US 0u
+
+enum {
+    APP_CORE_TASK_IPC_MAILBOX = 0,
+    APP_CORE_TASK_MODBUS_POLL,
+    APP_CORE_TASK_POWER_BROWNOUT
+};
+
+static const nd_rt_task_desc_t app_core_tasks[APP_CORE_TASK_COUNT] = {
+    {
+        .name = "IPC_MAILBOX",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 100u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+    {
+        .name = "MODBUS_POLL",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 300u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+    {
+        .name = "POWER_BROWNOUT",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 100u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+};
+
 struct nd_app_core {
     nd_power_fsm_storage_t power_storage;
     nd_power_fsm_t *power;
@@ -23,6 +65,12 @@ struct nd_app_core {
     nd_modbus_t modbus;
     uint16_t registers[BMS_REGISTER_WORDS];
     nd_amp_ipc_t *ipc;
+    nd_rt_sched_storage_t sched_storage;
+    nd_rt_sched_t *sched;
+    nd_progress_wdog_t wdog;
+    nd_evt_latest_t latest;
+    nd_jitter_hist_t jitter;
+    nd_rt_cycle_stats_t cycles;
     uint32_t tick;
     uint32_t gated_tick;
     uint32_t received;
@@ -164,11 +212,13 @@ static void handle_message(const nd_ipc_msg_t *message)
     case BOARD_IPC_TRIP:
         core.trips++;
         (void)nd_power_fsm_hold(core.power, ND_ACTIVE_IPC);
+        nd_evt_latest_publish(&core.latest, message->kind);
         break;
     case BOARD_IPC_TELEMETRY:
         if ((uint32_t)message->value <= core.threshold_ma) {
             (void)nd_power_fsm_release(core.power, ND_ACTIVE_IPC);
         }
+        nd_evt_latest_publish(&core.latest, message->kind);
         break;
     default:
         break;
@@ -270,6 +320,8 @@ static void brownout_step(void)
     }
     if (board_lvd_active()) {
         if (nd_power_fsm_state(core.power) != ND_POWER_BROWNOUT_SAVING) {
+            nd_evt_latest_publish(&core.latest,
+                                  (uint32_t)ND_POWER_EVENT_BROWNOUT);
             (void)nd_amp_core0_request_gate(core.ipc);
             event = (nd_power_event_t){ ND_POWER_EVENT_BROWNOUT, 0u };
             effects = nd_power_fsm_dispatch(core.power, &event, 0);
@@ -289,6 +341,8 @@ static void brownout_step(void)
             core.gated_tick = core.tick;
         }
     } else if (nd_power_fsm_state(core.power) == ND_POWER_BROWNOUT_SAVING) {
+        nd_evt_latest_publish(&core.latest,
+                              (uint32_t)ND_POWER_EVENT_LVD_CLEARED);
         event = (nd_power_event_t){ ND_POWER_EVENT_LVD_CLEARED, 0u };
         (void)nd_amp_core0_release_gate(core.ipc);
         (void)nd_power_fsm_dispatch(core.power, &event, 0);
@@ -305,6 +359,153 @@ static void wake_step(void)
     (void)board_core1_power(1);
     (void)nd_power_fsm_dispatch(core.power, &event, 0);
     core.gated = 0u;
+}
+
+static uint32_t app_now_us(void)
+{
+    uint64_t ticks = board_monotonic_ticks();
+
+    return (uint32_t)((ticks * 1000000u) / (uint64_t)BOARD_TICK_HZ);
+}
+
+uint32_t app_core_now_us(const nd_app_core_t *app)
+{
+    (void)app;
+    return app_now_us();
+}
+
+static int app_core_run_task(nd_app_core_t *app, int task,
+                             uint32_t now_us, int urgent_brownout)
+{
+    switch (task) {
+    case APP_CORE_TASK_IPC_MAILBOX:
+        poll_mailbox();
+        return 0;
+    case APP_CORE_TASK_MODBUS_POLL:
+        poll_modbus();
+        return 0;
+    case APP_CORE_TASK_POWER_BROWNOUT:
+        (void)now_us;
+        power_step();
+        if (urgent_brownout == 0) {
+            brownout_step();
+        }
+        return 0;
+    default:
+        (void)app;
+        return -1;
+    }
+}
+
+int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
+                       uint32_t slice_us)
+{
+    uint32_t remaining = slice_us;
+    uint32_t ran_mask = 0u;
+    int ran = 0;
+    int urgent_brownout;
+
+    if (app == NULL || app->sched == NULL) {
+        return -1;
+    }
+    urgent_brownout = board_lvd_active()
+                      || nd_power_fsm_state(app->power)
+                             == ND_POWER_BROWNOUT_SAVING;
+    if (urgent_brownout != 0) {
+        /* Brownout must preempt the cadence, never wait for a periodic poll. */
+        brownout_step();
+        nd_evt_latest_publish(&app->latest,
+                              (uint32_t)ND_POWER_EVENT_BROWNOUT);
+        nd_progress_wdog_heartbeat(
+            &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_POWER_BROWNOUT));
+    }
+    while ((uint32_t)ran < APP_CORE_TASK_COUNT) {
+        int task = nd_rt_sched_next(app->sched, now_us, remaining);
+        uint32_t bit;
+        uint32_t start_us;
+        uint32_t elapsed;
+        const nd_rt_task_desc_t *desc;
+
+        if (task == ND_RT_SCHED_NONE) {
+            break;
+        }
+        bit = APP_CORE_TASK_BIT(task);
+        if ((ran_mask & bit) != 0u) {
+            nd_rt_sched_finish(app->sched, task, now_us, 0u);
+            break;
+        }
+        desc = nd_rt_sched_task_desc(app->sched, (uint32_t)task);
+        if (desc == NULL) {
+            break;
+        }
+        start_us = app_now_us();
+        (void)app_core_run_task(app, task, now_us, urgent_brownout);
+        elapsed = app_now_us() - start_us;
+        nd_rt_sched_finish(app->sched, task, now_us + elapsed, elapsed);
+        nd_progress_wdog_heartbeat(&app->wdog, bit);
+        ran_mask |= bit;
+        ran++;
+        if (desc->declared_max_us <= remaining) {
+            remaining -= desc->declared_max_us;
+        } else {
+            remaining = 0u;
+        }
+    }
+    return ran;
+}
+
+int app_core_wdog_ready_and_reset(nd_app_core_t *app, uint32_t *stalled_mask)
+{
+    if (app == NULL) {
+        if (stalled_mask != NULL) {
+            *stalled_mask = 0u;
+        }
+        return 0;
+    }
+    return nd_progress_wdog_ready_and_reset(&app->wdog, stalled_mask);
+}
+
+nd_rt_sched_t *app_core_sched(nd_app_core_t *app)
+{
+    return app != NULL ? app->sched : NULL;
+}
+
+const nd_jitter_hist_t *app_core_jitter(const nd_app_core_t *app)
+{
+    return app != NULL ? &app->jitter : NULL;
+}
+
+const nd_rt_cycle_stats_t *app_core_cycles(const nd_app_core_t *app)
+{
+    return app != NULL ? &app->cycles : NULL;
+}
+
+nd_power_fsm_t *app_core_power(nd_app_core_t *app)
+{
+    return app != NULL ? app->power : NULL;
+}
+
+size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
+{
+    nd_rt_queue_diag_t queue;
+    size_t count = 0u;
+
+    if (app == NULL) {
+        return 0u;
+    }
+    memset(&queue, 0, sizeof(queue));
+    if (app->ipc != NULL) {
+        uint32_t current = nd_amp_core1_to_core0_count(app->ipc);
+        uint32_t pending = nd_amp_core0_to_core1_count(app->ipc);
+
+        queue.depth = ND_AMP_IPC_RING_CAPACITY;
+        queue.current = current;
+        queue.high_watermark = current > pending ? current : pending;
+        queue.rx = app->received;
+        queue.dropped = app->trips;
+        count = 1u;
+    }
+    return nd_rt_diag_dump(out, cap, &queue, count, app->sched);
 }
 
 void app_init(void)
@@ -328,6 +529,14 @@ void app_init(void)
         (void)nd_amp_release_core1(core.ipc);
         send_kind(BOARD_IPC_POLICY, (int32_t)core.threshold_ma);
     }
+    nd_cycle_counter_init();
+    core.sched = nd_rt_sched_init(&core.sched_storage, app_core_tasks,
+                                  APP_CORE_TASK_COUNT,
+                                  APP_CORE_SCHED_GUARD_US);
+    nd_progress_wdog_init(&core.wdog, APP_CORE_TASK_REQUIRED_MASK);
+    nd_evt_latest_init(&core.latest);
+    nd_jitter_hist_init(&core.jitter);
+    nd_rt_cycle_stats_init(&core.cycles);
 }
 
 void app_tick(void)
@@ -341,14 +550,25 @@ void app_tick(void)
 
 int app_poll_once(nd_app_core_t *app)
 {
+    uint32_t start_cycles;
+    uint32_t end_cycles;
+    uint32_t elapsed_us;
+    uint32_t stalled = 0u;
+    int ran;
+
     if (app == NULL || app->ipc == NULL) {
         return 0;
     }
-    poll_mailbox();
-    poll_modbus();
-    power_step();
-    brownout_step();
-    return 1;
+    start_cycles = nd_cycle_counter_read();
+    ran = app_core_sched_run(app, app_now_us(), APP_CORE_SLICE_US);
+    end_cycles = nd_cycle_counter_read();
+    nd_rt_cycle_record(&app->cycles, start_cycles, end_cycles,
+                       APP_CORE_CPU_HZ, APP_CORE_HARD_LOOP_US);
+    elapsed_us = nd_rt_cycles_to_us(end_cycles - start_cycles,
+                                    APP_CORE_CPU_HZ);
+    nd_jitter_hist_record(&app->jitter, elapsed_us, APP_CORE_HARD_LOOP_US);
+    (void)app_core_wdog_ready_and_reset(app, &stalled);
+    return ran >= 0 ? 1 : 0;
 }
 
 uint32_t app_core_active_mask(const nd_app_core_t *app)

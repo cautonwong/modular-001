@@ -30,11 +30,11 @@ DEFAULT_ELF_BUDGETS = {
     "idis_single_baremetal_irq": {"rom_span": 94496},
     "idis_single_freertos_poll": {"rom_span": 97628},
     "idis_single_freertos_irq": {"rom_span": 99480},
-    "arc_diag_node_core0": {"rom_span": 15052},
+    "arc_diag_node_core0": {"rom_span": 17740},
     "arc_diag_node_core1": {"rom_span": 3180},
-    "bms_pcs_dualcore_core0": {"rom_span": 6896},
+    "bms_pcs_dualcore_core0": {"rom_span": 9328},
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
-    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 12952},
     "stategrid_gnu_linkcheck": {
         "rom_span": 140451,
         "static_ram": 24176,
@@ -145,6 +145,11 @@ def document(elf_budgets: dict | None = None,
                     "(EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), "
                     "nd_progress_wdog_t and async nd_store_queue_step with "
                     "66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)",
+                    "P10-M2-4b: bms_pcs_dualcore and arc_diag_node Core 0 main loops link nd_rt_sched "
+                    "(IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT and NPU_EVENTS/AI_INFERENCE/IPC_POWER "
+                    "pure-index static switch, 0 new function pointers), nd_progress_wdog_t, "
+                    "nd_evt_latest_t, nd_jitter_hist_t and app_core_diag_dump with urgent brownout/event "
+                    "preemption; 0 recursion edges and unresolved indirect calls unchanged at 3/7/6",
                     "tools/generators/build_soc_matrix.py: 7 platform images "
                     "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
                     "Zephyr) build live with identical shared sources",

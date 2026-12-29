@@ -46,10 +46,10 @@
 | `idis_single_freertos_poll` | 97,628 | 97,500 + 128 = 97,628 | 46,200 | 3,584 | 49,784 | 76.0% | 66 |
 | `idis_single_freertos_irq` | 99,480 | 99,352 + 128 = 99,480 | 48,752 | 3,584 | 52,336 | 79.9% | 66 |
 | `stategrid_gnu_linkcheck` | 140,451 | 140,323 + 128 = 140,451 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
-| `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 544 | 2,988 | 2.3% | 3 |
-| `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
+| `bms_pcs_dualcore_core0` | 9,328 | 9,328 + 0 = 9,328 | 3,572 | 544 | 4,116 | 3.1% | 3 |
+| `bms_pcs_dualcore_core0_rtthread` | 12,952 | 12,952 + 0 = 12,952 | 3,680 | 416 | 4,096 | 3.1% | 7 |
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
-| `arc_diag_node_core0` | 15,052 | 15,052 + 0 = 15,052 | 3,052 | 1,184 | 4,236 | 3.2% | 6 |
+| `arc_diag_node_core0` | 17,740 | 17,740 + 0 = 17,740 | 4,188 | 1,184 | 5,372 | 4.1% | 6 |
 | `arc_diag_node_core1` | 3,180 | 3,180 + 0 = 3,180 | 0 | 384 | 384 | 0.3% | 0 |
 | `rn8615_dualcore_core0_baremetal` | 6,964 | 6,964 + 0 = 6,964 | 104 | 352 | 456 | 0.6% | 0 |
 | `rn8615_dualcore_core0_freertos` | 10,488 | 10,488 + 0 = 10,488 | 2,052 | 352 | 2,404 | 2.9% | 0 |
@@ -68,9 +68,10 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 - tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (92,908 / 94,496 / 97,628 / 99,480 B load span)
 - P10-M2-4a: IDIS main loop links nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), nd_progress_wdog_t and async nd_store_queue_step with 66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)
+- P10-M2-4b: bms_pcs_dualcore and arc_diag_node Core 0 main loops link nd_rt_sched (IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT and NPU_EVENTS/AI_INFERENCE/IPC_POWER pure-index static switch, 0 new function pointers), nd_progress_wdog_t, nd_evt_latest_t, nd_jitter_hist_t and app_core_diag_dump with urgent brownout/event preemption; 0 recursion edges and unresolved indirect calls unchanged at 3/7/6
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
-- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked
-- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget
+- tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 17,740 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked
+- tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 9,328 B, core0_rtthread 12,952 B and core1 2,524 B within budget
 - tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget
 - tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget
 - tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)
