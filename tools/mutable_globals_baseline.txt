@@ -49,7 +49,7 @@ targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_tcb 6
 targets/edge_ai/arc_diag_node/core0/main.c freertos_storage 8
 targets/edge_ai/arc_diag_node/core0/wiring_ai.c s_npu_tensor_arena 15
-targets/edge_ai/rnc406_ref/core0/app_core.c s_app 10
+targets/edge_ai/rnc406_ref/core0/app_core.c s_app 67
 targets/edge_ai/rnc406_ref/core0/entry_freertos.c s_app_task 11
 targets/edge_ai/rnc406_ref/core0/entry_threadx.c s_app_task 8
 targets/edge_ai/rnc406_ref/core0/freertos_port.c s_idle_task 24
@@ -61,7 +61,7 @@ targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_tcb 6
 targets/energy_control/bms_pcs_dualcore/core0/main.c freertos_storage 5
 targets/energy_control/bms_pcs_dualcore/core0/main_rtthread.c storage 8
 targets/energy_control/rn8615_dualcore/board/board.c board_shared_ipc 9
-targets/energy_control/rn8615_dualcore/core0/app_core.c core 28
+targets/energy_control/rn8615_dualcore/core0/app_core.c core 85
 targets/energy_control/rn8615_dualcore/core0/entry_freertos.c freertos_storage 15
 targets/energy_control/rn8615_dualcore/core0/entry_threadx.c s_app_task 13
 targets/energy_control/rn8615_dualcore/core0/freertos_idle.c idle_stack 5

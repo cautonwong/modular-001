@@ -377,6 +377,63 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_rv32_m2_async")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/components/ipc/amp/dualcore.c
+            ${BLADE_ROOT}/domains/common/power_fsm.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+        add_library(test_rv32_rn8615_app OBJECT
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/core0/app_core.c)
+        target_include_directories(test_rv32_rn8615_app PRIVATE
+            ${BLADE_ROOT}
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/core0
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/board
+            ${BLADE_ROOT}/infra/soc/renergy/rn8615)
+        target_compile_definitions(test_rv32_rn8615_app PRIVATE
+            app_core_instance=rn8615_app_core_instance
+            app_init=rn8615_app_init
+            app_tick=rn8615_app_tick
+            app_poll_once=rn8615_app_poll_once
+            app_core_active_mask=rn8615_app_core_active_mask
+            app_core_rings_empty=rn8615_app_core_rings_empty
+            app_core_sched_run=rn8615_app_core_sched_run
+            app_core_power_state=rn8615_app_core_power_state
+            app_core_latest_take=rn8615_app_core_latest_take
+            app_core_jitter=rn8615_app_core_jitter
+            app_core_timing=rn8615_app_core_timing
+            app_core_wdog_ready_and_reset=rn8615_app_core_wdog_ready_and_reset
+            app_core_diag_dump=rn8615_app_core_diag_dump)
+        add_library(test_rv32_rnc406_app OBJECT
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref/core0/app_core.c)
+        target_include_directories(test_rv32_rnc406_app PRIVATE
+            ${BLADE_ROOT}
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref/core0
+            ${BLADE_ROOT}/infra/soc/renergy/rnc406)
+        target_compile_definitions(test_rv32_rnc406_app PRIVATE
+            app_core_instance=rnc406_app_core_instance
+            app_init=rnc406_app_init
+            app_tick=rnc406_app_tick
+            app_poll_once=rnc406_app_poll_once
+            app_received=rnc406_app_received
+            app_ready=rnc406_app_ready
+            app_core_active_mask=rnc406_app_core_active_mask
+            app_core_rings_empty=rnc406_app_core_rings_empty
+            app_core_sched_run=rnc406_app_core_sched_run
+            app_core_latest_take=rnc406_app_core_latest_take
+            app_core_jitter=rnc406_app_core_jitter
+            app_core_timing=rnc406_app_core_timing
+            app_core_wdog_ready_and_reset=rnc406_app_core_wdog_ready_and_reset
+            app_core_diag_dump=rnc406_app_core_diag_dump
+            nd_port_ipc_doorbell_ring=rnc406_port_ipc_doorbell_ring)
+        target_sources(${name} PRIVATE
+            $<TARGET_OBJECTS:test_rv32_rn8615_app>
+            $<TARGET_OBJECTS:test_rv32_rnc406_app>)
+    endif()
     if(name STREQUAL "test_pwm_adc_sync")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)

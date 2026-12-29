@@ -43,14 +43,14 @@ DEFAULT_ELF_BUDGETS = {
         "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6964},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10488},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10864},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 11332},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 14872},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 15240},
     "rn8615_dualcore_core1": {"rom_span": 7036},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2440},
-    "rnc406_ref_core0_freertos": {"rom_span": 6032},
-    "rnc406_ref_core0_threadx": {"rom_span": 6600},
+    "rnc406_ref_core0_baremetal": {"rom_span": 7920},
+    "rnc406_ref_core0_freertos": {"rom_span": 11256},
+    "rnc406_ref_core0_threadx": {"rom_span": 12080},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120},
     # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
     "bldc_pump_baremetal": {"rom_span": 6356},
@@ -145,6 +145,7 @@ def document(elf_budgets: dict | None = None,
                     "(EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), "
                     "nd_progress_wdog_t and async nd_store_queue_step with "
                     "66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)",
+                    "P10-M2-4c: rn8615_dualcore core0 (IPC_MAILBOX/CONSOLE_POLL/POWER_BROWNOUT with zero-latency LVD) and rnc406_ref core0 (IPC_MAILBOX/HEARTBEAT_TX) link nd_rt_sched, nd_progress_wdog_t, nd_evt_latest_t and nd_jitter_hist_t with retained app_core_diag_dump and 0 unresolved indirect calls / 0 recursion edges",
                     "tools/generators/build_soc_matrix.py: 7 platform images "
                     "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
                     "Zephyr) build live with identical shared sources",

@@ -22,25 +22,47 @@ domains = [
 ]
 components = [
     "ipc.amp",
+    "core.rt_sched",
+    "core.rt_events",
+    "core.rt_timing",
     "soc.renergy_rn8615",
 ]
+
+[realtime]
+hard_loop_us = 10000
+critical_section_max_us = 20
+direct_bypass = []
+
+[[queues]]
+name = "core0_to_core1"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 200
+
+[[queues]]
+name = "core1_to_core0"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 200
 
 # Ceilings are the measured values; tools/elf_budgets.toml is the gate and
 # product_manifest.py rejects any drift between the two files.
 [budgets.rn8615_dualcore_core0_baremetal]
-rom_bytes = 6964
+rom_bytes = 11332
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_freertos]
-rom_bytes = 10488
+rom_bytes = 14872
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.rn8615_dualcore_core0_threadx]
-rom_bytes = 10864
+rom_bytes = 15240
 ram_bytes = 81920
 stack_bytes = 8192
 wcet_us = 2000

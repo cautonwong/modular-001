@@ -66,10 +66,10 @@ claimed.
 
 | Image | ROM load span | RAM region | RAM+stack measured |
 | --- | ---: | ---: | ---: |
-| core0_baremetal | 2,452 B | 512 KiB | 240 B |
-| core0_freertos | 6,040 B | 512 KiB | 4,216 B |
-| core0_threadx | 6,600 B | 512 KiB | 2,768 B |
-| core1_baremetal | 2,132 B | 496 KiB | 232 B |
+| core0_baremetal | 7,920 B | 512 KiB | 1,480 B |
+| core0_freertos | 11,256 B | 512 KiB | 5,456 B |
+| core0_threadx | 12,080 B | 512 KiB | 4,008 B |
+| core1_baremetal | 2,120 B | 496 KiB | 264 B |
 
 Every linker script asserts the 100 KiB load span; all four are far below it.
 `rom_tolerance = 0`: a ceiling rise needs a new measurement and review.

@@ -9,10 +9,10 @@ Core 1's non-cacheable SRAM and ring the MAILBOX full bit as the doorbell.
 
 | Image | Runtime | Flash | RAM | Measured ROM |
 | --- | --- | --- | --- | --- |
-| `core0_baremetal` | bare metal | `0x00000000` | `0x10000000` | 6,968 B |
-| `core0_freertos` | FreeRTOS 11.3.3 | `0x00000000` | `0x10000000` | 10,496 B |
-| `core0_threadx` | ThreadX 6.4.3 | `0x00000000` | `0x10000000` | 10,872 B |
-| `core1` | bare metal | `0x80000000` | `0x90000000` | 7,056 B |
+| `core0_baremetal` | bare metal | `0x00000000` | `0x10000000` | 11,332 B |
+| `core0_freertos` | FreeRTOS 11.3.3 | `0x00000000` | `0x10000000` | 14,872 B |
+| `core0_threadx` | ThreadX 6.4.3 | `0x00000000` | `0x10000000` | 15,240 B |
+| `core1` | bare metal | `0x80000000` | `0x90000000` | 7,036 B |
 
 Shared AMP blob: `0x9000F000` (2 KiB reserved, 1,344 B used), `NOLOAD` in both
 linker scripts. Every image asserts a load span below 100 KiB and the measured
@@ -94,8 +94,8 @@ shared `infra/rtos/threadx` component also carries the ThreadX Modules glue
 tables.
 
 The kernel source stays outside the repository: point `THREADX_KERNEL_DIR` at
-a 6.4.3 checkout. Measured image: 10,872 B ROM, 1,964 B RAM+stack, with the
-app task stack charged 256 B + 128 B trap frame against the 1,200 B
+a 6.4.3 checkout. Measured image: 15,240 B ROM, 3,228 B RAM+stack, with the
+app task stack charged 320 B + 128 B trap frame against the 1,200 B
 `s_app_task` storage. No HIL or Renode run exists for this image yet, so task
 execution and tick timing remain pending evidence.
 
