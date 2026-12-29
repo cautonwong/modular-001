@@ -80,7 +80,7 @@ static uint32_t nd_q24_to_bits(int32_t value)
     return sign | ((uint32_t)exp << 23) | (sig & 0x7FFFFFu);
 }
 
-static int32_t q24_mul(int32_t a, int32_t b)
+static __attribute__((noinline)) int32_t q24_mul(int32_t a, int32_t b)
 {
     return (int32_t)(((int64_t)a * b) >> 24);
 }
@@ -140,7 +140,7 @@ static __attribute__((noinline)) uint8_t adj_phase_offset(int32_t err_q16,
     return (uint8_t)((512 + angle) >> 1);
 }
 
-static nd_rn8209_t *rn8209_dev(void *instance)
+static __attribute__((noinline)) nd_rn8209_t *rn8209_dev(void *instance)
 {
     return board_rn8209(stategrid_context_board(instance));
 }

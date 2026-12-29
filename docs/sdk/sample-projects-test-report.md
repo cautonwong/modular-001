@@ -5,7 +5,7 @@
 本报告由 `tools/generators/gen_test_report.py` 从 `status.json`、`tools/elf_budgets.toml`、`docs/firmware-acceptance-matrix.md` 与实测 ELF 预算 JSON 生成。数值以输入文件为准。
 
 - `status.json`: `hfp-status-v0.8` / `v0.8`
-- `elf_budgets_sha256`: `e243d95c092eddebf8ca37cd165b573c132c246a98b36ab35e31bc4551f97a04`
+- `elf_budgets_sha256`: `未记录`
 - 实测预算源：`build/elf-budgets.json`（存在时读取实测；缺失时使用仓库基线快照）
 
 ## 1. 环境与工具链基线
@@ -45,7 +45,7 @@
 | `idis_single_baremetal_irq` | 94,496 | 94,368 + 128 = 94,496 | 41,316 | 3,584 | 44,900 | 68.5% | 66 |
 | `idis_single_freertos_poll` | 97,628 | 97,500 + 128 = 97,628 | 46,200 | 3,584 | 49,784 | 76.0% | 66 |
 | `idis_single_freertos_irq` | 99,480 | 99,352 + 128 = 99,480 | 48,752 | 3,584 | 52,336 | 79.9% | 66 |
-| `stategrid_gnu_linkcheck` | 140,611 | 140,483 + 128 = 140,611 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
+| `stategrid_gnu_linkcheck` | 140,451 | 140,323 + 128 = 140,451 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
 | `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 544 | 2,988 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
@@ -96,13 +96,13 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 194 | 28,537 |
+| stategrid target | 177 | 27,153 |
 | IDIS target | 95 | 17,711 |
-| stategrid profile | 63 | 14,397 |
+| stategrid profile | 63 | 14,411 |
 | IDIS profile | 88 | 14,963 |
-| **合计** | **440** | **75,608** |
+| **合计** | **423** | **74,238** |
 
-- D2 冻结：**78 文件 / 13,132 逻辑行**；profiles **146 文件**。
+- D2 冻结：**70 文件 / 12,243 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**60 shared / 14 intentional / 38 pins / board files 39/39**。
 
 ## 6. 状态门禁与诚实边界
@@ -117,7 +117,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 140,611 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 140,451 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

@@ -358,7 +358,7 @@ symbols = "stategrid_single-objects.tsv"
 # P10-M0-5 (2026-12-28): PR22 F100 length-underflow/bounds and cppcheck UB
 # fixes add 100 B; fresh link-check measures 140,611 B; limit 140,483 + 128 B
 # tolerance.
-rom_limit = 140483
+rom_limit = 140323
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

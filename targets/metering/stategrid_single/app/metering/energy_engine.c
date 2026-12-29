@@ -36,27 +36,9 @@ static int judge_ec_checksum(void *instance, uint8_t type) {
     }
     return legacy_energy_valid_month(record) ? 1 : -1;
 }
-static int updata_ec_checksum(void *instance, uint8_t type) {
-    struct mbase_control_block_t *m;
-    legacy_energy_record_t *record;
-    uint32_t sum;
-
-    if (type > 1) {
-        return 0;
-    }
-    m = nd_mb_mbase(instance);
-    record = (legacy_energy_record_t *)(void *)nd_mbase_active_p(m);
-    if (type == 0) {
-        sum = legacy_energy_checksum((const uint8_t *)record,
-                                     offsetof(legacy_energy_record_t, energy_checksum));
-        nd_mbase_Energy_chksum(m) = sum;
-    } else {
-        sum = legacy_energy_checksum((const uint8_t *)&record->month_energy_dec,
-                                     offsetof(legacy_energy_record_t, use_energy_checksum) -
-                                     offsetof(legacy_energy_record_t, month_energy_dec));
-        nd_mbase_UseEnergy_chksum(m) = sum;
-    }
-    return 1;
+static void updata_ec_checksum(void *instance) {
+    legacy_energy_seal((legacy_energy_record_t *)(void *)
+                       nd_mbase_active_p(nd_mb_mbase(instance)));
 }
 static __attribute__((noinline)) void ec_clear_save_flag(void *instance,
                                                          struct mbase_control_block_t *m) {
@@ -121,8 +103,8 @@ static int Check_EC_recover(void *instance, uint8_t type, uint8_t mode) {
                                  (uint16_t)legacy_energy_block_span());
         ec_clear_save_flag(instance, m);
         if (judge_ec_checksum(instance, type) > 0) {
+            updata_ec_checksum(instance);
             for (uint8_t i = 0; i < 2; i++) {
-                updata_ec_checksum(instance, i);
                 Save_EC2(instance, i);
             }
             return 1;
@@ -152,11 +134,8 @@ static __attribute__((noinline)) void add_pulses(void *instance, nd_energy_updat
     }
 }
 static void save_updates(void *instance, const nd_energy_update_t *update) {
-    for (uint8_t type = 0; type < 2; type++) {
-        int changed = type == 0 ? update->energy_changed : update->month_changed;
-        if (changed) {
-            updata_ec_checksum(instance, type);
-        }
+    if (update->energy_changed || update->month_changed) {
+        updata_ec_checksum(instance);
     }
     for (uint8_t type = 0; type < 2; type++) {
         int due = type == 0 ? update->energy_save_due : update->month_save_due;
@@ -218,11 +197,8 @@ void Energy_Meter_PowerOFF(void *instance, void *pipeline) {
     }
     Energy_Pluse_Count(instance, pipeline);
     add_pulses(instance, &update);
-    if (update.energy_changed) {
-        updata_ec_checksum(instance, 0);
-    }
-    if (update.month_changed) {
-        updata_ec_checksum(instance, 1);
+    if (update.energy_changed || update.month_changed) {
+        updata_ec_checksum(instance);
     }
 }
 int64_t Get_Active_Energy_TABC(void *instance, uint8_t phase, uint8_t FeeNo, uint8_t type,
@@ -274,9 +250,7 @@ static void write_ec1(void *instance) {
                        legacy_energy_block_span());
 }
 static void commit_energy_change(void *instance) {
-    for (uint8_t type = 0; type < 2; type++) {
-        updata_ec_checksum(instance, type);
-    }
+    updata_ec_checksum(instance);
     for (uint8_t type = 0; type < 2; type++) {
         Save_EC2(instance, type);
     }

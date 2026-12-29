@@ -7,7 +7,7 @@
 
 按 [ENDSTATE.md](../ENDSTATE.md)（v0.8）与 [ADR-0011](adr/0011-endstate-v08-100k-c11-tables.md)，将 `modular-001` 收敛到零妥协的计量平台终态：
 
-- **守住 100 KiB 硬红线**：国网单相表从当前 `140,611 B` 系统性拆解并打进 `< 100 KiB`（`102,400 B`），IDIS 4 条镜像继续守住 `< 100 KiB`。
+- **守住 100 KiB 硬红线**：国网单相表从当前 `140,451 B` 系统性拆解并打进 `< 100 KiB`（`102,400 B`），IDIS 4 条镜像继续守住 `< 100 KiB`。
 - **业务语义等价取代文件冻结**：退役 D2 91 文件静态冻结墙，以 169 行验收矩阵（143 `@case`）与 172 B EEPROM 字节兼容作为唯一语义契约，自由删除并重写遗留代码。
 - **两层静态 C11 分发并退役 `hx`**：80% 常规对象映射直接写 C11 `static const` 紧凑表或 X-宏并由 C 单测锁死有序与边界；20% 特殊协议 ID 通过 `op_id` 静态 `switch` 调用 `components/services/` 共享领域编排函数，退役外部 Rust `hx` 工具链。
 - **聚焦真实生产验证**：移除 RTEMS 与 Renode 占位项，闭合 IDIS ESAM/DLMS 端到端接线与 `app <= 1,500 LOC`，清零 `status.json` 中全部 `deferred` 与 `pending_tool` 条目。
@@ -21,7 +21,7 @@
 - 形式化：16 到 17 个 CBMC 证明入口、18 个变异负例、6 个 TLA+ 模型、6 个 trace replay、13 个 libFuzzer 目标（各 10,000 runs），`formal: ok`。
 - 棘轮：可变全局 `domains/` 与 `components/` 均为 `0`，全仓基线 86 条（`infra/` 43、`targets/` 35、`tests/` 8）；转换告警 0；unused-result 丢弃 0；product-link 源例外 0；reachability 例外 0。
 - IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 硬上限）：裸机 POLL `92,908`、裸机 IRQ `94,496`、FreeRTOS POLL `97,628`、FreeRTOS IRQ `99,480 B`，最紧余量 `2,920 B`；`app/` 装配代码物理 `1,887` 行（去注释与纯大括号逻辑行 `1,378` 行，P10-M2-4a 接入 M2 调度/看门狗/异步队列后）。
-- State Grid ROM（`stategrid_gnu_linkcheck`）：实测 `140,611 B`（较 `170,887 B` 净降 `30,276 B`；其中干净架构层加双协议帧引擎与运行库约 `50 KiB`，含 P10-M0-1 安全修复 `108 B` 与 P10-M0-4 掉电 EEPROM `16 B`）；RAM 加最坏栈 `25,448 B`（`77.7%`）；`app/` 占 `12,586 LOC`。
+- State Grid ROM（`stategrid_gnu_linkcheck`）：实测 `140,451 B`（较 `170,887 B` 净降 `30,436 B`；其中干净架构层加双协议帧引擎与运行库约 `50 KiB`，含 P10-M0-1 安全修复 `108 B` 与 P10-M0-4 掉电 EEPROM `16 B`）；RAM 加最坏栈 `25,448 B`（`77.7%`）；`app/` 占 `12,586 LOC`。
 - `check_layers`、`check_modules`、`check_units`、`check_platform_boundary` 全绿。
 
 ## 3. 已完成
@@ -37,7 +37,7 @@
 1. **Track A — 退役 RTEMS 与 Renode**：移除 RTEMS 契约桩、Renode 脚手架与门禁，升级 `status.json` 到 `hfp-status-v0.8`（清零全部 `pending_tool`）。
 2. **Track B — 退役外部 `hx` 编译器，迁至原生 C11 `static const` / X-宏表**：将 `hx` 产出的 10 个 C 文件及 YAML 生成表转为直接 C11 常量表加 C 单元测试校验有序、唯一、偏移与 golden，移除 `.local/.../hx`、`bootstrap_hx.sh`、`hx_release.txt` 与 `schema.lock`。
 3. **Track C — 改造 D2 门禁为语义等价加单调减重**：移除 91 文件静态冻结约束，改为遗留行数只降不升、169 行验收与 172 B EEPROM 字节兼容硬锁定。
-4. **Track D — 国网单相表 `140,611 B -> < 100 KiB` 三波拆除**：
+4. **Track D — 国网单相表 `140,451 B -> < 100 KiB` 三波拆除**：
    - Wave D1（`<= 150 KiB`）：两层静态分发合并 645 与 698 后端，拆除 `dl645_object_port.c`、`ctl_11_read05.c`、`map_698_set/`、`map_698_action/` 与重复常量表。
    - Wave D2（`<= 122 KiB`）：用 `domains/` 与 `components/storage/` 替换 `app/` 遗留事件、冻结、计量、费率与资源工具引擎，拆除 `mbase_control_block_t` 适配层，保持 172 B EEPROM 字节兼容。
    - Wave D3（`< 102,400 B`，目标 `<= 98,000 B`）：替换 `stategrid_meter_entry.c`、`display.c`、`esam_pro.c` 为零 OS `app_core.c` 加薄 `wiring_*.c`（`<= 1,500 LOC`），链接脚本加 `100K` 硬断言，退役 ADR-0008 `deferred`。

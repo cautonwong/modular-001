@@ -45,7 +45,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core0_freertos": {"rom_span": 6032, "static_ram": 3992, "worst_stack": 224, "total_ram": 4216, "ram_percent": 0.8},
     "rnc406_ref_core0_threadx": {"rom_span": 6600, "static_ram": 2544, "worst_stack": 224, "total_ram": 2768, "ram_percent": 0.5},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
-    "stategrid_gnu_linkcheck": {"rom_span": 140611, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
+    "stategrid_gnu_linkcheck": {"rom_span": 140451, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
     "bldc_pump_baremetal": {"rom_span": 6356, "static_ram": 2080, "worst_stack": 512, "total_ram": 2592, "ram_percent": 7.9},
 }
 FALLBACK_INDIRECT_CALLS = {
