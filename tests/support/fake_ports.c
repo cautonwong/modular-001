@@ -214,12 +214,6 @@ WEAK void nd_timer_start_one(void *ctx, uint8_t timer_id, uint32_t count)
     (void)count;
 }
 
-WEAK void nd_backlight_set(void *ctx, int on)
-{
-    (void)ctx;
-    (void)on;
-}
-
 WEAK int nd_relay_status_is_off(void *ctx)
 {
     (void)ctx;

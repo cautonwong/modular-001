@@ -1,7 +1,6 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: P10-M4-2b adds nd_jitter_hist.c/.h to core.rt_timing
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
@@ -87,15 +86,12 @@ targets/metering/idis_single/app/entry_* 2
 targets/metering/idis_single/app/wiring_* 7
 targets/metering/stategrid_single/app/app_* 3
 targets/metering/stategrid_single/app/display/backlight_* 2
-targets/metering/stategrid_single/app/dl698_* 2
 targets/metering/stategrid_single/app/driver_* 2
 targets/metering/stategrid_single/app/meter_* 2
 targets/metering/stategrid_single/app/protocol/dl645_* 2
 targets/metering/stategrid_single/app/protocol/dl698_* 17
 targets/metering/stategrid_single/app/protocol/security_* 2
-targets/metering/stategrid_single/app/record_* 2
-targets/metering/stategrid_single/app/relay_* 5
+targets/metering/stategrid_single/app/relay_* 4
 targets/metering/stategrid_single/app/stategrid_* 3
 targets/metering/stategrid_single/app/storage_* 2
-targets/metering/stategrid_single/app/uart_* 2
 targets/metering/stategrid_single/app/wiring/wiring_* 5

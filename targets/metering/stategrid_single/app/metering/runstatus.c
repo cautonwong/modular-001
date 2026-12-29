@@ -13,6 +13,7 @@
 #include "domains/metering/run_status.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "domains/power_control/load_control/relay_status.h"
+#include "targets/metering/stategrid_single/board/board_io.h"
 #include "targets/metering/stategrid_single/app/events/events_applications.h"
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
@@ -20,7 +21,10 @@
 #include "components/core/ports/platform.h"
 #include "components/core/utils/utils.h"
 
-
+#include "components/profiles/stategrid_single/persistence/legacy_energy_codec.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
+#include "targets/metering/stategrid_single/board/board_eeprom.h"
+#include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
 void Meter_Run_State(void *instance, void *pipeline)
 {
     struct mbase_control_block_t* mbase_cb;
@@ -99,4 +103,67 @@ int16_t Check_para_Pro(void *instance)
         return 0;
     }
     return -1;
+}
+
+int nd_relay_status_is_off(void *ctx)
+{
+    (void)ctx;
+    return nd_board_relay_is_off();
+}
+
+uint32_t do_checksum(uint8_t *buf, uint16_t len)
+{
+    return legacy_energy_checksum(buf, len);
+}
+
+uint32_t do_block_static_checksum(void *instance)
+{
+    uint8_t *buff;
+    uint16_t len;
+    struct mbase_control_block_t* mbase_cb;
+
+    mbase_cb = ((stategrid_context_t *)instance)->mbase;
+
+    buff = (uint8_t *)mbase_cb + nd_mbase_offset_static_section_start() + 1;
+
+    len = (uint16_t)(nd_mbase_offset_static_chksum()
+                     - nd_mbase_offset_static_section_start() - 1);
+
+    return do_checksum(buff, len);
+}
+
+void nd_platform_watchdog_kick(void *ctx)
+{
+    (void)ctx;
+    v85xxp_clear_watchdog();
+}
+
+void nd_platform_event_output_set(void *ctx, bool enable)
+{
+    (void)ctx;
+
+    if (enable)
+    {
+        nd_board_plc_event_set(1);
+    }
+    else
+    {
+        nd_board_plc_event_set(0);
+    }
+}
+
+bool nd_platform_device_error(void *ctx)
+{
+    stategrid_context_t *instance = ctx;
+
+    if (instance == NULL) {
+        return false;
+    }
+    return nd_board_device_error(instance->board) != 0
+        || instance->storage_fault != 0;
+}
+
+void nd_platform_device_error_reported(void *ctx)
+{
+    metering_energy_storage_fault_reported(ctx);
 }

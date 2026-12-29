@@ -14,6 +14,8 @@
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/services/time_format/time_format.h"
 #include "domains/common/timer.h"
+#include "targets/metering/stategrid_single/board/time_link_instance.h"
+#include "infra/soc/v85xxp/v8500/time_link.h"
 #include "domains/power_control/tariff/tariff.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/app/tariff_lookup.h"
@@ -201,4 +203,10 @@ void Rtc_Prossecc(void *instance, void *pipeline) {
             time->tm_year = 100;
         }
     }
+}
+
+void nd_timer_start_one(void *ctx, uint8_t timer_id, uint32_t count)
+{
+    (void)ctx;
+    ndv_timer_start_one(&ndv_time_link_instance, timer_id, count);
 }
