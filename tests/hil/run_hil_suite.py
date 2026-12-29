@@ -291,6 +291,9 @@ def build_hardware_evidence(config_path: Path,
         record = record_skeleton(item_id, commit, "hardware", True)
         record["hardware_id"] = hardware_id
         record["measured"] = measured
+        violations = hil_schema.compare_metrics(item_id, measured,
+                                                item["limits"])
+        verdict = "fail" if violations else "pass"
         if item_id == hil_schema.JITTER_RECORD_ID:
             samples = payload.get("samples_us")
             if not isinstance(samples, list) or not samples:
@@ -299,10 +302,15 @@ def build_hardware_evidence(config_path: Path,
                     "histogram evidence")
             histogram = hil_schema.summarize_jitter_histogram(
                 samples, item["limits"]["wcet_p99_us"])
+            if histogram["p99_us"] != measured["wcet_p99_us"]:
+                raise SuiteError(
+                    f"{item_id}: measured.wcet_p99_us "
+                    f"{measured['wcet_p99_us']!r} must equal "
+                    f"jitter_histogram.p99_us {histogram['p99_us']!r}")
             record["jitter_histogram"] = histogram
-        violations = hil_schema.compare_metrics(item_id, measured,
-                                                item["limits"])
-        record["verdict"] = "fail" if violations else "pass"
+            if histogram["verdict"] != "pass":
+                verdict = "fail"
+        record["verdict"] = verdict
         records.append(record)
     return {
         "schema": hil_schema.SCHEMA_VERSION,
@@ -386,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
                         f"{item_id} ({', '.join(item['instruments'])})"
                         for item_id, item in hil_schema.G5_ITEMS.items()))
             evidence = build_hardware_evidence(args.config, commit)
-    except SuiteError as error:
+    except (SuiteError, hil_schema.HilSchemaError) as error:
         print(f"hil-suite: {error}", file=sys.stderr)
         return 2
     problems = hil_schema.validate_evidence(evidence)

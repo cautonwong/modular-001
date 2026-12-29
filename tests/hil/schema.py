@@ -177,6 +177,19 @@ def validate_jitter_histogram(histogram: Any) -> list[str]:
         errors.append("jitter_histogram.count must be at least 1")
     if histogram["budget_us"] <= 0:
         errors.append("jitter_histogram.budget_us must be positive")
+    if not isinstance(histogram["count"], int) or isinstance(
+            histogram["count"], bool):
+        errors.append("jitter_histogram.count must be an integer")
+    exceeded = histogram["budget_exceeded"]
+    if not isinstance(exceeded, int) or isinstance(exceeded, bool):
+        errors.append("jitter_histogram.budget_exceeded must be an integer")
+    elif exceeded < 0 or exceeded > histogram["count"]:
+        errors.append(
+            "jitter_histogram.budget_exceeded must be within 0..count")
+    elif (histogram["max_us"] > histogram["budget_us"]) != (exceeded > 0):
+        errors.append(
+            "jitter_histogram.budget_exceeded contradicts max_us against "
+            "budget_us")
     if histogram["min_us"] > histogram["p50_us"] \
             or histogram["p50_us"] > histogram["p95_us"] \
             or histogram["p95_us"] > histogram["p99_us"] \
@@ -309,6 +322,12 @@ def validate_record(record: Any) -> list[str]:
                     item["limits"]["wcet_p99_us"]:
                 errors.append(f"{label}: jitter_histogram.budget_us must equal "
                               "the wcet_p99_us gate")
+            if not hist_errors and histogram["p99_us"] != \
+                    measured["wcet_p99_us"]:
+                errors.append(
+                    f"{label}: measured.wcet_p99_us "
+                    f"{measured['wcet_p99_us']!r} must equal "
+                    f"jitter_histogram.p99_us {histogram['p99_us']!r}")
     return errors
 
 

@@ -172,7 +172,7 @@ def self_check(root: Path) -> list[str]:
             record["verdict"] = "pass"
         jitter = next(record for record in good["records"]
                       if record["id"] == "mcu_periph_dwt_wcet")
-        jitter["measured"]["wcet_p99_us"] = 100
+        jitter["measured"]["wcet_p99_us"] = 150
         jitter["jitter_histogram"].update({
             "min_us": 50, "p50_us": 100, "p95_us": 140, "p99_us": 150,
             "max_us": 200, "verdict": "pass",
@@ -196,6 +196,34 @@ def self_check(root: Path) -> list[str]:
             failures.append("negative 3 accepted: over-budget jitter marked "
                             f"pass ({over_errors})")
 
+        # Negative 4: measured wcet_p99_us differs from histogram p99_us.
+        mismatch = json.loads(json.dumps(good))
+        mismatch_jitter = next(record for record in mismatch["records"]
+                               if record["id"] == "mcu_periph_dwt_wcet")
+        mismatch_jitter["measured"]["wcet_p99_us"] = 120
+        mismatch_errors = schema_module.validate_evidence(mismatch)
+        if not any("must equal jitter_histogram.p99_us" in error
+                   for error in mismatch_errors):
+            failures.append("measured wcet_p99_us / histogram p99 mismatch "
+                            f"accepted ({mismatch_errors})")
+
+        # Negative 5: budget_exceeded contradicts max_us > budget_us.
+        contradicted = json.loads(json.dumps(good))
+        contradicted_jitter = next(
+            record for record in contradicted["records"]
+            if record["id"] == "mcu_periph_dwt_wcet")
+        contradicted_jitter["verdict"] = "fail"
+        contradicted_jitter["measured"]["wcet_p99_us"] = 150
+        contradicted_jitter["jitter_histogram"].update({
+            "p99_us": 150, "max_us": 300, "budget_exceeded": 0,
+            "verdict": "fail",
+        })
+        contradicted_errors = schema_module.validate_evidence(contradicted)
+        if not any("budget_exceeded" in error
+                   for error in contradicted_errors):
+            failures.append("budget_exceeded contradiction accepted "
+                            f"({contradicted_errors})")
+
         # Hardwired pass evidence with a dry_run mode mismatch also rejects.
         mixed = json.loads(json.dumps(good))
         mixed["records"][0]["mode"] = "dry_run"
@@ -203,6 +231,100 @@ def self_check(root: Path) -> list[str]:
         if not any("does not match evidence mode" in error
                    for error in schema_module.validate_evidence(mixed)):
             failures.append("mixed dry_run hardware evidence accepted")
+
+        # End-to-end hardware mode: 99 samples <= 200 us plus one 300 us spike
+        # keeps p99 under 250 but max_us over budget, so the mcu record must be
+        # fail, the evidence must still be written and verify must pass it.
+        def hook_cmd(payload: dict[str, Any]) -> str:
+            script = "import json; print(json.dumps(" + repr(payload) + "))"
+            parts = [sys.executable, "-c", script]
+            return "[" + ", ".join(json.dumps(part) for part in parts) + "]"
+
+        pass_measured = {
+            "brownout_holdup": {"holdup_ms": 25, "save_ms": 8},
+            "sleep_current_ua": {"sleep_ua": 4, "wake_ms": 0.5},
+            "lse_css_failover": {"failover_ms": 0.5,
+                                 "clock_fault_events": 2},
+            "esam_hw_timing": {"apdu_roundtrip_ms": 20,
+                               "timeout_detect_ms": 10},
+            "mcu_periph_dwt_wcet": {"wcet_p99_us": 200,
+                                    "crit_section_max_us": 10},
+            "metrology_calibration": {"max_error_pct": 0.25,
+                                      "eeprom_mismatch_bytes": 0},
+        }
+        spike_samples = [200] * 99 + [300]
+        hook_lines = []
+        for item_id, measured in pass_measured.items():
+            payload: dict[str, Any] = {"measured": measured}
+            if item_id == "mcu_periph_dwt_wcet":
+                payload["samples_us"] = spike_samples
+            hook_lines.append(f"{item_id} = {hook_cmd(payload)}")
+        bench_path = tmp / "bench.toml"
+        bench_path.write_text(
+            "[bench]\n"
+            "hardware_id = \"self-check-bench\"\n"
+            "transport = \"serial\"\n"
+            "instruments = [\"fixture\"]\n\n"
+            "[hooks]\n" + "\n".join(hook_lines) + "\n",
+            encoding="utf-8")
+        hardware_path = tmp / "hardware-spike.json"
+        spike = run_suite(root, ["--mode", "hardware", "--commit",
+                                 SELF_CHECK_SHA, "--config", str(bench_path),
+                                 "--output", str(hardware_path)])
+        if spike.returncode != 1:
+            failures.append(
+                f"hardware spike scenario expected exit 1, got "
+                f"{spike.returncode}: {spike.stderr.strip()}")
+        if not hardware_path.is_file():
+            failures.append("hardware spike scenario wrote no evidence file")
+        else:
+            spike_evidence = json.loads(
+                hardware_path.read_text(encoding="utf-8"))
+            spike_record = next(
+                (record for record in spike_evidence["records"]
+                 if record["id"] == "mcu_periph_dwt_wcet"), None)
+            if spike_record is None or spike_record["verdict"] != "fail":
+                failures.append(
+                    "hardware spike scenario: mcu_periph_dwt_wcet record must "
+                    "be fail when max_us exceeds the budget")
+            spike_verify = run_suite(
+                root, ["--verify-evidence", str(hardware_path)])
+            if spike_verify.returncode != 0:
+                failures.append("hardware spike evidence failed "
+                                "--verify-evidence: "
+                                f"{spike_verify.stderr.strip()}")
+            if "hardware_pass=False" not in spike_verify.stdout:
+                failures.append("hardware spike verify output did not report "
+                                "hardware_pass=False")
+
+        # Hardware mode without a config or with a missing hook must exit 2
+        # and write no evidence file.
+        no_config_path = tmp / "no-config.json"
+        no_config = run_suite(root, ["--mode", "hardware", "--commit",
+                                     SELF_CHECK_SHA, "--output",
+                                     str(no_config_path)])
+        if no_config.returncode != 2 or no_config_path.exists():
+            failures.append("hardware without config must exit 2 and write "
+                            f"nothing, got rc={no_config.returncode} "
+                            f"exists={no_config_path.exists()}")
+        partial_path = tmp / "partial-bench.toml"
+        partial_path.write_text(
+            "[bench]\n"
+            "hardware_id = \"fixture\"\n"
+            "transport = \"serial\"\n"
+            "instruments = [\"fixture\"]\n\n"
+            "[hooks]\n"
+            "brownout_holdup = [\"true\"]\n",
+            encoding="utf-8")
+        partial_output = tmp / "partial.json"
+        partial = run_suite(root, ["--mode", "hardware", "--commit",
+                                   SELF_CHECK_SHA, "--config",
+                                   str(partial_path), "--output",
+                                   str(partial_output)])
+        if partial.returncode != 2 or partial_output.exists():
+            failures.append("hardware with missing hooks must exit 2 and "
+                            f"write nothing, got rc={partial.returncode} "
+                            f"exists={partial_output.exists()}")
 
         # Alignment fixture: one-to-one passes, orphan/missing/drift reject.
         def status_fixture(ids, status="pending_hil"):
