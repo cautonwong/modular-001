@@ -43,14 +43,14 @@ DEFAULT_ELF_BUDGETS = {
         "ram_percent": 77.7,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 11332},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 14872},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 15240},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 11340},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 14880},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 15248},
     "rn8615_dualcore_core1": {"rom_span": 7036},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 7920},
-    "rnc406_ref_core0_freertos": {"rom_span": 11256},
-    "rnc406_ref_core0_threadx": {"rom_span": 12080},
+    "rnc406_ref_core0_baremetal": {"rom_span": 7928},
+    "rnc406_ref_core0_freertos": {"rom_span": 11264},
+    "rnc406_ref_core0_threadx": {"rom_span": 12088},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120},
     # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
     "bldc_pump_baremetal": {"rom_span": 6356},

@@ -51,13 +51,13 @@
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
 | `arc_diag_node_core0` | 15,052 | 15,052 + 0 = 15,052 | 3,052 | 1,184 | 4,236 | 3.2% | 6 |
 | `arc_diag_node_core1` | 3,180 | 3,180 + 0 = 3,180 | 0 | 384 | 384 | 0.3% | 0 |
-| `rn8615_dualcore_core0_baremetal` | 11,332 | 11,332 + 0 = 11,332 | 1,304 | 416 | 1,720 | 2.1% | 0 |
-| `rn8615_dualcore_core0_freertos` | 14,872 | 14,872 + 0 = 14,872 | 3,252 | 416 | 3,668 | 4.5% | 0 |
-| `rn8615_dualcore_core0_threadx` | 15,240 | 15,240 + 0 = 15,240 | 2,812 | 416 | 3,228 | 3.9% | 0 |
+| `rn8615_dualcore_core0_baremetal` | 11,340 | 11,340 + 0 = 11,340 | 1,304 | 416 | 1,720 | 2.1% | 0 |
+| `rn8615_dualcore_core0_freertos` | 14,880 | 14,880 + 0 = 14,880 | 3,252 | 416 | 3,668 | 4.5% | 0 |
+| `rn8615_dualcore_core0_threadx` | 15,248 | 15,248 + 0 = 15,248 | 2,812 | 416 | 3,228 | 3.9% | 0 |
 | `rn8615_dualcore_core1` | 7,036 | 7,036 + 0 = 7,036 | 64 | 416 | 480 | 0.6% | 0 |
-| `rnc406_ref_core0_baremetal` | 7,920 | 7,920 + 0 = 7,920 | 1,224 | 256 | 1,480 | 0.3% | 0 |
-| `rnc406_ref_core0_freertos` | 11,256 | 11,256 + 0 = 11,256 | 5,200 | 256 | 5,456 | 1.0% | 0 |
-| `rnc406_ref_core0_threadx` | 12,080 | 12,080 + 0 = 12,080 | 3,752 | 256 | 4,008 | 0.8% | 0 |
+| `rnc406_ref_core0_baremetal` | 7,928 | 7,928 + 0 = 7,928 | 1,224 | 256 | 1,480 | 0.3% | 0 |
+| `rnc406_ref_core0_freertos` | 11,264 | 11,264 + 0 = 11,264 | 5,200 | 256 | 5,456 | 1.0% | 0 |
+| `rnc406_ref_core0_threadx` | 12,088 | 12,088 + 0 = 12,088 | 3,752 | 256 | 4,008 | 0.8% | 0 |
 | `rnc406_ref_core1_baremetal` | 2,120 | 2,120 + 0 = 2,120 | 8 | 256 | 264 | 0.1% | 0 |
 | `bldc_pump_baremetal` | 6,356 | 6,228 + 128 = 6,356 | 2,080 | 512 | 2,592 | 7.9% | 3 |
 | `env_monitor_baremetal` | 7,312 | 7,184 + 128 = 7,312 | 2,612 | 440 | 3,052 | 9.3% | 7 |
@@ -72,8 +72,8 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked
 - tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget
-- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 11,332 / 14,872 / 15,240 / 7,036 B load span within budget
-- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 7,920 / 11,256 / 12,080 / 2,120 B load span within budget
+- tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 11,340 / 14,880 / 15,248 / 7,036 B load span within budget
+- tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 7,928 / 11,264 / 12,088 / 2,120 B load span within budget
 - tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)
 - tools/check_elf_budgets.py: targets/sensor/env_monitor env_monitor_baremetal 7,312 B load span (2,612 B static RAM, 440 B stack, 7 indirect calls)
 - tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 20 measured images (12 ARM + 8 RV32)

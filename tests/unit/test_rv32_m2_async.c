@@ -246,14 +246,17 @@ static void test_rn8615_scheduler_watchdog_and_diag(void)
                                  core, &stalled));
     TEST_ASSERT_EQUAL_UINT32(0x7u, stalled);
 
-    /* 150 us admits CONSOLE_POLL and POWER_BROWNOUT (100 us each) but not
-     * IPC_MAILBOX (200 us declared). */
-    TEST_ASSERT_EQUAL_INT(2, rn8615_app_core_sched_run(core, 0u, 150u));
+    /* 150 us admits at most one 100 us task: after charging the declared
+     * 100 us, only 50 us remains, so a second 100 us task cannot pass. */
+    TEST_ASSERT_EQUAL_INT(1, rn8615_app_core_sched_run(core, 0u, 150u));
+    TEST_ASSERT_EQUAL_INT(0, rn8615_app_core_timing(core, &cycle, &crit));
+    TEST_ASSERT_EQUAL_UINT32(1u, cycle.invocations);
     stalled = 0u;
     TEST_ASSERT_EQUAL_INT(0, rn8615_app_core_wdog_ready_and_reset(
                                  core, &stalled));
-    TEST_ASSERT_EQUAL_UINT32(0x1u, stalled);
-    TEST_ASSERT_EQUAL_INT(1, rn8615_app_core_sched_run(core, 0u, 5000u));
+    TEST_ASSERT_EQUAL_UINT32(0x5u, stalled);
+    /* A fresh slice admits the remaining POWER_BROWNOUT and IPC_MAILBOX. */
+    TEST_ASSERT_EQUAL_INT(2, rn8615_app_core_sched_run(core, 0u, 5000u));
     stalled = 0xFFFFFFFFu;
     TEST_ASSERT_EQUAL_INT(1, rn8615_app_core_wdog_ready_and_reset(
                                  core, &stalled));
@@ -393,7 +396,15 @@ static void test_rnc406_scheduler_ipc_and_diag(void)
     TEST_ASSERT_EQUAL_INT(0, rnc406_app_core_wdog_ready_and_reset(
                                  core, &stalled));
     TEST_ASSERT_EQUAL_UINT32(0x3u, stalled);
-    TEST_ASSERT_EQUAL_INT(2, rnc406_app_core_sched_run(core, 0u, 5000u));
+    /* 150 us admits at most one 100 us task; the other needs a new slice. */
+    TEST_ASSERT_EQUAL_INT(1, rnc406_app_core_sched_run(core, 0u, 150u));
+    TEST_ASSERT_EQUAL_INT(0, rnc406_app_core_timing(core, &cycle, &crit));
+    TEST_ASSERT_EQUAL_UINT32(1u, cycle.invocations);
+    stalled = 0u;
+    TEST_ASSERT_EQUAL_INT(0, rnc406_app_core_wdog_ready_and_reset(
+                                 core, &stalled));
+    TEST_ASSERT_EQUAL_UINT32(0x2u, stalled);
+    TEST_ASSERT_EQUAL_INT(1, rnc406_app_core_sched_run(core, 0u, 5000u));
     stalled = 0xFFFFFFFFu;
     TEST_ASSERT_EQUAL_INT(1, rnc406_app_core_wdog_ready_and_reset(
                                  core, &stalled));

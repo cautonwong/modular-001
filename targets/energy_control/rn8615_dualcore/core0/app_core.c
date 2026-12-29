@@ -346,10 +346,15 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us, uint32_t slice_us)
                                    APP_CORE_TASK_BIT(task));
         ran_mask |= APP_CORE_TASK_BIT(task);
         ran++;
-        if (elapsed_us >= slice_us) {
-            break;
+        {
+            uint32_t charge_us = elapsed_us > budget_us ? elapsed_us
+                                                        : budget_us;
+
+            if (charge_us >= slice_us) {
+                break;
+            }
+            slice_us -= charge_us;
         }
-        slice_us -= elapsed_us;
     }
     return ran;
 }
