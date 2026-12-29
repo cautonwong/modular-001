@@ -41,11 +41,11 @@
 
 | 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 92,908 | 92,780 + 128 = 92,908 | 39,772 | 3,584 | 43,356 | 66.2% | 66 |
-| `idis_single_baremetal_irq` | 94,496 | 94,368 + 128 = 94,496 | 41,316 | 3,584 | 44,900 | 68.5% | 66 |
-| `idis_single_freertos_poll` | 97,628 | 97,500 + 128 = 97,628 | 46,200 | 3,584 | 49,784 | 76.0% | 66 |
-| `idis_single_freertos_irq` | 99,480 | 99,352 + 128 = 99,480 | 48,752 | 3,584 | 52,336 | 79.9% | 66 |
-| `stategrid_gnu_linkcheck` | 140,451 | 140,323 + 128 = 140,451 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
+| `idis_single_baremetal_poll` | 90,480 | 90,352 + 128 = 90,480 | 39,772 | 3,584 | 43,356 | 66.2% | 66 |
+| `idis_single_baremetal_irq` | 92,072 | 91,944 + 128 = 92,072 | 41,316 | 3,584 | 44,900 | 68.5% | 66 |
+| `idis_single_freertos_poll` | 95,200 | 95,072 + 128 = 95,200 | 46,200 | 3,584 | 49,784 | 76.0% | 66 |
+| `idis_single_freertos_irq` | 97,048 | 96,920 + 128 = 97,048 | 48,752 | 3,584 | 52,336 | 79.9% | 66 |
+| `stategrid_gnu_linkcheck` | 140,493 | 140,365 + 128 = 140,493 | 24,176 | 1,272 | 25,448 | 77.7% | 92 |
 | `bms_pcs_dualcore_core0` | 6,896 | 6,896 + 0 = 6,896 | 2,444 | 544 | 2,988 | 2.3% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 10,536 | 10,536 + 0 = 10,536 | 2,552 | 416 | 2,968 | 2.3% | 7 |
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
@@ -66,7 +66,7 @@ ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。`128 B`
 
 `status.json` G3 证据：
 
-- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (92,908 / 94,496 / 97,628 / 99,480 B load span)
+- tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,480 / 92,072 / 95,200 / 97,048 B load span)
 - P10-M2-4a: IDIS main loop links nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), nd_progress_wdog_t and async nd_store_queue_step with 66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)
 - tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources
 - tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked
@@ -98,14 +98,14 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 177 | 27,153 |
-| IDIS target | 95 | 17,711 |
+| stategrid target | 173 | 26,785 |
+| IDIS target | 91 | 17,239 |
 | stategrid profile | 63 | 14,411 |
 | IDIS profile | 88 | 14,963 |
-| **合计** | **423** | **74,238** |
+| **合计** | **415** | **73,398** |
 
 - D2 冻结：**70 文件 / 12,243 逻辑行**；profiles **146 文件**。
-- D5 受控复制：**60 shared / 14 intentional / 38 pins / board files 39/39**。
+- D5 受控复制：**60 shared / 14 intentional / 38 pins / board files 35/35**。
 
 ## 6. 状态门禁与诚实边界
 
@@ -119,7 +119,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 140,451 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 140,493 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

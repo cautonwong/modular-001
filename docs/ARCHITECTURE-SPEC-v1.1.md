@@ -27,8 +27,10 @@
 4. **单主干**：永远只有一个主干。差异靠配置表达，不靠分支（§11）。**【C04】**
 5. **预算可证明（v1.1 修订）**：ROM/RAM/栈/时延/磨损都有账，账进 `product.toml`。每产品在
    `product.toml` 声明 ROM/RAM 上限，任何增量超账**阻断合并**；每产品预算执行**只降不升棘轮**，
-   调整预算必须同时记录等量削减或例外评审。**【C05】【C06】**存量国网单相表按 Demolition
-   路线削减重复遗留 `app/`，不以调大预算换通过。
+   调整预算必须同时记录等量削减或例外评审。**【C05】【C06】**存量国网单相表（DL/T 645 +
+   DL/T 698 双协议）与 IDIS 单相表执行 `< 100 KiB`（`< 102,400 B`）特例硬红线，按 Demolition
+   路线削减重复遗留 `app/` 达成，不以调大预算换通过；将来其他产品线按各自 `product.toml`
+   独立定账，无此 100 KiB 限制。
 6. **加目录，不加层**：发现、复用、验收的问题搬到构建期（名录、生成、契约测试），**禁止**
    为它们新增运行期中间层。**【C07】**
 
@@ -336,7 +338,7 @@ v1.1 补入的四件套治理：
 | C24 | 跨聚合编排显式落在 services/组合根；禁文档代码不一致 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_domain_definitions.py` |
 | C25 | 无驱动模型治理靠名录/矩阵/契约/漂移报警 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_board_contract_drift.py` |
 | C26a | board 同名文件禁止静默漂移，差异登记基线 | ENFORCED | `tools/checks/check_board_contract_drift.py` |
-| C26b | 防新增同名 `board/*.c` 重复棘轮已落地；存量 17 文件上收仍待建 | ENFORCED（防新增重复棘轮）/ PLANNED-M1（存量 17 文件上收） | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
+| C26b | 17 个 V8500 同名 `board/*.c` 已上收/去重；同名重复棘轮锁定仅余 `nxp/mcxn947: board.c` | ENFORCED | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
 | C26c | board 数据化 + 总线/DMA 冲突静态校验 | ENFORCED | `tools/checks/check_board_static_resources.py` |
 | C27 | 驱动行为契约套件，11/11 驱动契约测试覆盖已落地 | ENFORCED | `tools/checks/check_driver_contracts.py`、`tests/unit` |
 | C28 | 热路径 `<= 4` 跳与递归静态门禁（drivers + components/core） | ENFORCED | `tools/checks/check_call_depth.py` |

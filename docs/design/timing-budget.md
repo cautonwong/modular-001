@@ -123,7 +123,7 @@ sim 证明的是固件在每 pass 与掉电阶段边界都会喂狗，不是硬�
   512 B 跨 5 个 128 B 页（不是旧文档的 13 页），可选 4 B 冻结时间写占 1 页；
   所以 `PowerOff_Save_data` 最坏页写次数 = 4 + 5 + 1 = **10 次**
   （`STG_POWEROFF_MAX_PAGES = 10`；脏页跳过时 sim 典型为 9 页）。
-- 耗时与保持窗口：`board_eeprom.c` 与 driver 默认统一为 `page_write_ms = 5 ms`；
+- 耗时与保持窗口：`sg_board_eeprom.c` 与 driver 默认统一为 `page_write_ms = 5 ms`；
   最坏 10 页 × 5 ms = **50 ms** 页写等待下界（`STG_POWEROFF_MAX_WRITE_MS`），
   `STG_LEGACY_POWEROFF_HOLDUP_BUDGET_MS = 70 ms` 是板级预算假设，均由
   `_Static_assert` 锁定；128 B brownout delta 独立由

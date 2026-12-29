@@ -10,14 +10,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "infra/soc/v85xxp/v8500/nd_v8500_spi.h"
+
 #include "target.h"
 #include "core_cm0.h"
 #include "cpu_surport.h"
 #include "infra/soc/v85xxp/v8500/v85xxp_system.h"
+#include "targets/metering/idis_single/board/board_transport.h"
 #include "board_state.h"
-#include "targets/metering/stategrid_single/board/board_transport.h"
-#include "targets/metering/stategrid_single/board/spi_driver.h"
-#include "targets/metering/stategrid_single/board/spi_pins.h"
+#include "targets/metering/idis_single/board/spi_driver.h"
+#include "targets/metering/idis_single/board/spi_pins.h"
 
 
 
@@ -27,80 +29,20 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
 static int spi_bus_init(void)
 {
-    //开漏
-    nd_spi_cs_attention();
-
-    nd_spi_clk_attention();
-
-    nd_spi_mosi_attention();
-
-    nd_spi_miso_input();
-
-    nd_spi_mosi_output();
-
-    nd_spi_mosi_set(1);
-
-    nd_spi_sck_output();
-
-    nd_spi_sck_set(0);
-
-
-
-    if (nd_spi_miso_read())
-    {
-        return true;
-    }
-
-    return false;
+    return nd_v8500_spi_bus_init();
 }
-
-
-static void spi_send_byte_mode3(uint8_t byte)
-{
-    uint32_t send_byte = byte;
-    nd_spi_sck_set(0);
-    for (uint8_t bit = 0; bit < 8; bit++) {
-        nd_spi_mosi_set((send_byte & 0x80u) != 0u);
-        nd_spi_sck_set(1);
-        nd_spi_sck_set(0);
-        send_byte <<= 1;
-    }
-}
-
-
-static void spi_recive_byte_mode3(uint8_t *byte)
-{
-    uint32_t rcv_byte = 0;
-    for (uint8_t bit = 0; bit < 8; bit++) {
-        nd_spi_sck_set(1);
-        rcv_byte = (rcv_byte << 1) + (uint32_t)(nd_spi_miso_read() != 0);
-        nd_spi_sck_set(0);
-    }
-    *byte = (uint8_t)(rcv_byte & 0x000000ff);
-}
-
-
-
-
-static void spi_ctrl(uint8_t ctrl)
-{
-    switch(ctrl)
-    {
-        case START:
-              nd_spi_sck_set(0);
-              nd_spi_cs_set(0);
-              break;
-        case STOP:
-              nd_spi_cs_set(1);
-              nd_spi_sck_set(0);
-              break;
-        default:
-          break;
-    }
-}
-
 
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
 /*
@@ -109,7 +51,7 @@ static void spi_ctrl(uint8_t ctrl)
  * delay, or on CS release. The slave shifts data during the request too, hence
  * the RX sink.
  */
-static int esam_flush(stategrid_board_state_t *state)
+static int esam_flush(nd_idis_board_state_t *state)
 {
     uint16_t len;
     int result;
@@ -124,7 +66,6 @@ static int esam_flush(stategrid_board_state_t *state)
     state->esam_tx_used = 0;
     if (!state->esam_dma_ready) {
         nd_board_spi_dma_init(&state->esam_dma);
-        state->esam_dma.hw_ctx = state;
         state->esam_dma_ready = 1;
     }
     result = nd_board_spi_dma_transfer(&state->esam_dma, state->esam_tx_stage,
@@ -135,7 +76,7 @@ static int esam_flush(stategrid_board_state_t *state)
 #endif
 
 
-void nd_board_spi_flush(stategrid_board_state_t *state, nd_board_spi_t bus)
+void nd_board_spi_flush(nd_idis_board_state_t *state, nd_board_spi_t bus)
 {
 #if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
     if (bus == ND_BOARD_SPI_ESAM) {
@@ -156,11 +97,11 @@ void nd_board_spi_init(nd_board_spi_t bus)
 }
 
 
-void nd_board_spi_select(stategrid_board_state_t *state, nd_board_spi_t bus,
+void nd_board_spi_select(nd_idis_board_state_t *state, nd_board_spi_t bus,
                          int active)
 {
     if (bus == ND_BOARD_SPI_FLASH) {
-        spi_ctrl(active ? START : STOP);
+        nd_v8500_spi_select(active ? 1 : 0);
         return;
     }
     if (state == NULL) {
@@ -176,27 +117,14 @@ void nd_board_spi_select(stategrid_board_state_t *state, nd_board_spi_t bus,
 }
 
 
-int nd_board_spi_transfer(stategrid_board_state_t *state, nd_board_spi_t bus,
+int nd_board_spi_transfer(nd_idis_board_state_t *state, nd_board_spi_t bus,
                           const uint8_t *tx, uint8_t *rx, uint16_t len)
 {
     if (state == NULL) {
         return -1;
     }
     if (bus == ND_BOARD_SPI_FLASH) {
-        if (tx != NULL) {
-            while (len > 0) {
-                spi_send_byte_mode3(*tx);
-                tx++;
-                len--;
-            }
-            return 0;
-        }
-        while (rx != NULL && len > 0) {
-            spi_recive_byte_mode3(rx);
-            rx++;
-            len--;
-        }
-        return rx != NULL ? 0 : -1;
+        return nd_v8500_spi_transfer_flash(tx, rx, len);
     }
     if (tx == NULL && rx == NULL) {
         return -1;
@@ -234,6 +162,17 @@ int nd_board_spi_transfer(stategrid_board_state_t *state, nd_board_spi_t bus,
         len--;
     }
     return 0;
+}
+
+void nd_board_spi_bind(nd_idis_board_state_t *state)
+{
+#if ND_BOARD_SPI_MODE == ND_BOARD_MODE_DMA
+    if (state != NULL) {
+        state->esam_dma.hw_ctx = state;
+    }
+#else
+    (void)state;
+#endif
 }
 
 /** @} */

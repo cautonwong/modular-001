@@ -93,7 +93,7 @@ add_library(blade_npu STATIC
 target_include_directories(blade_npu PUBLIC ${BLADE_ROOT})
 
 add_library(blade_board_transport STATIC
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_transport.c
 )
 target_include_directories(blade_board_transport PUBLIC
     ${BLADE_ROOT}
@@ -704,16 +704,16 @@ target_sources(test_multi_link_interleaved PRIVATE
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_transport.c
 )
 target_sources(test_idis_uart_descriptor PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/uart_driver.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_uart.c
 )
 target_include_directories(test_idis_uart_descriptor PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_eeprom_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
 )
 target_include_directories(test_idis_board_eeprom_state PRIVATE
@@ -721,7 +721,7 @@ target_include_directories(test_idis_board_eeprom_state PRIVATE
 )
 target_sources(test_idis_board_flash_state PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/app/board_ports.c
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_flash.c
 )
 target_sources(test_idis_app_core PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c
@@ -752,8 +752,8 @@ target_compile_options(test_idis_board_flash_state PRIVATE
 )
 target_sources(test_stategrid_storage_state PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/storage_device.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_eeprom.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_flash.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
 )
@@ -768,7 +768,7 @@ target_compile_options(test_stategrid_storage_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_esam.c
 )
 target_include_directories(test_stategrid_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -781,7 +781,7 @@ target_compile_options(test_stategrid_esam_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_rn8209_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_rn8209.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_rn8209.c
 )
 target_include_directories(test_stategrid_rn8209_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -794,7 +794,7 @@ target_compile_options(test_stategrid_rn8209_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_idis_board_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_esam.c
 )
 target_include_directories(test_idis_board_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include

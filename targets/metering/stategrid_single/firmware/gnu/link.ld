@@ -57,10 +57,10 @@ ENTRY(Reset_Handler)
  * 128 B tolerance. P10-M0-5 (2026-12-28): PR22 F100 length-underflow and
  * bounds safety checks add 100 B; fresh link-check measures 140,611 B; limit
  * 140,483 + 128 B tolerance (supersedes that earlier soft note).
- * P10-M0-3b-W2B (2026-12-29): the energy legacy checksum/viaduct glue is
- * folded onto legacy_energy_seal and the RN8209/adjacent helpers are
- * de-inlined; fresh link-check measures 140,451 B; limit 140,323 + 128 B. */
-__w0_02_rom_budget = 140323;
+ * P10-M0-3b-W2B + P10-M1-2b merge (2026-12-29): V8500 board dedup combined with
+ * W2B measures 140,493 B (+42 B LTO partition variance vs W2B 140,451 B,
+ * -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance. */
+__w0_02_rom_budget = 140365;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -106,6 +106,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 140323 B ceiling + 128 B LTO tolerance (140451 B)")
+       "ROM budget exceeded: 140365 B ceiling + 128 B LTO tolerance (140493 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

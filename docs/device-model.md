@@ -215,8 +215,8 @@ targets/<product>/zephyr/
 ```
 
 模式值是 `ND_BOARD_MODE_POLL`、`ND_BOARD_MODE_IRQ`、`ND_BOARD_MODE_DMA`。每个产品 board 自带
-`board_transport.h`、`board_transport.c`（完成原语、UART 接收环、SPI DMA 状态机）和
-`board_transport_soc.c`（SoC 粘合层）。产品构建用 `-D` 覆盖模式；默认全部是 POLL。
+`board_transport.h`、`idis_board_transport.c`/`sg_board_transport.c`（完成原语、UART 接收环、SPI DMA 状态机）和
+`idis_board_transport_soc.c`/`sg_board_transport_soc.c`（SoC 粘合层）。产品构建用 `-D` 覆盖模式；默认全部是 POLL。
 
 | 总线 | POLL | IRQ | DMA |
 |---|---|---|---|
@@ -253,7 +253,7 @@ IIC 硬件控制器路径缺失是已知差距。厂商 `lib_i2c.c` 的 `I2C_Mas
 ## 10. 当前差距
 
 - `board_io` 是 stategrid 专用实现，这个定位保留，不再计划拆通用 board 接口。
-- 线级操作已经移出 `board_io.h`，只在 `iic_pins`、`spi_pins`、`uart_pins`、`rn8209_pins`、`esam_pins` 和 `relay_pins` 私有模块里。
+- 线级操作已经移出 `board_io.h`，由各 target 的 `board_pins.h`/`board_resources.h` 静态声明，并在 `<target>_board_pins.c` 集中实现。
 - 显示、运行状态和计量输入已经改走端口。application 和 domain 目录不再 include `board_io.h`，也不再直接调用 `nd_board_*`。
 - `infra/board` 已合并到 `targets/metering/stategrid_single/board`，依赖 board 的 time_link、SoC ISR 和 ESAM 源文件也已归位。非 staging 的平台 include 和 RTOS 调用为 0。
 - application/apps、domain legacy 和 dl645 adapter 的平台 include/RTOS 调度调用已经清零。`tools/checks/check_platform_boundary.py` 把它们记为 staging 债，新增的非 staging 违例会直接失败。

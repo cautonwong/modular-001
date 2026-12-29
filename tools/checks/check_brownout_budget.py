@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = {
     "eeprom_h": "infra/drivers/storage/eeprom/eeprom.h",
     "eeprom_c": "infra/drivers/storage/eeprom/eeprom.c",
-    "idis_board": "targets/metering/idis_single/board/board_eeprom.c",
-    "stg_board": "targets/metering/stategrid_single/board/board_eeprom.c",
+    "idis_board": "targets/metering/idis_single/board/idis_board_eeprom.c",
+    "stg_board": "targets/metering/stategrid_single/board/sg_board_eeprom.c",
     "idis_cfg": "targets/metering/idis_single/board/meter_config.h",
     "stg_cfg": "targets/metering/stategrid_single/board/meter_config.h",
     "stg_entry": "targets/metering/stategrid_single/app/stategrid_meter_entry.c",

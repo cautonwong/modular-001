@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: P10-M4-2 adds domain.sensor and profiles.env_modbus
+# --allow-raise: P10-M4-2 adds domain.sensor/profiles.env_modbus; P10-M1-2b up-collects shared V8500 SoC modules into infra/soc/v85xxp/v8500/nd_v8500_*
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
@@ -79,6 +79,7 @@ infra/drivers/drive/pwm_adc_sync/pwm_* 2
 infra/drivers/storage/block/block_* 2
 infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3
+infra/soc/v85xxp/v8500/nd_* 10
 infra/soc/v85xxp/v8500/time_* 2
 infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_* 22
 infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_* 22

@@ -37,8 +37,17 @@ TARGETS = {
 COMMENTS = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 FORBIDDEN_TOKENS = ("board_ops", "device_ops", "driver_registry",
                     "register_driver", "driver_ops")
-PIN_FILES = ("esam_pins.c", "iic_pins.c", "rn8209_pins.c", "relay_pins.c",
-             "spi_pins.c", "uart_pins.c", "board_io.c")
+BOARD_IO_FILES = {"idis": "idis_board_io.c", "stategrid": "sg_board_io.c"}
+BOARD_PIN_FILES = {"idis": "idis_board_pins.c",
+                   "stategrid": "sg_board_pins.c"}
+PIN_PREFIXES = (
+    ("nd_esam_", "esam_pins"),
+    ("nd_iic_", "iic_pins"),
+    ("nd_relay_", "relay_pins"),
+    ("nd_rn8209_", "rn8209_pins"),
+    ("nd_spi_", "spi_pins"),
+    ("nd_uart_", "uart_pins"),
+)
 KEYWORDS = {
     "if", "for", "while", "switch", "return", "sizeof", "_Static_assert",
     "defined", "__attribute__", "do", "else", "volatile", "__asm",
@@ -47,6 +56,10 @@ KEYWORDS = {
 DIMENSIONS = ("a", "b", "c", "d", "e", "f", "g")
 MISSING = object()
 
+
+def target_board_file(target: str, stem: str) -> str:
+    prefix = "idis" if target == "idis" else "sg"
+    return f"{TARGETS[target]}/board/{prefix}_{stem}"
 
 def read(root: Path, rel: str) -> str:
     return (root / rel).read_text(encoding="utf-8", errors="replace")
@@ -262,12 +275,19 @@ def pin_ops(body: str) -> list[str]:
 def extract_pins(root: Path, target: str) -> dict:
     facts = {}
     bdir = f"{TARGETS[target]}/board"
-    for filename in PIN_FILES:
-        text = read(root, f"{bdir}/{filename}")
-        for name, body in func_bodies(text):
-            ops = pin_ops(body)
-            if ops:
-                facts[f"pins.{filename[:-2]}.{name}"] = ops
+    io_text = read(root, f"{bdir}/{BOARD_IO_FILES[target]}")
+    for name, body in func_bodies(io_text):
+        ops = pin_ops(body)
+        if ops:
+            facts[f"pins.board_io.{name}"] = ops
+    pin_text = read(root, f"{bdir}/{BOARD_PIN_FILES[target]}")
+    for name, body in func_bodies(pin_text):
+        ops = pin_ops(body)
+        if not ops:
+            continue
+        stem = next((stem for prefix, stem in PIN_PREFIXES
+                     if name.startswith(prefix)), "board_pins")
+        facts[f"pins.{stem}.{name}"] = ops
     return facts
 
 
@@ -275,9 +295,9 @@ def extract_pins(root: Path, target: str) -> dict:
 def extract_eeprom_flash(root: Path, target: str) -> dict:
     bdir = f"{TARGETS[target]}/board"
     ee_h = read(root, f"{bdir}/board_eeprom.h")
-    ee_c = read(root, f"{bdir}/board_eeprom.c")
+    ee_c = read(root, target_board_file(target, "board_eeprom.c"))
     fl_h = read(root, f"{bdir}/board_flash.h")
-    fl_c = read(root, f"{bdir}/board_flash.c")
+    fl_c = read(root, target_board_file(target, "board_flash.c"))
     cfg_h = read(root, f"{bdir}/meter_config.h")
     macros: dict[str, str] = {}
     for text in (ee_h, ee_c, fl_h, fl_c, cfg_h):
@@ -297,7 +317,7 @@ def extract_eeprom_flash(root: Path, target: str) -> dict:
         if mm:
             fl_cfg_size = resolve_expr(mm.group(1), macros)
     mod_assert = False
-    candidates = [f"{bdir}/board_flash.c"]
+    candidates = [target_board_file(target, "board_flash.c")]
     if target == "idis":
         candidates.append(f"{TARGETS[target]}/app/board_ports.c")
     for rel in candidates:
@@ -438,7 +458,7 @@ def extract_storage(root: Path, target: str) -> dict:
 def extract_bus_clock(root: Path, target: str) -> dict:
     bdir = f"{TARGETS[target]}/board"
     bt_h = read(root, f"{bdir}/board_transport.h")
-    bt_c = read(root, f"{bdir}/board_transport.c")
+    bt_c = read(root, target_board_file(target, "board_transport.c"))
     facts = {}
     modes = {
         "poll": int_value(parse_define(bt_h, "ND_BOARD_MODE_POLL")),
@@ -478,7 +498,7 @@ def extract_bus_clock(root: Path, target: str) -> dict:
     facts["clock.systick_us"] = facts["bus.transport_defaults"]["systick_us"]
 
     rc = read(root, f"{bdir}/relay_config.h")
-    rel = read(root, f"{bdir}/relay.c")
+    rel = read(root, "infra/soc/v85xxp/v8500/nd_v8500_relay.h")
     tm = re.search(r"tm\.tm_id\s*=\s*([A-Za-z_]\w*)\s*;",
                    strip_comments(rel))
     ts = re.search(r"tm\.stoped\s*=\s*([^;]+)\s*;", strip_comments(rel))
@@ -562,14 +582,14 @@ def extract_bus_clock(root: Path, target: str) -> dict:
         if match:
             uarts[key] = [norm(x) for x in match.group(1).split(",")
                           if x.strip()]
-    rn = read(root, f"{bdir}/board_rn8209.c")
+    rn = read(root, target_board_file(target, "board_rn8209.c"))
     match = re.search(r"rn8209_uart_config\s*=\s*\{(.*?)\}\s*;",
                       strip_comments(rn), re.DOTALL)
     if match:
         uarts["rn8209"] = [norm(x) for x in match.group(1).split(",")
                            if x.strip()]
     facts["bus.uart_configs"] = uarts
-    iic = read(root, f"{bdir}/iic_driver.c")
+    iic = read(root, "infra/soc/v85xxp/v8500/nd_v8500_iic.c")
     facts["bus.iic_init_calls"] = calls_in(
         body_of(iic, "nd_board_iic_init") or "")
 
@@ -583,19 +603,20 @@ def extract_bus_clock(root: Path, target: str) -> dict:
             out.append(sorted(f"{key}={value}" for key, value in fields))
         return out
 
-    ee_file = read(root, f"{bdir}/board_eeprom.c")
-    fl_file = read(root, f"{bdir}/board_flash.c")
-    es_file = read(root, f"{bdir}/board_esam.c")
+    ee_file = read(root, target_board_file(target, "board_eeprom.c"))
+    fl_file = read(root, target_board_file(target, "board_flash.c"))
+    es_file = read(root, target_board_file(target, "board_esam.c"))
     facts["bus.eeprom_callbacks"] = callbacks(ee_file)
     facts["bus.flash_callbacks"] = callbacks(fl_file)
     facts["bus.esam_callbacks"] = callbacks(es_file)
     facts["bus.rn8209_callbacks"] = callbacks(rn)
     facts["bus.flash_init_calls"] = calls_in(body_of(fl_file, "board_flash")
                                              or "")
-    spi = read(root, f"{bdir}/spi_driver.c")
+    spi = read(root, target_board_file(target, "board_spi.c"))
+    spi_core = read(root, "infra/soc/v85xxp/v8500/nd_v8500_spi.h")
     facts["bus.spi_driver"] = {
-        "mode3": "spi_send_byte_mode3" in spi
-                 and "spi_recive_byte_mode3" in spi,
+        "mode3": "nd_v8500_spi_send_byte_mode3" in spi_core
+                 and "nd_v8500_spi_recive_byte_mode3" in spi_core,
         "init_calls": calls_in(body_of(spi, "nd_board_spi_init") or ""),
     }
     facts["bus.transport_semaphore"] = {
@@ -714,16 +735,16 @@ def extract_startup(root: Path, target: str) -> dict:
                 if x in ("rtc_init", "read_mcu_rtc")],
         }
         facts["init.board_eeprom"] = calls_in(
-            body_of(read(root, f"{bdir}/board_eeprom.c"), "board_eeprom")
+            body_of(read(root, target_board_file(target, "board_eeprom.c")), "board_eeprom")
             or "")
         facts["init.board_flash"] = calls_in(
-            body_of(read(root, f"{bdir}/board_flash.c"), "board_flash") or "")
+            body_of(read(root, target_board_file(target, "board_flash.c")), "board_flash") or "")
         facts["init.board_esam"] = calls_in(
-            body_of(read(root, f"{bdir}/board_esam.c"), "board_esam") or "")
+            body_of(read(root, target_board_file(target, "board_esam.c")), "board_esam") or "")
         facts["init.board_rn8209"] = {
             "board_bind": calls_in(body_of(bp, "board_bind") or ""),
             "board_rn8209_init": calls_in(
-                body_of(read(root, f"{bdir}/board_rn8209.c"),
+                body_of(read(root, target_board_file(target, "board_rn8209.c")),
                         "board_rn8209_init") or ""),
         }
         facts["init.board_uart"] = {
@@ -766,15 +787,15 @@ def extract_startup(root: Path, target: str) -> dict:
                 if x in ("cm0_systick_init", "uart_chl_open")],
         }
         facts["init.board_eeprom"] = calls_in(
-            body_of(read(root, f"{bdir}/board_eeprom.c"), "board_eeprom")
+            body_of(read(root, target_board_file(target, "board_eeprom.c")), "board_eeprom")
             or "")
         facts["init.board_flash"] = calls_in(
-            body_of(read(root, f"{bdir}/board_flash.c"), "board_flash") or "")
+            body_of(read(root, target_board_file(target, "board_flash.c")), "board_flash") or "")
         facts["init.board_esam"] = calls_in(
-            body_of(read(root, f"{bdir}/board_esam.c"), "board_esam") or "")
+            body_of(read(root, target_board_file(target, "board_esam.c")), "board_esam") or "")
         facts["init.board_rn8209"] = {
             "board_rn8209": calls_in(
-                body_of(read(root, f"{bdir}/board_rn8209.c"),
+                body_of(read(root, target_board_file(target, "board_rn8209.c")),
                         "board_rn8209") or ""),
         }
         facts["init.board_uart"] = {
@@ -887,6 +908,8 @@ def check_repository(root: Path,
                      baseline_path: Path | None = None) -> tuple[list[str], str]:
     baseline_path = baseline_path or root / BASELINE_REL
     errors = validate_structure(root)
+    if errors:
+        return errors, "structure error"
     shared, diffs, baseline_errors = load_baseline(baseline_path)
     errors.extend(baseline_errors)
     facts = {target: extract_all(root, target) for target in TARGETS}
@@ -958,6 +981,9 @@ FIXTURE_FILES = (
     "targets/metering/stategrid_single/app/stategrid_meter_entry.c",
     "targets/metering/stategrid_single/app/driver_entry.c",
     "targets/metering/stategrid_single/firmware/gnu/startup.c",
+    "infra/soc/v85xxp/v8500/nd_v8500_iic.c",
+    "infra/soc/v85xxp/v8500/nd_v8500_relay.h",
+    "infra/soc/v85xxp/v8500/nd_v8500_spi.h",
 )
 
 
@@ -990,7 +1016,7 @@ def self_check(source: Path | None = None) -> list[str]:
 
     def pins(root: Path) -> None:
         replace_once(
-            root / "targets/metering/idis_single/board/esam_pins.c",
+            root / "targets/metering/idis_single/board/idis_board_pins.c",
             "nd_pin_write(GPIOC_DAT, 0, high);",
             "nd_pin_write(GPIOC_DAT, 1, high);")
 
@@ -1008,13 +1034,13 @@ def self_check(source: Path | None = None) -> list[str]:
 
     def page_write_ms(root: Path) -> None:
         replace_once(
-            root / "targets/metering/idis_single/board/board_eeprom.c",
+            root / "targets/metering/idis_single/board/idis_board_eeprom.c",
             ".page_write_ms = 5u,",
             ".page_write_ms = 7u,")
 
     def page_bytes(root: Path) -> None:
         replace_once(
-            root / "targets/metering/idis_single/board/board_eeprom.c",
+            root / "targets/metering/idis_single/board/idis_board_eeprom.c",
             ".page_size = 0x80,",
             ".page_size = 0x40,")
 
@@ -1041,7 +1067,7 @@ def self_check(source: Path | None = None) -> list[str]:
 
     def diff_changed(root: Path) -> None:
         replace_once(
-            root / "targets/metering/stategrid_single/board/board_eeprom.c",
+            root / "targets/metering/stategrid_single/board/sg_board_eeprom.c",
             ".page_write_ms = 5u,",
             ".page_write_ms = 6u,")
 
@@ -1053,19 +1079,19 @@ def self_check(source: Path | None = None) -> list[str]:
                 "#define ND_BOARD_SYSTICK_US 20000u")
 
     def symlink(root: Path) -> None:
-        path = root / "targets/metering/idis_single/board/uart_pins.c"
-        target = root / "targets/metering/stategrid_single/board/uart_pins.c"
+        path = root / "targets/metering/idis_single/board/idis_board_pins.c"
+        target = root / "targets/metering/stategrid_single/board/sg_board_pins.c"
         path.unlink()
         path.symlink_to(target)
 
     def cross_include(root: Path) -> None:
-        path = root / "targets/metering/idis_single/board/board_io.c"
+        path = root / "targets/metering/idis_single/board/idis_board_io.c"
         path.write_text(
             '#include "targets/metering/stategrid_single/board/board_io.h"\n'
             + path.read_text(encoding="utf-8"), encoding="utf-8")
 
     def shared_driver_include(root: Path) -> None:
-        path = root / "targets/metering/idis_single/board/board_io.c"
+        path = root / "targets/metering/idis_single/board/idis_board_io.c"
         path.write_text(
             '#include "components/board_ops.h"\n'
             + path.read_text(encoding="utf-8"), encoding="utf-8")
@@ -1077,12 +1103,12 @@ def self_check(source: Path | None = None) -> list[str]:
         path.symlink_to(other)
 
     def board_ops(root: Path) -> None:
-        path = root / "targets/metering/idis_single/board/board_io.c"
+        path = root / "targets/metering/idis_single/board/idis_board_io.c"
         path.write_text(path.read_text(encoding="utf-8") + "int board_ops;\n",
                         encoding="utf-8")
 
     def device_ops(root: Path) -> None:
-        path = root / "targets/metering/stategrid_single/board/board_io.c"
+        path = root / "targets/metering/stategrid_single/board/sg_board_io.c"
         path.write_text(path.read_text(encoding="utf-8") + "int device_ops;\n",
                         encoding="utf-8")
 
