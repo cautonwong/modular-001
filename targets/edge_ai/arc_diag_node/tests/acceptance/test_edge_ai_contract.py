@@ -33,6 +33,20 @@ def dual_core_npu_contract(ctx):
     wiring = read(root / "core0/wiring_ai.c")
     build = read(root / "build/CMakeLists.txt")
 
+    module = read(root / "module.cmake")
+    assert "arc_board.c" in module
+    assert "board/board.c" not in module
+    board_c = read(root / "board/arc_board.c")
+    assert "board_shared_ipc" in board_c
+    assert "nd_port_ipc_doorbell_ring" in board_c
+    assert "nd_mcxn947_board_lvd_active" in board_c
+    shared = read(
+        repo / "infra/soc/nxp/mcxn947/nd_mcxn947_board.h"
+    )
+    assert "nd_mcxn947_board_monotonic_ticks" in shared
+    assert "SOURCES ${BOARD}/arc_board.c" in build
+    assert "SOURCES ${BOARD}/board.c" not in build
+
     address = re.search(r"#define BOARD_SHARED_IPC_ADDRESS (0x[0-9A-Fa-f]+)u",
                         board)
     assert address is not None, "board.h has no shared IPC address"

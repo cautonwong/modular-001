@@ -43,7 +43,7 @@ infra/soc/v85xxp/v8500/v8500_for_single.c test 860
 infra/soc/v85xxp/v8500/v8500_for_single.c test 894
 targets/drive/bldc_pump/app/entry_baremetal.c pump_storage 6
 targets/drive/bldc_pump/app/entry_baremetal.c board_state 7
-targets/edge_ai/arc_diag_node/board/board.c board_shared_ipc 8
+targets/edge_ai/arc_diag_node/board/arc_board.c board_shared_ipc 8
 targets/edge_ai/arc_diag_node/core0/app_core.c core 94
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_tcb 6
@@ -54,7 +54,7 @@ targets/edge_ai/rnc406_ref/core0/entry_freertos.c s_app_task 11
 targets/edge_ai/rnc406_ref/core0/entry_threadx.c s_app_task 8
 targets/edge_ai/rnc406_ref/core0/freertos_port.c s_idle_task 24
 targets/edge_ai/rnc406_ref/core1/protection.c s_core1 11
-targets/energy_control/bms_pcs_dualcore/board/board.c board_shared_ipc 8
+targets/energy_control/bms_pcs_dualcore/board/bms_board.c board_shared_ipc 8
 targets/energy_control/bms_pcs_dualcore/core0/app_core.c core 86
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_stack 5
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c idle_tcb 6

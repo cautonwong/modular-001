@@ -2,7 +2,7 @@
 #define ND_TARGET_ENERGY_CONTROL_BMS_PCS_BOARD_RESOURCES_H
 
 /* Conflict-free MCXN947 pin and DMA declarations for the BMS/PCS dual-core
- * board. Only compile-time resources live here; board.c owns no duplicate. */
+ * board. Only compile-time resources live here; bms_board.c owns no duplicate. */
 #define BOARD_UART_TX_PIN (2, 5)
 #define BOARD_UART_RX_PIN (2, 6)
 #define BOARD_MODBUS_DE_PIN (2, 7)

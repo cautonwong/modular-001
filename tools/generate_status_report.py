@@ -151,6 +151,7 @@ def document(elf_budgets: dict | None = None,
                     "nd_evt_latest_t, nd_jitter_hist_t and app_core_diag_dump with urgent brownout/event "
                     "preemption; 0 recursion edges and unresolved indirect calls unchanged at 3/7/6",
                     "P10-M2-4c: rn8615_dualcore core0 (IPC_MAILBOX/CONSOLE_POLL/POWER_BROWNOUT with zero-latency LVD) and rnc406_ref core0 (IPC_MAILBOX/HEARTBEAT_TX) link nd_rt_sched, nd_progress_wdog_t, nd_evt_latest_t and nd_jitter_hist_t with retained app_core_diag_dump and 0 unresolved indirect calls / 0 recursion edges",
+                    "P10-M1-2c: MCXN947 board/*.c duplicates up-collected to nd_mcxn947_board.h with product-named bms_board.c/arc_board.c (0 duplicate board/*.c repo-wide); idis_single declares [realtime] and rtc_events/store_queue budgets, reaching 8 [realtime] declarations across manifests",
                     "tools/generators/build_soc_matrix.py: 7 platform images "
                     "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
                     "Zephyr) build live with identical shared sources",

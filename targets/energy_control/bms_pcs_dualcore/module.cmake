@@ -1,7 +1,7 @@
 # targets/energy_control/bms_pcs_dualcore: product-owned units (W6-02).
 
 hfp_module_unit(target.energy_control.bms_pcs_dualcore product)
-hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.c)
+hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/bms_board.c)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board.h)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/board/board_resources.h)
 hfp_module_source(target.energy_control.bms_pcs_dualcore targets/energy_control/bms_pcs_dualcore/core0/FreeRTOSConfig.h)

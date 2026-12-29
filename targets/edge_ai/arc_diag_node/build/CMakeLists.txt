@@ -117,7 +117,7 @@ target_include_directories(hfp_soc PRIVATE ${SOC})
 # One PCB, two independent images. The board owns the shared-SRAM blob.
 hfp_object_library(hfp_board
     VIEW domains components infra ${HFP_TARGET_PLANE}
-    SOURCES ${BOARD}/board.c)
+    SOURCES ${BOARD}/arc_board.c)
 target_include_directories(hfp_board PRIVATE ${SOC})
 
 set(CORE0_SOURCES

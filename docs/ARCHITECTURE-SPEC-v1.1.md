@@ -338,7 +338,7 @@ v1.1 补入的四件套治理：
 | C24 | 跨聚合编排显式落在 services/组合根；禁文档代码不一致 | ENFORCED | `tools/check_doc_evidence.py`、`tools/checks/check_domain_definitions.py` |
 | C25 | 无驱动模型治理靠名录/矩阵/契约/漂移报警 | ENFORCED | `tools/checks/check_drivers.py`、`tools/checks/check_board_contract_drift.py` |
 | C26a | board 同名文件禁止静默漂移，差异登记基线 | ENFORCED | `tools/checks/check_board_contract_drift.py` |
-| C26b | 17 个 V8500 同名 `board/*.c` 已上收/去重；同名重复棘轮锁定仅余 `nxp/mcxn947: board.c` | ENFORCED | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
+| C26b | 全仓同名重复 `board/*.c` 清零：17 个 V8500 副本已上收/去重；2 个 MCXN947 `board.c` 上收为共享 `nd_mcxn947_board.h` 并保留产品薄文件 `bms_board.c`/`arc_board.c`，重复源棘轮基线为空 | ENFORCED | `tools/checks/check_board_duplicate_sources.py`、`tools/checks/board_duplicate_sources_baseline.json` |
 | C26c | board 数据化 + 总线/DMA 冲突静态校验 | ENFORCED | `tools/checks/check_board_static_resources.py` |
 | C27 | 驱动行为契约套件，11/11 驱动契约测试覆盖已落地 | ENFORCED | `tools/checks/check_driver_contracts.py`、`tests/unit` |
 | C28 | 热路径 `<= 4` 跳与递归静态门禁（drivers + components/core） | ENFORCED | `tools/checks/check_call_depth.py` |
@@ -378,7 +378,7 @@ v1.1 补入的四件套治理：
 | C60 | 消费者存储端口异步 submit/step（队列端口与全仓阻塞扫描已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py`、`docs/port-registry.md` |
 | C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tests/unit/test_sample_block_dwt.c` |
 | C62 | 块长写进 `product.toml`，快慢通道分离 | ENFORCED（采样块描述符块长字段与快慢通道契约）/ PLANNED-M2（product.toml 块长声明待产品接入） | `components/core/sample_block/nd_sample_block.h`、`tools/checks/check_sample_block.py` |
-| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化 + 周期/临界区软件审计门禁）/ HIL-PENDING（G5 真芯片 DWT 与临界区实测；product.toml `[realtime]` 接入待产品配置） | `components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py` |
+| C63 | 实时分级/优先级进 `product.toml`，临界区实测，禁无分析反转 | ENFORCED（调度优先级老化 + 周期/临界区软件审计门禁；7 个非遗留产品与最小示例共 8 份 manifest 已声明 `[realtime]`，IDIS 登记 `rtc_events`/`store_queue` 队列预算）/ HIL-PENDING（G5 真芯片 DWT 与临界区实测） | `components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py` |
 | C64 | 过载必须显式丢弃策略与 deadline-miss 计数 | ENFORCED | `tools/checks/check_sample_block.py`、`formal/cbmc/sample_block.c` |
 | C65 | `wcet_us` 必须有 DWT 实测支撑，禁只声明不测量 | ENFORCED（DWT/mcycle 测量桩 + hw_backed 诚实区分 + [realtime] 证据门禁）/ HIL-PENDING（G5 真芯片 DWT 实测） | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c` |
 | C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED | `tools/checks/check_wcet_evidence.py`、`docs/direct-bypass-registry.md`、`tools/checks/check_rt_blocking.py` |

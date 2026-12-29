@@ -97,7 +97,7 @@ target_include_directories(hfp_soc PRIVATE ${SOC})
 
 hfp_object_library(hfp_board
     VIEW domains components infra ${HFP_TARGET_PLANE}
-    SOURCES ${BOARD}/board.c)
+    SOURCES ${BOARD}/bms_board.c)
 target_include_directories(hfp_board PRIVATE ${SOC})
 
 if(APP_RUNTIME STREQUAL "default")
