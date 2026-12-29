@@ -3,7 +3,8 @@
   "gates": [
     {
       "evidence": [
-        "tools/ci_matrix.py fixed gates: check:modules, check:units, check:layers, check:build-visibility, check:ci-registry, check:status-report",
+        "tools/ci_matrix.py fixed gates: check:modules, check:units, check:layers, check:build-visibility, check:ci-registry, check:delivery-kpi, check:status-report",
+        "tools/checks/check_delivery_kpi.py: 5 product lines / 8 products auto-discovered, C86 toolkit complete, docs/delivery-kpi.md honest 3-tier record with G5 pending_hil",
         "native C11 static const tables: ctest locks sorted/unique keys, IDIS profile flash intervals and OBIS coverage, the 172 B EEPROM golden, and pure C second-order order overlays (test_schema_generated, test_idis_profile_table, test_modbus, test_ipc_amp, test_mod_abi, test_idis_order_overlay, test_sg698_order_overlay)",
         "tools/checks/check_legacy_compat.py compares the native legacy_energy golden with legacy_energy.bin byte for byte"
       ],
@@ -36,7 +37,8 @@
         "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget",
         "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget",
         "tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)",
-        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 19 measured images (11 ARM + 8 RV32)",
+        "tools/check_elf_budgets.py: targets/sensor/env_monitor env_monitor_baremetal 7,348 B load span (2,612 B static RAM, 440 B stack, 7 indirect calls)",
+        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 20 measured images (12 ARM + 8 RV32)",
         "IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],

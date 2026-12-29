@@ -653,3 +653,20 @@ rom_limit = 6228
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 2592
+
+# P10-M4-2: fifth product line (environment monitor, STM32U5 Cortex-M33 baremetal).
+# Fresh single-lane link-check: ROM 7,348 B (limit 7,220 + 128 B tolerance),
+# static RAM 2,612 B, worst stack 440 B, RAM+stack 3,052 B = 9.3% of 32 KiB,
+# unresolved_indirect_calls 7 (4 in nd_ssd1306_step + 3 in nd_ads1115_step),
+# 0 recursion edges.
+[[target]]
+name = "env_monitor_baremetal"
+elf = "ci-env_monitor/env_monitor.elf"
+bin = "ci-env_monitor/env_monitor.bin"
+map = "ci-env_monitor/env_monitor.map"
+analysis = ["ci-env_monitor"]
+rom_limit = 7220
+rom_tolerance = 128
+ram_bytes = 32768
+ram_limit = 3052
+ram_usage_percent = 20

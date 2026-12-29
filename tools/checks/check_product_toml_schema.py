@@ -28,6 +28,7 @@ V2_TARGETS = {
     "targets/metering/idis_single/product.toml",
     "targets/metering/stategrid_single/product.toml",
     "targets/drive/bldc_pump/product.toml",
+    "targets/sensor/env_monitor/product.toml",
 }
 VALID_PRODUCT = '''schema_version = 2
 name = "line_t"

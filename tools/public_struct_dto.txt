@@ -88,3 +88,6 @@ domains/drive/bldc_foc.h nd_bldc_foc_config_t immutable FOC protection limits co
 domains/drive/bldc_foc.h nd_bldc_foc_input_t immutable FOC sample input DTO
 domains/drive/bldc_foc.h nd_bldc_foc_output_t immutable FOC duty/fault output DTO
 domains/drive/bldc_foc.h nd_bldc_foc_status_t immutable FOC status snapshot DTO
+domains/sensor/env_monitor.h nd_env_monitor_config_t immutable environmental threshold/alarm configuration DTO
+domains/sensor/env_monitor.h nd_env_monitor_input_t immutable environmental sample input DTO
+domains/sensor/env_monitor.h nd_env_monitor_status_t immutable environmental alarm/status snapshot DTO

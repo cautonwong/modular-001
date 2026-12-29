@@ -382,7 +382,7 @@ v1.1 补入的四件套治理：
 | C66 | 强实时直连例外通道必须登记路径/预算/测量 | ENFORCED | `tools/checks/check_wcet_evidence.py`、`docs/direct-bypass-registry.md`、`tools/checks/check_rt_blocking.py` |
 | C67 | 采样率升档计算前移；双核 AMP 传块描述符不传字节流 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py` |
 | C68 | 覆盖矩阵诚实，禁止夸大非 Linux 嵌入式覆盖 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_multi_soc_matrix.py` |
-| C69 | `nd new` 五类脚手架已落地；完整新成品验证流程仍待建 | ENFORCED（nd new 五类脚手架）/ PLANNED-M1（完整新成品流程） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/checks/check_scaffold_kpi.py` |
+| C69 | `nd new` 五类脚手架与第 4/5 条新产品线（`bldc_pump`/`env_monitor`）零中心白名单自动发现演练已落地；夜间/墙钟计时仍待建 | ENFORCED（nd new 五类脚手架 + 5 产品线/8 产品交付 KPI 门禁）/ PLANNED-M1（墙钟计时） | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/checks/check_scaffold_kpi.py`、`tools/checks/check_delivery_kpi.py` |
 | C70 | 密码/TLS/复杂栈禁自研；M0 极简档允许 CBMC 证明件并存选型 | PLANNED-M3 | `tools/checks/check_third_party_isolation.py`、`tools/checks/check_dlms_conformance.py` |
 | C71 | 引入件逐仓核许可，宽松进 SBOM/SOUP，GPL 仅借机制/clean-room | ENFORCED | `tools/checks/check_soup_license.py`、`tools/generators/gen_sbom.py`、`docs/security/sbom.cdx.json` |
 | C72 | 第三方栈隔离区，禁类型漏进 `domains/`，边界是端口 | ENFORCED | `tools/checks/check_layers.py`、`tools/checks/check_platform_boundary.py`、`tools/checks/check_domain_contracts.py` |
@@ -400,11 +400,11 @@ v1.1 补入的四件套治理：
 | C83 | 客户定制三档（overlay/私有 target 仓/插件 ABI） | ENFORCED | `tools/checks/check_customer_overlay.py` |
 | C84 | 分支寿命提醒已落地（`>3` 天告警）；Branch-by-Abstraction/expand-contract 仍待建 | ENFORCED（分支寿命提醒）/ PLANNED-M1（其余） | `tools/nd.py`（`nd branch check`）、`tools/checks/check_affected_ci.py` |
 | C85 | 受影响测试选择与 L0–L3 计划/合并队列部分已落地；tree-sheriff/完整队列切换待建 | ENFORCED（受影响选择与 L0-L3 计划）/ PLANNED-M1（其余） | `tools/nd.py`、`tools/lib/affected.py`、`tools/checks/check_affected_ci.py`、`tools/ci_matrix.py`、`.github/workflows/ci.yml` |
-| C86 | 痛的解法永远不是分支（受影响选择/tag 证据/overlay/小步/数据化） | PLANNED-M1 | `tools/nd.py` |
-| C87 | 3 天口径与诚实分档 | PLANNED-M1 | `tools/checks/check_delivery_kpi.py` |
+| C86 | 痛的解法永远不是分支（受影响选择/tag 证据/overlay/小步/数据化） | ENFORCED | `tools/nd.py`、`tools/checks/check_delivery_kpi.py`、`tools/lib/affected.py`、`tools/lib/release_tag.py`、`tools/lib/scaffold.py`、`tools/checks/check_customer_overlay.py`、`tools/checks/check_branch_policy.py` |
+| C87 | 3 天口径与诚实分档（`docs/delivery-kpi.md` 三档记录 + `bldc_pump`/`env_monitor` 实测演练 + G5 `pending_hil` 诚实边界） | ENFORCED | `tools/checks/check_delivery_kpi.py`、`docs/delivery-kpi.md` |
 | C88 | 五类脚手架、首构建计时、nd flash+rtt、v2 求解/explain、最小示例、名录与联调向导全部落地 | ENFORCED | `tools/nd.py`、`tools/lib/scaffold.py`、`tools/lib/flasher.py`、`tools/lib/config_solver.py`、`tools/checks/check_scaffold_kpi.py`、`tools/checks/check_product_toml_schema.py`、`tools/checks/check_minimal_example.py`、`tools/generators/gen_catalog.py` |
 | C89 | 禁中心硬编码白名单拒绝新行业，靠目录发现（13 核心模块仅作防删底线） | ENFORCED | `tools/lib/modules.py`、`tools/checks/check_modules.py`、`tools/generators/new_module.py` |
-| C90 | 首构建 <60s 计时 KPI 与分支寿命提醒已进门禁；夜间/验收/3 天挑战计时仍待建 | ENFORCED（首构建 <60s KPI/分支提醒）/ PLANNED-M1（其余 KPI） | `tools/checks/check_scaffold_kpi.py`、`tools/nd.py`、`tools/checks/check_affected_ci.py` |
+| C90 | 首构建 <60s 计时 KPI、分支寿命提醒与交付 KPI 门禁已进门禁；夜间/验收/3 天挑战墙钟计时仍待建 | ENFORCED（首构建 <60s KPI/分支提醒/交付 KPI 门禁）/ PLANNED-M1（墙钟计时） | `tools/checks/check_scaffold_kpi.py`、`tools/checks/check_delivery_kpi.py`、`tools/nd.py`、`tools/checks/check_affected_ci.py` |
 | C91 | 文档是任务手册；状态数字必须与代码一致，过期即缺陷 | ENFORCED | `tools/check_doc_evidence.py`、`tools/generate_status_report.py --verify`、`tools/checks/check_acceptance_matrix.py`、`tools/generators/gen_catalog.py` |
 | C92 | 验证资产共享；新增领域必须带不变量证明或不可证说明 | ENFORCED | `tools/checks/check_formal_docs.py`、`tools/check_formal.sh`、`tools/checks/check_fuzz.sh`、`tools/checks/check_acceptance_matrix.py` |
 | C93a | 必须有 Proved / Not Proved 声明 | ENFORCED | `tools/check_doc_evidence.py`、`docs/PROVED-NOT-PROVED.md` |

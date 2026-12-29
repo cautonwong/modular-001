@@ -429,6 +429,21 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_target_env_monitor")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/sensor/env_monitor/app/app_core.c
+            ${BLADE_ROOT}/targets/sensor/env_monitor/board/env_board.c
+            ${BLADE_ROOT}/domains/sensor/env_monitor.c
+            ${BLADE_ROOT}/components/profiles/env_modbus/nd_env_modbus_table.c
+            ${BLADE_ROOT}/infra/drivers/metering/ads1115/ads1115.c
+            ${BLADE_ROOT}/infra/drivers/display/ssd1306/ssd1306.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE

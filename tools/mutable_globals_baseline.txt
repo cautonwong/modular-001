@@ -1,4 +1,4 @@
-# path name line (--allow-raise: P10-M4-1: bldc pump baremetal entry_baremetal.c static .bss pump_storage and board_state)
+# path name line (--allow-raise: P10-M4-2: env monitor baremetal composition-root static .bss app_storage and board_state)
 infra/boot/App/Source/common.c rev_buf 37
 infra/boot/App/Source/common.c send_buf 38
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -78,6 +78,8 @@ targets/metering/idis_single/app/entry_freertos.c save_done_buffer 28
 targets/metering/idis_single/app/wiring_state.c g_idis_storage_state 4
 targets/metering/stategrid_single/app/stategrid_meter_entry.c nd_memory 500
 targets/metering/stategrid_single/app/stategrid_meter_entry.c stategrid_board 502
+targets/sensor/env_monitor/app/entry_baremetal.c app_storage 7
+targets/sensor/env_monitor/app/entry_baremetal.c board_state 8
 tests/host/host_main.c parameters 14
 tests/host/host_main.c weekend 15
 tests/host/host_main.c weekend_fee 16

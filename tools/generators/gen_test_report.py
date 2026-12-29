@@ -47,6 +47,7 @@ FALLBACK_MEASURED = {
     "rnc406_ref_core1_baremetal": {"rom_span": 2120, "static_ram": 8, "worst_stack": 224, "total_ram": 232, "ram_percent": 0.0},
     "stategrid_gnu_linkcheck": {"rom_span": 140451, "static_ram": 24176, "worst_stack": 1272, "total_ram": 25448, "ram_percent": 77.7},
     "bldc_pump_baremetal": {"rom_span": 6356, "static_ram": 2080, "worst_stack": 512, "total_ram": 2592, "ram_percent": 7.9},
+    "env_monitor_baremetal": {"rom_span": 7348, "static_ram": 2612, "worst_stack": 440, "total_ram": 3052, "ram_percent": 9.3},
 }
 FALLBACK_INDIRECT_CALLS = {
     "arc_diag_node_core0": 6,
@@ -68,6 +69,7 @@ FALLBACK_INDIRECT_CALLS = {
     "rnc406_ref_core1_baremetal": 0,
     "stategrid_gnu_linkcheck": 92,
     "bldc_pump_baremetal": 3,
+    "env_monitor_baremetal": 7,
 }
 
 TREES = (
@@ -269,7 +271,7 @@ def render(status_path: Path | None) -> str:
         "", "`status.json` G2 证据：", ""]
     for item in gate(status, "G2")["evidence"]:
         lines.append(f"- {item}")
-    lines += ["", "## 3. 全部 19 镜像 ELF 实测表", "",
+    lines += ["", "## 3. 全部 20 镜像 ELF 实测表", "",
         "| 镜像 | ROM span (B) | limit + tolerance (B) | static RAM (B) | worst stack (B) | RAM+stack (B) | RAM % | unresolved_indirect_calls |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for target in targets:
@@ -283,7 +285,7 @@ def render(status_path: Path | None) -> str:
             f"{fmt(values['total_ram'])} | {values['ram_percent']:.1f}% | "
             f"{indirect.get(name, 0)} |")
     lines += ["", "ROM 为 load span（含 section 对齐填充，等于 `.bin` 大小）。"
-        "`128 B` 仅用于 IDIS（4 条镜像）、`stategrid_gnu_linkcheck` 与 `bldc_pump_baremetal` 的 LTO 分区哈希 tolerance。间接调用计数来自 "
+        "`128 B` 仅用于 IDIS（4 条镜像）、`stategrid_gnu_linkcheck`、`bldc_pump_baremetal` 与 `env_monitor_baremetal` 的 LTO 分区哈希 tolerance。间接调用计数来自 "
         "`tools/check_elf_budgets.py` 的 `unresolved_indirect_calls` 实测输出。", "",
         "`status.json` G3 证据：", ""]
     for item in gate(status, "G3")["evidence"]:

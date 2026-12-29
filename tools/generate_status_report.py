@@ -54,6 +54,8 @@ DEFAULT_ELF_BUDGETS = {
     "rnc406_ref_core1_baremetal": {"rom_span": 2120},
     # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
     "bldc_pump_baremetal": {"rom_span": 6356},
+    # Fifth product line: environment monitor on STM32U5 Cortex-M33 baremetal.
+    "env_monitor_baremetal": {"rom_span": 7348},
 }
 
 
@@ -97,8 +99,11 @@ def document(elf_budgets: dict | None = None,
                 "evidence": [
                     "tools/ci_matrix.py fixed gates: check:modules, check:units, "
                     "check:layers, check:build-visibility, "
-                    "check:ci-registry, "
+                    "check:ci-registry, check:delivery-kpi, "
                     "check:status-report",
+                    "tools/checks/check_delivery_kpi.py: 5 product lines / "
+                    "8 products auto-discovered, C86 toolkit complete, "
+                    "docs/delivery-kpi.md honest 3-tier record with G5 pending_hil",
                     "native C11 static const tables: ctest locks sorted/unique "
                     "keys, IDIS profile flash intervals and OBIS coverage, "
                     "the 172 B EEPROM golden, and pure C second-order order "
@@ -164,8 +169,12 @@ def document(elf_budgets: dict | None = None,
                     f"targets/drive/bldc_pump bldc_pump_baremetal "
                     f"{fmt(rom('bldc_pump_baremetal'))} B load span "
                     "(2,080 B static RAM, 512 B stack, 3 indirect calls)",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/sensor/env_monitor env_monitor_baremetal "
+                    f"{fmt(rom('env_monitor_baremetal'))} B load span "
+                    "(2,612 B static RAM, 440 B stack, 7 indirect calls)",
                     "tools/ci_matrix.py check:elf-budgets --json binds this "
-                    "manifest to all 19 measured images (11 ARM + 8 RV32)",
+                    "manifest to all 20 measured images (12 ARM + 8 RV32)",
                     "IDIS tests/host/idis_host_main.c --dlms-check drives "
                     "AARQ/AARE, association, APDU AES-GCM sealing through "
                     "the host ESAM twin and rejects tampered and replayed frames "
