@@ -360,6 +360,11 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_jitter_hist")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_pwm_adc_sync")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c)

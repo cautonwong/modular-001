@@ -372,7 +372,7 @@ v1.1 补入的四件套治理：
 | C56 | RAM 影子延迟合并，同记录只写最新 | ENFORCED | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c` |
 | C57 | 掉电路径能量账（EEPROM 5 ms/页、有界写、单快照提交、分阶段喂狗与编译期断言）；硬件保持电容待 HIL | ENFORCED（静态与 sim 能量账门禁）/ HIL-PENDING（真实保持电容） | `tools/checks/check_brownout_budget.py`、`docs/design/timing-budget.md` |
 | C58 | `product.toml` `[[storage_wear]]` 寿命账校验已落地；运行时磨损全量仍待建 | ENFORCED（schema/寿命账门禁）/ PLANNED-M2（运行时磨损账） | `tools/product_manifest.py`、`tools/lib/config_solver.py`、`tools/checks/check_product_toml_schema.py` |
-| C59 | sim 注入器件时序模型（5ms/3ms/200ms 已落地）；发布门抖动直方图待 M2-2 | ENFORCED（sim 器件时序模型）/ PLANNED-M2（发布门抖动直方图） | `tools/checks/check_store_queue.py`、`tests/sim/store_timing_model.c` |
+| C59 | sim 注入器件时序模型（5ms/3ms/200ms 已落地）；发布门抖动直方图由 8 桶整数直方图组件与证据门禁闭合 | ENFORCED（sim 时序模型 + 抖动直方图组件与门禁）/ HIL-PENDING（G5 真机台架实测） | `tools/checks/check_store_queue.py`、`tests/sim/store_timing_model.c`、`components/core/rt_timing/nd_jitter_hist.c`、`tests/hil/schema.py`、`tests/hil/run_hil_suite.py`、`tools/checks/check_hil_readiness.py` |
 | C60 | 消费者存储端口异步 submit/step（队列端口与全仓阻塞扫描已落地） | ENFORCED | `tools/checks/check_store_queue.py`、`tools/checks/check_rt_blocking.py`、`docs/port-registry.md` |
 | C61 | 采样面/计算面分离，DMA 乒乓，ISR 只交接块描述符 | ENFORCED | `components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tests/unit/test_sample_block_dwt.c` |
 | C62 | 块长写进 `product.toml`，快慢通道分离 | ENFORCED（采样块描述符块长字段与快慢通道契约）/ PLANNED-M2（product.toml 块长声明待产品接入） | `components/core/sample_block/nd_sample_block.h`、`tools/checks/check_sample_block.py` |
