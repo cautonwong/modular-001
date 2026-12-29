@@ -2,8 +2,7 @@
 #include "linker_symbols.h"
 #include "target_isr.h"
 int main(void);
-void Reset_Handler(void)
-{
+void Reset_Handler(void) {
     uint32_t *source = &_sidata;
     for (uint32_t *target = &_sdata; target < &_edata;) {
         *target++ = *source++;
@@ -13,13 +12,10 @@ void Reset_Handler(void)
     }
     (void)main();
     for (;;) {
-    }
-}
-static void Default_Handler(void)
-{
+    } }
+static void Default_Handler(void) {
     for (;;) {
-    }
-}
+    } }
 __attribute__((section(".isr_vector"), used)) void (*const vector_table[])(void) = {
     (void (*)(void)) & _estack,
     Reset_Handler,

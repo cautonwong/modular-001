@@ -402,6 +402,12 @@ static void trigger_ac_loss(void)
     on_second(1u);
 }
 
+static void poll_tick(void)
+{
+    raw_counter += 328u;
+    idis_app_poll();
+}
+
 static void test_ac_loss_drains_energy_posts_event_and_skips_tail(void)
 {
     accumulate_pulses = 1;
@@ -454,13 +460,13 @@ static void test_clock_fault_ahead_does_not_flush_critical_save_early(void)
 
     /* First poll consumes only EVT_CLOCK_FAULT; the deferred save must wait. */
     step_result = 0;
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_EQUAL_INT(0, critical_calls);
     TEST_ASSERT_EQUAL_INT(0, write_start_calls);
     TEST_ASSERT_EQUAL_UINT8(1u, idis_power()->brownout_event_pending);
 
     /* Second poll handles EVT_BROWNOUT, snapshots the delta and starts the write. */
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_EQUAL_INT(1, write_start_calls);
     TEST_ASSERT_EQUAL_INT(0, critical_calls);
     TEST_ASSERT_EQUAL_UINT8(0u, idis_power()->brownout_event_pending);
@@ -475,7 +481,7 @@ static void test_clock_fault_ahead_does_not_flush_critical_save_early(void)
     /* Live mutation while the async write is in flight must not leak into it. */
     idis_storage()->brownout_delta.fwd_pulses[1] = 99u;
     step_result = 1;
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_EQUAL_INT(1, critical_calls);
     TEST_ASSERT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_INT(0, nd_power_fsm_active(
@@ -499,7 +505,7 @@ static void test_commit_failure_unlocks_fsm_and_flushes_critical_save(void)
     ac_failed = 1;
     on_second(1u);
     step_result = 0;
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_NOT_NULL(idis_storage()->brownout_op);
 
     (void)nd_power_fsm_dispatch(app_core_power(&idis_power()->core),
@@ -508,7 +514,7 @@ static void test_commit_failure_unlocks_fsm_and_flushes_critical_save(void)
                           nd_power_fsm_state(app_core_power(&idis_power()->core)));
 
     step_result = -1;
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_INT(1, critical_calls);
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_FULL,
@@ -526,7 +532,7 @@ static void test_capture_start_failure_clears_latch_and_flushes(void)
     write_start_ok = 0;
     ac_failed = 1;
     on_second(1u);
-    idis_app_poll();
+    poll_tick();
     TEST_ASSERT_NULL(idis_storage()->brownout_op);
     TEST_ASSERT_EQUAL_UINT8(0u, idis_power()->brownout_event_pending);
     TEST_ASSERT_EQUAL_INT(1, critical_calls);

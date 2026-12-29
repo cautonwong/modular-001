@@ -354,6 +354,18 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_idis_app_core"
+       OR name STREQUAL "test_idis_wiring_power"
+       OR name STREQUAL "test_idis_app_async_sched")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_idis_app_async_sched")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c)
+    endif()
     if(name STREQUAL "test_sample_block_dwt")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c

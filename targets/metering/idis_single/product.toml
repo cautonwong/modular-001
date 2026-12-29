@@ -27,6 +27,8 @@ profiles = ["profiles.idis_pack3"]
 components = [
     "core.types",
     "core.fifo",
+    "core.rt_sched",
+    "core.rt_events",
     "soc.v85xxp_v8500",
     "third_party.arm_cmsis",
     "services.mbus",
@@ -49,25 +51,25 @@ components = [
 # ENDSTATE single-step budget.
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 90516
+rom_bytes = 92896
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 92100
+rom_bytes = 94484
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 95336
+rom_bytes = 97612
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 97168
+rom_bytes = 99464
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000

@@ -1,6 +1,6 @@
 # Proved / Not Proved（seL4 风格诚实声明）
 
-状态：2026-12-28，基于当前 `main`（`58348d5e`）与 `P10-M4-2a` 工作分支的仓库实测证据整理。
+状态：2026-12-29，基于本地 `main`（`3eda2155`）与 `P10-M2-4a` 工作分支的仓库实测证据整理。
 原则：只写能由仓库脚本复现的事实；已实现不等于已证明，host 孪生不等于硬件实测。
 本清单随每个里程碑更新，任何“已验证/已量产就绪”的宣称必须同时列出未证明项。
 
@@ -13,15 +13,16 @@
 | CBMC 变异负例 | `formal/cbmc/negative/cases.txt` **19** 条可执行负例，control 必过、mutant 必失败 | `tools/check_formal_negatives.sh --strict` |
 | TLA+ 模型与真实 C Trace 回放 | `formal/tla/*.tla` **6** 个模型；`formal/tla/replay/*Trace.tla` **6** 个 trace replay | `tools/check_formal.sh --strict`、`tools/checks/check_tla_replay.sh` |
 | libFuzzer 模糊测试 | `tests/fuzz/fuzz_*` 目标（含 `fuzz_bspatch.cpp`），ASan+UBSan，每目标 seed corpus + 10,000 runs | `tools/checks/check_fuzz.sh --strict --runs 10000` |
-| 单元测试资产 | `tests/unit/test_*.c` **146** 个（含新增 `test_target_bldc_pump.c`，覆盖 MCXN947 BLDC 泵 25 kHz 调度/DMA 采样块环/双向过流 trip_zero 锁存/Modbus 安全复位/诊断 dump）；全仓 `test_*.c` **204** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
+| 单元测试资产 | `tests/unit/test_*.c` **147** 个（含新增 `test_idis_app_async_sched.c`，覆盖 IDIS M2 调度/进度看门狗/异步存储队列/诊断 dump）；全仓 `test_*.c` **205** 个 | `ctest`、`tools/ci_matrix.py`（`host:test`、`host:strict`、`host:sim-san`） |
 | 国网验收矩阵子集 | 矩阵 **169** 行，其中 **143** 个 `@case` 已覆盖（A=139），`X=30` 为已登记缺口 | `tools/checks/check_acceptance_matrix.py`、`tools/checks/check_risk_register.py` |
 | IDIS 验收 | 17/17 验收用例；`nd_idis_dlms_*` 只在 host 孪生/单测链路验证（见未证明栏） | `targets/metering/idis_single/tests/acceptance/`、`tools/checks/check_idis_audit.py` |
 | 多架构与多 RTOS 构建 | 7 个产品 target，覆盖 ARM Cortex-M0、Cortex-M33、RISC-V RV32；裸机 + 5 种 RTOS 薄入口实构建 | `tools/checks/check_multi_soc_matrix.py`、`check-arm.sh`、`check:elf-budgets` |
-| ROM/RAM/栈预算门禁 | 19 镜像 ELF 链接期预算与最坏调用图栈；IDIS 四镜像 `< 100 KiB`，国网 link-check `140,611 B` | `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py` |
+| ROM/RAM/栈预算门禁 | 19 镜像 ELF 链接期预算与最坏调用图栈；IDIS 四镜像 `92,896 / 94,484 / 97,612 / 99,464 B`（`< 100 KiB`），国网 link-check `140,611 B` | `tools/check_elf_budgets.py`、`tools/checks/check_idis_firmware.py` |
 | 四平面与静态约束 | 单向依赖、0 动态分配、共享层 0 可变全局、公开结构封装、调用深度、端口台账、上下文图、客户 overlay 边界、验证资产两档分层均已门禁 | `tools/checks/check_layers.py`、`check_units.py`、`check_modules.py`、`check_mutable_globals.py`、`check_public_structs.py`、`check_call_depth.py`、`check_port_registry.py`、`check_context_map.py`、`check_customer_overlay.py`、`check_verification_tiers.py` |
 | M1 工具链五件套 | 受影响 CI 图闭包与分级、目录发现与新 target/board/driver 脚手架、配置求解器与 `product.toml` v2、目录文档与最小示例、治理门禁（客户 ifdef/例外/板级静态资源/分支策略/端口/上下文/overlay/验证分层） | `tools/checks/check_affected_ci.py`、`check_scaffold_kpi.py`、`check_product_toml_schema.py`、`gen_catalog.py --check`、`check_minimal_example.py`、`check_ci_registry.py`、`check_doc_evidence.py`、`nd release tag --ci` |
 | M2-1 异步存储队列 | `components/storage/queue/nd_store_queue.{h,c}` 静态异步提交队列，S0–S4/满策略/合并/预擦池，5/3/200 ms 时序模型，CBMC 与单测门禁 | `tools/checks/check_store_queue.py`、`formal/cbmc/store_queue.c`、`tests/unit/test_store_queue.c` |
 | M2-2 实时调度 / 事件可见性 / 阻塞门禁 | `nd_rt_task_desc_t` 纯索引描述符 0 函数指针；`nd_rt_sched` 准入双账/动态老化/衰减实测/overrun+slip/70% 线；`nd_rt_events` 事件五分类 + generation；`nd_rt_diag_dump` 全量队列/handler dump；`nd_progress_wdog_t` 进度证据看门狗；`check_rt_blocking.py` 24 行卡顿点自查表与冷路径白名单 | `tools/checks/check_rt_blocking.py`、`components/core/rt_sched/nd_rt_sched.c`、`components/core/rt_events/nd_rt_events.c`、`tests/unit/test_rt_sched_events.c`、`formal/cbmc/rt_sched.c` |
+| M2-4a IDIS 主环异步接入（M2 调度/事件/队列） | `targets/metering/idis_single` 4 条镜像真实链接 `nd_rt_sched`（`EVENTS_POLL`/`STORAGE_STEP`/`METER_PERIODIC` 纯索引静态 switch，0 函数指针）、`nd_progress_wdog_t` 进度证据喂狗、`nd_store_queue_step` 异步推进与 `app_core_diag_dump`/`nd_rt_diag_dump`；ROM 92,896 / 94,484 / 97,612 / 99,464 B（均 <99,500 B），RAM+stack 最高 52,352 B（79.9%），`unresolved_indirect_calls` 保持 66，`app/` 非测试 `.c` 1,445 LOC；`test_idis_app_async_sched` 与 IDIS 17/17 验收通过 | `targets/metering/idis_single/app/app_core.{h,c}`、`targets/metering/idis_single/app/wiring_power.c`、`tests/unit/test_idis_app_async_sched.c`、`tools/elf_budgets.toml` |
 | M2-3 采样块 / DWT 周期 / 临界区审计 | `nd_cycle_counter.h` 按 ISA 选择 ARM DWT `CYCCNT`/RISC-V `mcycle`，host/M0 显式 `ND_CYCLE_COUNTER_HW_SUPPORTED=0` 且 `hw_backed` 诚实镜像；`nd_rt_timing` 32-bit 周期回绕安全减法、临界区 enter/exit/超预算/未配对统计；`nd_sample_block` 20 B 固定小端 POD、无锁 SPSC 块环、DROP_NEW/DROP_OLD 显式 `dropped` + `deadline_miss_count`、`nd_sample_block_port_t` 2 方法并登记端口台账；`check_sample_block.py` 与 `check_wcet_evidence.py` 门禁落地 | `components/core/rt_timing/nd_cycle_counter.h`、`components/core/rt_timing/nd_rt_timing.c`、`components/core/sample_block/nd_sample_block.c`、`tools/checks/check_sample_block.py`、`tools/checks/check_wcet_evidence.py`、`tests/unit/test_sample_block_dwt.c`、`formal/cbmc/sample_block.c` |
 | 存量字节兼容 | 172 B EEPROM 能量 golden 逐字节锁定 | `tools/checks/check_legacy_compat.py` |
 | M4-2a 通用板外驱动扩面（11/11） | 自动发现 `modules/nd-drivers-common/module.cmake` 新增 4 个 platform 驱动：`io_pca9555`（16-bit I2C GPIO 扩展）、`comm_can_transceiver`（模式/帧发/故障锁存与显式清除）、`display_ssd1306`（按页 <=16B 分片异步刷新）、`metering_ads1115`（单次转换 + 每步 1 次状态轮询 + 有界 max_polls 超时）；全部静态不透明存储、单 enum 状态机、单笔在途 BUSY、每步 <=1 总线事务，4 份假总线单测与 11/11 驱动名录生成通过 | `modules/nd-drivers-common/module.cmake`、`infra/drivers/io/pca9555/pca9555.c`、`infra/drivers/comm/can_transceiver/can_transceiver.c`、`infra/drivers/display/ssd1306/ssd1306.c`、`infra/drivers/metering/ads1115/ads1115.c`、`tests/unit/test_pca9555.c`、`tests/unit/test_can_transceiver.c`、`tests/unit/test_ssd1306.c`、`tests/unit/test_ads1115.c`、`docs/catalog/drivers.md` |
@@ -41,7 +42,7 @@
 | DWT / 硬件实测 WCET（G5 HIL-PENDING） | 软件测量桩已落地：M33/M7 DWT `CYCCNT`、RV32 `mcycle`，host/M0 返回虚拟值或 0 且 `hw_backed=0`；host/CBMC 仅证明算法、回绕与预算统计，G5 真芯片 DWT 周期与关中断临界区实测仍 `pending_hil`，6 个存量 `targets/*/*/product.toml` 未声明 `[realtime]`；新增 `targets/drive/bldc_pump` 已声明 `[realtime]` 目标预算，真实 G5 DWT 周期仍待实测（`examples/bldc_pump_demo` 仅作宿主孪生示例） | 不得把 host 注入的虚拟周期或 CBMC 结论当作真实硅片 WCET；需 G5 台架实测并接入产品 `[realtime]` 正整数预算后闭环 |
 | BLDC 泵真机 PWM/ADC 与功率级 HIL（HIL-PENDING） | `examples/bldc_pump_demo` 为宿主孪生与假总线；真实 25 kHz PWM 死区/ADC 同步采样/过流比较器链路与功率级台架实测尚未接入 | 不得把宿主孪生或 CBMC 保护证明当作真机功率级验证；需 G5 HIL 闭环 |
 | G5 HIL 台架 | `status.json` G5 共 **6** 项全部 `pending_hil`（掉电保持、睡眠 µA、LSE/CSS、ESAM 时序、STM32U5/MCXN947 外设、计量台架校准） | 未接台架，不得宣称量产就绪或物理指标达标 |
-| 全产品主环异步迁移与调度接入 | M2-1 存储队列只在共享组件/单测/host 试点，M2-2 调度/事件/阻塞核心为共享 C11 资产；各产品组合根尚未整体改为异步存储队列 + A 档预算准入主循环 | 全产品主环无阻塞与实时预算尚未逐产品证明；后续按产品组合根接入并补验收 |
+| 全产品主环异步迁移与调度接入 | IDIS 生产组合根已接入 `nd_rt_sched`/`nd_progress_wdog_t`/`nd_store_queue_step`（P10-M2-4a，4 镜像实测）；其余产品组合根尚未整体改为异步存储队列 + A 档预算准入主循环 | 全产品主环无阻塞与实时预算尚未逐产品证明；后续按产品组合根接入并补验收 |
 | V8500 17 个同名 `board.c` 副本 | 存量 17 个副本 + `nxp/mcxn947` 1 个已由重复源基线锁定，禁止新增；存量上收未完成 | 重复漂移风险仍存在，需后续上收 |
 | 第三方密码/TLS 隔离与许可闭环 | 标准密码库隔离区尚未引入（C70）；SBOM/SOUP 中 CMSIS/厂商文件存在 `UNVERIFIED-LICENSE` 标注，EU CRA 全量合规未证明 | 密码/TLS 复杂栈选型与逐仓许可核实待 M3 后续闭合 |
 | 三档产品交付全流程计时 | 脚手架、受影响 CI、配置解释等 M1 工具已落地，但“3 天二开”尚无跨完整新成品（含硬件/验收）自动计时证据 | 3 天交付仍为口径承诺，需真实新成品试点记录 |

@@ -28,46 +28,31 @@ static StaticQueue_t save_queue_buffer;
 static StaticSemaphore_t save_done_buffer;
 /* The static storage objects are the queue/semaphore control blocks; the
  * FreeRTOS static-create API returns the address of that same storage. */
-static QueueHandle_t save_queue_handle(void)
-{
-    return (QueueHandle_t)(void *)&save_queue_buffer;
-}
-static SemaphoreHandle_t save_done_handle(void)
-{
-    return (SemaphoreHandle_t)(void *)&save_done_buffer;
-}
+static QueueHandle_t save_queue_handle(void) {
+    return (QueueHandle_t)(void *)&save_queue_buffer; }
+static SemaphoreHandle_t save_done_handle(void) {
+    return (SemaphoreHandle_t)(void *)&save_done_buffer; }
 /* Single app_core timebase producer: the scheduler tick runs in SysTick
  * context, mirroring the bare-metal SysTick_Handler path. app_task keeps the
  * legacy ndv_timer_tick call, but never advances the app_core timebase. */
-void vApplicationTickHook(void)
-{
-    app_core_tick_from_isr(idis_app_core());
-}
-uint32_t idis_runtime_uptime_seconds(void)
-{
-    return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
-}
-void vApplicationGetIdleTaskMemory(StaticTask_t **tcb, StackType_t **stack, uint32_t *stack_words)
-{
+void vApplicationTickHook(void) {
+    app_core_tick_from_isr(idis_app_core()); }
+uint32_t idis_runtime_uptime_seconds(void) {
+    return (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ); }
+void vApplicationGetIdleTaskMemory(StaticTask_t **tcb, StackType_t **stack, uint32_t *stack_words) {
     *tcb = &idle_tcb;
     *stack = idle_stack;
-    *stack_words = configMINIMAL_STACK_SIZE;
-}
-void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
-{
+    *stack_words = configMINIMAL_STACK_SIZE; }
+void vApplicationStackOverflowHook(TaskHandle_t task, char *name) {
     (void)task;
     (void)name;
     for (;;) {
-    }
-}
-void app_core_pre_sleep(uint32_t *expected_idle_ticks)
-{
+    } }
+void app_core_pre_sleep(uint32_t *expected_idle_ticks) {
     if (!app_core_can_sleep(idis_app_core())) {
         *expected_idle_ticks = 0;
-    }
-}
-static void worker_task(void *argument)
-{
+    } }
+static void worker_task(void *argument) {
     (void)argument;
     uint8_t item;
     for (;;) {
@@ -83,10 +68,8 @@ static void worker_task(void *argument)
                 (void)xSemaphoreGive(save_done_handle());
             }
         }
-    }
-}
-static int freertos_request_critical_save(void)
-{
+    } }
+static int freertos_request_critical_save(void) {
     uint8_t item = SAVE_WORK_ITEM;
     (void)xSemaphoreTake(save_done_handle(), 0);
     idis_power()->freertos_critical_pending = 1;
@@ -96,15 +79,11 @@ static int freertos_request_critical_save(void)
     if (xSemaphoreTake(save_done_handle(), pdMS_TO_TICKS(2000u)) != pdPASS) {
         return -1;
     }
-    return 0;
-}
-static void freertos_request_periodic_save(void)
-{
+    return 0; }
+static void freertos_request_periodic_save(void) {
     uint8_t item = SAVE_WORK_ITEM;
-    (void)xQueueSend(save_queue_handle(), &item, 0);
-}
-static void app_task(void *argument)
-{
+    (void)xQueueSend(save_queue_handle(), &item, 0); }
+static void app_task(void *argument) {
     (void)argument;
     TickType_t last_wake = xTaskGetTickCount();
     for (;;) {
@@ -112,10 +91,8 @@ static void app_task(void *argument)
         idis_app_poll();
         idis_app_second_step();
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(10));
-    }
-}
-int main(void)
-{
+    } }
+int main(void) {
     mcu_init(NULL);
     /* FreeRTOS owns SysTick and enables interrupts when the scheduler starts;
      * reset the legacy timer list without arming the bare-metal tick. */
@@ -134,5 +111,4 @@ int main(void)
     }
     vTaskStartScheduler();
     for (;;) {
-    }
-}
+    } }

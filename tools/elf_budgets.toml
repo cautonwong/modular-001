@@ -79,14 +79,15 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # calls at 66 (<= 68) and all four images remain under 102,400 B.
 # P10-M2-1 fixup (2026-12-28): background-preerase/coalesce/cache fixes add
 # 144/164/184/204 B (90,516/92,100/95,336/97,168 B); re-pinned tightly.
-rom_limit = 90388
+# P10-M2-4a (2026-12-29): main loop runs nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), progress watchdog, async store queue and retained diag dump; measured ROM 92896 B and RAM+stack 43380 B, unresolved indirect calls stay 66.
+rom_limit = 92768
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
 # E-FIX: shared 640 B board buffer replaces stack arrays; 42,572 B = 64.9%.
-ram_limit = 43284
+ram_limit = 43380
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -129,12 +130,13 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # (90,920 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 91,936 B (91,808 + 128 B tolerance).
 # P10-M2-1 fixup: 92,100 B (91,972 + 128 B tolerance).
-rom_limit = 91972
+# P10-M2-4a (2026-12-29): main loop runs nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), progress watchdog, async store queue and retained diag dump; measured ROM 94484 B and RAM+stack 44924 B, unresolved indirect calls stay 66.
+rom_limit = 94356
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
 # E-FIX: shared 640 B board buffer; 44,116 B = 67.3%.
-ram_limit = 44828
+ram_limit = 44924
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -186,11 +188,12 @@ analysis = ["ci-idis_single-freertos-poll"]
 # (94,152 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 95,152 B (95,024 + 128 B tolerance).
 # P10-M2-1 fixup: 95,336 B (95,208 + 128 B tolerance).
-rom_limit = 95208
+# P10-M2-4a (2026-12-29): main loop runs nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), progress watchdog, async store queue and retained diag dump; measured ROM 97612 B and RAM+stack 49800 B, unresolved indirect calls stay 66.
+rom_limit = 97484
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
-ram_limit = 49352
+ram_limit = 49800
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -248,11 +251,12 @@ analysis = ["ci-idis_single-freertos-irq"]
 # (95,880 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 96,964 B (96,836 + 128 B tolerance).
 # P10-M2-1 fixup: 97,168 B (97,040 + 128 B tolerance).
-rom_limit = 97040
+# P10-M2-4a (2026-12-29): main loop runs nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), progress watchdog, async store queue and retained diag dump; measured ROM 99464 B and RAM+stack 52352 B, unresolved indirect calls stay 66.
+rom_limit = 99336
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
-ram_limit = 51904
+ram_limit = 52352
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
