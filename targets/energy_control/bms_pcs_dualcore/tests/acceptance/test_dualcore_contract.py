@@ -81,6 +81,21 @@ def dual_core_contract(ctx):
     assert hold is not None and int(hold.group(1)) >= 1, (
         "BOARD_HOLDUP_MS must be a positive power-fail budget")
 
+    module = read(root / "module.cmake")
+    assert "bms_board.c" in module
+    assert "board/board.c" not in module
+    board_c = read(root / "board/bms_board.c")
+    assert "board_shared_ipc" in board_c
+    assert "nd_port_ipc_doorbell_ring" in board_c
+    assert "nd_mcxn947_board_lvd_active" in board_c
+    shared = read(
+        Path(ctx.harness.root) / "infra/soc/nxp/mcxn947/nd_mcxn947_board.h"
+    )
+    assert "nd_mcxn947_board_monotonic_ticks" in shared
+    build = read(root / "build/CMakeLists.txt")
+    assert "SOURCES ${BOARD}/bms_board.c" in build
+    assert "SOURCES ${BOARD}/board.c" not in build
+
 
 @case(
     "bms_pcs.modbus-schema",

@@ -1,8 +1,4 @@
 {
   "schema": "board-duplicate-sources-v1",
-  "socs": {
-    "nxp/mcxn947": [
-      "board.c"
-    ]
-  }
+  "socs": {}
 }

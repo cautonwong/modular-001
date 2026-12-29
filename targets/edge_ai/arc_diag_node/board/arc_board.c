@@ -1,6 +1,6 @@
-#include "targets/energy_control/bms_pcs_dualcore/board/board.h"
+#include "targets/edge_ai/arc_diag_node/board/board.h"
 
-#include "infra/soc/nxp/mcxn947/soc.h"
+#include "infra/soc/nxp/mcxn947/nd_mcxn947_board.h"
 
 /* Both images define this symbol at the same shared-SRAM address. Core 0
  * initializes it; Core 1 only attaches. */
@@ -9,8 +9,7 @@ nd_amp_ipc_storage_t board_shared_ipc;
 
 void board_init(void)
 {
-    /* startup.c already ran nd_mcxn947_system_init(); the board adds pin mux
-     * and external rails when a real PCB exists. */
+    nd_mcxn947_board_init();
 }
 
 uint32_t board_hold_up_ms(void)
@@ -20,45 +19,33 @@ uint32_t board_hold_up_ms(void)
 
 uint32_t board_monotonic_ticks(void)
 {
-    return nd_mcxn947_lptim_raw();
+    return nd_mcxn947_board_monotonic_ticks();
 }
 
 uint32_t board_sample_current_milliamp(uint32_t tick)
 {
-    uint32_t phase = tick % 1000u;
-    return BOARD_SAMPLE_MIN_MA
-           + (BOARD_SAMPLE_MAX_MA - BOARD_SAMPLE_MIN_MA) * phase / 999u;
+    return nd_mcxn947_board_sample_current_milliamp(
+        tick, BOARD_SAMPLE_MIN_MA, BOARD_SAMPLE_MAX_MA);
 }
 
 int board_core1_power(int on)
 {
-    /* The minimal SoC package exposes SRAM-domain gating, not the Cortex-M33
-     * core power gate. Gate the Core 1 SRAM domain as the observable step;
-     * the core-domain SPC write is a HIL item. */
-    nd_mcxn947_power_gate(ND_MCXN947_POWER_SRAM1, on != 0);
-    return 0;
+    return nd_mcxn947_board_core1_power(on);
 }
 
 int board_lvd_active(void)
 {
-    return nd_mcxn947_lvd_triggered();
+    return nd_mcxn947_board_lvd_active();
 }
 
-/* No UART driver is in the minimal MCXN947 package; the wire endpoint is a
- * seam the product board fills in. The Modbus codec is still exercised by the
- * host unit test. */
 int board_comm_recv(uint8_t *buffer, uint32_t capacity)
 {
-    (void)buffer;
-    (void)capacity;
-    return 0;
+    return nd_mcxn947_board_comm_recv(buffer, capacity);
 }
 
 int board_comm_send(const uint8_t *buffer, uint32_t length)
 {
-    (void)buffer;
-    (void)length;
-    return 0;
+    return nd_mcxn947_board_comm_send(buffer, length);
 }
 
 /* Hardware mailbox doorbell: SEV wakes the other core from WFE/WFI. The
