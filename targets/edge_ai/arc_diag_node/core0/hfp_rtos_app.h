@@ -34,6 +34,7 @@ size_t app_core_diag_dump(nd_app_core_t *core, char *out, size_t cap);
 nd_rt_sched_t *app_core_sched(nd_app_core_t *core);
 const nd_jitter_hist_t *app_core_jitter(const nd_app_core_t *core);
 const nd_rt_cycle_stats_t *app_core_cycles(const nd_app_core_t *core);
+nd_evt_latest_t *app_core_latest(nd_app_core_t *core);
 nd_power_fsm_t *app_core_power(nd_app_core_t *core);
 int app_core_post_event(nd_app_core_t *core, int type, uint32_t data);
 int app_core_npu_powered(const nd_app_core_t *core);

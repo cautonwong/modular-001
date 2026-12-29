@@ -397,8 +397,10 @@ analysis = ["ci-bms_pcs_dualcore"]
 # 0 function pointers), embedded storage, progress watchdog, latest-event
 # cell, jitter histogram and app_core_diag_dump; measured ROM 9,328 B,
 # static RAM 3,572 B, worst stack 544 B, RAM+stack 4,116 B, 3 indirect calls,
-# 0 recursion edges. Ceilings follow the measurement.
-rom_limit = 9328
+# 0 recursion edges. FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 10,424 B, RAM+stack unchanged,
+# 3 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 10424
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4116
@@ -416,8 +418,10 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # so the LTO analysis stays per-image. P10-M2-4b adds the same M2 async main
 # loop on the RT-Thread image: measured ROM 12,952 B, static RAM 3,680 B,
 # worst stack 416 B, RAM+stack 4,096 B, 7 indirect calls, 0 recursion edges.
-# Ceilings follow the measurements.
-rom_limit = 12952
+# FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 14,040 B, RAM+stack unchanged,
+# 7 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 14040
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4096
@@ -489,8 +493,10 @@ analysis = [
 # MemManage_Handler and Core 1 untouched), embedded watchdog/latest/jitter
 # storage and app_core_diag_dump; measured ROM 17,740 B, static RAM 4,188 B,
 # worst stack 1,184 B, RAM+stack 5,372 B, 6 indirect calls, 0 recursion edges.
-# Ceilings follow the measurements.
-rom_limit = 17740
+# FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 18,944 B, RAM+stack unchanged,
+# 6 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 18944
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 5372

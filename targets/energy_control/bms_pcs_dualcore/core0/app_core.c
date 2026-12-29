@@ -412,10 +412,10 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
                       || nd_power_fsm_state(app->power)
                              == ND_POWER_BROWNOUT_SAVING;
     if (urgent_brownout != 0) {
-        /* Brownout must preempt the cadence, never wait for a periodic poll. */
+        /* Brownout must preempt the cadence, never wait for a periodic poll.
+         * brownout_step() owns latest-event publication so an LVD clear is
+         * reported as LVD_CLEARED, not overwritten back to BROWNOUT. */
         brownout_step();
-        nd_evt_latest_publish(&app->latest,
-                              (uint32_t)ND_POWER_EVENT_BROWNOUT);
         nd_progress_wdog_heartbeat(
             &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_POWER_BROWNOUT));
     }
@@ -480,11 +480,17 @@ const nd_rt_cycle_stats_t *app_core_cycles(const nd_app_core_t *app)
     return app != NULL ? &app->cycles : NULL;
 }
 
+nd_evt_latest_t *app_core_latest(nd_app_core_t *app)
+{
+    return app != NULL ? &app->latest : NULL;
+}
+
 nd_power_fsm_t *app_core_power(nd_app_core_t *app)
 {
     return app != NULL ? app->power : NULL;
 }
 
+__attribute__((used, retain))
 size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
 {
     nd_rt_queue_diag_t queue;
@@ -502,7 +508,7 @@ size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
         queue.current = current;
         queue.high_watermark = current > pending ? current : pending;
         queue.rx = app->received;
-        queue.dropped = app->trips;
+        queue.dropped = 0u;
         count = 1u;
     }
     return nd_rt_diag_dump(out, cap, &queue, count, app->sched);

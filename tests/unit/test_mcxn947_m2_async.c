@@ -88,6 +88,7 @@ size_t bms_app_core_diag_dump(nd_app_core_t *core, char *out, size_t cap);
 nd_rt_sched_t *bms_app_core_sched(nd_app_core_t *core);
 const nd_jitter_hist_t *bms_app_core_jitter(const nd_app_core_t *core);
 const nd_rt_cycle_stats_t *bms_app_core_cycles(const nd_app_core_t *core);
+nd_evt_latest_t *bms_app_core_latest(nd_app_core_t *core);
 nd_power_fsm_t *bms_app_core_power(nd_app_core_t *core);
 
 /* Edge-AI diagnostic node entry points. */
@@ -103,6 +104,7 @@ size_t arc_app_core_diag_dump(nd_app_core_t *core, char *out, size_t cap);
 nd_rt_sched_t *arc_app_core_sched(nd_app_core_t *core);
 const nd_jitter_hist_t *arc_app_core_jitter(const nd_app_core_t *core);
 const nd_rt_cycle_stats_t *arc_app_core_cycles(const nd_app_core_t *core);
+nd_evt_latest_t *arc_app_core_latest(nd_app_core_t *core);
 nd_power_fsm_t *arc_app_core_power(nd_app_core_t *core);
 int arc_app_core_post_event(nd_app_core_t *core, int type, uint32_t data);
 int arc_app_core_npu_powered(const nd_app_core_t *core);
@@ -219,11 +221,15 @@ static void test_bms_scheduler_admission_watchdog_jitter_and_diag(void)
 static void test_bms_urgent_brownout_preempts_without_cadence(void)
 {
     nd_app_core_t *app;
+    nd_evt_latest_t *latest;
+    uint32_t event = 0u;
     uint32_t stalled = 0u;
 
     reset_fakes();
     bms_app_init();
     app = bms_app_core_instance();
+    latest = bms_app_core_latest(app);
+    TEST_ASSERT_NOT_NULL(latest);
     TEST_ASSERT_EQUAL_INT(3, bms_app_core_sched_run(app, 0u, 5000u));
     TEST_ASSERT_EQUAL_INT(1, bms_app_core_wdog_ready_and_reset(app,
                                                                &stalled));
@@ -233,6 +239,8 @@ static void test_bms_urgent_brownout_preempts_without_cadence(void)
     TEST_ASSERT_EQUAL_INT(1, bms_app_poll_once(app));
     TEST_ASSERT_EQUAL_INT(ND_POWER_BROWNOUT_SAVING,
                           nd_power_fsm_state(bms_app_core_power(app)));
+    TEST_ASSERT_EQUAL_INT(1, nd_evt_latest_consume(latest, &event));
+    TEST_ASSERT_EQUAL_UINT32(ND_POWER_EVENT_BROWNOUT, event);
     TEST_ASSERT_EQUAL_INT(0, bms_app_core_wdog_ready_and_reset(app,
                                                                &stalled));
     TEST_ASSERT_EQUAL_UINT32(TEST_TASK_BIT(0) | TEST_TASK_BIT(1), stalled);
@@ -241,6 +249,9 @@ static void test_bms_urgent_brownout_preempts_without_cadence(void)
     TEST_ASSERT_EQUAL_INT(1, bms_app_poll_once(app));
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER,
                           nd_power_fsm_state(bms_app_core_power(app)));
+    /* LVD clear must publish LVD_CLEARED, not be overwritten to BROWNOUT. */
+    TEST_ASSERT_EQUAL_INT(1, nd_evt_latest_consume(latest, &event));
+    TEST_ASSERT_EQUAL_UINT32(ND_POWER_EVENT_LVD_CLEARED, event);
 }
 
 static void test_arc_scheduler_admission_and_urgent_event_drain(void)
@@ -307,7 +318,9 @@ static void test_arc_scheduler_admission_and_urgent_event_drain(void)
 static void test_arc_urgent_brownout_gates_npu_before_delta_commit(void)
 {
     nd_app_core_t *app;
+    nd_evt_latest_t *latest;
     nd_power_fsm_t *power;
+    uint32_t event = 0u;
     uint32_t stalled = 0u;
 
     reset_fakes();
@@ -332,6 +345,8 @@ static void test_arc_urgent_brownout_gates_npu_before_delta_commit(void)
 
     /* Urgent brownout from LVD: NPU power-off, NPU fault, delta seal and
      * FSM saving state all happen immediately (no cadence wait). */
+    latest = arc_app_core_latest(app);
+    TEST_ASSERT_NOT_NULL(latest);
     fake_lvd = 1;
     (void)arc_app_core_sched_run(app, 30000u, 5000u);
     TEST_ASSERT_EQUAL_INT(0, arc_app_core_npu_powered(app));
@@ -341,12 +356,16 @@ static void test_arc_urgent_brownout_gates_npu_before_delta_commit(void)
                           nd_power_fsm_state(power));
     TEST_ASSERT_EQUAL_INT(1,
                           nd_brownout_delta_valid(arc_app_core_delta(app)));
+    TEST_ASSERT_EQUAL_INT(1, nd_evt_latest_consume(latest, &event));
+    TEST_ASSERT_EQUAL_UINT32(EVT_BROWNOUT, event);
 
-    /* Clearing LVD releases the hold and resumes low-power operation. */
+    /* Clearing LVD releases the hold and resumes low-power operation without
+     * overwriting the latest event back to BROWNOUT. */
     fake_lvd = 0;
     (void)arc_app_core_sched_run(app, 40000u, 5000u);
     TEST_ASSERT_EQUAL_INT(ND_POWER_RUN_LOW_POWER,
                           nd_power_fsm_state(power));
+    TEST_ASSERT_EQUAL_INT(0, nd_evt_latest_consume(latest, &event));
 }
 
 void setUp(void) {}

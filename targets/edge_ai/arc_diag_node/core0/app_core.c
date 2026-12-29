@@ -321,9 +321,13 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
                              == ND_POWER_BROWNOUT_SAVING;
     if (urgent_brownout != 0) {
         /* Brownout preempts the cadence; brownout_step keeps the NPU
-         * power-off before delta-seal commit ordering. */
+         * power-off before delta-seal commit ordering. Publish EVT_BROWNOUT
+         * only while LVD is active so an LVD-clear exit does not overwrite
+         * the latest event back to BROWNOUT. */
         brownout_step();
-        nd_evt_latest_publish(&app->latest, (uint32_t)EVT_BROWNOUT);
+        if (board_lvd_active()) {
+            nd_evt_latest_publish(&app->latest, (uint32_t)EVT_BROWNOUT);
+        }
         nd_progress_wdog_heartbeat(
             &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_IPC_POWER));
     }
@@ -401,6 +405,11 @@ const nd_rt_cycle_stats_t *app_core_cycles(const nd_app_core_t *app)
     return app != NULL ? &app->cycles : NULL;
 }
 
+nd_evt_latest_t *app_core_latest(nd_app_core_t *app)
+{
+    return app != NULL ? &app->latest : NULL;
+}
+
 nd_power_fsm_t *app_core_power(nd_app_core_t *app)
 {
     return app != NULL ? app->power : NULL;
@@ -429,6 +438,7 @@ const nd_brownout_delta_t *app_core_delta(const nd_app_core_t *app)
     return app != NULL ? &app->delta : NULL;
 }
 
+__attribute__((used, retain))
 size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
 {
     nd_rt_queue_diag_t queues[2];
