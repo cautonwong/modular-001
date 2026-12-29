@@ -13,6 +13,7 @@
 | `energy_control/rn8615_dualcore` | 2 | `renergy/rn8615` | baremetal, freertos, threadx | 5 | `rn8615_dualcore_core0_baremetal`: ROM 6964 / RAM 81920; `rn8615_dualcore_core0_freertos`: ROM 10488 / RAM 81920; `rn8615_dualcore_core0_threadx`: ROM 10864 / RAM 81920; `rn8615_dualcore_core1`: ROM 7036 / RAM 81920 | no |
 | `metering/idis_single` | 2 | `v85xxp/v8500` | baremetal, freertos | 26 | `idis_single_baremetal_poll`: ROM 92908 / RAM 65536; `idis_single_baremetal_irq`: ROM 94496 / RAM 65536; `idis_single_freertos_poll`: ROM 97628 / RAM 65536; `idis_single_freertos_irq`: ROM 99480 / RAM 65536 | no |
 | `metering/stategrid_single` | 2 | `v85xxp/v8500` | baremetal | 40 | `stategrid_gnu_linkcheck`: ROM 140451 / RAM 32768 | no |
+| `sensor/env_monitor` | 2 | `st/stm32u5` | baremetal | 9 | `env_monitor_baremetal`: ROM 7312 / RAM 32768 | no |
 
 ## Example profile
 

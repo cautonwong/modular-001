@@ -126,6 +126,7 @@ targets/   每块 PCB 唯一的组合根：静态状态、端口接线与薄运�
 | [BMS PCS 双核](../../targets/energy_control/bms_pcs_dualcore/product.toml) | `nxp/mcxn947` Cortex-M33 | FreeRTOS/RT-Thread + baremetal Core1 | AMP 双核、IPC、Modbus 与 MCXN947 装配 |
 | [RN8615 双核](../../targets/energy_control/rn8615_dualcore/README.md) | `renergy/rn8615` RV32IMAC | baremetal/FreeRTOS/ThreadX，4 镜像 | RISC-V 双核 AMP、ThreadX 6.4.3 移植胶水、共享 SRAM |
 | [BLDC 泵 FOC 控制](../../targets/drive/bldc_pump/product.toml) | `nxp/mcxn947` Cortex-M33 | baremetal | Q15 FOC、A 档预算准入调度、deferred 事件与采样块环、L2 保护与直通急停 |
+| [环境监测终端](../../targets/sensor/env_monitor/product.toml) | `st/stm32u5` Cortex-M33 | baremetal | 定点阈值/告警 FSM、ADS1115 采集、SSD1306 异步刷新、10 B Modbus 寄存器表 |
 | [边缘 AI 诊断节点](../../targets/edge_ai/arc_diag_node/product.toml) | `nxp/mcxn947` Cortex-M33 | FreeRTOS + baremetal Core1 | 异步 NPU 推理壳、Ed25519 OTA、Profile M 静态模块槽与 MPU |
 | [RNC406 参考样板](../../targets/edge_ai/rnc406_ref/README.md) | `renergy/rnc406` RV32IMAC | baremetal/FreeRTOS/ThreadX，4 镜像 | 双核参考平台、NPU 边界、RV32 ThreadX |
 
