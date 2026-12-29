@@ -328,3 +328,4 @@ nd-core|tests/unit/test_can_transceiver.c
 nd-core|tests/unit/test_ssd1306.c
 nd-core|tests/unit/test_ads1115.c
 nd-core|tests/unit/test_target_bldc_pump.c
+nd-profiles-idis|tests/unit/test_idis_app_async_sched.c

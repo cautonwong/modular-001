@@ -203,6 +203,8 @@ void rtc_init(void);
 nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now);
 void profile_watchdog_feed(void *ctx);
 int energy_pulse_store_init(void);
+void idis_store_queue_cancel_all(void);
+void idis_store_queue_abort_active(void);
 int load_persisted(void);
 int save_energy_book(void *ctx);
 void set_product_identity(void);

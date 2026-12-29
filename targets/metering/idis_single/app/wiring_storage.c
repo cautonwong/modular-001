@@ -6,6 +6,29 @@ _Static_assert(BOARD_FLASH_SIZE % BOARD_FLASH_SECTOR == 0, "the energy pulse blo
  * that layout from drifting. */
 _Static_assert(offsetof(nd_idis_objects_t, load_control_2) == offsetof(nd_idis_objects_t, load_control_1) + sizeof(nd_disconnect_snapshot_storage_t), "relay snapshots must stay contiguous");
 _Static_assert(offsetof(nd_idis_objects_t, mbus_disconnect) == offsetof(nd_idis_objects_t, load_control_1) + 2u * sizeof(nd_disconnect_snapshot_storage_t), "relay snapshots must stay contiguous");
+/* Abort an in-flight queue backend op before the queue drops its active
+ * descriptor; otherwise the EEPROM state machine still points at the slot. */
+static void idis_store_queue_abort_op(void)
+{
+    if (idis_storage()->store_queue_op != NULL) {
+        nd_eeprom_async_abort(idis_storage()->store_queue_op);
+        idis_storage()->store_queue_op = NULL;
+    }
+}
+void idis_store_queue_abort_active(void)
+{
+    idis_store_queue_abort_op();
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_abort_active(idis_storage()->store_queue);
+    }
+}
+void idis_store_queue_cancel_all(void)
+{
+    idis_store_queue_abort_op();
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_cancel(idis_storage()->store_queue);
+    }
+}
 static int idis_queue_write_start(void *ctx, uint8_t device_id, uint32_t offset,
                                   const uint8_t *buf, uint16_t len,
                                   uint32_t now_us)
@@ -165,6 +188,7 @@ int energy_pulse_store_init(void)
     };
     idis_storage()->store_queue = nd_store_queue_init(
         &idis_storage()->store_queue_storage, &queue_config);
+    app_core_bind_store_queue(&idis_power()->core, idis_storage()->store_queue);
     return idis_storage()->store_queue != NULL ? 0 : -1;
 }
 int load_persisted(void)
@@ -205,9 +229,7 @@ int load_persisted(void)
 void idis_app_save_periodic_now(void)
 {
     mcu_clear_watchdog();
-    if (idis_storage()->store_queue != NULL) {
-        nd_store_queue_abort_active(idis_storage()->store_queue);
-    }
+    idis_store_queue_abort_active();
     nd_store_t *eeprom = board_store_port(&idis_storage()->board);
     (void)nd_idis_clock_save(&idis_metering()->objects.clock, eeprom, EEPROM_CLOCK);
     (void)nd_idis_energy_save(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), eeprom, EEPROM_ENERGY);
@@ -237,9 +259,7 @@ int save_energy_book(void *ctx)
 {
     (void)ctx;
     mcu_clear_watchdog();
-    if (idis_storage()->store_queue != NULL) {
-        nd_store_queue_cancel(idis_storage()->store_queue);
-    }
+    idis_store_queue_cancel_all();
     /* A reset is not a pulse: fold it into a new base and reset the journal
      * before reporting success, or replay would resurrect the cleared bills. */
     int result = nd_idis_energy_commit(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), board_store_port(&idis_storage()->board), EEPROM_ENERGY);
@@ -252,9 +272,7 @@ int save_energy_book(void *ctx)
 }
 void idis_app_save_critical_now(void)
 {
-    if (idis_storage()->store_queue != NULL) {
-        nd_store_queue_cancel(idis_storage()->store_queue);
-    }
+    idis_store_queue_cancel_all();
     nd_store_t *eeprom = board_store_port(&idis_storage()->board);
     /* Power-off folds the accepted pulses that only the journal holds. With
      * none since the last commit, the base is already current. */

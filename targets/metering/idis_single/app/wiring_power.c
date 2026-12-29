@@ -1,5 +1,31 @@
 #include "wiring_state.h"
 #include "wiring_idis.h"
+
+/* Host power tests link wiring_power without wiring_storage; the strong
+ * implementations live in wiring_storage.c and override these in firmware.
+ * The fallback must not reference the real EEPROM driver object because the
+ * host test provides its own EEPROM stubs. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((weak))
+#endif
+void idis_store_queue_abort_active(void)
+{
+    idis_storage()->store_queue_op = NULL;
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_abort_active(idis_storage()->store_queue);
+    }
+}
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((weak))
+#endif
+void idis_store_queue_cancel_all(void)
+{
+    idis_storage()->store_queue_op = NULL;
+    if (idis_storage()->store_queue != NULL) {
+        nd_store_queue_cancel(idis_storage()->store_queue);
+    }
+}
+
 nd_app_core_t *idis_app_core(void)
 {
     return &idis_power()->core;
@@ -130,9 +156,7 @@ int brownout_capture(void)
     if (idis_storage()->brownout_op != NULL || idis_storage()->brownout_dev == NULL) {
         return 0;
     }
-    if (idis_storage()->store_queue != NULL) {
-        nd_store_queue_cancel(idis_storage()->store_queue);
-    }
+    idis_store_queue_cancel_all();
     store = nd_pulse_store_port(&idis_storage()->energy_pulse_storage);
     if (store != NULL) {
         base_generation = nd_pulse_store_journal_generation(store);
@@ -316,9 +340,7 @@ void on_second(uint32_t seconds)
         request_periodic_save();
     }
     if (idis_metering()->energy_commit_pending && idis_storage()->brownout_op == NULL && idis_power()->brownout_event_pending == 0u && idis_power()->critical_save_deferred == 0u) {
-        if (idis_storage()->store_queue != NULL) {
-            nd_store_queue_cancel(idis_storage()->store_queue);
-        }
+        idis_store_queue_cancel_all();
         if (nd_idis_energy_commit(idis_metering()->objects.energy, nd_pulse_store_port(&idis_storage()->energy_pulse_storage), board_store_port(&idis_storage()->board), EEPROM_ENERGY) == 0) {
             idis_metering()->energy_commit_pending = 0;
             idis_metering()->energy_appends_pending = 0;
@@ -358,15 +380,20 @@ int idis_app_init(void)
     app_core_set_save_hooks(&idis_power()->core, default_critical_save, default_periodic_save);
     return 0;
 }
+void idis_app_meter_periodic(void)
+{
+    idis_app_second_step();
+}
 void idis_app_poll(void)
 {
-    (void)app_poll_once(&idis_power()->core);
-    brownout_step();
-    if (idis_storage()->store_queue != NULL) {
-        (void)nd_store_queue_step(idis_storage()->store_queue,
-                                  app_core_now_ms(&idis_power()->core) * 1000u,
-                                  200u);
+    nd_app_core_t *core = &idis_power()->core;
+    uint32_t stalled = 0u;
+
+    (void)app_core_sched_run(core, app_core_now_us(core), 2000u);
+    if (app_core_wdog_ready_and_reset(core, &stalled) != 0) {
+        mcu_clear_watchdog();
     }
+    brownout_step();
 }
 void idis_app_second_step(void)
 {

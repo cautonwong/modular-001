@@ -20,7 +20,7 @@
 - `./ci.sh`：192 个 host ctest（190 单测 + 2 仿真）、strict 189；IDIS 验收 17/17；stategrid 验收矩阵 169 行（A=139、X=30，143 个 `@case`）。
 - 形式化：16 到 17 个 CBMC 证明入口、18 个变异负例、6 个 TLA+ 模型、6 个 trace replay、13 个 libFuzzer 目标（各 10,000 runs），`formal: ok`。
 - 棘轮：可变全局 `domains/` 与 `components/` 均为 `0`，全仓基线 86 条（`infra/` 43、`targets/` 35、`tests/` 8）；转换告警 0；unused-result 丢弃 0；product-link 源例外 0；reachability 例外 0。
-- IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 硬上限）：裸机 POLL `90,412`、裸机 IRQ `91,996`、FreeRTOS POLL `95,228`、FreeRTOS IRQ `97,060 B`，最紧余量 `5,340 B`；`app/` 装配代码 `1,497 LOC`。
+- IDIS ROM（pinned Zephyr SDK 1.0.1 arm-zephyr-eabi GCC 14.3.0，100 KiB / 102,400 B 硬上限）：裸机 POLL `92,908`、裸机 IRQ `94,496`、FreeRTOS POLL `97,628`、FreeRTOS IRQ `99,480 B`，最紧余量 `2,920 B`；`app/` 装配代码物理 `1,887` 行（去注释与纯大括号逻辑行 `1,378` 行，P10-M2-4a 接入 M2 调度/看门狗/异步队列后）。
 - State Grid ROM（`stategrid_gnu_linkcheck`）：实测 `140,611 B`（较 `170,887 B` 净降 `30,276 B`；其中干净架构层加双协议帧引擎与运行库约 `50 KiB`，含 P10-M0-1 安全修复 `108 B` 与 P10-M0-4 掉电 EEPROM `16 B`）；RAM 加最坏栈 `25,448 B`（`77.7%`）；`app/` 占 `12,586 LOC`。
 - `check_layers`、`check_modules`、`check_units`、`check_platform_boundary` 全绿。
 
