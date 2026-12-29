@@ -5,11 +5,11 @@
 #include "domains/power_control/tariff/tariff.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
-int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf);
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/include/tariff_applications.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
+int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf);
 /* Parameter GET family, moved from GET_4_Parameter. The catalog row selects
  * the source; this file owns the encoding and the parameter-store access.
  *

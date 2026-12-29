@@ -12,6 +12,11 @@
 /* The retired resource-map entry ran these checks before its per-class switch.
  * Every port method repeats them so a class keeps the old order: meter type
  * first, then the ACTION time tag, then the parameter check for SET/ACTION. */
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "port.h"
+#include "components/core/ports/resource_access.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/protocol/dl698/parameter_port.h"
 static int object_begin(void *ctx, const nd_dl698_object_req_t *req,
                         nd_dl698_object_rsp_t *rsp)
 {
@@ -155,4 +160,62 @@ int nd_sg698_resource(void *instance, uint32_t id, uint8_t *buf,
     rsp.dar = DAR_SUCCESS;
     r = nd_sg698_dispatch(instance, &req, &rsp);
     return r;
+}
+
+static int parameter_index(dl698_parameter_t parameter, uint16_t *id)
+{
+    switch (parameter) {
+    case DL698_PARAM_SECURITY_MODE_EXDATA:
+        *id = SecurityMode_EXData;
+        break;
+    case DL698_PARAM_SECURITY_MODE_EN:
+        *id = SecurityMode_En;
+        break;
+    case DL698_PARAM_REPORT_FOLLOW_EN:
+        *id = FollowReport_en;
+        break;
+    case DL698_PARAM_REPORT_CHANNEL:
+        *id = Report_channel;
+        break;
+    case DL698_PARAM_REPORT_ACTIVE_EN:
+        *id = ActiveReport_en;
+        break;
+    case DL698_PARAM_REPORT_3320_LIST_IR:
+        *id = Report3320_OADList1;
+        break;
+    case DL698_PARAM_REPORT_3320_LIST_RS485_1:
+        *id = Report3320_OADList2;
+        break;
+    case DL698_PARAM_REPORT_3320_LIST_PLC:
+        *id = Report3320_OADList3;
+        break;
+    case DL698_PARAM_REPORT_3320_LIST_RS485_2:
+        *id = Report3320_OADList4;
+        break;
+    case DL698_PARAM_CONNECT_PASSWORD:
+        *id = Meter_Password;
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+static uint32_t parameter_address(uint16_t id)
+{
+    return ((uint32_t)RES_DEV_EEPROM << 24)
+           + ((uint32_t)mbase_block_parameter << 16) + id;
+}
+
+int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
+                         uint8_t *buffer, size_t length)
+{
+    uint16_t id;
+
+    if ((ctx == NULL) || (parameter_index(parameter, &id) != 0)) {
+        return -1;
+    }
+    return nd_get_index_port(ctx, parameter_address(id), buffer,
+                             (uint16_t)length) < 0
+           ? -1 : 0;
 }

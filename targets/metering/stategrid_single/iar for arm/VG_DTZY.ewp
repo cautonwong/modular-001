@@ -2419,15 +2419,6 @@
                 <name>$PROJ_DIR$\..\protocol698\factory_cfg.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_3_Event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_4_Parameter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_f_Other.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol698\nd698_core.c</name>
             </file>
             <file>
@@ -2497,9 +2488,6 @@
         <group>
             <name>map_645</name>
             <file>
-                <name>$PROJ_DIR$\..\protocol645\645id_table.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_01_.c</name>
             </file>
             <file>
@@ -2509,16 +2497,10 @@
                 <name>$PROJ_DIR$\..\protocol645\ctl_04_.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\protocol645\dl645_read.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read00.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read02.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol645\ctl_11_read05.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_14_check.c</name>
@@ -2683,9 +2665,6 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\runstatus.c</name>
             </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\static_checksum.c</name>
-            </file>
         </group>
         <group>
             <name>upgrade</name>
@@ -2702,9 +2681,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\driver_entry.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\uart_timeout_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\storage_device.c</name>
@@ -2736,12 +2712,6 @@
     <file>
         <name>$PROJ_DIR$\..\app\relay_control_adapter.c</name>
         <name>$PROJ_DIR$\..\app\relay_control_ui.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\record_storage_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\dl698_parameter_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\protocol\dl698_object_port.c</name>
@@ -2793,24 +2763,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\esam_status_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\backlight_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\timer_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\record_message_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\relay_status_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\metering_input_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\platform_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\tariff_lookup.c</name>

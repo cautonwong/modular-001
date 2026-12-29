@@ -393,13 +393,11 @@ int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
             buf_to_uint16_msb((uint8_t *)req->data + 1);
         return 1;
     case 4:
-        return frozen_apply(ctx, req->oad, req->data, req->data_len,
-                        FROZEN_MODE_ADD_ONE);
+        return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_ONE);
     case 5:
         return frozen_delete_one(ctx, req->oad, req->data, req->data_len);
     case 7:
-        return frozen_apply(ctx, req->oad, req->data, req->data_len,
-                        FROZEN_MODE_ADD_MULTI);
+        return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_MULTI);
     case 8:
         return frozen_delete_all(ctx, req->oad, req->data, req->data_len);
     default:

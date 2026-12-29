@@ -7,6 +7,7 @@
  * fields through nd_get_index_port/nd_set_index_port.
  */
 #include "components/profiles/stategrid_single/include/nd_sg645_access.h"
+#include "components/profiles/stategrid_single/include/app_config.h"
 #include "components/profiles/stategrid_single/include/nd_sg645_record.h"
 
 #include <stdbool.h>
@@ -38,7 +39,7 @@ uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((n
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((noinline));
 uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((noinline));
 unsigned char GetWeek645(unsigned char *Addr) __attribute__((noinline));
-uint8_t get_current_plc_baud(void *instance) __attribute__((noinline));
+uint8_t get_current_plc_baud(void *instance);
 unsigned char Date_645Format_Check(unsigned char *Addr) __attribute__((noinline));
 unsigned char Time_645Format_Check(unsigned char *Addr) __attribute__((noinline));
 unsigned char ChangeTime_Format_Check(unsigned char *Addr) __attribute__((noinline));
@@ -1064,4 +1065,19 @@ int8_t nd_sg645_comm_write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         return 0;
     }
     return sp == 0 ? 0 : RS_ERR_OTHERS;
+}
+
+uint8_t get_current_plc_baud(void *instance)
+{
+    uint8_t baud = DEF_BAUT_PLC;
+    if (nd_mbase_Baut_plc_neg(nd_mb_mbase(instance)) <= 10)
+    {
+        baud = nd_mbase_Baut_plc_neg(nd_mb_mbase(instance));
+    }
+    else
+    {
+        if (nd_mbase_Baut_plc(nd_mb_mbase(instance)) <= 10)
+            baud = nd_mbase_Baut_plc(nd_mb_mbase(instance));
+    }
+    return baud;
 }

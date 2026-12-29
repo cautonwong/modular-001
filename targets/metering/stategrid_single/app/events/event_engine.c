@@ -861,3 +861,8 @@ void updata_powerdown_time(void *instance)
         write_powerdown_time(instance);
     }
 }
+
+void nd_record_message_send(void *instance, uint16_t record_id)
+{
+    stategrid_record_enqueue((stategrid_context_t *)instance, record_id);
+}

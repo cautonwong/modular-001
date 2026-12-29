@@ -6,6 +6,7 @@
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
+#include "components/profiles/stategrid_single/include/context_view.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/core/ports/pipeline_view.h"
@@ -1845,3 +1846,183 @@ const uint32_t event_oad_list[] =
     0xFF310000,   //电能表编程事件645
 };
 const uint8_t event_oad_num = sizeof(event_oad_list) / sizeof(event_oad_list[0]);
+
+uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    uint8_t value = 0;
+    uint32_t AddrID;
+
+    if (!nd_mb_valid(instance)) return 0xFF;
+    struct record_storage_id_info_t *info =
+        (struct record_storage_id_info_t *)(void *)
+            ((stategrid_context_t *)instance)->work.verify;
+    if (get_record_id_info(instance, oad, info) <= 0) return 0xFF;
+    AddrID = (mode == 0) ? info->rpt_flag : info->rpt_mode;
+    if (AddrID == 0) return 0;
+    nd_get_index_port(port, AddrID, &value, 1);
+    return value;
+}
+
+uint8_t get_event_oad_class(uint32_t oad)
+{
+    uint16_t OI;
+    OI = get_OAD_OI(oad);
+
+    if (((OI >= 0x3000) && (OI <= 0x3008)) || (OI == 0x300B))
+    {
+        return 24;
+    }
+    return 7;
+}
+
+int check_record_item_support(void *instance, uint32_t oad)
+{
+    struct record_storage_id_info_t  record_id_info;
+    int ret;
+
+    ret = get_record_id_info(instance, oad, &record_id_info);
+    if (ret <= 0)
+    {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
+    return 1;
+}
+
+int check_record_table_oad__support(void *instance, uint32_t oad)
+{
+    struct record_storage_id_info_t  record_id_info;
+    int ret;
+    uint16_t OI;
+    uint8_t index, attr, OadClass = 7, ndv_class, Schem = 0;
+
+    ret = get_record_id_info(instance, oad, &record_id_info);
+    if (ret <= 0)
+    {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
+
+    OI = get_OAD_OI(oad);
+    attr = get_OAD_Attribute(oad);
+    ndv_class = get_OAD_Class(oad);
+    index = get_OAD_Index(oad);
+    Schem = get_OAD_Schem(oad);
+
+    if (ndv_class == 5)
+    {
+        OadClass = 9;
+    }
+    else if(ndv_class == 3)
+    {
+        OadClass = 7;
+        if (((OI >= 0x3000) && (OI <= 0x3008)) || (OI == 0x300B))
+        {
+            OadClass = 24;
+        }
+    }
+
+    if((index != 0)||(Schem != 0))
+    {
+        return -DAR_OTHERS_ERROR;
+    }
+
+    if ((OadClass == 9) || (OadClass == 7))
+    {
+        if ((attr != 2))
+        {
+            return -DAR_OTHERS_ERROR;
+        }
+    }
+    else if(OadClass == 24)
+    {
+        if ((attr != 7))
+        {
+            return -DAR_OTHERS_ERROR;
+        }
+    }
+
+    return 1;
+}
+
+typedef struct
+{
+    uint16_t    s_index;
+    uint16_t    oad;
+    uint8_t     atr;
+    uint8_t     tag;
+    uint8_t     len;
+} general_get4;
+
+static const general_get4 general_get4_talble[] =
+{
+    User_Number,               0x4003,     0x02,   TYPE_octet_string,      6,
+    SeasonTable_Changetime,    0x4008,     0x02,   TYPE_date_time_s,       7,
+    DayTable_Changetime,       0x4009,     0x02,   TYPE_date_time_s,       7,
+    Meter_Num,                 0x4010,     0x02,   TYPE_unsigned,          1,
+    Weekend,                   0x4012,     0x02,   TYPE_bit_string,        1,
+    WeekendFee,                0x4013,     0x02,   TYPE_unsigned,          1,
+    Meter_CT,                  0x401C,     0x02,   TYPE_double_long_unsigned,   4,
+    Meter_PT,                  0x401D,     0x02,   TYPE_double_long_unsigned,   4,
+    Pulse_Width,               0x4102,     0x02,   TYPE_unsigned,          1,
+    ASCII_AssetsMan,           0x4103,     0x02,   TYPE_visible_string,    32,
+    ASCII_Un,                  0x4104,     0x02,   TYPE_visible_string,    6,
+    ASCII_Ib,                  0x4105,     0x02,   TYPE_visible_string,    6,
+    ASCII_Imax,                0x4106,     0x02,   TYPE_visible_string,    6,
+    ASCII_Imin,                0x4106,     0x03,   TYPE_visible_string,    6,
+    ASCII_Itr,                 0x4106,     0x04,   TYPE_visible_string,    6,
+    ASCII_AccuracyClass1,      0x4107,     0x02,   TYPE_visible_string,    4,
+    Meter_Const1,              0x4109,     0x02,   TYPE_double_long_unsigned,   4,
+    ASCII_MeterType,           0x410B,     0x02,   TYPE_visible_string,    32,
+    SoftWareNo,                0x4111,     0x02,   TYPE_visible_string,    16,
+    Meter_Password,            0x4401,     0x02,   TYPE_visible_string,    8,
+};
+
+int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf)
+{
+    void *port = ctx;
+    uint16_t oad,i;
+    uint8_t attribute;
+    uint8_t* p = buf;
+    uint32_t addr=0;
+
+    switch(id)
+    {
+        case 0x40132200:
+            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_WeekTab);
+            nd_get_index_port(port, addr, p, 2);
+            p += 2;
+            return (p-buf);
+        case 0x41122200:
+            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + BeforSet_ActCom);
+            nd_get_index_port(port, addr, p, 3);
+            p += 3;
+            return (p-buf);
+        default:
+            break;
+    }
+
+    oad = (uint16_t)((id & 0xFFFF0000) >> 16);
+    attribute = (uint8_t)((id & 0x0000FF00) >> 8);
+
+    for(i=0; i < sizeof(general_get4_talble)/sizeof(general_get4); i++)
+    {
+        if((oad == general_get4_talble[i].oad) && (attribute == general_get4_talble[i].atr))
+        {
+            if(0x4401 == oad)   return -DAR_RW_REJECT;
+            *p++ = general_get4_talble[i].tag;
+            if((general_get4_talble[i].tag == TYPE_octet_string) || (general_get4_talble[i].tag == TYPE_visible_string))
+            {
+                *p++ = general_get4_talble[i].len;
+            }
+            else if(general_get4_talble[i].tag == TYPE_bit_string)
+            {
+                *p++ = general_get4_talble[i].len * 8;
+            }
+            addr = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + general_get4_talble[i].s_index);
+            nd_get_index_port(port, addr, p, general_get4_talble[i].len);
+            p = p + general_get4_talble[i].len;
+            return (p-buf);
+        }
+    }
+    return -1;
+}
