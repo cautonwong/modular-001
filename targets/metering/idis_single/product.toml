@@ -51,25 +51,25 @@ components = [
 # ENDSTATE single-step budget.
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 92908
+rom_bytes = 90480
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 94496
+rom_bytes = 92072
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 97628
+rom_bytes = 95200
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 99480
+rom_bytes = 97048
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000

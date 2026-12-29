@@ -9,10 +9,7 @@ if(NOT DEFINED HFP_TARGET_VIEW)
 endif()
 
 set(BOARD_SOURCES
-    board_eeprom.c board_flash.c board_esam.c iic_driver.c board_rn8209.c relay.c
-    board_io.c iic_pins.c spi_pins.c uart_pins.c rn8209_pins.c esam_pins.c
-    relay_pins.c spi_driver.c uart_driver.c board_transport.c
-    board_transport_soc.c)
+    idis_board_eeprom.c idis_board_esam.c idis_board_flash.c idis_board_io.c idis_board_pins.c idis_board_relay.c idis_board_rn8209.c idis_board_spi.c idis_board_transport.c idis_board_transport_soc.c idis_board_uart.c)
 
 add_library(board OBJECT ${BOARD_SOURCES})
 target_include_directories(board PRIVATE

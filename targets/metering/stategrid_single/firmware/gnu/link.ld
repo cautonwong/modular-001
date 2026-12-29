@@ -56,8 +56,10 @@ ENTRY(Reset_Handler)
  * 140,523 B. P10-M2-1 baseline re-link measures 140,511 B; limit 140,383 +
  * 128 B tolerance. P10-M0-5 (2026-12-28): PR22 F100 length-underflow and
  * bounds safety checks add 100 B; fresh link-check measures 140,611 B; limit
- * 140,483 + 128 B tolerance (supersedes that earlier soft note). */
-__w0_02_rom_budget = 140483;
+ * 140,483 + 128 B tolerance (supersedes that earlier soft note). P10-M1-2b
+ * (2026-12-29): V8500 board dedup up-collect measures 140,603 B; limit
+ * 140,475 + 128 B tolerance. */
+__w0_02_rom_budget = 140475;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -103,6 +105,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 140483 B ceiling + 128 B LTO tolerance (140611 B)")
+       "ROM budget exceeded: 140475 B ceiling + 128 B LTO tolerance (140603 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

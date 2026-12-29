@@ -7,11 +7,8 @@
 #include "core_cm0.h"
 #include "v85xxp_system.h"
 #include "lib_dma.h"
+#include "infra/soc/v85xxp/v8500/nd_v8500_transport.h"
 
-void nd_board_watchdog_kick(void)
-{
-    mcu_clear_watchdog();
-}
 
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
 
@@ -137,42 +134,7 @@ int nd_board_uart_irq_rx_done(struct stategrid_board_state *state,
 #define ND_BOARD_SPI_DMA_TX_CH DMA_CHANNEL_2
 #define ND_BOARD_SPI_DMA_RX_CH DMA_CHANNEL_3
 
-static void spi_dma_config(DMA_InitType *cfg, uint32_t src, uint32_t dst,
-                           uint16_t len, uint32_t request, uint32_t src_mode,
-                           uint32_t dst_mode)
-{
-    cfg->DestAddr = dst;
-    cfg->SrcAddr = src;
-    /*
-     * One byte per request with an 8-bit package count. The caller caps len
-     * at 256 so the package counter always covers the whole chunk.
-     */
-    cfg->FrameLen = 0;
-    cfg->PackLen = (uint8_t)(len - 1u);
-    cfg->ContMode = DMA_CONTMODE_DISABLE;
-    cfg->TransMode = DMA_TRANSMODE_PACK;
-    cfg->ReqSrc = request;
-    cfg->DestAddrMode = dst_mode;
-    cfg->SrcAddrMode = src_mode;
-    cfg->TransSize = DMA_TRANSSIZE_BYTE;
-}
 
-static void spi_dma_stop(stategrid_board_state_t *state)
-{
-    if (state == NULL) {
-        return;
-    }
-    DMA_StopTransmit(ND_BOARD_SPI_DMA_TX_CH, ENABLE);
-    DMA_Cmd(ND_BOARD_SPI_DMA_TX_CH, DISABLE);
-    DMA_INTConfig(DMA_INT_C2DA, DISABLE);
-    DMA_ClearINTStatus(DMA_INTSTS_C2DA);
-    DMA_StopTransmit(ND_BOARD_SPI_DMA_RX_CH, ENABLE);
-    DMA_Cmd(ND_BOARD_SPI_DMA_RX_CH, DISABLE);
-    DMA_INTConfig(DMA_INT_C3DA, DISABLE);
-    DMA_ClearINTStatus(DMA_INTSTS_C3DA);
-    DMA_StopTransmit(ND_BOARD_SPI_DMA_TX_CH, DISABLE);
-    DMA_StopTransmit(ND_BOARD_SPI_DMA_RX_CH, DISABLE);
-}
 
 static void spi_dma_isr(void *para)
 {
@@ -192,7 +154,7 @@ static void spi_dma_isr(void *para)
         nd_board_spi_dma_rx_done(&state->spi_dma);
     }
     if (state->spi_dma.tx_active == 0 && state->spi_dma.rx_active == 0) {
-        spi_dma_stop(state);
+        nd_v8500_dma_spi_stop();
     }
 }
 
@@ -219,14 +181,14 @@ int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
     DMA_DeInit(ND_BOARD_SPI_DMA_RX_CH);
 
     if (rx != NULL) {
-        spi_dma_config(&cfg, (uint32_t)(uintptr_t)&SPI2->RXDAT,
+        nd_v8500_dma_spi_config(&cfg, (uint32_t)(uintptr_t)&SPI2->RXDAT,
                        (uint32_t)(uintptr_t)rx, len, DMA_REQSRC_SPI2RX,
                        DMA_SRCADDRMODE_FIX, DMA_DESTADDRMODE_PEND);
         DMA_Init(&cfg, ND_BOARD_SPI_DMA_RX_CH);
         DMA_INTConfig(DMA_INT_C3DA, ENABLE);
     }
     if (tx != NULL) {
-        spi_dma_config(&cfg, (uint32_t)(uintptr_t)tx,
+        nd_v8500_dma_spi_config(&cfg, (uint32_t)(uintptr_t)tx,
                        (uint32_t)(uintptr_t)&SPI2->TXDAT, len,
                        DMA_REQSRC_SPI2TX, DMA_SRCADDRMODE_PEND,
                        DMA_DESTADDRMODE_FIX);
@@ -251,21 +213,8 @@ void nd_board_spi_dma_hw_stop(void *ctx)
 
 void nd_board_spi_dma_hw_wait_idle(void *ctx)
 {
-    uint32_t timeout = ND_BOARD_SPI_TIMEOUT_US;
-
     (void)ctx;
-
-    while ((SPI2->MISC_ & SPI_MISC_BSY_Msk) != 0
-           || (SPI2->MISC_ & SPI_MISC_TFE) == 0) {
-        if (timeout == 0) {
-            return;
-        }
-        timeout--;
-        if ((timeout % 64u) == 0) {
-            nd_board_watchdog_kick();
-        }
-        (void)mcu_delay_us(1);
-    }
+    nd_v8500_spi_wait_idle();
 }
 
 #else

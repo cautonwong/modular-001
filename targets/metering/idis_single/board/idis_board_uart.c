@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "cpu_surport.h"
+#include "infra/soc/v85xxp/v8500/nd_v8500_uart.h"
 #include "components/core/fifo/fifo.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/metering/idis_single/board/board_transport.h"
@@ -289,7 +290,7 @@ void nd_board_uart_init(nd_idis_board_state_t *state, size_t index,
                         const void *config)
 {
     (void)state;
-    (void)mcu_uart_init((void *)config, (uint8_t)index, 0);
+    nd_v8500_uart_init(config, (uint8_t)index, 0);
 }
 
 
@@ -297,7 +298,7 @@ void nd_board_uart_tx_enable(nd_idis_board_state_t *state, size_t index,
                              uint8_t enable)
 {
     (void)state;
-    mcu_uart_send_enable(enable, index);
+    nd_v8500_uart_tx_enable(enable, index);
 }
 
 
@@ -305,35 +306,35 @@ void nd_board_uart_rx_enable(nd_idis_board_state_t *state, size_t index,
                              uint8_t enable)
 {
     (void)state;
-    mcu_uart_recive_enable(enable, index);
+    nd_v8500_uart_rx_enable(enable, index);
 }
 
 
 int nd_board_uart_write(nd_idis_board_state_t *state, size_t index, uint8_t byte)
 {
     (void)state;
-    return mcu_uart_send_byte(byte, index) ? 0 : -1;
+    return nd_v8500_uart_write(index, byte);
 }
 
 
 int nd_board_uart_tx_done(nd_idis_board_state_t *state, size_t index)
 {
     (void)state;
-    return mcu_uart_get_tx_status(index);
+    return nd_v8500_uart_tx_done(index);
 }
 
 
 int nd_board_uart_read(nd_idis_board_state_t *state, size_t index, uint8_t *byte)
 {
     (void)state;
-    return mcu_uart_recive_byte(byte, index) ? 0 : -1;
+    return nd_v8500_uart_read(byte, index);
 }
 
 
 int nd_board_uart_rx_done(nd_idis_board_state_t *state, size_t index)
 {
     (void)state;
-    return mcu_uart_get_rx_status(index);
+    return nd_v8500_uart_rx_done(index);
 }
 
 #endif

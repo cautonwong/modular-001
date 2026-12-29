@@ -30,7 +30,7 @@ Root 单测经 `ctest` 运行；新增驱动/协议时保持 `tests/unit/` 有 h
 ## Step 2：板级引脚与资源填表
 
 把 SoC 外设 LL 留在 `infra/soc/<vendor>/<soc>/`，`board/` 只保留数据表，不复制
-`uart/spi/iic_driver.c`：
+UART/SPI/IIC board 驱动副本：
 
 ```sh
 python3 tools/nd.py new board demo/sensor_node

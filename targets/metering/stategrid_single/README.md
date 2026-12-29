@@ -111,7 +111,7 @@ State Grid 的持久化不变量是“存量电表写入的字节必须仍可被
 
 ### 3.1 EEPROM、Flash 与高水位
 
-- EEPROM 容量 `0xFFFF`，页宽 `128 B`，设备地址 `160`；Flash 容量 4 MiB（`0x400000`），sector 为 `4096 B`。几何常量在 `board/board_eeprom.*`、`board/board_flash.*` 与 `board/meter_config.h`。
+- EEPROM 容量 `0xFFFF`，页宽 `128 B`，设备地址 `160`；Flash 容量 4 MiB（`0x400000`），sector 为 `4096 B`。几何常量在 `board/sg_board_eeprom.*`、`board/sg_board_flash.*` 与 `board/meter_config.h`。
 - 资源区当前启动高水位为 `0xAF0A`；能量 snapshot 区从 `0xC000` 开始，二者之间保留 **4,342 B** 余量。启动时 `stategrid_meter_entry.c` 的 `energy_region_free` 若发现 `eeprom_used >= 0xC000`，直接拒绝启动（fail closed），保证 snapshot 区不会被新块覆盖。
 
 ### 3.2 能量快照与 legacy 记录
@@ -159,7 +159,7 @@ python3 tools/checks/check_domain_target_drift.py
 
 | 维度 | 名称 | 抽取与约束 |
 | --- | --- | --- |
-| a | 引脚 | 从 `esam_pins.c`、`iic_pins.c`、`rn8209_pins.c`、`relay_pins.c`、`spi_pins.c`、`uart_pins.c`、`board_io.c` 归一化 `clr/set/write/read` 操作序列；当前 38 条 `pins.*` fact 全部 shared |
+| a | 引脚 | 从 `board_pins.h`、`board_resources.h`、`sg_board_pins.c`、`sg_board_io.c` 归一化 `clr/set/write/read` 操作序列；当前 38 条 `pins.*` fact 全部 shared |
 | b | 时钟/定时器 | `ND_BOARD_SYSTICK_US`、模式宏、继电器定时、时间链归属、启动/时钟配置调用序列 |
 | c | 存储布局 | EEPROM/Flash 容量与几何、页配置宏、EEPROM/Flash 区枚举、资源注册、snapshot 与 legacy 偏移 |
 | d | 启动行为 | `Reset_Handler` 的拷贝/清零/调用 main 顺序、裸机入口、board 与 wiring 初始化调用序列、向量表 |
@@ -167,14 +167,14 @@ python3 tools/checks/check_domain_target_drift.py
 | f | 总线模式 | UART/IIC/SPI 模式默认值与数值、通道/ring/timeout/DMA 参数、EEPROM/Flash/ESAM/RN8209 回调集合与初始化调用 |
 | g | 受控复制结构 | `board/` 直接子项集合 `structure.board_files`；拒绝目录/文件 symlink、跨 target `#include` 与共享驱动 include |
 
-当前基线 `tools/checks/board_contract_baseline.json`：**59 条 shared facts**（38 条引脚 + 21 条非引脚）、**15 条 intentional diffs**、**38 条 pins**、**39/39 board files**。IDIS `board/` 是 38 个 `.c/.h` 加 `CMakeLists.txt`，stategrid `board/` 是 39 个 `.c/.h`（含 `cpu_v85xxp_isr.c`）。
+当前基线 `tools/checks/board_contract_baseline.json`：**59 条 shared facts**（38 条引脚 + 21 条非引脚）、**15 条 intentional diffs**、**38 条 pins**、**35/35 board files**。IDIS `board/` 是 34 个 `.c/.h` 加 `CMakeLists.txt`，stategrid `board/` 是 35 个 `.c/.h`（含 `cpu_v85xxp_isr.c`）。
 
 修改与检查：
 
 - 只允许常规文件副本；board 目录和文件禁止 symlink、跨 target include、共享驱动 include 及禁用抽象 token。
 - 相同行为双边必须一致；单边变化报 `unregistered intentional diff`，双边同步变化报 `contract value drift`。新增或改变有意差异时更新 baseline 的 `intentional_diffs`（含 `key`、`dimension`、`idis`/`stategrid` 精确值、`reason`、`invariant`）并同步 [Domain vs Target 边界台账](../../../docs/design/domain-target-boundary.md) 第 9 节。
 - 增删 board 文件登记 `structure.board_files` intentional diff，并重新评估 D5 文件集。
-- 当前共享事实包含 EEPROM 容量 `65535`、页宽 `128`、Flash `4194304 B / 4096 B`、`BOARD_HOLDUP_MS = 20 ms` 下 `max_write_ms = 6 ms` 的静态断言；`board_eeprom.c` 与驱动默认统一为 `page_write_ms = 5u`（AT24C256 最大页写时间），完整掉电保存窗口与仍待实测的保持电容见 [运行预算](../../../docs/design/timing-budget.md)。
+- 当前共享事实包含 EEPROM 容量 `65535`、页宽 `128`、Flash `4194304 B / 4096 B`、`BOARD_HOLDUP_MS = 20 ms` 下 `max_write_ms = 6 ms` 的静态断言；`sg_board_eeprom.c` 与驱动默认统一为 `page_write_ms = 5u`（AT24C256 最大页写时间），完整掉电保存窗口与仍待实测的保持电容见 [运行预算](../../../docs/design/timing-budget.md)。
 
 ```sh
 python3 tools/checks/check_board_contract_drift.py --self-check
