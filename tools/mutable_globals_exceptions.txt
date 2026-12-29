@@ -15,3 +15,5 @@ targets/edge_ai/rnc406_ref/core0/entry_freertos.c	s_app_task	FreeRTOS static tas
 targets/edge_ai/rnc406_ref/core0/entry_threadx.c	s_app_task	ThreadX static thread TCB and stack, no kernel heap	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core0/freertos_port.c	s_idle_task	FreeRTOS static idle TCB and stack	2027-01-31	verifier
 targets/edge_ai/rnc406_ref/core1/protection.c	s_core1	Core1 protection-loop state aggregate, targets/ only	2027-01-31	verifier
+targets/drive/bldc_pump/app/entry_baremetal.c	pump_storage	BLDC pump composition-root static .bss storage, no heap	2027-01-31	verifier
+targets/drive/bldc_pump/app/entry_baremetal.c	board_state	BLDC pump board state in composition-root static .bss, no heap	2027-01-31	verifier

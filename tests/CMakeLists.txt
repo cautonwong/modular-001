@@ -399,6 +399,19 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_target_bldc_pump")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/drive/bldc_pump/app/app_core.c
+            ${BLADE_ROOT}/targets/drive/bldc_pump/board/bldc_board.c
+            ${BLADE_ROOT}/domains/drive/bldc_foc.c
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c
+            ${BLADE_ROOT}/components/profiles/drive_pump/nd_drive_modbus_table.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
         target_sources(${name} PRIVATE

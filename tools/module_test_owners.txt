@@ -326,3 +326,4 @@ nd-core|tests/unit/test_pca9555.c
 nd-core|tests/unit/test_can_transceiver.c
 nd-core|tests/unit/test_ssd1306.c
 nd-core|tests/unit/test_ads1115.c
+nd-core|tests/unit/test_target_bldc_pump.c

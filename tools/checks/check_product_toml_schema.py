@@ -27,6 +27,7 @@ V2_TARGETS = {
     "targets/edge_ai/rnc406_ref/product.toml",
     "targets/metering/idis_single/product.toml",
     "targets/metering/stategrid_single/product.toml",
+    "targets/drive/bldc_pump/product.toml",
 }
 VALID_PRODUCT = '''schema_version = 2
 name = "line_t"

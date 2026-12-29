@@ -1,5 +1,5 @@
 {
-  "elf_budgets_sha256": "afc437592781dc6ccb548bf4871b620bc9cb139a04110e8cdfecc88203dfab37",
+  "elf_budgets_sha256": "2711e327cb291b1fd2ef21e8f997f44c5a18d37afe2634cb850536873bcdc83c",
   "endstate": "v0.8",
   "gates": [
     {
@@ -19,6 +19,7 @@
         "tools/ci_matrix.py host:sim-san (firmware_sim and idis_host_runner)",
         "stategrid_single acceptance 143/143",
         "idis_single acceptance 17/17",
+        "drive_bldc_pump target acceptance 1/1",
         "tools/checks/check_legacy_compat.py"
       ],
       "id": "G2",
@@ -34,7 +35,8 @@
         "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget",
         "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget",
         "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget",
-        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)",
+        "tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)",
+        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 19 measured images (11 ARM + 8 RV32)",
         "IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],

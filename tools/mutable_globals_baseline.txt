@@ -1,4 +1,4 @@
-# path name line
+# path name line (--allow-raise: P10-M4-1: bldc pump baremetal entry_baremetal.c static .bss pump_storage and board_state)
 infra/boot/App/Source/common.c rev_buf 37
 infra/boot/App/Source/common.c send_buf 38
 infra/boot/App/Source/config.c I2C_Buffer 12
@@ -41,6 +41,8 @@ infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table 13
 infra/soc/v85xxp/v8500/v8500_for_single.c poweroff_test 846
 infra/soc/v85xxp/v8500/v8500_for_single.c test 860
 infra/soc/v85xxp/v8500/v8500_for_single.c test 894
+targets/drive/bldc_pump/app/entry_baremetal.c pump_storage 6
+targets/drive/bldc_pump/app/entry_baremetal.c board_state 7
 targets/edge_ai/arc_diag_node/board/board.c board_shared_ipc 8
 targets/edge_ai/arc_diag_node/core0/app_core.c core 46
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c idle_stack 5

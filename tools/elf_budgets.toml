@@ -634,3 +634,18 @@ rom_limit = 2120
 rom_tolerance = 0
 ram_bytes = 507904
 ram_limit = 232
+
+# P10-M4-1: fourth product line (BLDC pump FOC, MCXN947 Cortex-M33 baremetal).
+# Fresh single-lane link-check: ROM 6,356 B (limit 6,228 + 128 B tolerance),
+# static RAM 2,080 B, worst stack 512 B, RAM+stack 2,592 B = 7.9% of 32 KiB,
+# unresolved_indirect_calls 3 (2 in nd_pwm_adc_sync_step + 1 in trip_zero).
+[[target]]
+name = "bldc_pump_baremetal"
+elf = "ci-bldc_pump/bldc_pump.elf"
+bin = "ci-bldc_pump/bldc_pump.bin"
+map = "ci-bldc_pump/bldc_pump.map"
+analysis = ["ci-bldc_pump"]
+rom_limit = 6228
+rom_tolerance = 128
+ram_bytes = 32768
+ram_limit = 2592
