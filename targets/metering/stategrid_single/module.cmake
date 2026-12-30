@@ -175,7 +175,6 @@ hfp_module_unit(target.metering.stategrid_single.tariff product)
 hfp_module_source(target.metering.stategrid_single.tariff targets/metering/stategrid_single/app/tariff/tariff_engine.c)
 
 hfp_module_unit(target.metering.stategrid_single.tools product)
-hfp_module_source(target.metering.stategrid_single.tools targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c)
 hfp_module_source(target.metering.stategrid_single.tools targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h)
 hfp_module_source(target.metering.stategrid_single.tools targets/metering/stategrid_single/tools/app_resource_tool/test_resource.h)
 hfp_module_uses(target.metering.stategrid_single.tools target.metering.stategrid_single.metering)

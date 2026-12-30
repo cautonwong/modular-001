@@ -34,7 +34,7 @@ files=(
     targets/metering/stategrid_single/app/metering/energy_engine.c
     targets/metering/stategrid_single/app/tariff/tariff_engine.c
     targets/metering/stategrid_single/app/metering/runstatus.c
-    targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    targets/metering/stategrid_single/app/sg_param_store.c
     targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
     targets/metering/stategrid_single/app/metering_energy_adapter.c
     components/profiles/stategrid_single/persistence/legacy_energy_codec.c

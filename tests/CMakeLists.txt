@@ -930,16 +930,14 @@ target_compile_options(test_idis_board_esam_state PRIVATE
 # It is vendor-style code with implicit declarations and unused helpers, so it
 # keeps its own -w; the test file itself stays under the shared warning flags.
 target_sources(test_mbase_search_counts PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_param_store.c
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/core/utils/list.c
 )
-target_compile_definitions(test_mbase_search_counts PRIVATE ND_RESOURCE_TOOL_TEST=1 FL_OFF_PUBLIC=0)
+target_compile_definitions(test_mbase_search_counts PRIVATE ND_RESOURCE_TOOL_TEST=1)
 target_compile_options(test_mbase_search_counts PRIVATE -ffunction-sections -fdata-sections)
 target_link_options(test_mbase_search_counts PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_param_store.c
     ${BLADE_ROOT}/components/core/utils/utils.c
     PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration;-ffunction-sections;-fdata-sections"

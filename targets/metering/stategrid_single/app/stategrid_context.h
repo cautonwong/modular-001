@@ -152,8 +152,10 @@ struct resource_table_t;
 
 typedef struct stategrid_context_t
 {
+#ifdef ND_RESOURCE_TOOL_TEST
     const struct resource_table_t *resource_table;
-    uint16_t resource_used[18];
+#endif
+    uint16_t resource_used[4];
     uint8_t *apdu_cache;
     /* 698 engine scratch and one shared frame/TX buffer; both are allocated
      * from the 698 resource block once in the composition root. */

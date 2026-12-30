@@ -110,10 +110,8 @@ int PowerOff_Save_data(stategrid_context_t *instance)
          * and do not claim it with 0x5AA5, instead of writing the zero book. */
         size_t ec_size = nd_mbase_offset_persistent_energy_EC_label()
                        - nd_mbase_offset_persistent_section_start();
-        uint32_t ram = 0;
-        get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent,
-                             &ram);
-        if (sg_ee_region_io(port, SG_EE_PERSIST, 0, (uint8_t *)(uintptr_t)ram,
+        uint8_t *ram = (uint8_t *)mbase_cb + nd_mbase_offset_persistent_section_start();
+        if (sg_ee_region_io(port, SG_EE_PERSIST, 0, ram,
                             (uint16_t)ec_size, 0) < 0)
         {
             /* The RAM energy prefix stays the unknown (zero) book, so the
@@ -358,9 +356,8 @@ static __attribute__((noinline)) void meter_base_on_poweron(
     uint8_t tmp[4] = {0,};
 
     read_mcu_rtc(0x00, &instance->time);
-    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);
-    res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
-    nd_get_block(instance, res, (uint8_t *)addr, mbase_block_static_size);
+    sg_ee_region_io(port, SG_EE_STATIC, 0u, (uint8_t *)mbase_cb,
+                    (uint16_t)mbase_block_static_size, 0u);
 
     restore_persistent_tail(instance, port, mbase_cb);
     if (instance->demand != NULL)

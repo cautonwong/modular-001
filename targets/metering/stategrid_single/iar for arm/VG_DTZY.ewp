@@ -2380,9 +2380,6 @@
                 <name>$PROJ_DIR$\..\..\..\..\components\core\utils\list.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\tools\app_resource_tool\resource_tool.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\core\utils\rtc.c</name>
             </file>
         <file>

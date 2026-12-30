@@ -4,34 +4,24 @@
 #include "targets/metering/stategrid_single/board/meter_config.h"
 #include "cpu_surport.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
+_Static_assert(nd_mbase_offset_static_section_start() == 0u,
+               "mbase static section must start at offset 0");
+_Static_assert(nd_mbase_offset_cache_section_start() == STG_RAM_MBASE_STATIC_SIZE,
+               "mbase cache section must follow static section");
+_Static_assert(nd_mbase_offset_persistent_section_start()
+                   == STG_RAM_MBASE_STATIC_SIZE + STG_RAM_MBASE_CACHE_SIZE,
+               "mbase persistent section must follow cache section");
+
 int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 {
-    uint32_t mbase_addr = 0;
-    if (1 != get_block_frist_addr(ctx, RES_DEV_RAM, mbase_control_block_name, &mbase_addr))
-    {
-        return -1;
-    }
-    stategrid_context_set_mbase(ctx, (struct mbase_control_block_t *)mbase_addr);
+    stategrid_context_set_mbase(
+        ctx, (struct mbase_control_block_t *)(void *)((uint8_t *)ctx + STG_RAM_OFF_MBASE));
     return 0;
 }
 
 int stategrid_wiring_metering_regions(stategrid_context_t *ctx)
 {
-    static const uint8_t names[3] = {
-        mbase_block_static, mbase_block_cache, mbase_block_persistent
-    };
-    static const uint32_t sizes[3] = {
-        STG_RAM_MBASE_STATIC_SIZE, STG_RAM_MBASE_CACHE_SIZE,
-        STG_RAM_MBASE_PERSISTENT_SIZE
-    };
-    for (uint8_t i = 0; i < 3; i++) {
-        uint32_t addr = 0;
-        if (1 != get_block_frist_addr(ctx, RES_DEV_RAM, names[i], &addr))
-        {
-            return -1;
-        }
-        memset((uint8_t *)(uintptr_t)addr, 0x00, sizes[i]);
-    }
+    memset(ctx->mbase, 0x00, STG_RAM_MBASE_USED);
     return 0;
 }
 
