@@ -324,7 +324,7 @@ foreach(src ${TEST_SOURCES})
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/metering/stategrid_single/app/meter_base_adapter.c)
+            ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app)
         target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
@@ -595,23 +595,35 @@ target_sources(test_program_list PRIVATE
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_options(test_security_mode PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_security_mode PRIVATE -Wl,--gc-sections)
 
 target_sources(test_ota_verify PRIVATE
     ${BLADE_ROOT}/components/services/ota_verify/ota_verify.c
 )
 
 target_sources(test_report_policy PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_policy.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_policy PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_report_policy PRIVATE -Wl,--gc-sections)
 target_sources(test_report_retry PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_retry.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_retry PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_report_retry PRIVATE -Wl,--gc-sections)
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_options(test_security_mode_map PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_security_mode_map PRIVATE -Wl,--gc-sections)
 
 target_sources(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/protocol645/ctl_14_check.c
@@ -669,16 +681,25 @@ target_sources(test_dl645_object_port_root PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl645_object_port.c
 )
 target_sources(test_display_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/display_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
 )
+target_compile_options(test_display_data_port PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_display_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_freeze_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/freeze_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
+target_compile_options(test_freeze_data_port PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_freeze_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_event_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/event_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
+target_compile_options(test_event_data_port PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_event_data_port PRIVATE -Wl,--gc-sections -Wl,--allow-multiple-definition)
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
 )
@@ -697,8 +718,13 @@ target_sources(test_nd698_axdr PRIVATE
 target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
     ${BLADE_ROOT}/components/core/utils/utils.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_definitions(test_nd698_session PRIVATE
+    SG_ESAM_TEST_EXTERNAL_CHIP=1)
+target_compile_options(test_nd698_session PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_nd698_session PRIVATE -Wl,--gc-sections)
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
     ${BLADE_ROOT}/domains/common/security/security_request.c
@@ -709,12 +735,15 @@ target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
 target_sources(test_dl698_esam_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_definitions(test_dl698_esam_port PRIVATE
+    SG_ESAM_TEST_EXTERNAL_CHIP=1)
+target_compile_options(test_dl698_esam_port PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_dl698_esam_port PRIVATE -Wl,--gc-sections)
 target_sources(test_esam_port_bounds PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/fr_698_esam.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/esam_pro.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c

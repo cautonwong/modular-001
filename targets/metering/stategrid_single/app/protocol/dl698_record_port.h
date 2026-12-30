@@ -20,5 +20,7 @@ typedef struct nd_dl698_record_ctx {
 } nd_dl698_record_ctx_t;
 
 const nd_dl698_record_port_t *dl698_record_port(void);
+int dl698_record_port_read_one(void *ctx, const nd_dl698_record_req_t *req,
+                               nd_dl698_record_rsp_t *rsp);
 
 #endif /* ND_TARGET_STATEGRID_METER_APP_DL698_RECORD_PORT_H */

@@ -289,195 +289,154 @@ void SecTick_Task(stategrid_context_t * instance,  void * pipeline)
     (void)metering_energy_service(instance);       // 开机基座恢复/重试（1 Hz）
 }
 
-// !!!在此app中不做IO操作!!!
-int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
+static __attribute__((noinline)) void meter_base_on_second(
+    stategrid_context_t *instance)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    void *pipeline = NULL;
+    struct message_t *mesg = NULL;
 
-    stategrid_context_t *ctx = ((stategrid_context_t *)instance);
-    size_t mbase_block_persistent_size = nd_mbase_offset_persistent_section_end() - nd_mbase_offset_persistent_section_start() + 1;
+    ND_SIM_STAGE("SecTick_Task");
+    SecTick_Task(instance, pipeline);
+
+    ND_SIM_STAGE("Rtc_Prossecc");
+    Rtc_Prossecc(instance, pipeline);
+    ND_SIM_STAGE("TouFeePro");
+    TouFeePro(instance, pipeline);
+
+    ND_SIM_STAGE("Electrical_measurement");
+    Electrical_measurement(instance, pipeline);
+
+    ND_SIM_STAGE("Energy_Pluse_Count");
+    Energy_Pluse_Count(instance, pipeline);
+
+    /* After the energy stage so the simulator's injected power is visible. */
+    if (instance->demand != NULL)
+    {
+        nd_demand_adapter_on_second(instance->demand, rtc_mktime(&instance->time));
+    }
+
+    ND_SIM_STAGE("Energy_Meter");
+    Energy_Meter(instance, pipeline);
+
+    ND_SIM_STAGE("freeze_pro");
+    freeze_pro(instance, pipeline, mesg);
+
+    ND_SIM_STAGE("event_pro");
+    event_pro(instance, pipeline, mesg);
+
+    ND_SIM_STAGE("Key_Display");
+    Key_Display(instance, pipeline, 0);
+    ND_SIM_STAGE("Display");
+    Display(instance, pipeline);
+
+    ND_SIM_STAGE("backlight_pro");
+    backlight_pro(instance, pipeline, mesg);
+
+    ND_SIM_STAGE("do_relay");
+    relay_control_second(instance);
+
+    ND_SIM_STAGE("relay_led_ctl");
+    relay_control_led(instance);
+
+    ND_SIM_STAGE("IOStateCheck");
+    IOStateCheck(instance, pipeline);
+
+    instance->reset_flag = 0x00;
+}
+
+static __attribute__((noinline)) void meter_base_on_poweron(
+    stategrid_context_t *instance)
+{
+    void *port = stategrid_resource_port(instance);
     size_t mbase_block_static_size = nd_mbase_offset_static_section_end() - nd_mbase_offset_static_section_start() + 1;
-    size_t persitent_ec_size = nd_mbase_offset_persistent_energy_EC_label() - nd_mbase_offset_persistent_section_start();
     uint32_t addr = 0;
     uint32_t res = 0;
     int ret;
-    struct mbase_control_block_t* mbase_cb;
-    /* The business handlers still take the legacy carriers; the event value
-     * is the only input. */
+    struct mbase_control_block_t *mbase_cb = instance->mbase;
     void *pipeline = NULL;
     struct message_t *mesg = NULL;
-    mbase_cb = ctx->mbase;
+    uint8_t tmp[4] = {0,};
+
+    read_mcu_rtc(0x00, &instance->time);
+    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);
+    res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
+    nd_get_block(instance, res, (uint8_t *)addr, mbase_block_static_size);
+
+    restore_persistent_tail(instance, port, mbase_cb);
+    if (instance->demand != NULL)
+    {
+        nd_demand_adapter_restore(instance->demand,
+                                  nd_mbase_persistent_blank_space(mbase_cb),
+                                  nd_mbase_size_persistent_blank_space(),
+                                  rtc_mktime(&instance->time));
+    }
+
+    ret = Check_para_Pro(instance);
+    if (ret < 0)
+    {
+        auto_parameter_inital(instance);
+        rs485_init(instance, pipeline);
+    }
+
+    save_RtcBat_work_time(instance);
+    rtc_check_poweron(instance);
+    Energy_Meter_PowerON(instance, pipeline);
+
+    Electrical_measurement_poweron(instance, pipeline);
+    esam_698_power_on(instance);
+
+    Magnetic_hold_relay_Init();
+    fr_dl698_power_on(instance, pipeline);
+    fr_dl645_power_on(instance, pipeline);
+    nd_mbase_power_on_sec_accum(mbase_cb) = 0;
+    nd_mbase_Fee(mbase_cb) |= (F_TOUChange+F_ChangeTmOn+F_DAYTABChange);
+    memset((uint8_t *)&nd_mbase_alarmmin(mbase_cb), 0, 17);
+    if (nd_mbase_relay_do(mbase_cb) == 0)
+    {
+        nd_mbase_relay_do(mbase_cb) = 0x5A;
+    }
+    nd_mbase_Baut_plc_neg(mbase_cb) = 0xfe;
+    nd_mbase_disp_borrow(mbase_cb) = 0;
+    nd_mbase_baud_chg(mbase_cb) = (BIT0|BIT1);
+    nd_mbase_plc_baut_tick(mbase_cb) = 1;
+    sg_param_read(port, Pstart_En, (uint8_t *)&nd_mbase_no_filt(mbase_cb), 1);
+    sg_param_read(port, Blt_Alarm_Byte, (uint8_t *)&nd_mbase_blt_alarm(mbase_cb), 4);
+    sg_param_read(port, ImaxProtectValue, tmp, 4);
+    mem_swap_cpy((uint8_t *)&nd_mbase_I_Prot(mbase_cb), tmp, 4);
+    sg_param_read(port, ImaxProtectTime, tmp, 2);
+    mem_swap_cpy((uint8_t *)&nd_mbase_Prot_time(mbase_cb), tmp, 2);
+
+    freeze_power_on_pro(instance, pipeline, mesg);
+    event_PowerOn_pro(instance, pipeline, mesg);
+
+    instance->need_data_recovery = 0;
+}
+
+// !!!在此app中不做IO操作!!!
+int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
+{
+    void *pipeline = NULL;
 
     if (ANA_GetStatus(ANA_STATUS_VDCINDROP))
     {
         return 0;
     }
 
-    //cmd len data cmd 接入校验
-    //调用领域层完成业务  要反映用例场景
-
-    uint8_t tmp[4]={0,};
-
     switch (event)
     {
-      case 0x86://采样的外设数据抵达
-          break;
-      case 0x87:
-          break;
-      case 0x88://control_block控制命令 比如清零
-          //controlData(instance,pipeline,mesg);
-          break;
       case MSG_SECOND:
-
-            ND_SIM_STAGE("SecTick_Task");
-            SecTick_Task(instance, pipeline);
-
-            ND_SIM_STAGE("Rtc_Prossecc");
-            Rtc_Prossecc(instance, pipeline);
-            ND_SIM_STAGE("TouFeePro");
-            TouFeePro(instance, pipeline);
-
-            ND_SIM_STAGE("Electrical_measurement");
-            Electrical_measurement(instance, pipeline);
-
-            ND_SIM_STAGE("Energy_Pluse_Count");
-            Energy_Pluse_Count(instance, pipeline);
-
-            /* After the energy stage so the simulator's injected power is visible. */
-            if (ctx->demand != NULL)
-            {
-                nd_demand_adapter_on_second(ctx->demand, rtc_mktime(&ctx->time));
-            }
-
-            ND_SIM_STAGE("Energy_Meter");
-            Energy_Meter(instance, pipeline);
-
-            ND_SIM_STAGE("freeze_pro");
-            freeze_pro(instance, pipeline, mesg);
-
-            ND_SIM_STAGE("event_pro");
-            event_pro(instance, pipeline, mesg);
-
-            ND_SIM_STAGE("Key_Display");
-            Key_Display(instance, pipeline, 0);
-            ND_SIM_STAGE("Display");
-            Display(instance, pipeline);
-
-            ND_SIM_STAGE("backlight_pro");
-            backlight_pro(instance, pipeline, mesg);
-
-            ND_SIM_STAGE("do_relay");
-            relay_control_second(instance);
-
-            ND_SIM_STAGE("relay_led_ctl");
-            relay_control_led(instance);
-
-            ND_SIM_STAGE("IOStateCheck");
-            IOStateCheck(instance, pipeline);
-
-            ctx->reset_flag = 0x00; //走完一圈秒任务后 复位标志清零
+            meter_base_on_second(instance);
             break;
       case MSG_PAGE_KEY_UP:
             Key_Display(instance, pipeline, MSG_PAGE_KEY_UP);
             Display(instance, pipeline);
             break;
       case MSG_POWERON:
-            //上电恢复参数
-            read_mcu_rtc(0x00, &ctx->time);
-            get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
-            res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
-            nd_get_block(instance, res, (uint8_t*)addr, mbase_block_static_size); //将EPROM中的数据恢复到RAM;  
-
-            //上电需要恢复数据   //跳过电能恢复 由电能模块处理
-            restore_persistent_tail(ctx, port, mbase_cb);
-            if (ctx->demand != NULL)
-            {
-                nd_demand_adapter_restore(ctx->demand,
-                                          nd_mbase_persistent_blank_space(mbase_cb),
-                                          nd_mbase_size_persistent_blank_space(),
-                                          rtc_mktime(&ctx->time));
-            }
-            //获取对应的RAM地址
-            //get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
-            //nd_get_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)(addr + persitent_ec_size),(mbase_block_persistent_size - persitent_ec_size)); //将EPROM中的数据恢复到RAM;        
-
-            ret = Check_para_Pro(instance);     //参数效验
-            if (ret < 0) //参数区异常时，恢复485波特率
-            {
-                auto_parameter_inital(instance);  //首次上电初始化
-                rs485_init(instance, pipeline);   //配置485波特率
-            }
-
-            save_RtcBat_work_time(instance);
-            rtc_check_poweron(instance);
-            Energy_Meter_PowerON(instance, pipeline);
-            
-            Electrical_measurement_poweron(instance, pipeline);
-            //AllDisplayLCD(instance, pipeline);
-            esam_698_power_on(instance);
-           
-            Magnetic_hold_relay_Init();
-            fr_dl698_power_on(instance, pipeline);
-            fr_dl645_power_on(instance, pipeline);
-            nd_mbase_power_on_sec_accum(mbase_cb) = 0;
-            nd_mbase_Fee(mbase_cb) |= (F_TOUChange+F_ChangeTmOn+F_DAYTABChange);    //获取当前时区时段费率
-            memset((uint8_t *)&nd_mbase_alarmmin(mbase_cb), 0, 17);
-            if(nd_mbase_relay_do(mbase_cb) == 0)
-            {
-                nd_mbase_relay_do(mbase_cb) = 0x5A; //远程命令有动作时应先执行，再后补
-            }
-            nd_mbase_Baut_plc_neg(mbase_cb) = 0xfe;
-            //nd_mbase_Baut_plc(mbase_cb) = DEF_BAUT_PLC;//6;  上电从e2p恢复
-            nd_mbase_disp_borrow(mbase_cb) = 0; //借位
-            nd_mbase_baud_chg(mbase_cb) = (BIT0|BIT1);               // 上电 更新波特率标志  
-            nd_mbase_plc_baut_tick(mbase_cb) = 1; 
-            //获取防潜开关
-            sg_param_read(port, Pstart_En, (uint8_t*)&nd_mbase_no_filt(mbase_cb), 1);
-            
-            //背光配置字
-            sg_param_read(port, Blt_Alarm_Byte, (uint8_t*)&nd_mbase_blt_alarm(mbase_cb), 4);
-            
-            //大电流延时时间赋值
-            sg_param_read(port, ImaxProtectValue, tmp, 4);
-            mem_swap_cpy((uint8_t*)&nd_mbase_I_Prot(mbase_cb), tmp, 4);
-            sg_param_read(port, ImaxProtectTime, tmp, 2);
-            mem_swap_cpy((uint8_t*)&nd_mbase_Prot_time(mbase_cb), tmp, 2);
-            
-            freeze_power_on_pro(instance, pipeline, mesg);
-            //事件
-            event_PowerOn_pro(instance, pipeline, mesg);
-
-            ctx->need_data_recovery = 0;//数据恢复完成
-            break;
-      case MSG_POWEROFF: //掉电相关的操作 不在此操作
-            //开启EE电源和IO口时钟 //
-/*            CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
-            GPIOC->OEN &= ~(BIT4|BIT5|BIT6); 
-            GPIOC->IE &= ~(BIT4|BIT5|BIT6);
-            GPIOC->DAT |= (BIT6);
-          
-            //掉电需要保存数据
-            //刷新停电时间ram
-            ndv_memcopy((uint8_t *)(&nd_mbase_powerdown_tm(mbase_control_block)),  (uint8_t *)&ctx->time,  sizeof(nd_mbase_powerdown_tm(mbase_control_block)));
-
-            nd_mbase_ec_save_success(mbase_cb) = 0x5AA5;  //保存前 置 标志   
-            get_block_frist_addr(instance,RES_DEV_RAM, mbase_block_persistent,&addr);//RAM对应的地址
-            nd_set_block(instance,RES_DEV_EEPROM, mbase_block_persistent_eprom,(uint8_t *)addr,mbase_block_persistent_size); //将RAM中的数据保存到EPROM;      
-            nd_mbase_ec_save_success(mbase_cb) = 0;       //保存后 清 标志
-            ctx->ac_power_off_sec_cnt = 0;
-
-            event_poweroff_save(instance,pipeline,mesg);
-
-            
-            //掉电清空显示相关内容
-            memset((uint8_t *)&nd_mbase_voltage_ac(mbase_control_block), 0x00, 32);
-            memset((uint8_t *)&nd_mbase_AutoPtr(mbase_control_block), 0x00, 10);
-            //读取电池使用时间
-*/
+            meter_base_on_poweron(instance);
             break;
       default:
             break;
-      }
+    }
 
     return 0;
 }

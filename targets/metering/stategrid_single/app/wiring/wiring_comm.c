@@ -6,26 +6,16 @@
 #include "cpu_surport.h"
 #include "targets/metering/stategrid_single/app/pids.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
-static __attribute__((noinline)) void publish_event(stategrid_context_t *instance,
-                                                    nd_event_topic_t topic,
-                                                    uint8_t on)
-{
-    nd_event_t event;
-
-    event.topic = topic;
-    event.timestamp_ms = instance->ms;
-    event.data.alarm.mask = on;
-    nd_bus_publish(stategrid_board_root()->app.bus, &event);
-}
-
 void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 {
-    publish_event(instance, topic, 0);
+    (void)instance;
+    (void)topic;
 }
 
 void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t on)
 {
-    publish_event(instance, ND_EVENT_POWER_CHANGE, on);
+    (void)instance;
+    (void)on;
 }
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)

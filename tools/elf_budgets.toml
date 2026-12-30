@@ -269,7 +269,7 @@ name = "stategrid_gnu_linkcheck"
 # The State Grid vector table routes every IRQ to Default_Handler (a polling
 # product), so the ISR term is the four-level exception frame only; a product
 # that adds real handlers must re-model its interrupt stack here.
-recursion_bounds = [ { edge = "stategrid_event_out_check -> event_out_ctx.lto_priv.0", depth = 1, reason = "event_out runs the EVENT_OUT dispatch once; the callback never calls event_out_check again" }, { edge = "event_out_ctx.lto_priv.0 -> report_state.lto_priv.0", depth = 1, reason = "report_state dispatches mutually exclusive actions; EVENT_OUT runs report_event_out, which never reaches the reset path" }, { edge = "report_stat_reset_from_698.isra.0 -> stat_commit.lto_priv.0", depth = 1, reason = "report_stat_reset_from_698 clears the 2015 bits and commits once; stat_commit only reaches EVENT_OUT" }, { edge = "stat_commit.lto_priv.0 -> stategrid_event_out_check", depth = 1, reason = "CONFIRM_2015 clears the 2015 state before the nested EVENT_OUT; the edge is the shared dispatch switch, not a re-entry" }, ]
+recursion_bounds = []
 elf = "stategrid_single-port-bindings.elf"
 map = "stategrid_single-link.map"
 analysis = ["stategrid_single-analysis"]
@@ -369,7 +369,12 @@ symbols = "stategrid_single-objects.tsv"
 # (137,127 B) link orders measures ROM 137,127 B; ceiling 136,999 + 128 B
 # tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack 25,424 B = 77.6%),
 # indirect calls 85.
-rom_limit = 136999
+# P10-M0-3c-W2 (2026-12-30): unified sg_esam_security.c, sg_report.c and
+# sg_adapters.c (19 legacy files deleted) plus devirtualization measure ROM
+# 135,668 B on both EWP and --product link orders (-1,459 B vs W1); ceiling
+# 135,540 + 128 B tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack
+# 25,424 B = 77.6%), indirect calls 55, recursion edges 0 bounded / 0 unbounded.
+rom_limit = 135540
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

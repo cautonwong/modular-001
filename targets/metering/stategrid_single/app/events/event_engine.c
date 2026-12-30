@@ -162,12 +162,12 @@ void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId,
 typedef struct {
     uint16_t list_id;
     uint16_t record_id;
-    uint8_t (*sets_time)(uint32_t);
+    uint8_t is_645;
 } program_list_t;
 
 static const program_list_t program_lists[] = {
-    {MeterWr_List, MeterWrS, nd_program_list_sets_time_698},
-    {MeterWr645_List, MeterWr645S, nd_program_list_sets_time_645},
+    {MeterWr_List, MeterWrS, 0u},
+    {MeterWr645_List, MeterWr645S, 1u},
 };
 
 static int program_list_clear(void *instance, const program_list_t *list)
@@ -692,7 +692,9 @@ static int program_list_add(void *instance, void *task, void *mesg,
     tempbuf[1]++;
     int ret = param_write(instance, list->list_id, tempbuf, sizeof(tempbuf));
     if (first) {
-        nd_mbase_MeterWr_SetTime_flag(m) = list->sets_time(oad) ? 0x5A : 0;
+        uint8_t sets_time = list->is_645 ? nd_program_list_sets_time_645(oad)
+                                         : nd_program_list_sets_time_698(oad);
+        nd_mbase_MeterWr_SetTime_flag(m) = sets_time ? 0x5A : 0;
     }
     record_event_no_mesg_pro(instance, task, list->record_id, NULL,
                              first ? 1 : -1);

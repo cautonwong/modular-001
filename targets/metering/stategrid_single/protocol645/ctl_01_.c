@@ -17,14 +17,8 @@ int8_t dlt645_image_read(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     memcpy(p_tx, p_rx, 2);
     p_tx += 2;
     *tx_len = 2;
-    const struct image_read_id_t *process = find_image_read_id_processor(id);
-    int ok = (process != NULL);
-    if (ok && process->pro_down_ops != NULL
-        && !process->pro_down_ops(instance, p_rx, p_tx, tx_len, ctx))
-        ok = 0;
-    if (ok && process->pro_up_ops != NULL
-        && !process->pro_up_ops(instance, p_rx, p_tx, tx_len, ctx))
-        ok = 0;
-    if (!ok) return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
+    if (!dlt645_image_read_dispatch(id, instance, p_rx, p_tx, tx_len, ctx)) {
+        return response_x_byte_err_645(p_err, RS_ERR_OTHERS, 1, tx_len);
+    }
     return RS_SUCCESS;
 }

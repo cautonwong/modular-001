@@ -234,19 +234,14 @@ static void irq_fifo_push(void *instance, uint8_t irq)
     }
 }
 
-void rs485_receive_timeout(void *CallBackPara)
+void sg_uart_rx_timeout(uint8_t chl_type, void *para)
 {
-    irq_fifo_push(CallBackPara, IRQ_RS485_RX_TM_OUT);
-}
-
-void plc_receive_timeout(void *CallBackPara)
-{
-    irq_fifo_push(CallBackPara, IRQ_PLC_RX_TM_OUT);
-}
-
-void ir_receive_timeout(void *CallBackPara)
-{
-    irq_fifo_push(CallBackPara, IRQ_IR_RX_TM_OUT);
+    static const uint8_t irqs[3] = {
+        IRQ_RS485_RX_TM_OUT, IRQ_PLC_RX_TM_OUT, IRQ_IR_RX_TM_OUT,
+    };
+    if (chl_type < 3u) {
+        irq_fifo_push(para, irqs[chl_type]);
+    }
 }
 
 const uint32_t baud_table[11]={300,600,1200,2400,4800,7200,9600,19200,38400,57600,115200};
@@ -276,37 +271,34 @@ void baud_update(void *CallBackSendPara)
     nd_mbase_baud_chg(m) = 0;
 }
 
-void rs485_send_timeout(void *CallBackSendPara)
+void sg_uart_tx_done(uint8_t chl_type, void *para)
 {
-    nd_uart_rs485_receiver_enable();
-    //这里是发送结束最后一个字节后调用的函数，可以在这里判断是否有波特率修改，并调用修改波特率函数，注意该函数是在中断调用，因此要简洁
-    baud_update(CallBackSendPara);
+    if (chl_type == UART_RS4851_CHL) {
+        nd_uart_rs485_receiver_enable();
+    }
+    baud_update(para);
 }
-
-
 
 typedef struct {
     const void *uart_cfg;
     uint8_t uart_index;
-    void (*rx)(void *);
-    void (*tx)(void *);
 } chl_cfg_t;
 
 static const chl_cfg_t chl_cfg[3] = {
-    { &Uart_InitType_485, ND_UART_RS4851, rs485_receive_timeout, rs485_send_timeout },
-    { &Uart_InitType_module, ND_UART_MODULE, plc_receive_timeout, baud_update },
-    { &Uart_InitType_ir, ND_UART_IR, ir_receive_timeout, baud_update },
+    { &Uart_InitType_485, ND_UART_RS4851 },
+    { &Uart_InitType_module, ND_UART_MODULE },
+    { &Uart_InitType_ir, ND_UART_IR },
 };
 
 void communication_chlx_init(struct fifo_t* txfifo , struct fifo_t* rxfifo , uint8_t chl_type , stategrid_context_t * p_instance)
 {
     struct uart_chl_init_t chl_init;
 
+    chl_init.CallBackReceiveTimeOut = NULL;
+    chl_init.CallBackSendTimeOut = NULL;
     if (chl_type < 3u) {
         chl_init.uart_cfg = chl_cfg[chl_type].uart_cfg;
         chl_init.mcu_uart_index = chl_cfg[chl_type].uart_index;
-        chl_init.CallBackReceiveTimeOut = chl_cfg[chl_type].rx;
-        chl_init.CallBackSendTimeOut = chl_cfg[chl_type].tx;
     }
     chl_init.CallBackPara = p_instance;
     chl_init.tx_fifo = txfifo;

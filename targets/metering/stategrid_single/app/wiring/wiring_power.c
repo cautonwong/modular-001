@@ -19,8 +19,8 @@ int stategrid_wiring_power_init(stategrid_context_t *ctx)
     (void)instance;
     stategrid_context_init(ctx);
     app_core_init(&ctx->core);
-    ctx->display_data = nd_display_data_port();
-    ctx->freeze_data = nd_freeze_data_port();
+    ctx->display_data = NULL;
+    ctx->freeze_data = NULL;
 
 
 
