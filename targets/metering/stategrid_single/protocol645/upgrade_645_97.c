@@ -21,15 +21,15 @@ uint8_t upgrade_mode_judge(const uint8_t mode)
 {
     uint8_t low = (uint8_t)(mode & 0x7Fu);
 
-    if (low < 1u || low > 3u) return 0xff;
-    return (uint8_t)(low - 1u + ((mode & 0x80u) ? 3u : 0u));
+    return (uint8_t)(low - 1u) <= 2u
+        ? (uint8_t)(low - 1u + ((mode & 0x80u) ? 3u : 0u)) : 0xff;
 }
 
 static uint8_t get_UPmode_len(const uint8_t mode, uint8_t *len)
 {
-    uint8_t pos = upgrade_mode_judge(mode);
-    if (pos == 0xff) return 0;
-    *len = mode_frame[pos].frame_len;
+    uint8_t low = (uint8_t)(mode & 0x7Fu);
+    if (low < 1u || low > 3u) return 0;
+    *len = (low == 2u) ? 196u : 128u;
     return 1;
 }
 
@@ -44,7 +44,7 @@ static uint8_t clear_image_data(void *instance)
 #endif
 
 static uint8_t write_state_port(void *port, const struct image_transfer_state_t *st)
-{ return nd_set_index_e2p_port(port, (uint8_t *)st, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(*st)) >= 0; }
+{ return sg_param1_io(port, IMAGE_PARA_ID, (void *)st, sizeof(*st), 1) >= 0; }
 static uint8_t set_image_state_port(void *port, const uint8_t state, struct image_transfer_state_t *st)
 {
     if (state != st->transfer_enable) {
@@ -58,7 +58,7 @@ uint8_t set_image_state(void *instance, const uint8_t state, struct image_transf
 static uint8_t read_state_port(void *port, struct image_transfer_state_t *st)
 {
     memset(st, 0, sizeof(*st));
-    return nd_get_index_e2p_port(port, (uint8_t *)st, IMAGE_PARA_BLOCK, IMAGE_PARA_ID, sizeof(*st)) >= 0;
+    return sg_param1_io(port, IMAGE_PARA_ID, st, sizeof(*st), 0) >= 0;
 }
 static uint8_t read_state(void *instance, struct image_transfer_state_t *st)
 { return read_state_port(stategrid_resource_port((stategrid_context_t *)instance), st); }
@@ -105,11 +105,10 @@ static uint8_t process_id_0xcb51(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct image_transfer_state_t st;
     (void)ctx;
-    uint8_t pdata = p_rx[4];
-    uint8_t pos = upgrade_mode_judge(pdata);
-    if (pos == 0xff) return 0;
+    uint8_t pdata = p_rx[4], flen;
+    if (!get_UPmode_len(pdata, &flen)) return 0;
     if (!read_state_port(port, &st) || st.transfer_enable < transfer_initiated) return 0;
-    st.block_size = mode_frame[pos].frame_len;
+    st.block_size = flen;
     st.transfer_mode = pdata;
     st.transfer_enable = transfer_set_mode;
     if (!write_state_port(port, &st)) return 0;
@@ -133,9 +132,10 @@ static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     st.transfer_enable = image_identify;
     if (!write_state_port(port, &st)) return 0;
     if ((st.transfer_mode & 0x80) == 0) {
-        uint32_t second = 1, value = IMAGE_ENABLE_FLAG;
-        (void)uint32_to_buf_lsb(second, st.datatime);
-        (void)uint32_to_buf_lsb(value, st.image_enable);
+        st.datatime[0] = 1; st.datatime[1] = 0;
+        st.datatime[2] = 0; st.datatime[3] = 0;
+        st.image_enable[0] = 0x8D; st.image_enable[1] = 0x7C;
+        st.image_enable[2] = 0x6B; st.image_enable[3] = 0x5A;
         if (!set_image_state_port(port, activation_initiated, &st)) return 0;
         nd_mbase_UpGrade_CheckFlag(m) = IMAGE_ENABLE_FLAG;
     }
@@ -155,8 +155,7 @@ void reboot(void *instance)
     uint32_t value = IMAGE_ENABLE_FLAG;
     nd_mbase_frz_min_start_dlysec(m) = 0;
     PowerOff_Save_data(instance);
-    nd_set_index_e2p_port(port, (uint8_t *)&value, IMAGE_PARA_BLOCK,
-                          IMAGE_PARA_ID2, 4);
+    sg_param1_io(port, IMAGE_PARA_ID2, &value, 4, 1);
     NVIC_SystemReset();
 }
 
@@ -273,13 +272,13 @@ static uint8_t process_id_0xcb52(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                                  uint8_t *tx_len, struct context_645_t *ctx)
 {
     struct image_transfer_state_t st;
+    uint8_t flen;
     (void)instance; (void)p_rx; (void)ctx;
     if (!read_state(instance, &st) || st.transfer_enable < transfer_set_mode)
         return 0;
-    uint8_t pos = upgrade_mode_judge(st.transfer_mode);
-    if (pos == 0xff) return 0;
+    if (!get_UPmode_len(st.transfer_mode, &flen)) return 0;
     p_tx[0] = 0x00;
-    p_tx[1] = mode_frame[pos].frame_len;
+    p_tx[1] = flen;
     *tx_len = 2;
     return 1;
 }
@@ -340,19 +339,15 @@ const struct image_read_id_t CODE image_read_id_cb54_cfg = { 0xcb54, __NULL, pro
 const struct image_read_id_t CODE image_read_id_cb56_cfg = { 0xcb56, __NULL, process_id_0xcb56 };
 const struct image_read_id_t CODE image_read_id_cb57_cfg = { 0xcb57, __NULL, process_id_0xcb57 };
 
-static const struct image_read_id_t *const image_read_id_proc[] = {
-    &image_read_id_cb52_cfg, &image_read_id_cb54_cfg,
-    &image_read_id_cb56_cfg, &image_read_id_cb57_cfg,
-};
-
 const struct image_read_id_t *find_image_read_id_processor(uint16_t id)
 {
-    const uint8_t count = (uint8_t)(sizeof(image_read_id_proc) / sizeof(image_read_id_proc[0]));
-    const struct image_read_id_t *const *p = image_read_id_proc;
-    for (uint8_t i = 0; i < count; i++, p++) {
-        if ((*p)->dl645_id == id) return *p;
+    switch (id) {
+    case 0xcb52: return &image_read_id_cb52_cfg;
+    case 0xcb54: return &image_read_id_cb54_cfg;
+    case 0xcb56: return &image_read_id_cb56_cfg;
+    case 0xcb57: return &image_read_id_cb57_cfg;
+    default: return __NULL;
     }
-    return __NULL;
 }
 
 uint8_t disable_upgrade(void *instance)

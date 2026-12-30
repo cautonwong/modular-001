@@ -75,17 +75,12 @@ static void event_out_ctx(void *instance, nd_dl698_report_ctx_t *ctx)
                                      list_ptr);
 }
 
-static void event_out(void *instance)
+void stategrid_event_out_check(void *instance)
 {
     nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
     if (ctx != NULL) {
         event_out_ctx(instance, ctx);
     }
-}
-
-void stategrid_event_out_check(void *instance)
-{
-    event_out(instance);
 }
 
 /* add_or_del: 1 add, 0 remove one variant, 0xFF remove four variants. */
@@ -113,25 +108,32 @@ static int list_update_ctx(void *instance, nd_dl698_report_ctx_t *ctx,
     return list_write(instance, ctx, channel, list) == 0;
 }
 
-static int list_update(void *instance, uint8_t channel, uint8_t add_or_del,
-                       uint32_t oad)
+void stategrid_report_3320_list_add(void *instance, uint32_t oad)
 {
     nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
     if (ctx == NULL) {
-        return 0;
+        return;
     }
-    return list_update_ctx(instance, ctx, channel, add_or_del, oad);
+    for (uint16_t i = 0; i < 4u; i++) {
+        (void)list_update_ctx(instance, ctx, (uint8_t)i, 1u, oad);
+    }
+    event_out_ctx(instance, ctx);
 }
 
-void stategrid_report_3320_list_add(void *instance, uint32_t oad)
+static uint8_t list_confirmed_ctx(void *instance,
+                                  nd_dl698_report_ctx_t *ctx, uint8_t channel,
+                                  uint32_t oad, uint8_t confirm_sub_event)
 {
-    for (uint16_t i = 0; i < 4u; i++) {
-        (void)list_update(instance, (uint8_t)i, 1u, oad);
+    if (confirm_sub_event != 0xFFu) {
+        confirm_sub_event = 0;
     }
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx != NULL) {
-        event_out_ctx(instance, ctx);
+    if (!list_update_ctx(instance, ctx, channel, confirm_sub_event, oad)) {
+        return 0;
     }
+    (void)dl698_report_port()->list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
+                                    channel, oad, 0, NULL);
+    event_out_ctx(instance, ctx);
+    return 1;
 }
 
 uint8_t stategrid_report_3320_list_confirmed(void *instance, uint8_t channel,
@@ -143,16 +145,8 @@ uint8_t stategrid_report_3320_list_confirmed(void *instance, uint8_t channel,
     if (ctx == NULL) {
         return 0;
     }
-    if (confirm_sub_event != 0xFFu) {
-        confirm_sub_event = 0;
-    }
-    if (!list_update_ctx(instance, ctx, channel, confirm_sub_event, oad)) {
-        return 0;
-    }
-    (void)dl698_report_port()->list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
-                                    channel, oad, 0, NULL);
-    event_out_ctx(instance, ctx);
-    return 1;
+    return list_confirmed_ctx(instance, ctx, channel, oad,
+                              confirm_sub_event);
 }
 
 uint8_t stategrid_report_3320_list_confirmed_all_channel(void *instance,
@@ -171,8 +165,8 @@ uint8_t stategrid_report_3320_list_confirmed_all_channel(void *instance,
         return 0;
     }
     for (i = 0; i < 4u; i++) {
-        (void)stategrid_report_3320_list_confirmed(instance, (uint8_t)i,
-                                                   value.oad, value.sub);
+        (void)list_confirmed_ctx(instance, ctx, (uint8_t)i, value.oad,
+                                 value.sub);
     }
     return 1;
 }

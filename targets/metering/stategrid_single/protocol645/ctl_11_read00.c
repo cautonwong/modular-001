@@ -18,14 +18,14 @@ int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
     uint32_t oad698;
 
     (void)p_rx;
-    if (IDH <= 0x0002) oad698 = ((uint32_t)IDH << 20) + 0x00000200u;
+    bool small = (IDH <= 0x0002);
+    if (small) oad698 = ((uint32_t)IDH << 20) + 0x00000200u;
     else if (IDH == 0x000B || IDH == 0x000C) oad698 = 0x20310200u;
     else return -1;
     if (IDL1 == 0xFF) {
         oad698 &= 0xFFFFFF00u;
-    } else if (IDH <= 0x0002) {
-        uint32_t s_index = ((DEV_EEPROM << 24) + (mbase_block_parameter << 16) + SeasonDay_Para + 3);
-        nd_get_index_port(port, s_index, &fv, 1);
+    } else if (small) {
+        sg_param_read(port, (uint16_t)(SeasonDay_Para + 3), &fv, 1);
         if (IDL1 > fv) return -1;
         oad698 |= (uint32_t)(IDL1 + 1);
     }

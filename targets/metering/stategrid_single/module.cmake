@@ -87,6 +87,8 @@ hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_si
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/metering_energy_adapter.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/metering_energy_adapter.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/param_access.h)
+hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_param_store.c)
+hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_param_store.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/pids.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/ram_budget.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/relay_control_adapter.c)

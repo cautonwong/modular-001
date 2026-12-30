@@ -143,6 +143,59 @@ def read_first_byte(symbol: dict) -> int | None:
     return None
 
 
+def read_sym_bytes(symbol: dict, count: int) -> bytes:
+    """Read up to count bytes at the symbol address from its section."""
+    if not all(key in symbol for key in ("obj", "sec", "addr")):
+        return b""
+    out = subprocess.run(["objdump", "-s", "-j", symbol["sec"], symbol["obj"]],
+                         capture_output=True, text=True).stdout
+    addr = symbol["addr"]
+    result = bytearray()
+    for line in out.splitlines():
+        fields = line.strip().split()
+        if len(fields) < 2 or not HEX.match(fields[0]):
+            continue
+        try:
+            base = int(fields[0], 16)
+        except ValueError:
+            continue
+        chunk = bytearray()
+        for part in fields[1:5]:
+            if len(part) % 2 or not HEX.match(part):
+                break
+            chunk += bytes.fromhex(part)
+        if not chunk or addr + len(result) < base or addr >= base + len(chunk):
+            continue
+        start = addr + len(result)
+        for pos in range(start, min(base + len(chunk), addr + count)):
+            result.append(chunk[pos - base])
+        if len(result) >= count:
+            break
+    return bytes(result[:count])
+
+
+def symbol_shape(symbol: dict) -> tuple[int, int | None]:
+    """Return (logical_size, logical_first_byte) for an init_ symbol.
+
+    0xA5-prefixed streams are RLE-compressed defaults: byte 1 is the expanded
+    length and bytes 2.. are (count, value) pairs, so the first expanded byte
+    is byte 3.
+    """
+    if "shape" in symbol:
+        return symbol["shape"]
+    raw = read_sym_bytes(symbol, 4)
+    if raw and raw[0] == 0xA5 and len(raw) >= 4:
+        shape = (int(raw[1]), int(raw[3]))
+    else:
+        try:
+            first = read_first_byte(symbol)
+        except KeyError:
+            first = None
+        shape = (symbol["size"], first)
+    symbol["shape"] = shape
+    return shape
+
+
 def special_ranges(values: dict[str, object], override: str | None) -> list[tuple[int, int]] | None:
     if override:
         ranges = []
@@ -184,27 +237,29 @@ def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
             skipped["non-literal length"] += 1
             continue
         symbol = symbols.get(data)
+        esize, efirst = (symbol_shape(symbol) if symbol is not None
+                         else (None, None))
         if direct_all or any(low <= index_value <= high for low, high in ranges):
             stats["direct"] += 1
-            if (symbol is not None and length > symbol["size"]
+            if (symbol is not None and length > esize
                     and length in (bounded_lengths or set())):
-                first = read_first_byte(symbol)
-                if first is not None and 1 + 4 * first > symbol["size"]:
+                first = efirst
+                if first is not None and 1 + 4 * first > esize:
                     violations.append(
                         f"direct row {index}: bounded payload="
-                        f"{1 + 4 * first} exceeds {data} size={symbol['size']}")
-            elif symbol is not None and length > symbol["size"]:
+                        f"{1 + 4 * first} exceeds {data} size={esize}")
+            elif symbol is not None and length > esize:
                 violations.append(
-                    f"direct row {index}: len={length} exceeds {data} size={symbol['size']}")
+                    f"direct row {index}: len={length} exceeds {data} size={esize}")
         else:
-            first = None if symbol is None else read_first_byte(symbol)
+            first = efirst
             if symbol is not None and first is None:
                 skipped["no section bytes"] += 1
                 continue
             stats["prefix"] += 1
-            if symbol is not None and first > symbol["size"] - 1:
+            if symbol is not None and first > esize - 1:
                 violations.append(
-                    f"prefix row {index}: payload={first} exceeds {data} size={symbol['size']}")
+                    f"prefix row {index}: payload={first} exceeds {data} size={esize}")
     for name in sorted(refs - symbols.keys()):
         violations.append(f"missing symbol {name}: referenced by the table but not in the objects")
     return violations, stats, skipped

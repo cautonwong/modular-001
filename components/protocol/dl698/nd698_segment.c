@@ -62,6 +62,7 @@ static void seg_truncate(nd698_segment_rx_t *seg, uint16_t length)
     seg->apdu_len = (uint16_t)seg->block.total_len;
 }
 
+__attribute__((noinline))
 nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
                                          uint8_t *base, uint16_t cap,
                                          const uint8_t *payload,
@@ -73,6 +74,8 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
     uint16_t data_len;
     uint16_t offset = 0;
     uint16_t field;
+    uint16_t no;
+    uint8_t type;
 
     if (seg->phase == ND698_SEG_RX_NEED_FIELD) {
         if (payload_len < 2) {
@@ -89,11 +92,12 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
     /* Every segmented frame carries its own two-byte field. */
     seg->phase = ND698_SEG_RX_NEED_FIELD;
     field = seg->field;
-    if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_CONFIRM) {
+    type = (uint8_t)ND698_SEGMENT_TYPE(field);
+    no = ND698_SEGMENT_NO(field);
+    if (type == ND698_SEGMENT_CONFIRM) {
         return ND698_SEG_DROP;
     }
-
-    if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_FIRST) {
+    if (type == ND698_SEGMENT_FIRST) {
         if (data_len > cap) {
             return ND698_SEG_DROP;
         }
@@ -105,37 +109,33 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
             seg_reset(seg);
             return ND698_SEG_DROP;
         }
-    } else if ((seg->opened == 0u) || (ND698_SEGMENT_NO(field) == 0u)) {
+    } else if ((seg->opened == 0u) || (no == 0u)) {
         /* A MIDDLE/LAST outside an opened transfer, or the reserved segment
          * number zero: drop it without touching the open block. */
         return ND698_SEG_DROP;
-    } else if ((ND698_SEGMENT_NO(field) == seg->segment_no)
-               || (ND698_SEGMENT_NO(field) == seg->last_segment)) {
-        if ((ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_MIDDLE)
-            || (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_LAST)) {
-            if (ND698_SEGMENT_NO(field) == seg->last_segment) {
-                seg->segment_no = seg->last_segment;
-                seg_truncate(seg, seg->apdu_l_len);
-            }
-            if (ND698_SEGMENT_NO(field) == seg->segment_no) {
-                seg->last_segment = seg->segment_no;
-                seg->apdu_l_len = seg->apdu_len;
-            }
-            seg->segment_no++;
-            if (ND698_SEGMENT_TYPE(field) == ND698_SEGMENT_LAST) {
-                seg->segment_no = 0;
-                seg->opened = 0u;
-            }
-            offset = seg->block.total_len;
-            if ((uint32_t)offset + data_len > cap) {
-                seg_reset(seg);
-                return ND698_SEG_DROP;
-            }
-            memcpy(base + offset, data, data_len);
-            if (seg_append(seg, base, offset, data_len) != 0) {
-                seg_reset(seg);
-                return ND698_SEG_DROP;
-            }
+    } else if ((no == seg->segment_no) || (no == seg->last_segment)) {
+        if (no == seg->last_segment) {
+            seg->segment_no = seg->last_segment;
+            seg_truncate(seg, seg->apdu_l_len);
+        }
+        if (no == seg->segment_no) {
+            seg->last_segment = seg->segment_no;
+            seg->apdu_l_len = seg->apdu_len;
+        }
+        seg->segment_no++;
+        if (type == ND698_SEGMENT_LAST) {
+            seg->segment_no = 0;
+            seg->opened = 0u;
+        }
+        offset = seg->block.total_len;
+        if ((uint32_t)offset + data_len > cap) {
+            seg_reset(seg);
+            return ND698_SEG_DROP;
+        }
+        memcpy(base + offset, data, data_len);
+        if (seg_append(seg, base, offset, data_len) != 0) {
+            seg_reset(seg);
+            return ND698_SEG_DROP;
         }
     } else {
         /* Out-of-order segment: drop without overwriting the open APDU or
@@ -143,14 +143,13 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
         return ND698_SEG_DROP;
     }
 
-    if (ND698_SEGMENT_TYPE(seg->field) == ND698_SEGMENT_LAST) {
+    if (type == ND698_SEGMENT_LAST) {
         /* A LAST with no accumulated payload never opened a transfer (rogue
          * or out-of-order segment); completing it would hand an empty APDU
          * to the request dispatcher. */
         return (seg->block.total_len != 0u) ? ND698_SEG_COMPLETE
                                             : ND698_SEG_DROP;
     }
-
     field = (uint16_t)((seg->field & 0x3fffu) | 0x8000u);
     confirm[0] = (uint8_t)(field & 0x00ffu);
     confirm[1] = (uint8_t)(field >> 8);
@@ -158,6 +157,7 @@ nd698_seg_result_t nd698_segment_rx_step(nd698_segment_rx_t *seg,
     return ND698_SEG_CONFIRM;
 }
 
+__attribute__((noinline))
 uint16_t nd698_segment_tx_step(uint8_t *ctrl, uint16_t *segment_no,
                                nd698_tx_segment_t *phase,
                                uint16_t apdu_len, uint16_t max_len)

@@ -2759,6 +2759,9 @@
         <name>$PROJ_DIR$\..\app\stategrid_context.c</name>
     </file>
     <file>
+        <name>$PROJ_DIR$\..\app\sg_param_store.c</name>
+    </file>
+    <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
             <name>$PROJ_DIR$\..\app\wiring\wiring_power.c</name>
             <name>$PROJ_DIR$\..\app\wiring\wiring_comm.c</name>

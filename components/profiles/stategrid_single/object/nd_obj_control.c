@@ -15,9 +15,6 @@
  * Attribute 2 index 3 keeps the legacy fall-through to the attribute-4 alarm
  * answer. The EEPROM bytes pass through unchanged. */
 
-#define IMAX_ADDR(id) \
-    (get_res(DEV_EEPROM, mbase_block_parameter) + (uint32_t)(id))
-
 static int control_imax(void *ctx, const nd_obj_row_t *row,
                         nd_dl698_object_rsp_t *rsp)
 {
@@ -33,10 +30,10 @@ static int control_imax(void *ctx, const nd_obj_row_t *row,
         *p++ = TYPE_structure;
         *p++ = 2;
         *p++ = TYPE_double_long_unsigned;
-        nd_get_index_port(port, IMAX_ADDR(ImaxProtectValue), p, 4);
+        sg_param_read(port, ImaxProtectValue, p, 4);
         p += 4;
         *p++ = TYPE_long_unsigned;
-        nd_get_index_port(port, IMAX_ADDR(ImaxProtectTime), p, 2);
+        sg_param_read(port, ImaxProtectTime, p, 2);
         p += 2;
         break;
     case ND_OBJ_FMT_U32:
@@ -44,7 +41,7 @@ static int control_imax(void *ctx, const nd_obj_row_t *row,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_double_long_unsigned;
-        nd_get_index_port(port, IMAX_ADDR(ImaxProtectValue), p, 4);
+        sg_param_read(port, ImaxProtectValue, p, 4);
         p += 4;
         break;
     case ND_OBJ_FMT_U16:
@@ -52,7 +49,7 @@ static int control_imax(void *ctx, const nd_obj_row_t *row,
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_long_unsigned;
-        nd_get_index_port(port, IMAX_ADDR(ImaxProtectTime), p, 2);
+        sg_param_read(port, ImaxProtectTime, p, 2);
         p += 2;
         break;
     default:

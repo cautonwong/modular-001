@@ -51,7 +51,6 @@ int nd_esam_status_meter_no_update(void *instance,
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *block = mb(instance);
-    uint32_t addr;
 
     if (block == NULL || meter_no == NULL)
     {
@@ -62,10 +61,8 @@ int nd_esam_status_meter_no_update(void *instance,
         return 0;
     }
     memcpy(nd_mbase_meterNo(block), meter_no, 6);
-    addr = ((uint32_t)(RES_DEV_EEPROM << 24)
-            + ((uint32_t)mbase_block_static_eprom << 16)
-            + nd_mbase_offset_meterNo());
-    nd_set_offset_port(port, addr, nd_mbase_meterNo(block), 6);
+    sg_ee_region_io(port, SG_EE_STATIC, (uint16_t)nd_mbase_offset_meterNo(),
+                    nd_mbase_meterNo(block), 6, 1);
     return 1;
 }
 

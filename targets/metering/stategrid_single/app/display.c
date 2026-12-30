@@ -290,6 +290,18 @@ typedef struct
 #define Lcdcon (stategrid_board.display.lcdcon)
 #define Buffer (stategrid_board.display.buffer)
 
+typedef struct {
+    uint8_t dir;
+    uint8_t sign;
+    uint16_t add;
+} display_dir_map_t;
+
+static const display_dir_map_t k_energy_dirs[3] = {
+    { ND_DISPLAY_ENERGY_FORWARD, Sign_Zhengxiang, DispData_HEX },
+    { ND_DISPLAY_ENERGY_REVERSE, Sign_Fanxiang, DispData_HEX },
+    { ND_DISPLAY_ENERGY_COMBINED, Sign_Zuhe, DispData_Sign + DispData_HEX },
+};
+
 static const unsigned char k_signs[11][4] = {
     { 0, 0, 0, 0 },
     { Sign_dot1, Sign_Dianya, 0, 0 },
@@ -304,29 +316,28 @@ static const unsigned char k_signs[11][4] = {
     { Sign_changshu, 0, 0, 0 },
 };
 
-static const uint32_t k_display_energy_bases[6] = {
-    0x00100200, 0x00100400, 0x00200200,
-    0x00200400, 0x00000200, 0x00000400,
-};
-
 #define display_rd32(p) buf_to_uint32_lsb((unsigned char *)(p))
 #define display_wr32(p, v) ((void)uint32_to_buf_lsb((uint32_t)(v), (uint8_t *)(p)))
 
+static const DISPLAYPAGE *display_page_by_id(unsigned short id)
+{
+    for (unsigned short i = 0; i < displaytablenum; i++) {
+        if (DisplayPages[i].id == id)
+            return &DisplayPages[i];
+    }
+    return NULL;
+}
+
 unsigned char display_id_to_oad(unsigned short id, unsigned char *oad)
 {
-    unsigned char len = 0;
-    for(unsigned short idh = 0; idh < displaytablenum; idh++)
-    {
-        const DISPLAYPAGE *pg = &DisplayPages[idh];
-        if(id == pg->id)
-        {
-            oad[0] = pg->oad[3];
-            oad[1] = pg->oad[2];
-            oad[2] = pg->oad[1];
-            oad[3] = pg->oad[0];
-            oad[4] = (unsigned char)(pg->flags >> 4);
-            return 5;
-        }
+    const DISPLAYPAGE *pg = display_page_by_id(id);
+    if (pg != NULL) {
+        oad[0] = pg->oad[3];
+        oad[1] = pg->oad[2];
+        oad[2] = pg->oad[1];
+        oad[3] = pg->oad[0];
+        oad[4] = (unsigned char)(pg->flags >> 4);
+        return 5;
     }
     unsigned char idmid = (unsigned char)((id & 0x07F0) >> 4);
     unsigned char idl = (unsigned char)(id & 0x000F);
@@ -334,22 +345,20 @@ unsigned char display_id_to_oad(unsigned short id, unsigned char *oad)
     if(idmid > 0x18)    return 1;
     uint16_t off = (uint16_t)((id & 0xF800u) - 0xC000u);
     if (off > 0x2800u) return 1;
-    int base = (int)(off >> 11);
-    uint32_t oad2 = k_display_energy_bases[base] + idl;
+    uint32_t group = (uint32_t)off >> 12;
+    uint32_t hi = (group == 2u) ? 0u : group + 1u;
+    uint32_t lo = ((off >> 11) & 1u) ? 0x400u : 0x200u;
+    uint32_t oad2 = (hi << 20) + lo + idl;
     if(idmid == 0)
     {
         display_wr32(oad, oad2);
         oad[4] = 0;
-        len = 5;
+        return 5;
     }
-    else
-    {
-        display_wr32(oad, 0x50050200u + idmid);
-        display_wr32(oad+4, oad2);
-        oad[8] = 0;
-        len = 9;
-    }
-    return len;
+    display_wr32(oad, 0x50050200u + idmid);
+    display_wr32(oad+4, oad2);
+    oad[8] = 0;
+    return 9;
 }
 
 unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son,
@@ -391,11 +400,11 @@ unsigned short display_oad_to_id(unsigned char *oad, unsigned char *oad_son,
         return 0;
     }
     uint32_t mask = oad2 & 0xFFFFFF00ul;
-    int base = -1;
-    for (unsigned char i = 0; i < 6; i++) {
-        if (mask == k_display_energy_bases[i]) { base = i; break; }
-    }
-    if (base < 0) return 0;
+    if ((mask & ~0x00300600u) != 0u) return 0;
+    uint32_t hi = (mask >> 20) & 3u;
+    uint32_t lo = (mask >> 9) & 3u;
+    if ((hi > 2u) || (uint32_t)(lo - 1u) > 1u) return 0;
+    int base = (int)((((hi == 0u) ? 2u : hi - 1u) << 1) | (lo - 1u));
     unsigned char idl = (unsigned char)(oad2 & 0xFFu);
     if (need_dot && (idl == 0 || idl > (ND_TARIFF_MAX_FEES + 1))) {
         return 0;
@@ -420,10 +429,8 @@ static void ClearLCD(void)
 
 static __attribute__((noinline)) uint16_t display_page_read(void *port, uint32_t offset)
 {
-    uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
-                     + ((uint32_t)mbase_block_parameter << 16) + offset;
     uint16_t pageid = 0;
-    nd_get_index_port(port, index, (uint8_t *)&pageid, 2);
+    sg_param_read(port, (uint16_t)offset, (uint8_t *)&pageid, 2);
     return (pageid == 0xFFFF) ? 0xA001 : pageid;
 }
 
@@ -456,19 +463,19 @@ static const uint8_t k_lcd_src[143] = {
     0x39u, 0x3Au, 0x7Fu, 0x51u, 0x52u, 0x70u, 0x71u, 0x72u, 0x73u, 0x74u, 0x75u, 0x76u,
     0x77u, 0x68u, 0x5Cu, 0x5Du, 0x5Eu, 0x69u, 0x6Au, 0x58u, 0x59u, 0x5Au, 0x5Bu,
 };
-typedef struct { uint8_t word; uint8_t start; uint8_t count; uint8_t dst; } lcd_map_group_t;
+typedef struct { uint8_t word; uint8_t count; uint8_t dst; } lcd_map_group_t;
 static const lcd_map_group_t k_lcd_groups[11] = {
-    {  0u,   0u, 12u, 0x10u },
-    {  2u,  12u, 24u, 0x00u },
-    { 10u,  36u, 17u, 0x01u },
-    { 11u,  53u,  6u, 0x18u },
-    { 12u,  59u, 12u, 0x00u },
-    { 13u,  71u, 18u, 0x08u },
-    { 14u,  89u, 12u, 0x00u },
-    { 15u, 101u, 12u, 0x00u },
-    { 16u, 113u, 12u, 0x10u },
-    { 17u, 125u,  6u, 0x00u },
-    { 18u, 131u, 12u, 0x10u },
+    {  0u, 12u, 0x10u },
+    {  2u, 24u, 0x00u },
+    { 10u, 17u, 0x01u },
+    { 11u,  6u, 0x18u },
+    { 12u, 12u, 0x00u },
+    { 13u, 18u, 0x08u },
+    { 14u, 12u, 0x00u },
+    { 15u, 12u, 0x00u },
+    { 16u, 12u, 0x10u },
+    { 17u,  6u, 0x00u },
+    { 18u, 12u, 0x10u },
 };
 
 static void Send_DisplayData(void *instance, void *pipeline, uint8_t *lcd,
@@ -479,10 +486,10 @@ static void Send_DisplayData(void *instance, void *pipeline, uint8_t *lcd,
     {
         memset(lcd, 0xFF, MaxLcd);
     }
+    const uint8_t *src = k_lcd_src;
     const lcd_map_group_t *group = k_lcd_groups;
     for (uint8_t g = 0; g < 11u; g++, group++) {
         uint32_t word = 0;
-        const uint8_t *src = k_lcd_src + group->start;
         uint8_t dst = group->dst;
         uint8_t count = group->count;
         while (count--) {
@@ -620,7 +627,7 @@ static void Get_DisplayPage(void *instance, void *pipeline,
 				return;
 			}
             uint16_t keep = nd_mbase_lcd_autodis_keep_sec(m);
-			if( (keep < 0x05) || (keep > 0x20) )
+			if( (uint16_t)(keep - 5u) > 0x1Bu )
 				keep = 5;
             nd_mbase_AutoInv(m) = keep;
             uint8_t ptr = display_list_step(nd_mbase_AutoPtr(m), num);
@@ -668,21 +675,12 @@ static unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned s
     SignBuf[4] = Sign_dianliang;
     SignBuf[7] = Sign_Null;
     {
-        static const uint8_t dirs[3] = {
-            ND_DISPLAY_ENERGY_FORWARD, ND_DISPLAY_ENERGY_REVERSE,
-            ND_DISPLAY_ENERGY_COMBINED,
-        };
-        static const uint8_t signs[3] = {
-            Sign_Zhengxiang, Sign_Fanxiang, Sign_Zuhe,
-        };
-        static const uint16_t adds[3] = {
-            DispData_HEX, DispData_HEX, DispData_Sign + DispData_HEX,
-        };
         unsigned int d = (unsigned int)(D1 - 0xC0u) >> 4;
         if (d > 2u) return 1;
-        temp |= adds[d];
-        SignBuf[5] = signs[d];
-        direction = (nd_display_energy_dir_t)dirs[d];
+        const display_dir_map_t *emap = &k_energy_dirs[d];
+        temp |= emap->add;
+        SignBuf[5] = emap->sign;
+        direction = (nd_display_energy_dir_t)emap->dir;
     }
     if(D2 == 0x00)//当前
     {
@@ -736,7 +734,6 @@ static void Display_Meter(void *instance, struct mbase_control_block_t *m,
                           uint8_t *lcd, uint8_t *dispflag, uint16_t pageid)
 {
     uint8_t v18 = lcd[18];
-	if( pageid == 0xFFFF ) return;
     if( nd_mbase_key_state(m) == true )
         v18 |= DS_Chr_Lab;  
     if(( nd_mbase_mac_suspend_state(m) == true ) || (nd_mbase_password_err_cnt(m) >= 3))
@@ -818,8 +815,8 @@ static __attribute__((noinline)) void Disp_Value( unsigned short id, unsigned ch
         } else {
             mem_swap_cpy(Buffer, data + 4, 4);
         }
-    } else if (id == 0xA012 || id == 0xA013 || id == 0xA00B || id == 0xA00A
-               || id == 0xA009 || id == 0xA006 || id == 0xA003) {
+    } else if (((id & 0xFFE0u) == 0xA000u) &&
+               (((0xC0E48u >> (id & 0x1Fu)) & 1u) != 0u)) {
         mem_swap_cpy(Buffer, data, Len);
     } else {
         memcpy(Buffer, data, Len);
@@ -875,14 +872,10 @@ static __attribute__((noinline)) void Disp_Value( unsigned short id, unsigned ch
 /***********************************************************************/
 static void ZeroDark(uint8_t *lcd, unsigned char i)
 {
-	unsigned char j;
-
-	for( j=0;j<i;j++)
-	{
-		if( (lcd[j] == NumSeg[0]) || (lcd[j] == 0) )
-			lcd[j] = 0;
-		else
+	while (i--) {
+		if ((*lcd != NumSeg[0]) && (*lcd != 0))
 			break;
+		*lcd++ = 0;
 	}
 } 
 static const uint8_t k_sign_actions[94] = {
@@ -964,10 +957,9 @@ static void Disp_Char( void *instance, void *pipeline, unsigned char* SignBuf,
                 lcd[12] |= DS_Chr_Zong;
                 break;
             }
-            static const uint8_t k_fee_seg[16] = {
-                0xFF, 0xFF, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4
-            };
-            lcd[9] |= NumSeg[k_fee_seg[ID1L]];
+            unsigned char fee = (unsigned char)(ID1L - 1u);
+            if (fee >= 10u) fee = (unsigned char)(fee - 10u);
+            lcd[9] |= NumSeg[fee];
             lcd[13] |= (uint8_t)(DS_Chr_FeiLv |
                                  (ID1L >= 11u ? DS_Chr_P2 : 0u));
             break;
@@ -993,24 +985,18 @@ static void Display_Page(void *instance, void *pipeline,
                          struct mbase_control_block_t *m, uint8_t *lcd,
                          uint16_t pageid)
 {
-    unsigned char i,buf[40]={0},Len=0,temp[7];
+    unsigned char buf[40]={0},Len=0,temp[7];
 	unsigned char source;
 	unsigned long Info1;
 	unsigned char SignBuf[9];
     signed long value=0;
     SignBuf[8] = Sign_Null;
-	if( pageid == 0xFFFF ) return;
     Info1 = GetDispAddrInfo( instance, pipeline, pageid, buf, 0, SignBuf);
     if(Info1 == 1)
     {
-        for( i=0;i<DisplayTabNum;i++ )
-        {
-            if(pageid == DisplayPages[i].id) 
-                break;
-        }
-        if( i >= DisplayTabNum )
-            i = 0;
-        const DISPLAYPAGE *pg = &DisplayPages[i];
+        const DISPLAYPAGE *pg = display_page_by_id(pageid);
+        if (pg == NULL)
+            pg = &DisplayPages[0];
         source = ((pg->id & 0xF000u) == 0xB000u)
                      ? (unsigned char)(((pg->id - 0xB001u) >> 1) + 1u) : 0;
         unsigned char ip = pg->info;
@@ -1051,10 +1037,8 @@ static void Display_Page(void *instance, void *pipeline,
             }
         }
         const unsigned char *sp = k_signs[pg->flags & 0x0F];
-        for (i = 0; i < 4; i++)
-            SignBuf[i] = sp[i];
-        for (; i < 9; i++)
-            SignBuf[i] = Sign_Null;
+        memset(SignBuf, Sign_Null, 9);
+        memcpy(SignBuf, sp, 4);
     }
 	memset(lcd, 0x00, MaxLcd);
 	Disp_Value( pageid, buf, Info1, lcd );
@@ -1083,9 +1067,11 @@ void Display(void *instance, void *pipeline)
     uint8_t *lcd = display_lcd();
     Get_DisplayPage(instance, pipeline, m, dispflag);
     uint16_t pageid = nd_mbase_Page_ID(m);
-	Display_Page( instance, pipeline, m, lcd, pageid );
-	Display_Meter( instance, m, lcd, dispflag, pageid );
-	Send_DisplayData( instance, pipeline, lcd, pageid );
+    if (pageid != 0xFFFF) {
+        Display_Page( instance, pipeline, m, lcd, pageid );
+        Display_Meter( instance, m, lcd, dispflag, pageid );
+    }
+    Send_DisplayData( instance, pipeline, lcd, pageid );
 #ifdef ND_FIRMWARE_SIM
 	nd_sim_lcd_snapshot();
 #endif

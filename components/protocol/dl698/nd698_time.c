@@ -18,14 +18,9 @@ uint8_t nd698_data_time_check(const uint8_t *date_time, uint8_t type)
     static const uint8_t lo[5] = { 1, 1, 0, 0, 0 };
     static const uint8_t hi[5] = { 12, 31, 23, 59, 59 };
     uint16_t year = ((uint16_t)date_time[0] << 8) | date_time[1];
-    uint8_t month = date_time[2];
-    uint8_t day = date_time[3];
-    uint8_t wildcard = (uint8_t)((type & ND698_TIME_WILDCARD) != 0);
-    uint8_t i;
-
-    if (!(wildcard && year == 0xFFFF) && (year < 2000 || year > 2099)) {
-        return 0;
-    }
+    uint8_t month = date_time[2], day = date_time[3];
+    uint8_t wildcard = (uint8_t)((type & ND698_TIME_WILDCARD) != 0), i;
+    if (!(wildcard && year == 0xFFFF) && ((uint16_t)(year - 2000u) > 99u)) return 0;
     for (i = 0; i < 5u; i++) {
         if (!field_ok(date_time[i + 2u], lo[i], hi[i], wildcard)) {
             return 0;
@@ -68,11 +63,11 @@ uint32_t nd698_datetime_to_second(const uint8_t *date, uint8_t type)
            + datetime.second;
 }
 
+__attribute__((noinline))
 uint8_t nd698_time_tag_check(const uint8_t *tag, uint32_t now_seconds)
 {
     uint32_t interval;
     uint32_t tag_seconds;
-    uint64_t expires;
 
     if (tag[0] != 1u) {
         return 0;
@@ -87,7 +82,9 @@ uint8_t nd698_time_tag_check(const uint8_t *tag, uint32_t now_seconds)
     }
     interval = nd698_time_tag_interval(&tag[8], 0);
     tag_seconds = nd698_datetime_to_second(&tag[1], 0);
-    /* Valid while now < tag + interval; 64-bit so the sum cannot wrap. */
-    expires = (uint64_t)tag_seconds + interval;
-    return (uint8_t)(((uint64_t)now_seconds < expires) ? 1 : 2);
+    /* Valid while now < tag + interval; a sum past 2^32 is in the future. */
+    if (interval > UINT32_MAX - tag_seconds) {
+        return 1;
+    }
+    return (uint8_t)((now_seconds < tag_seconds + interval) ? 1 : 2);
 }

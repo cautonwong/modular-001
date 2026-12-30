@@ -9,49 +9,20 @@
 
 uint8_t nd698_security_choice_from_wire(uint8_t wire_choice)
 {
-    switch (wire_choice) {
-    case 0u:
-        return ND_SECURITY_CHOICE_PLAIN;
-    case 1u:
-        return ND_SECURITY_CHOICE_CIPHER;
-    default:
-        return ND_SECURITY_CHOICE_NONE;
-    }
+    return (wire_choice <= 1u) ? wire_choice
+                               : (uint8_t)ND_SECURITY_CHOICE_NONE;
 }
 
 uint8_t nd698_security_verification_from_wire(uint8_t wire_choice)
 {
-    switch (wire_choice) {
-    case 0u:
-        return ND_SECURITY_AUTH_SID_MAC;
-    case 1u:
-        return ND_SECURITY_AUTH_RN;
-    case 2u:
-        return ND_SECURITY_AUTH_RN_MAC;
-    default:
-        return ND_SECURITY_AUTH_SID;
-    }
+    return (wire_choice <= 2u) ? wire_choice
+                               : (uint8_t)ND_SECURITY_AUTH_SID;
 }
 
 static uint8_t security_sa_from_wire(uint8_t wire_sa)
 {
-    switch (wire_sa) {
-    case 1u:
-        return ND_SECURITY_SA_WILDCARD;
-    case 2u:
-        return ND_SECURITY_SA_GROUP;
-    case 3u:
-        return ND_SECURITY_SA_BROADCAST;
-    default:
-        return ND_SECURITY_SA_UNICAST;
-    }
-}
-
-static int parse_form_len(const uint8_t *p, uint16_t remaining,
-                          uint16_t *form, uint16_t *payload)
-{
-    *form = axdr_decode(ND698_TYPE_OCTET_STRING, p, remaining, payload);
-    return (*form == 0) ? -1 : 0;
+    return (uint8_t)(((uint32_t)wire_sa - 1u <= 2u)
+                         ? wire_sa : ND_SECURITY_SA_UNICAST);
 }
 
 int nd698_security_parse(nd_span_t apdu, uint16_t offset,
@@ -70,7 +41,9 @@ int nd698_security_parse(nd_span_t apdu, uint16_t offset,
         return -1;
     }
     remaining = (uint16_t)(apdu.len - offset);
-    if (parse_form_len(apdu.ptr + offset, remaining, &form, &payload) != 0) {
+    form = axdr_decode(ND698_TYPE_OCTET_STRING, apdu.ptr + offset, remaining,
+                       &payload);
+    if (form == 0u) {
         return -1;
     }
     if ((uint32_t)form + payload > remaining) {
@@ -92,31 +65,26 @@ int nd698_security_parse(nd_span_t apdu, uint16_t offset,
 
 static nd698_result_t map_deny(int result)
 {
+    static const uint8_t deny_dar[4] = {
+        DAR_RW_REJECT, DAR_SECURITY_AUTH_NOT_MATCH,
+        DAR_SECURITY_AUTH_FAILED, DAR_UNAUTHORIZED
+    };
     nd698_result_t mapped = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
+    uint32_t m;
 
-    switch (result) {
-    case ND_DL698_SEC_ALLOW:
+    if (result == ND_DL698_SEC_ALLOW) {
         mapped.status = ND698_STATUS_OK;
         mapped.dar = 0;
-        break;
-    case ND_DL698_SEC_SILENT:
+        return mapped;
+    }
+    if (result == ND_DL698_SEC_SILENT) {
         mapped.status = ND698_STATUS_SILENT;
         mapped.dar = 0;
-        break;
-    case ND_DL698_SEC_DENY_RW:
-        mapped.dar = DAR_RW_REJECT;
-        break;
-    case ND_DL698_SEC_DENY_AUTH:
-        mapped.dar = DAR_SECURITY_AUTH_NOT_MATCH;
-        break;
-    case ND_DL698_SEC_DENY_AUTH_FAILED:
-        mapped.dar = DAR_SECURITY_AUTH_FAILED;
-        break;
-    case ND_DL698_SEC_DENY_OTHER:
-        mapped.dar = DAR_UNAUTHORIZED;
-        break;
-    default:
-        break;
+        return mapped;
+    }
+    m = 0u - (uint32_t)result;
+    if ((m - 1u) < 4u) {
+        mapped.dar = deny_dar[m - 1u];
     }
     return mapped;
 }

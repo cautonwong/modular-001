@@ -90,10 +90,38 @@ uint32_t nd_storage_size(stategrid_context_t *instance,
 
 /* resource_tool.c references the static checksum for its write path; this
  * test never writes through it. */
+int nd_eeprom_storage_read(stategrid_context_t *instance, uint32_t addr,
+                           uint8_t *buf, uint16_t len)
+{
+    return nd_storage_read(instance, RES_DEV_EEPROM, addr, buf, len);
+}
+
+int nd_eeprom_storage_write(stategrid_context_t *instance, uint32_t addr,
+                            const uint8_t *buf, uint16_t len)
+{
+    return nd_storage_write(instance, RES_DEV_EEPROM, addr, buf, len);
+}
+
 uint32_t do_block_static_checksum(void *instance)
 {
     (void)instance;
     return 0;
+}
+
+/* sg_param_store.c is linked for the log-pair checksum path; the test uses
+ * its own resource hooks and never resolves a parameter id. */
+int16_t supply_parameter_info(void *instance, uint16_t id, uint32_t *addr,
+                              uint32_t *size, uint32_t *offset)
+{
+    (void)instance; (void)id; (void)addr; (void)size; (void)offset;
+    return -1;
+}
+
+int16_t supply_parameter_1_info(void *instance, uint16_t id, uint32_t *addr,
+                                uint32_t *size, uint32_t *offset)
+{
+    (void)instance; (void)id; (void)addr; (void)size; (void)offset;
+    return -1;
 }
 
 static stategrid_context_t instance;

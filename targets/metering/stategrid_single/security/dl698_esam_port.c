@@ -26,7 +26,8 @@ uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu,
 #define ESAM_MAC_LEN 4u
 #define ESAM_STATUS_OK 0x9000
 
-static int fill_verify_input(const nd_dl698_esam_ctx_t *esam,
+static __attribute__((noinline)) int fill_verify_input(
+                             const nd_dl698_esam_ctx_t *esam,
                              const nd_dl698_esam_verify_req_t *req,
                              esam_in_t *input,
                              esam_out_t *output)
@@ -49,84 +50,80 @@ static int fill_verify_input(const nd_dl698_esam_ctx_t *esam,
     return 0;
 }
 
-static int verify_sid(nd_dl698_esam_ctx_t *esam,
-                      const nd_dl698_esam_verify_req_t *req,
-                      nd_dl698_esam_verify_rsp_t *rsp)
+static __attribute__((noinline)) int verify_chip(
+                       nd_dl698_esam_ctx_t *esam,
+                       const nd_dl698_esam_verify_req_t *req,
+                       nd_dl698_esam_verify_rsp_t *rsp)
 {
     esam_in_t input;
     esam_out_t output;
+    uint8_t is_rn_mac = (req->choice == ND_DL698_ESAM_RN_MAC) ? 1u : 0u;
+    int ok;
 
-    if (fill_verify_input(esam, req, &input, &output) != 0) {
-        return -1;
-    }
-    input.cmd_type = (req->choice == ND_DL698_ESAM_SID_MAC) ? 1u : 4u;
-    input.sid_id = req->sid;
-    input.AttachData = (uint8_t *)req->attach;
-    input.AttachData_len = req->attach_len;
-    if (req->choice == ND_DL698_ESAM_SID_MAC) {
-        if (req->mac_len > 0xFFu) {
+    if (is_rn_mac != 0u) {
+        if ((req->mac_out == NULL) || (req->mac_capacity < ESAM_MAC_LEN)
+            || (req->mac_len > 0xFFu)) {
             return -1;
         }
-        input.MAC_data = (uint8_t *)req->mac;
-        input.MAC_len = (uint8_t)req->mac_len;
-    }
-    output.data = req->out;
-    output.data_len = req->capacity;
-    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
-        || (output.esam_err_no != ESAM_STATUS_OK)) {
-        nd_secure_wipe(req->out, req->capacity);
-        rsp->result = -1;
-        return 0;
-    }
-    rsp->result = 1;
-    rsp->out_len = output.data_len;
-    rsp->mac_len = 0;
-    rsp->apdu_len_add = (uint16_t)(4u + req->attach_encoded_len);
-    if (req->choice == ND_DL698_ESAM_SID_MAC) {
-        rsp->apdu_len_add = (uint16_t)(rsp->apdu_len_add
-                                       + req->mac_encoded_len);
-    }
-    return 0;
-}
-
-static int verify_rn_mac(nd_dl698_esam_ctx_t *esam,
-                         const nd_dl698_esam_verify_req_t *req,
-                         nd_dl698_esam_verify_rsp_t *rsp)
-{
-    esam_in_t input;
-    esam_out_t output;
-
-    if ((req->mac_out == NULL) || (req->mac_capacity < ESAM_MAC_LEN)
-        || (req->mac_len > 0xFFu)) {
+    } else if ((req->choice == ND_DL698_ESAM_SID_MAC)
+               && (req->mac_len > 0xFFu)) {
         return -1;
     }
     if (fill_verify_input(esam, req, &input, &output) != 0) {
         return -1;
     }
-    input.cmd_type = 3;
-    input.RN_Data = (uint8_t *)req->rn;
-    input.RN_Data_len = req->rn_len;
-    input.MAC_data = (uint8_t *)req->mac;
-    input.MAC_len = (uint8_t)req->mac_len;
+    if (is_rn_mac != 0u) {
+        input.cmd_type = 3;
+        input.RN_Data = (uint8_t *)req->rn;
+        input.RN_Data_len = req->rn_len;
+        input.MAC_data = (uint8_t *)req->mac;
+        input.MAC_len = (uint8_t)req->mac_len;
+        output.MAC_data = req->mac_out;
+    } else {
+        input.cmd_type = (req->choice == ND_DL698_ESAM_SID_MAC) ? 1u : 4u;
+        input.sid_id = req->sid;
+        input.AttachData = (uint8_t *)req->attach;
+        input.AttachData_len = req->attach_len;
+        if (req->choice == ND_DL698_ESAM_SID_MAC) {
+            input.MAC_data = (uint8_t *)req->mac;
+            input.MAC_len = (uint8_t)req->mac_len;
+        }
+    }
     output.data = req->out;
     output.data_len = req->capacity;
-    output.MAC_data = req->mac_out;
-    if ((fr_698_handle_esam(esam->instance, &input, &output) != 0)
-        || (output.esam_err_no != ESAM_STATUS_OK)
-        || (output.MAC_len != ESAM_MAC_LEN)
-        || (req->mac_len != ESAM_MAC_LEN)
-        || !nd_consttime_eq(output.MAC_data, req->mac, ESAM_MAC_LEN)) {
+
+    ok = (fr_698_handle_esam(esam->instance, &input, &output) == 0)
+         && (output.esam_err_no == ESAM_STATUS_OK);
+    if (ok && (is_rn_mac != 0u)) {
+        ok = (output.MAC_len == ESAM_MAC_LEN)
+             && (req->mac_len == ESAM_MAC_LEN)
+             && nd_consttime_eq(output.MAC_data, req->mac, ESAM_MAC_LEN);
+    }
+    if (!ok) {
         nd_secure_wipe(req->out, req->capacity);
-        nd_secure_wipe(req->mac_out, req->mac_capacity);
+        if (is_rn_mac != 0u) {
+            nd_secure_wipe(req->mac_out, req->mac_capacity);
+        }
         rsp->result = -1;
         return 0;
     }
     rsp->result = 1;
-    rsp->out_len = (req->security_choice == ND_SECURITY_CHOICE_PLAIN)
-                       ? 0u
-                       : output.data_len;
-    rsp->mac_len = output.MAC_len;
-    rsp->apdu_len_add = (uint16_t)(req->rn_encoded_len + req->mac_encoded_len);
+    if (is_rn_mac != 0u) {
+        rsp->out_len = (req->security_choice == ND_SECURITY_CHOICE_PLAIN)
+                           ? 0u
+                           : output.data_len;
+        rsp->mac_len = output.MAC_len;
+        rsp->apdu_len_add =
+            (uint16_t)(req->rn_encoded_len + req->mac_encoded_len);
+    } else {
+        rsp->out_len = output.data_len;
+        rsp->mac_len = 0;
+        rsp->apdu_len_add = (uint16_t)(4u + req->attach_encoded_len);
+        if (req->choice == ND_DL698_ESAM_SID_MAC) {
+            rsp->apdu_len_add = (uint16_t)(rsp->apdu_len_add
+                                           + req->mac_encoded_len);
+        }
+    }
     return 0;
 }
 
@@ -147,9 +144,6 @@ static int verify_report_ack(nd_dl698_esam_ctx_t *esam,
     }
     memcpy(rn_buf, (nd_mbase_report_random_data(nd_mb_mbase(esam->instance))),
            ESAM_REPORT_RANDOM_LEN);
-    uint32_t rn_tail = 0;
-    memcpy(rn_buf + ESAM_REPORT_RANDOM_LEN, &rn_tail,
-           ESAM_REPORT_RN_LEN - ESAM_REPORT_RANDOM_LEN);
     input.cmd_type = 2;
     input.RN_Data = rn_buf;
     input.RN_Data_len = ESAM_REPORT_RN_LEN;
@@ -220,11 +214,11 @@ static int esam_verify(void *ctx,
     switch (req->choice) {
     case ND_DL698_ESAM_SID_MAC:
     case ND_DL698_ESAM_SID:
-        return verify_sid(esam, req, rsp);
+        return verify_chip(esam, req, rsp);
     case ND_DL698_ESAM_RN:
         return verify_rn(esam, req, rsp);
     case ND_DL698_ESAM_RN_MAC:
-        return verify_rn_mac(esam, req, rsp);
+        return verify_chip(esam, req, rsp);
     default:
         return -1;
     }
@@ -246,18 +240,19 @@ static int esam_encode(void *ctx,
         || ((req->rn == NULL) && (req->rn_len != 0u))) {
         return -1;
     }
-    if ((req->verification_choice == ND_SECURITY_AUTH_RN)
-        || (req->verification_choice == ND_SECURITY_AUTH_RN_MAC)) {
-        if ((uint32_t)req->data_len + (uint32_t)req->rn_len > cache_max) {
+    {
+        uint32_t need = req->data_len;
+        if ((req->verification_choice == ND_SECURITY_AUTH_RN)
+            || (req->verification_choice == ND_SECURITY_AUTH_RN_MAC)) {
+            need += req->rn_len;
+        } else if ((req->from_terminal != 0u)
+                   && (req->verification_choice
+                       == ND_SECURITY_AUTH_SID_MAC)) {
+            need += 6u;
+        }
+        if (need > cache_max) {
             return -1;
         }
-    } else if (req->data_len > cache_max) {
-        return -1;
-    }
-    if ((req->from_terminal != 0u)
-        && (req->verification_choice == ND_SECURITY_AUTH_SID_MAC)
-        && ((uint32_t)req->data_len + 6u > cache_max)) {
-        return -1;
     }
 
     capacity = req->capacity;
@@ -301,7 +296,7 @@ static int esam_report_sign(void *ctx,
                             nd_dl698_esam_sign_rsp_t *rsp)
 {
     nd_dl698_esam_ctx_t *esam = ctx;
-    uint8_t mac[16] = {0};
+    uint8_t mac[16];
 
     if ((esam == NULL) || (esam->instance == NULL) || (req == NULL)
         || (rsp == NULL) || (req->mac_out == NULL)

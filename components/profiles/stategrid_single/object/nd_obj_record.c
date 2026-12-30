@@ -79,7 +79,6 @@ static uint16_t record_id_at(const nd_obj_record_t *record, uint8_t column)
 int nd_obj_record_resolve(uint32_t oad, nd_obj_record_addr_t *out)
 {
     const nd_obj_record_t *record = nd_obj_record_find(oad);
-    uint32_t parameter_base;
     uint32_t ids[7];
     uint16_t save;
     uint16_t seq;
@@ -103,14 +102,12 @@ int nd_obj_record_resolve(uint32_t oad, nd_obj_record_addr_t *out)
     }
     out->save = ((uint32_t)save_device << 24) |
                 ((uint32_t)save_block << 16) | save;
-    parameter_base = ((uint32_t)DEV_EEPROM << 24) |
-                     ((uint32_t)mbase_block_parameter << 16);
-    out->capture = parameter_base + ids[1];
-    out->seq = parameter_base + seq;
-    out->period = ids[3] ? parameter_base + ids[3] : 0;
-    out->depth = ids[4] ? parameter_base + ids[4] : 0;
-    out->report_flag = ids[5] ? parameter_base + ids[5] : 0;
-    out->report_mode = ids[6] ? parameter_base + ids[6] : 0;
+    out->capture = ids[1];
+    out->seq = seq;
+    out->period = ids[3];
+    out->depth = ids[4];
+    out->report_flag = ids[5];
+    out->report_mode = ids[6];
     return 0;
 }
 

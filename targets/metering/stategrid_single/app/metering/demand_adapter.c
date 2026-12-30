@@ -166,14 +166,14 @@ int nd_demand_adapter_restore(nd_demand_adapter_t *adapter,
                               const uint8_t *blank, size_t size, uint32_t now)
 {
     nd_demand_persist_t persisted;
-    uint16_t crc;
     int valid = 0;
 
     if (adapter == NULL) {
         return 0;
     }
-    memset(&persisted, 0, sizeof(persisted));
     if (blank != NULL && size >= sizeof(persisted)) {
+        uint16_t crc;
+
         memcpy(&persisted, blank, sizeof(persisted));
         crc = persisted.crc;
         persisted.crc = 0;
@@ -181,14 +181,15 @@ int nd_demand_adapter_restore(nd_demand_adapter_t *adapter,
                 && demand_crc16((const uint8_t *)&persisted,
                                 sizeof(persisted)) == crc;
     }
+    if (!valid) {
+        memset(&persisted, 0, sizeof(persisted));
+    }
 
     reset_window(adapter, now);
     for (uint8_t index = 0u; index < ND_DEMAND_COUNT; index++) {
-        adapter->views[index].max_value =
-            valid ? persisted.max_value[index] : 0;
-        adapter->views[index].max_fee_value =
-            valid ? persisted.max_fee_value[index] : 0;
-        adapter->views[index].max_time = valid ? persisted.max_time[index] : 0;
+        adapter->views[index].max_value = persisted.max_value[index];
+        adapter->views[index].max_fee_value = persisted.max_fee_value[index];
+        adapter->views[index].max_time = persisted.max_time[index];
     }
     adapter->time_valid = 1;
     adapter->last_second = now;
@@ -205,9 +206,9 @@ int nd_demand_adapter_save(const nd_demand_adapter_t *adapter,
     if (adapter == NULL || blank == NULL || size < sizeof(persisted)) {
         return -1;
     }
-    memset(&persisted, 0, sizeof(persisted));
     persisted.version = ND_DEMAND_PERSIST_VERSION;
     persisted.reserved = 0;
+    persisted.crc = 0;
     for (uint8_t index = 0u; index < ND_DEMAND_COUNT; index++) {
         persisted.max_value[index] = adapter->views[index].max_value;
         persisted.max_fee_value[index] = adapter->views[index].max_fee_value;

@@ -35,7 +35,8 @@ static int parameter_read(void *ctx, uint32_t index, uint8_t *buffer,
 {
     void *port = ctx;
 
-    return nd_get_index_port(port, index, buffer, (uint16_t)length) < 0
+    (void)port;
+    return sg_param1_io(ctx, (uint16_t)index, buffer, (uint16_t)length, 0) < 0
            ? -1 : 0;
 }
 
@@ -102,16 +103,14 @@ static void configure(metering_state_t *state,
 static metering_state_t *energy_ready(nd_energy_ledger_t *handle,
                                       int require_ready)
 {
-    struct mbase_control_block_t *mbase_cb =
-        handle == NULL ? NULL : handle->mbase_cb;
-    if (mbase_cb == NULL) {
+    if (handle == NULL) {
         return NULL;
     }
     metering_state_t *state = energy_state(handle);
     if (state == NULL || (require_ready && handle->restore_pending)) {
         return NULL;
     }
-    configure(state, mbase_cb);
+    configure(state, handle->mbase_cb);
     return state;
 }
 
@@ -245,9 +244,6 @@ metering_energy_service(stategrid_context_t *instance)
     metering_state_t *state;
     int restored;
 
-    if (instance == NULL) {
-        return -1;
-    }
     handle = metering_energy_ledger_from_instance(instance);
     state = energy_state(handle);
     if (state == NULL) {
@@ -300,19 +296,12 @@ nd_energy_update_t metering_energy_add(nd_energy_ledger_t *ledger_handle,
                                        uint32_t pulses)
 {
     nd_energy_update_t update = {0};
-    struct mbase_control_block_t *mbase_cb = ledger_handle == NULL
-        ? NULL : ledger_handle->mbase_cb;
-    metering_state_t *state;
-
-    if (mbase_cb == NULL) {
-        return update;
-    }
-    state = energy_state(ledger_handle);
+    metering_state_t *state = energy_state(ledger_handle);
 
     if (state == NULL) {
         return update;
     }
-
+    struct mbase_control_block_t *mbase_cb = ledger_handle->mbase_cb;
     uint8_t tariff = nd_mbase_TOUNo(mbase_cb);
 
     if (ledger_handle->restore_pending) {
@@ -403,9 +392,6 @@ int metering_energy_commit(stategrid_context_t *instance)
     nd_energy_ledger_t *handle;
     metering_state_t *state;
 
-    if (instance == NULL) {
-        return -1;
-    }
     handle = metering_energy_ledger_from_instance(instance);
     state = energy_ready(handle, 1);
     if (state == NULL) {

@@ -35,26 +35,21 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
     uint8_t is_list = 0;
     uint8_t i;
 
-    if (set != 0u) {
-        if (choice > ND698_SET_THEN_GET) {
+    if (set != 0u ? (choice > ND698_SET_THEN_GET)
+                  : (choice > ND698_GET_NEXT)) {
+        return -1;
+    }
+    if ((set == 0u) && (choice == ND698_GET_NEXT)) {
+        if (remaining < 2u) {
             return -1;
         }
-    } else {
-        if (choice > ND698_GET_NEXT) {
-            return -1;
-        }
-        if (choice == ND698_GET_NEXT) {
-            if (remaining < 2u) {
-                return -1;
-            }
-            *out_len = 2;
-            *out_count = 0;
-            return 0;
-        }
+        *out_len = 2;
+        *out_count = 0;
+        return 0;
     }
     if ((choice == ND698_GET_NORMAL_LIST)
-        || (choice == (uint8_t)(set != 0u ? ND698_SET_THEN_GET
-                                          : ND698_GET_RECORD_LIST))) {
+        || (choice == (set != 0u ? ND698_SET_THEN_GET
+                                 : ND698_GET_RECORD_LIST))) {
         if (remaining < 1u) {
             return -1;
         }
@@ -98,8 +93,8 @@ static int request_body_len(const uint8_t *p, uint16_t remaining,
     }
     *out_len = pos;
     *out_count = is_list ? count
-                : (uint16_t)((choice == ND698_SET_NORMAL)
-                             || ((set == 0u) && (choice == ND698_GET_RECORD)));
+                         : (uint16_t)((set == 0u)
+                                      || (choice == ND698_SET_NORMAL));
     return 0;
 }
 
@@ -125,6 +120,7 @@ static inline __attribute__((always_inline)) int parse_time_tag(
     return (int)length;
 }
 
+__attribute__((noinline))
 int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
                         nd698_request_t *req)
 {
@@ -160,23 +156,18 @@ int nd698_request_parse(nd_span_t apdu, uint16_t offset, uint32_t now_seconds,
             return -1;
         }
         req->oad_count = count;
-        if (set != 0u) {
-            req->oads = (nd_span_t){ apdu.ptr + body_start, body_len };
-        }
+        req->oads = (nd_span_t){ apdu.ptr + body_start, body_len };
         pos = (uint16_t)(pos + body_len);
     } else if (req->service == ND698_SVC_CONNECT_REQUEST) {
         return 0;
     } else if (req->service != ND698_SVC_RELEASE_REQUEST) {
         if ((req->service == ND698_SVC_REPORT_RESPONSE)
-            && ((pos >= apdu.len) || (req->choice < 1u)
-                || (req->choice > 2u))) {
+            && ((pos >= apdu.len)
+                || ((uint8_t)(req->choice - 1u) > 1u))) {
             return -1;
         }
         req->oads = (nd_span_t){ apdu.ptr + pos, (uint16_t)(apdu.len - pos) };
         return 0;
-    }
-    if (req->oads.len == 0u) {
-        req->oads = (nd_span_t){ apdu.ptr + body_start, body_len };
     }
     tag_len = parse_time_tag(apdu.ptr, apdu.len, pos, now_seconds, req);
     if (tag_len < 0) {

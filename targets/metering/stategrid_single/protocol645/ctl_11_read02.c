@@ -87,9 +87,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             return (int)len;
         }
         if (kind == R02_BATTT) {
-            uint32_t addr = (DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-                            + Bat_UseTime;
-            nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
+            sg_param_read(port, Bat_UseTime, (uint8_t *)&temp, 4);
             HEX_BCD(p_tx, temp / 60);
             len = 4;
         } else if (kind == R02_ZERO) {

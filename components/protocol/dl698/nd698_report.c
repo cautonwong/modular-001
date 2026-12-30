@@ -16,39 +16,17 @@
 #define REPORT_3011_CAPACITY 300u
 #define REPORT_POWER_ON 1
 #define REPORT_STATUS_SET 1
-
-static const uint8_t head_3320[] = {
-    0x33, 0x20, 0x02, 0x00, 0x01, ND698_TYPE_ARRAY
-};
-static const uint8_t head_2015[] = {
-    0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20
-};
-static const uint8_t head_follow_oad[] = {
-    0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD
-};
-static const uint8_t zeros[] = { 0, 0, 0 };
-static const uint8_t normal_head[] = { 0x10, 0x00, 0x00, 0x88, 0x01 };
-static const uint8_t follow_head[] = { 0x01, 0x01 };
-
-/* Replace the one-byte length placeholder at apdu.ptr[at] with the A-XDR
- * form of the body that starts at at+1, moving the body when the form grows.
- * Returns the new total length, or 0 when the span cannot hold the form. */
-static inline __attribute__((always_inline)) uint16_t put_body_length(nd_mut_span_t apdu, uint16_t at,
-                                uint16_t total)
+static const uint8_t head_3320[] =  { 0x33, 0x20, 0x02, 0x00, 0x01, ND698_TYPE_ARRAY };
+static const uint8_t head_2015[] =  { 0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20 };
+static const uint8_t head_follow_oad[] =  { 0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD };
+static const uint8_t abnormal_mac[4] = { 0xff, 0xff, 0xff, 0xff };
+static void put_u32_be(uint8_t *p, uint32_t v)
 {
-    uint16_t body_len = (uint16_t)(total - at - 1u);
-    uint16_t extra = (body_len < 128u) ? 0u
-                     : ((body_len < 256u) ? 1u : 2u);
-    if ((uint32_t)total + extra > apdu.cap) {
-        return 0;
-    }
-    if (extra != 0u) {
-        memmove(apdu.ptr + at + 1u + extra, apdu.ptr + at + 1u, body_len);
-    }
-    (void)axdr_len_encode(apdu.ptr + at, body_len);
-    return (uint16_t)(total + extra);
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
 }
-
 int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
 {
     const uint8_t *p;
@@ -57,8 +35,7 @@ int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
         return -1;
     }
     list->count = wire.ptr[0];
-    if ((list->count > ND_DL698_REPORT_LIST_MAX)
-        || (wire.len < (uint16_t)(1u + (uint16_t)list->count * 4u))) {
+    if ((list->count > ND_DL698_REPORT_LIST_MAX) || (wire.len < (uint16_t)(1u + (uint16_t)list->count * 4u))) {
         return -1;
     }
     p = wire.ptr + 1;
@@ -69,15 +46,12 @@ int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
     }
     return 0;
 }
-
-uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list,
-                                  nd_mut_span_t wire)
+uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list, nd_mut_span_t wire)
 {
     uint8_t *p;
     uint8_t i;
     uint16_t total;
-    if ((list == NULL) || (wire.ptr == NULL)
-        || (list->count > ND_DL698_REPORT_LIST_MAX)) {
+    if ((list == NULL) || (wire.ptr == NULL) || (list->count > ND_DL698_REPORT_LIST_MAX)) {
         return 0;
     }
     total = (uint16_t)(1u + (uint16_t)list->count * 4u);
@@ -96,185 +70,183 @@ uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list,
     }
     return total;
 }
-
-static __attribute__((noinline)) int list_io(const nd698_engine_bind_t *bind,
-                                             uint16_t channel,
-                                             nd_dl698_report_storage_action_t action,
-                                             uint8_t *buffer)
+static __attribute__((noinline)) int list_io(const nd698_engine_bind_t *bind, uint16_t channel, nd_dl698_report_storage_action_t action, uint8_t *buffer)
 {
     const nd_dl698_report_port_t *port = bind->report_port;
     if ((port == NULL) || (port->storage == NULL)) {
         return -1;
     }
-    return port->storage(bind->report_ctx, action, channel, buffer,
-                         REPORT_LIST_BYTES);
+    return port->storage(bind->report_ctx, action, channel, buffer, REPORT_LIST_BYTES);
 }
-
-static int read_list(const nd698_engine_bind_t *bind, uint16_t channel,
-                     uint8_t *buffer, nd_dl698_report_list_t *list)
+static int read_list(const nd698_engine_bind_t *bind, uint16_t channel, uint8_t *buffer, nd_dl698_report_list_t *list)
 {
     if (list_io(bind, channel, ND_DL698_REPORT_STORAGE_READ, buffer) != 0) {
         return -1;
     }
-    return nd698_report_list_parse(
-        list, (nd_span_t){ buffer, REPORT_LIST_BYTES });
+    return nd698_report_list_parse( list, (nd_span_t){ buffer, REPORT_LIST_BYTES });
 }
-static inline __attribute__((always_inline)) int write_list(const nd698_engine_bind_t *bind, uint16_t channel,
-                      uint8_t *buffer)
+static inline __attribute__((always_inline)) int write_list(const nd698_engine_bind_t *bind, uint16_t channel, uint8_t *buffer)
 {
     return list_io(bind, channel, ND_DL698_REPORT_STORAGE_WRITE, buffer);
 }
-
-static int report_tail(nd_wire_w_t *w, nd_mut_span_t apdu, uint8_t prefixed)
+static uint16_t report_tail(uint8_t *ptr, uint16_t cap, uint16_t total, uint8_t prefixed)
 {
-    nd_w_bytes(w, zeros, 2);
-    if (w->err != 0u) {
+    if ((uint32_t)total + 2u > cap) {
         return 0;
     }
-    if (prefixed != 0u) {
-        uint16_t total;
-        apdu.ptr[0] = 0x10;
-        apdu.ptr[1] = 0x00;
-        total = put_body_length(apdu, 2, w->len);
-        if (total == 0u) {
-            return 0;
-        }
-        w->len = total;
+    ptr[total] = 0;
+    ptr[total + 1u] = 0;
+    total = (uint16_t)(total + 2u);
+    if (prefixed == 0u) {
+        return total;
     }
-    return (int)w->len;
-}
-
-static inline __attribute__((always_inline)) void put_rcsd(nd_wire_w_t *w, const nd_dl698_report_source_t *src)
-{
-    uint8_t i;
-    for (i = 0; i < src->rcsd_n; i++) {
-        nd_w_u8(w, 0x00);
-        nd_w_u32_be(w, src->rcsd[i + 1u]);
+    uint16_t body_len = (uint16_t)(total - 3u);
+    uint16_t extra = (body_len < 128u) ? 0u
+                     : ((body_len < 256u) ? 1u : 2u);
+    if ((uint32_t)total + extra > cap) {
+        return 0;
     }
+    if (extra != 0u) {
+        memmove(ptr + 3u + extra, ptr + 3u, body_len);
+    }
+    ptr[0] = 0x10;
+    ptr[1] = 0x00;
+    (void)axdr_len_encode(ptr + 2u, body_len);
+    return (uint16_t)(total + extra);
 }
-
-int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type,
-                           uint8_t piid,
-                           const nd_dl698_report_source_t *src,
-                           nd_mut_span_t apdu)
+int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, uint8_t piid,
+                           const nd_dl698_report_source_t *src, nd_mut_span_t apdu)
 {
-    nd_dl698_record_req_t req;
-    nd_dl698_record_rsp_t rsp;
-    nd_wire_w_t w;
-    uint16_t capacity;
-    if ((bind == NULL) || (src == NULL) || (src->rcsd == NULL)
-        || (src->rcsd_n > ND698_REQ_RCSD_MAX) || (apdu.ptr == NULL)
+    if ((bind == NULL) || (src == NULL) || (src->rcsd == NULL) || (src->rcsd_n > ND698_REQ_RCSD_MAX) || (apdu.ptr == NULL)
         || (bind->record_port == NULL) || (bind->record_port->read == NULL)) {
         return 0;
     }
-    nd_w_init(&w, apdu);
-    if (event_type != 0u) {
-        nd_w_bytes(&w, zeros, 3);
-    }
-    nd_w_u32_be(&w, 0x88020001u | ((uint32_t)(piid & 0x3Fu) << 8));
-    nd_w_u32_be(&w, REPORT_3011_FRAME_OAD);
-    nd_w_u8(&w, src->rcsd_n);
-    put_rcsd(&w, src);
-    nd_w_u8(&w, 0x01);
-    if (w.err != 0u) {
+    uint16_t len = (uint16_t)((event_type != 0u ? 3u : 0u) + 10u + (uint16_t)src->rcsd_n * 5u);
+    if (len > apdu.cap) {
         return 0;
     }
-    capacity = (uint16_t)(apdu.cap - w.len);
+    uint8_t *p = apdu.ptr;
+    if (event_type != 0u) {
+        p[0] = 0;
+        p[1] = 0;
+        p[2] = 0;
+        p += 3;
+    }
+    p[0] = 0x88;
+    p[1] = 0x02;
+    p[2] = (uint8_t)(piid & 0x3Fu);
+    p[3] = 0x01;
+    p[4] = 0x30;
+    p[5] = 0x11;
+    p[6] = 0x02;
+    p[7] = 0x01;
+    p[8] = src->rcsd_n;
+    p += 9;
+    for (uint8_t i = 0; i < src->rcsd_n; i++) {
+        p[0] = 0;
+        put_u32_be(p + 1, src->rcsd[i + 1u]);
+        p += 5;
+    }
+    p[0] = 0x01;
+    p += 1;
+    uint16_t capacity = (uint16_t)(apdu.cap - len);
     if (capacity > REPORT_3011_CAPACITY) {
         capacity = REPORT_3011_CAPACITY;
     }
-    req.oad = REPORT_3011_OAD;
-    req.selector = REPORT_3011_SELECTOR;
-    req.mode = 0;
-    req.last_no = 1;
-    req.start_mark = 0;
-    req.end_mark = 0xffffffffu;
-    req.interval = 0;
-    req.interval_special = 0;
-    req.rcsd = &src->rcsd[1];
-    req.rcsd_n = src->rcsd_n;
-    req.out = apdu.ptr + w.len;
-    req.capacity = capacity;
-    rsp = (nd_dl698_record_rsp_t){ 0, 0 };
+    nd_dl698_record_req_t req = {
+        .oad = REPORT_3011_OAD, .selector = REPORT_3011_SELECTOR,
+        .mode = 0, .last_no = 1,
+        .start_mark = 0, .end_mark = 0xffffffffu,
+        .interval = 0, .interval_special = 0,
+        .rcsd = &src->rcsd[1], .rcsd_n = src->rcsd_n,
+        .out = p, .capacity = capacity,
+    };
+    nd_dl698_record_rsp_t rsp = { 0, 0 };
     if (bind->record_port->read(bind->record_ctx, &req, &rsp) < 0) {
         return 0;
     }
-    if ((uint32_t)w.len + rsp.length > apdu.cap) {
+    uint16_t total = (uint16_t)(len + rsp.length);
+    if (total > apdu.cap) {
         return 0;
     }
-    w.len = (uint16_t)(w.len + rsp.length);
-    return report_tail(&w, apdu, (uint8_t)(event_type != 0u));
+    return report_tail(apdu.ptr, apdu.cap, total, (uint8_t)(event_type != 0u));
 }
-
-int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid,
-                             const nd_dl698_report_source_t *src,
+int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid, const nd_dl698_report_source_t *src,
                              nd_mut_span_t apdu)
 {
-    nd_wire_w_t w;
-    uint8_t num;
-    uint8_t i;
     if ((bind == NULL) || (src == NULL) || (apdu.ptr == NULL)) {
         return 0;
     }
-    num = (uint8_t)(src->include_3320 + src->include_2015);    if ((num == 0u) || (apdu.cap < 3u)) {
+    uint8_t num = (uint8_t)(src->include_3320 + src->include_2015);
+    if ((num == 0u) || (apdu.cap < 3u)) {
         return 0;
     }
-    nd_w_init(&w, apdu);
-    nd_w_bytes(&w, normal_head, 5);
-    nd_w_u8(&w, (uint8_t)(piid & 0x3Fu));
-    nd_w_u8(&w, num);
+    if ((src->include_3320 != 0u) && (src->item_count > 0u) && (src->items == NULL)) {
+        return 0;
+    }
+    uint16_t len = 7u;
     if (src->include_3320 != 0u) {
-        if ((src->item_count > 0u) && (src->items == NULL)) {
-            return 0;
-        }
-        nd_w_bytes(&w, head_3320, sizeof(head_3320));
-        nd_w_u8(&w, src->item_count);
-        for (i = 0; i < src->item_count; i++) {
-            nd_w_u8(&w, ND698_TYPE_OAD);
-            nd_w_u32_be(&w, src->items[i]);
+        len = (uint16_t)(len + 7u + (uint16_t)src->item_count * 5u);
+    }
+    if (src->include_2015 != 0u) {
+        len = (uint16_t)(len + 11u);
+    }
+    if ((uint32_t)len + 2u > apdu.cap) {
+        return 0;
+    }
+    uint8_t *p = apdu.ptr;
+    p[0] = 0x10;
+    p[1] = 0x00;
+    p[2] = 0x00;
+    p[3] = 0x88;
+    p[4] = 0x01;
+    p[5] = (uint8_t)(piid & 0x3Fu);
+    p[6] = num;
+    p += 7;
+    if (src->include_3320 != 0u) {
+        memcpy(p, head_3320, sizeof(head_3320));
+        p += sizeof(head_3320);
+        *p++ = src->item_count;
+        for (uint8_t i = 0; i < src->item_count; i++) {
+            *p++ = ND698_TYPE_OAD;
+            put_u32_be(p, src->items[i]);
+            p += 4;
         }
     }
     if (src->include_2015 != 0u) {
-        nd_w_bytes(&w, head_2015, sizeof(head_2015));
-        nd_w_u32_be(&w, src->mask_2015);
+        memcpy(p, head_2015, sizeof(head_2015));
+        p += sizeof(head_2015);
+        put_u32_be(p, src->mask_2015);
+        p += 4;
     }
-    return report_tail(&w, apdu, 1u);
+    return report_tail(apdu.ptr, apdu.cap, (uint16_t)(p - apdu.ptr), 1u);
 }
-
-int nd698_report_append_tail(nd_mut_span_t apdu, uint16_t *length,
-                             uint8_t abnormal, const uint8_t random[12],
+int nd698_report_append_tail(nd_mut_span_t apdu, uint16_t *length, uint8_t abnormal, const uint8_t random[12],
                              const uint8_t *mac)
 {
-    static const uint8_t abnormal_mac[4] = { 0xff, 0xff, 0xff, 0xff };
-    nd_wire_w_t w;
-    if ((apdu.ptr == NULL) || (length == NULL) || (random == NULL)
-        || ((abnormal == 0u) && (mac == NULL))) {
+    if ((apdu.ptr == NULL) || (length == NULL) || (random == NULL) || ((abnormal == 0u) && (mac == NULL))) {
         return -1;
     }
-    nd_w_init(&w, apdu);
-    w.len = *length;
-    nd_w_u8(&w, 0x02);
-    nd_w_u8(&w, 0x0c);
-    nd_w_bytes(&w, random, 12);
-    nd_w_u8(&w, 0x04);
-    nd_w_bytes(&w, (abnormal != 0u) ? abnormal_mac : mac, 4);
-    if (w.err != 0u) {
+    uint16_t at = *length;
+    if ((uint32_t)at + 19u > apdu.cap) {
         return -1;
     }
-    *length = w.len;
+    uint8_t *p = apdu.ptr + at;
+    p[0] = 0x02;
+    p[1] = 0x0c;
+    memcpy(p + 2, random, 12);
+    p[14] = 0x04;
+    memcpy(p + 15, (abnormal != 0u) ? abnormal_mac : mac, 4);
+    *length = (uint16_t)(at + 19u);
     return 0;
 }
-
-__attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel,
-                        nd_mut_span_t out)
+__attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel, nd_mut_span_t out)
 {
     nd_dl698_report_list_t list;
     nd_dl698_report_value_t value;
     uint8_t buffer[REPORT_LIST_BYTES];
-    nd_wire_w_t w;
     const nd_dl698_report_port_t *port;
-    int (*follow)(void *, nd_dl698_report_follow_action_t, uint16_t,
-                  const nd_dl698_report_list_t *, nd_dl698_report_value_t *);
+    int (*follow)(void *, nd_dl698_report_follow_action_t, uint16_t, const nd_dl698_report_list_t *, nd_dl698_report_value_t *);
     void *ctx;
     uint8_t num = 0;
     uint8_t has_oad = 0;
@@ -284,17 +256,13 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     port = bind->report_port;
     follow = port->follow;
     ctx = bind->report_ctx;
-    if ((follow == NULL) || (out.ptr == NULL)
-        || ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0))
-        || (follow(ctx, ND_DL698_REPORT_CHANNEL_ENABLED, channel,
-                   NULL, NULL) == 0)
-        || (follow(ctx, ND_DL698_REPORT_FOLLOW_ENABLED, 0, NULL,
-                   NULL) == 0)) {
+    if ((follow == NULL) || (out.ptr == NULL) || ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0))
+        || (follow(ctx, ND_DL698_REPORT_CHANNEL_ENABLED, channel, NULL, NULL) == 0)
+        || (follow(ctx, ND_DL698_REPORT_FOLLOW_ENABLED, 0, NULL, NULL) == 0)) {
         return 0;
     }
     value = (nd_dl698_report_value_t){ 0, 0, 0 };
-    if ((read_list(bind, channel, buffer, &list) == 0)
-        && (follow(ctx, ND_DL698_REPORT_LATEST_OAD, 0, &list,
+    if ((read_list(bind, channel, buffer, &list) == 0) && (follow(ctx, ND_DL698_REPORT_LATEST_OAD, 0, &list,
                    &value) != 0)
         && (value.oad != 0u)) { num++; has_oad = 1u; }
     (void)follow(ctx, ND_DL698_REPORT_MASK_2015, channel, NULL, &value);
@@ -304,22 +272,35 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     if (num == 0u) {
         return 0;
     }
-    nd_w_init(&w, out);
-    nd_w_bytes(&w, follow_head, 2);
-    nd_w_u8(&w, num);
+    uint16_t len = 3u;
     if (has_oad != 0u) {
-        nd_w_bytes(&w, head_follow_oad, sizeof(head_follow_oad));
-        nd_w_u32_be(&w, value.oad);
+        len = (uint16_t)(len + sizeof(head_follow_oad) + 4u);
     }
     if (value.mask != 0u) {
-        nd_w_bytes(&w, head_2015, sizeof(head_2015));
-        nd_w_u32_be(&w, value.mask);
+        len = (uint16_t)(len + sizeof(head_2015) + 4u);
     }
-    return (w.err != 0u) ? 0 : (int)w.len;
+    if ((uint32_t)out.len + len > out.cap) {
+        return 0;
+    }
+    uint8_t *p = out.ptr + out.len;
+    p[0] = 0x01;
+    p[1] = 0x01;
+    p[2] = num;
+    p += 3;
+    if (has_oad != 0u) {
+        memcpy(p, head_follow_oad, sizeof(head_follow_oad));
+        p += sizeof(head_follow_oad);
+        put_u32_be(p, value.oad);
+        p += 4;
+    }
+    if (value.mask != 0u) {
+        memcpy(p, head_2015, sizeof(head_2015));
+        p += sizeof(head_2015);
+        put_u32_be(p, value.mask);
+    }
+    return (int)(out.len + len);
 }
-
-static inline __attribute__((always_inline)) void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid,
-                         uint8_t *abnormal, uint8_t random[12])
+static inline __attribute__((always_inline)) void meter_values(const nd698_engine_bind_t *bind, uint8_t *piid, uint8_t *abnormal, uint8_t random[12])
 {
     *piid = 0;
     *abnormal = 0;
@@ -328,16 +309,11 @@ static inline __attribute__((always_inline)) void meter_values(const nd698_engin
         return;
     }
     *piid = (uint8_t)nd_mb_get_report_piid(bind->meter);
-    if (nd_mb_get_esam_chip_abnormal(bind->meter) == REPORT_STATUS_SET) {
-        *abnormal = 1;
-    }
+    *abnormal = (uint8_t)(nd_mb_get_esam_chip_abnormal(bind->meter) == REPORT_STATUS_SET);
     nd_mb_get_report_random_data(bind->meter, random, 12);
 }
-
-static int report_build_job(const nd698_engine_bind_t *bind,
-                            const nd_dl698_report_job_t *job,
-                            const nd_dl698_report_query_t *query,
-                            nd_mut_span_t apdu)
+static int report_build_job(const nd698_engine_bind_t *bind, const nd_dl698_report_job_t *job,
+                            const nd_dl698_report_query_t *query, nd_mut_span_t apdu)
 {
     const nd_dl698_report_port_t *port = bind->report_port;
     nd_dl698_report_source_t src;
@@ -353,8 +329,7 @@ static int report_build_job(const nd698_engine_bind_t *bind,
     if ((list_buffer == NULL) || (bind->scratch.cap < REPORT_LIST_BYTES)) {
         goto done;
     }
-    if (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, &list)
-        == 0) {
+    if (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, &list) == 0) {
         list_ptr = &list;
     }
     src = (nd_dl698_report_source_t){ 0 };
@@ -368,39 +343,32 @@ static int report_build_job(const nd698_engine_bind_t *bind,
     meter_values(bind, &piid, &abnormal, random);
     if (job->kind == ND_DL698_REPORT_NORMAL) {
         len = nd698_report_normal_body(bind, piid, &src, apdu);
-    } else if ((job->kind == ND_DL698_REPORT_3011_START)
-               || (job->kind == ND_DL698_REPORT_3011_END)) {
-        len = nd698_report_3011_body(bind,
-                                     (uint8_t)(job->kind
-                                               == ND_DL698_REPORT_3011_END),
-                                     piid, &src, apdu);
+    } else if ((job->kind == ND_DL698_REPORT_3011_START) || (job->kind == ND_DL698_REPORT_3011_END)) {
+        len = nd698_report_3011_body(bind, (uint8_t)(job->kind
+                                               == ND_DL698_REPORT_3011_END), piid, &src, apdu);
     }
     if (len > 0) {
         uint16_t total = (uint16_t)len;
         if (job->kind != ND_DL698_REPORT_3011_START) {
-            if ((abnormal == 0u) && (bind->esam_port != NULL)
-                && (bind->esam_port->report_sign != NULL)) {
+            if ((abnormal == 0u) && (bind->esam_port != NULL) && (bind->esam_port->report_sign != NULL)) {
                 nd_dl698_esam_sign_req_t req;
                 nd_dl698_esam_sign_rsp_t rsp;
                 /* 0x10 0x00 then the A-XDR length form; the inner APDU
                  * starts after both and must be what the ESAM signs. */
                 uint8_t first_len = apdu.ptr[2];
-                uint16_t form = (first_len & 0x80u) != 0u
-                                    ? (uint16_t)(first_len & 0x7Fu) + 1u
-                                    : 1u;
-                uint16_t inner = (uint16_t)(2u + form);
+                uint16_t inner = (first_len & 0x80u) != 0u
+                                     ? (uint16_t)(3u + (uint16_t)(first_len & 0x7Fu))
+                                     : 3u;
                 if (inner < total) {
                     req.data = apdu.ptr + inner;
                     req.data_len = (uint16_t)(total - inner);
                     req.mac_out = mac;
                     req.mac_capacity = (uint16_t)sizeof(mac);
                     rsp = (nd_dl698_esam_sign_rsp_t){ 0, 0 };
-                    (void)bind->esam_port->report_sign(bind->esam_ctx, &req,
-                                                       &rsp);
+                    (void)bind->esam_port->report_sign(bind->esam_ctx, &req, &rsp);
                 }
             }
-            if (nd698_report_append_tail(apdu, &total, abnormal, random, mac)
-                != 0) {
+            if (nd698_report_append_tail(apdu, &total, abnormal, random, mac) != 0) {
                 len = 0;
             } else {
                 len = (int)total;
@@ -411,9 +379,7 @@ done:
     (void)port->commit(bind->report_ctx, job, query, len > 0);
     return len;
 }
-
-int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
-                      nd_mut_span_t out)
+int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds, nd_mut_span_t out)
 {
     const nd_dl698_report_port_t *port;
     nd_dl698_report_query_t query;
@@ -425,21 +391,16 @@ int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
         return -1;
     }
     port = bind->report_port;
-    if ((port->next == NULL) || (port->source == NULL)
-        || (port->commit == NULL)) {
+    if ((port->next == NULL) || (port->source == NULL) || (port->commit == NULL)) {
         return -1;
     }
     query = (nd_dl698_report_query_t){ 1, 0 };
     status = port->next(bind->report_ctx, &query, &job);
-    if (status < 0) {
-        return -1;
-    }
-    if (status == 0) {
-        return 0;
+    if (status <= 0) {
+        return (status < 0) ? -1 : 0;
     }
     len = report_build_job(bind, &job, &query, out);
-    if ((len <= 0) && (bind->meter != NULL)
-        && (nd_mb_get_power_state(bind->meter) == REPORT_POWER_ON)
+    if ((len <= 0) && (bind->meter != NULL) && (nd_mb_get_power_state(bind->meter) == REPORT_POWER_ON)
         && (job.kind != ND_DL698_REPORT_NORMAL)) {
         query.skip_3011_start = 1;
         status = port->next(bind->report_ctx, &query, &job);
@@ -449,19 +410,13 @@ int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
     }
     return (len > 0) ? len : 0;
 }
-
-static int report_save_list(const nd698_engine_bind_t *bind,
-                            nd_dl698_report_list_t *list, uint8_t *buffer)
+static int report_save_list(const nd698_engine_bind_t *bind, nd_dl698_report_list_t *list, uint8_t *buffer)
 {
-    return (nd698_report_list_encode(list,
-                                     (nd_mut_span_t){ buffer,
-                                                      REPORT_LIST_BYTES,
-                                                      0 }) != 0u)
+    return (nd698_report_list_encode(list, (nd_mut_span_t){ buffer,
+                                                      REPORT_LIST_BYTES, 0 }) != 0u)
            && (write_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer) == 0);
 }
-
-__attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engine_bind_t *bind,
-                                     const nd698_request_t *request)
+__attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engine_bind_t *bind, const nd698_request_t *request)
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     const nd_dl698_report_port_t *port;
@@ -474,8 +429,7 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engin
         return result;
     }
     port = bind->report_port;
-    if ((ND698_SA_TYPE(request->header.sa) == ND698_SA_GENERAL)
-        || (request->channel != ND698_CHL_PLC)) {
+    if ((ND698_SA_TYPE(request->header.sa) == ND698_SA_GENERAL) || (request->channel != ND698_CHL_PLC)) {
         result.status = ND698_STATUS_SILENT;
         result.dar = 0;
         return result;
@@ -493,37 +447,28 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engin
             uint32_t oad = nd698_read_u32_be(p);
             p += 4;
             if (oad == REPORT_2015_OAD) {
-                if ((port->state == NULL)
-                    || (port->state(bind->report_ctx,
-                                    ND_DL698_REPORT_STATE_CONFIRM_2015, 0,
-                                    NULL) == 0)) {
+                if ((port->state == NULL) || (port->state(bind->report_ctx,
+                                    ND_DL698_REPORT_STATE_CONFIRM_2015, 0, NULL) == 0)) {
                     result.status = ND698_STATUS_SILENT;
                     result.dar = 0;
                     return result;
                 }
-            } else if ((oad == REPORT_3320_ACTIVE_A)
-                       || (oad == REPORT_3320_ACTIVE_B)) {
-                if ((read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer,
-                               &list) == 0)
+            } else if ((oad | 1u) == REPORT_3320_ACTIVE_B) {
+                if ((read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0)
                     && (port->list != NULL)
-                    && (port->list(bind->report_ctx,
-                                   ND_DL698_REPORT_LIST_ACTIVE_CONFIRM, 0, 0,
+                    && (port->list(bind->report_ctx, ND_DL698_REPORT_LIST_ACTIVE_CONFIRM, 0, 0,
                                    0, &list) != 0)) {
                     (void)report_save_list(bind, &list, buffer);
                 }
             } else if (oad == REPORT_3011_FRAME_OAD) {
                 uint32_t frame_oad = oad & 0xffffff00u;
-                if ((port->list != NULL)
-                    && (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer,
+                if ((port->list != NULL) && (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer,
                                   &list) == 0)
-                    && ((port->list(bind->report_ctx,
-                                    ND_DL698_REPORT_LIST_REMOVE, 0,
+                    && ((port->list(bind->report_ctx, ND_DL698_REPORT_LIST_REMOVE, 0,
                                     frame_oad, 1, &list) == 0)
                         || report_save_list(bind, &list, buffer))) {
-                    (void)port->list(bind->report_ctx,
-                                     ND_DL698_REPORT_LIST_CONFIRM_DONE,
-                                     ND_DL698_REPORT_CHANNEL_PLC, frame_oad, 0,
-                                     NULL);
+                    (void)port->list(bind->report_ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
+                                     ND_DL698_REPORT_CHANNEL_PLC, frame_oad, 0, NULL);
                 }
             }
         }
@@ -532,8 +477,7 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engin
         if (read_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0) {
             list_ptr = &list;
         }
-        (void)port->state(bind->report_ctx,
-                          ND_DL698_REPORT_STATE_EVENT_OUT, 0, list_ptr);
+        (void)port->state(bind->report_ctx, ND_DL698_REPORT_STATE_EVENT_OUT, 0, list_ptr);
     }
     result.status = ND698_STATUS_SILENT;
     result.dar = 0;

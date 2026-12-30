@@ -206,19 +206,19 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
         }
         protected_len = (rsp.out_len > apdu.len) ? rsp.out_len : apdu.len;
         length = 7u;
-    } else {
-        protected_len = rsp.out_len;
-        length = 1u;
-    }
-    if ((uint32_t)protected_len + length > apdu.cap) {
-        return -1;
-    }
-    if (rsp.mac_len == 4u) {
+        if ((uint32_t)protected_len + length > apdu.cap) {
+            return -1;
+        }
         apdu.ptr[protected_len] = 0x01;
         apdu.ptr[protected_len + 1] = 0x00;
         apdu.ptr[protected_len + 2] = 0x04;
         memcpy(apdu.ptr + protected_len + 3, mac_out, 4);
     } else {
+        protected_len = rsp.out_len;
+        length = 1u;
+        if ((uint32_t)protected_len + length > apdu.cap) {
+            return -1;
+        }
         apdu.ptr[protected_len] = 0x00;
     }
     *data_len = protected_len;

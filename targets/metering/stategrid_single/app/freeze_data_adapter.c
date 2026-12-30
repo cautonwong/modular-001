@@ -14,11 +14,13 @@
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
 
 /* Every OAD the freeze module needs is built here, at the protocol boundary. */
-static const uint32_t k_freeze_oad[6] = {
-    0x50020200u, 0x50030200u, 0x50040200u,
-    0x50060200u, 0x50050200u, 0x50000200u,
+void sg_event_datetime_payload(uint32_t oad, const struct tm *when,
+                               int round_minute, uint8_t *out);
+
+static const uint8_t k_freeze_oad_hi[6] = {
+    0x02, 0x03, 0x04, 0x06, 0x05, 0x00,
 };
-static const uint16_t k_freeze_record[6] = {
+static const uint8_t k_freeze_record[6] = {
     MinuteFreeze1, HourFreeze, DayFreeze, MonthFreeze, BillFreeze,
     InstantFreeze,
 };
@@ -33,7 +35,7 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     if (out == NULL || kind >= 6u) {
         return -1;
     }
-    uint32_t oad = k_freeze_oad[kind];
+    uint32_t oad = 0x50000200u | ((uint32_t)k_freeze_oad_hi[kind] << 16);
     if (kind == ND_FREEZE_MINUTE) {
         oad += (uint32_t)(scheme & 0x07u) << 13;
     }
@@ -42,7 +44,6 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     }
     uint8_t on_flash = (uint8_t)(kind <= ND_FREEZE_MONTH);
     uint16_t record_id = (uint16_t)info.save_index;
-    int ret = 0;
     out->save_index = info.save_index;
     out->sequence_index = info.sequence_index;
     out->capture_index = info.capture_index;
@@ -51,19 +52,16 @@ static int freeze_record_info(void *ctx, nd_freeze_key_t key,
     if (kind == ND_FREEZE_MINUTE) {
         out->area_bytes = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
         out->default_depth = 0;
-    } else {
-        uint32_t addr = 0;
-        out->area_bytes = 0;
-        out->default_depth = 0;
-        if (on_flash) {
-            ret = supply_event_flash_2_info(ctx, record_id, &addr,
-                                            &out->area_bytes,
-                                            &out->default_depth);
-        } else {
-            ret = supply_event_info(ctx, record_id, &addr, &out->area_bytes,
-                                    &out->default_depth);
-        }
+        return 0;
     }
+    uint32_t addr = 0;
+    out->area_bytes = 0;
+    out->default_depth = 0;
+    int ret = on_flash
+        ? supply_event_flash_2_info(ctx, record_id, &addr, &out->area_bytes,
+                                    &out->default_depth)
+        : supply_event_info(ctx, record_id, &addr, &out->area_bytes,
+                            &out->default_depth);
     return ret < 0 ? -1 : 0;
 }
 
@@ -83,14 +81,14 @@ static int freeze_capture_bytes(void *ctx, uint8_t scheme,
             continue;
         }
         int16_t len = nd_size(ctx, tmpbuf, obj);
-        if (len <= 0) {
-            len = 1;
-        } else {
+        if (len > 0) {
             int ret = record_change_format(ctx, NULL, NULL, obj, 0,
                                            RFC_GET_STORE_LEN);
             if (ret >= 0) {
                 len = (int16_t)ret;
             }
+        } else {
+            len = 1;
         }
         offset += (uint32_t)len;
     }
@@ -101,7 +99,6 @@ static int freeze_capture_bytes(void *ctx, uint8_t scheme,
 static int freeze_record_create(void *ctx, nd_freeze_key_t key,
                                 const struct tm *when)
 {
-    uint8_t tmp[7];
     uint8_t payload[20];
     uint8_t kind = key.kind;
     uint8_t scheme = key.scheme;
@@ -114,14 +111,8 @@ static int freeze_record_create(void *ctx, nd_freeze_key_t key,
                              ? (uint16_t)(MinuteFreeze1 + (scheme & 0x07u))
                              : k_freeze_record[kind];
     if (when != NULL) {
-        uint32_to_buf_msb(0x20210200, &payload[0]);
-        payload[4] = 8;
-        payload[5] = 0x1C; /* TYPE_date_time_s */
-        rtc_format_change_from_tm((struct tm *)when, tmp);
-        if (kind == ND_FREEZE_INSTANT) {
-            tmp[0] = 0; /* instant freeze rounds the timestamp to the minute */
-        }
-        mem_swap_cpy(&payload[6], &tmp[0], 7);
+        sg_event_datetime_payload(0x20210200, when, kind == ND_FREEZE_INSTANT,
+                                  payload);
         arg = payload;
     }
     (void)recv_record_process(ctx, record_id, arg);
@@ -152,18 +143,15 @@ static int freeze_time_change_markers(void *ctx, uint32_t *before_seconds,
                                       uint32_t *after_seconds)
 {
     uint8_t buffer[7];
-    uint32_t *out[2] = {before_seconds, after_seconds};
 
     if (before_seconds == NULL || after_seconds == NULL) {
         return -1;
     }
-    uint32_t base = ((uint32_t)(DEV_EEPROM) << 24) +
-                    ((uint32_t)mbase_block_parameter << 16) + BeforSetT_Time;
     for (uint8_t i = 0; i < 2; i++) {
-        if (nd_get_index_port(ctx, base + i, buffer, sizeof(buffer)) < 0) {
+        if (sg_param_read(ctx, (uint16_t)(BeforSetT_Time + i), buffer, sizeof(buffer)) < 0) {
             return -1;
         }
-        *out[i] = dt_buf_to_second(buffer);
+        *(i == 0 ? before_seconds : after_seconds) = dt_buf_to_second(buffer);
     }
     return 0;
 }

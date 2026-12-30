@@ -161,6 +161,37 @@ int16_t nd_set_index_e2p_port(void *ctx, uint8_t *buf, uint8_t block_name,
     return (int16_t)len;
 }
 
+int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf, uint16_t len)
+{
+    (void)ctx;
+    (void)param_id;
+    return copy_fake((uint8_t *)buf, len);
+}
+
+int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf,
+                       uint16_t len)
+{
+    (void)param_id;
+    return nd_set_index_port(ctx, 0u, (uint8_t *)(uintptr_t)buf, len);
+}
+
+int16_t sg_param1_io(void *ctx, uint16_t param_id, void *buf, uint16_t len,
+                     uint8_t is_write)
+{
+    (void)param_id;
+    return is_write ? nd_set_index_port(ctx, 0u, (uint8_t *)buf, len)
+                    : nd_get_index_port(ctx, 0u, (uint8_t *)buf, len);
+}
+
+int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
+                        uint16_t len, uint8_t is_write)
+{
+    (void)region;
+    (void)off;
+    return is_write ? nd_set_index_port(ctx, 0u, (uint8_t *)buf, len)
+                    : nd_get_index_port(ctx, 0u, (uint8_t *)buf, len);
+}
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     static const uint8_t ctrls[] = { 0x14u, 0x1Au, 0x19u, 0x1Bu, 0x1Cu };

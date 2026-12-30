@@ -1,10 +1,7 @@
 #include "components/protocol/dl698/nd698_frame.h"
-
 #include <stddef.h>
 #include <string.h>
-
 #include "components/protocol/dl698/nd698_wire.h"
-
 /* The SA length nibble addresses up to 16 bytes; both frame endpoints must
  * hold that many before the address phase or the TX copy runs. */
 _Static_assert((ND698_SA_LEN(0xFFu) + 1u)
@@ -13,7 +10,6 @@ _Static_assert((ND698_SA_LEN(0xFFu) + 1u)
 _Static_assert((ND698_SA_LEN(0xFFu) + 1u)
                    <= sizeof(((nd698_tx_frame_t *)0)->addr),
                "tx address buffer holds the longest SA");
-
 uint16_t nd698_crc16(uint16_t crc, uint8_t byte)
 {
     uint8_t i;
@@ -24,18 +20,16 @@ uint16_t nd698_crc16(uint16_t crc, uint8_t byte)
     }
     return crc;
 }
-
 uint16_t nd698_crc16_finish(uint16_t crc)
 {
     return (uint16_t)(crc ^ 0xFFFFu);
 }
-
+__attribute__((noinline))
 void nd698_frame_rx_reset(nd698_rx_frame_t *rx)
 {
     rx->phase = ND698_RX_HEADER;
     rx->index = 0;
 }
-
 __attribute__((noinline))
 static nd698_rx_event_t rx_reject(nd698_rx_frame_t *rx,
                                   nd698_rx_error_t error)
@@ -45,11 +39,9 @@ static nd698_rx_event_t rx_reject(nd698_rx_frame_t *rx,
     rx->err_count++;
     return ND698_RX_EV_REJECT;
 }
-
 nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
 {
     uint8_t phase = (uint8_t)rx->phase;
-
     if ((phase >= (uint8_t)ND698_RX_LEN_LO)
         && (phase <= (uint8_t)ND698_RX_PAYLOAD)) {
         rx->crc_f = nd698_crc16(rx->crc_f, byte);
@@ -57,7 +49,6 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
             rx->crc_h = nd698_crc16(rx->crc_h, byte);
         }
     }
-
     switch (rx->phase) {
     case ND698_RX_HEADER:
         if (byte != 0x68) {
@@ -72,8 +63,8 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         rx->phase = ND698_RX_LEN_HI;
         return ND698_RX_EV_NEED_MORE;
     case ND698_RX_LEN_HI:
-        rx->frame_len = (uint16_t)(rx->frame_len | (uint16_t)(byte << 8));
-        rx->frame_len &= 0x3fff;
+        rx->frame_len = (uint16_t)((rx->frame_len
+                                    | ((uint16_t)byte << 8)) & 0x3fffu);
         if (rx->frame_len < 11) {
             return rx_reject(rx, ND698_RX_ERR_LENGTH);
         }
@@ -86,7 +77,8 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         rx->ctrl = byte;
         rx->phase = ND698_RX_SA;
         return ND698_RX_EV_NEED_MORE;
-    case ND698_RX_SA:
+    case ND698_RX_SA: {
+        uint8_t logic = (uint8_t)ND698_SA_LOGIC_TYPE(byte);
         rx->sa = byte;
         rx->addr_len = ND698_SA_LEN(byte);
         rx->index = 0;
@@ -95,12 +87,12 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
          * byte when the SA logic-type bit is set; a shorter L underflows
          * PAYLOAD. */
         if (rx->frame_len
-            < (uint16_t)(11u + rx->addr_len
-                         + (ND698_SA_LOGIC_TYPE(byte) ? 1u : 0u))) {
+            < (uint16_t)(11u + rx->addr_len + logic)) {
             return rx_reject(rx, ND698_RX_ERR_LENGTH);
         }
-        rx->phase = ND698_SA_LOGIC_TYPE(byte) ? ND698_RX_LA : ND698_RX_ADDR;
+        rx->phase = logic ? ND698_RX_LA : ND698_RX_ADDR;
         return ND698_RX_EV_NEED_MORE;
+    }
     case ND698_RX_LA:
         rx->la = byte;
         rx->index = 0;
@@ -115,19 +107,40 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         }
         return ND698_RX_EV_NEED_MORE;
     case ND698_RX_HCS_LO:
-        rx->crc_h = nd698_crc16_finish(rx->crc_h);
-        if (byte != (rx->crc_h & 0xff)) {
-            return rx_reject(rx, ND698_RX_ERR_HCS_LO);
+    case ND698_RX_FCS_LO: {
+        uint16_t crc;
+        if (phase == (uint8_t)ND698_RX_HCS_LO) {
+            rx->crc_h = nd698_crc16_finish(rx->crc_h);
+            crc = rx->crc_h;
+        } else {
+            rx->crc_f = nd698_crc16_finish(rx->crc_f);
+            crc = rx->crc_f;
         }
-        rx->phase = ND698_RX_HCS_HI;
+        if (byte != (uint8_t)(crc & 0xff)) {
+            return rx_reject(rx, (phase == (uint8_t)ND698_RX_HCS_LO)
+                                     ? ND698_RX_ERR_HCS_LO
+                                     : ND698_RX_ERR_FCS_LO);
+        }
+        rx->phase = (nd698_rx_phase_t)(phase + 1u);
         return ND698_RX_EV_NEED_MORE;
+    }
     case ND698_RX_HCS_HI:
-        if (byte != ((rx->crc_h >> 8) & 0xff)) {
-            return rx_reject(rx, ND698_RX_ERR_HCS_HI);
+    case ND698_RX_FCS_HI: {
+        uint16_t crc = (phase == (uint8_t)ND698_RX_HCS_HI)
+                           ? rx->crc_h : rx->crc_f;
+        if (byte != (uint8_t)(crc >> 8)) {
+            return rx_reject(rx, (phase == (uint8_t)ND698_RX_HCS_HI)
+                                     ? ND698_RX_ERR_HCS_HI
+                                     : ND698_RX_ERR_FCS_HI);
         }
-        rx->index = 0;
-        rx->phase = ND698_RX_PAYLOAD;
-        return ND698_RX_EV_HEADER_OK;
+        if (phase == (uint8_t)ND698_RX_HCS_HI) {
+            rx->index = 0;
+            rx->phase = ND698_RX_PAYLOAD;
+            return ND698_RX_EV_HEADER_OK;
+        }
+        rx->phase = ND698_RX_TAIL;
+        return ND698_RX_EV_NEED_MORE;
+    }
     case ND698_RX_PAYLOAD:
         if (rx->frame_len > 2048) {
             return rx_reject(rx, ND698_RX_ERR_SIZE);
@@ -142,19 +155,6 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
         }
         rx->index++;
         return ND698_RX_EV_NEED_MORE;
-    case ND698_RX_FCS_LO:
-        rx->crc_f = nd698_crc16_finish(rx->crc_f);
-        if (byte != (rx->crc_f & 0xff)) {
-            return rx_reject(rx, ND698_RX_ERR_FCS_LO);
-        }
-        rx->phase = ND698_RX_FCS_HI;
-        return ND698_RX_EV_NEED_MORE;
-    case ND698_RX_FCS_HI:
-        if (byte != ((rx->crc_f >> 8) & 0xff)) {
-            return rx_reject(rx, ND698_RX_ERR_FCS_HI);
-        }
-        rx->phase = ND698_RX_TAIL;
-        return ND698_RX_EV_NEED_MORE;
     case ND698_RX_TAIL:
         if (byte != 0x16) {
             rx->phase = ND698_RX_HEADER;
@@ -166,7 +166,7 @@ nd698_rx_event_t nd698_frame_rx_step(nd698_rx_frame_t *rx, uint8_t byte)
     rx->err = ND698_RX_ERR_PHASE;
     return ND698_RX_EV_REJECT;
 }
-
+__attribute__((noinline))
 int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
                          const uint8_t *addr, uint8_t addr_len,
                          uint8_t sa, uint8_t ca, uint8_t ctrl,
@@ -178,7 +178,6 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     uint16_t crc;
     uint16_t header_crc;
     uint8_t i;
-
     if ((tx == NULL) || (out.ptr == NULL) || (addr == NULL)
         || (addr_len == 0) || (addr_len > sizeof(tx->addr))) {
         return -1;
@@ -224,10 +223,12 @@ int nd698_frame_tx_begin(nd698_tx_frame_t *tx, nd_mut_span_t out,
     return 0;
 }
 
+__attribute__((noinline))
 int nd698_frame_tx_apdu(nd698_tx_frame_t *tx, nd_span_t apdu)
 {
     uint8_t *o;
     uint8_t crc_byte;
+    uint8_t add;
     uint16_t i;
     uint16_t crc;
 
@@ -239,11 +240,9 @@ int nd698_frame_tx_apdu(nd698_tx_frame_t *tx, nd_span_t apdu)
     }
     o = tx->out.ptr + tx->length;
     crc = tx->crc_f;
+    add = (uint8_t)(ND698_IS_SCRAMBLER(tx->ctrl) ? 0x33u : 0u);
     for (i = 0; i < apdu.len; i++) {
-        crc_byte = apdu.ptr[i];
-        if (ND698_IS_SCRAMBLER(tx->ctrl)) {
-            crc_byte = (uint8_t)(crc_byte + 0x33);
-        }
+        crc_byte = (uint8_t)(apdu.ptr[i] + add);
         crc = nd698_crc16(crc, crc_byte);
         o[i] = crc_byte;
     }
@@ -252,6 +251,7 @@ int nd698_frame_tx_apdu(nd698_tx_frame_t *tx, nd_span_t apdu)
     return 0;
 }
 
+__attribute__((noinline))
 int nd698_frame_tx_finish(nd698_tx_frame_t *tx)
 {
     uint8_t *o;

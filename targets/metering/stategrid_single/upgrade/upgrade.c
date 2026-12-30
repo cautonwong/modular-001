@@ -44,98 +44,42 @@
 
 int upgrade_file_handle(void *instance, uint8_t *data, uint16_t len, uint8_t *data_tx, uint8_t *tx_len)
 {
-    uint8_t factor_mode = 0;
-    
-    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true){
-        factor_mode = true;
-    }
-    
-    struct upgrade_info_t *_info = (struct upgrade_info_t *)(&((stategrid_context_t *)instance)->upgrade_info);
-    
-    uint16_t frm_no = 0;
-    uint16_t frm_size = 0;
+    struct upgrade_info_t *info =
+        &((stategrid_context_t *)instance)->upgrade_info;
     uint32_t oad = 0;
-    memcpy(&oad, data, 4);    
-    memcpy(data_tx, data, 4); 
-    uint8_t offset_tx = 4;
-    uint16_t offset = 4;
-    if(oad == 0x304000ff){
-        memset((uint8_t*)&_info->magic_num, 0, sizeof(struct upgrade_info_t));
-        memcpy((uint8_t*)&_info->magic_num, data+offset, 12);
-        offset+=12;
-        data_tx[offset_tx] = 1;
-        if(0xef87 == _info->magic_num){
-            _info->status = 0x01;
-            _info->frm_no_last = 0;
-            _info->cur_verification = 0x9efc;
-            //存储_info
-            data_tx[offset_tx] = 0;
+    memcpy(&oad, data, 4);
+    memcpy(data_tx, data, 4);
+    uint8_t n = 4;
+    if (oad == 0x304000ff) {
+        memset(info, 0, sizeof(*info));
+        memcpy(&info->magic_num, data + 4, 12);
+        data_tx[n] = 1;
+        if (info->magic_num == 0xef87) {
+            info->status = 0x01;
+            info->frm_no_last = 0;
+            info->cur_verification = 0x9efc;
+            data_tx[n] = 0;
         }
-        offset_tx++;
-    }
-    
-    if(oad == 0x304000ee){
-        if(0xef87 != _info->magic_num){
-            //读取_info
+        n++;
+    } else if (oad == 0x304000ee) {
+        data_tx[n] = 1;
+        if (info->magic_num == 0xef87) {
+            uint16_t frm_no = 0, frm_size = 0;
+            memcpy(&frm_no, data + 4, 2);
+            memcpy(&frm_size, data + 6, 2);
+            data_tx[n] = 2;
+            if (frm_size == len - 8 && frm_no < info->frm_num
+                && frm_size <= info->frm_size)
+                data_tx[n] = 3;
         }
-        data_tx[offset_tx] = 1;
-        if(0xef87 == _info->magic_num){
-             memcpy(&frm_no, data+offset, 2);
-             offset+=2;
-             memcpy(&frm_size, data+offset, 2);
-             offset+=2;
-             data_tx[offset_tx] = 2;
-             if((frm_size == (len-offset)) && (frm_no < _info->frm_num) && (frm_size <=_info->frm_size)) {
-                data+=offset;
-                int ret = 0;//dev_write(NULL, frm_no*_info->frm_size, data+offset, frm_size);
-                data_tx[offset_tx] = 3;
-                if(ret){
-                    CLR_BIT_BYTE(_info->bits, frm_no);
-                    _info->status = 0x02;
-                    data_tx[offset_tx] = 0;
-                    if(_info->frm_no_last == frm_no){
-                        _info->frm_no_last++;
-                        for(int i =0; i <frm_size; i++){
-                            _info->cur_verification = update_crc16(_info->cur_verification, data[i]);
-                        }
-                    }else{
-                        //清cur_verification
-                    }
-                    //存储_info
-                }
-            }
-        }
-        offset_tx++;
+        n++;
     }
-    if(0xef87 == _info->magic_num){
-        if(_info->cur_verification == _info->file_verification){
-            //准备升级
-        }
-    }
-                 
-    if(oad == 0x304000dd){
-        
-    }
-    *tx_len = offset_tx;
-    return 0; 
+    *tx_len = n;
+    return 0;
 }
-                 
+
 int upgrade_check_handle(void *instance)
 {
-    uint8_t factor_mode = 0;
-    
-    if(nd_mbase_factor_mode(nd_mb_mbase(instance)) == true){
-        factor_mode = true;
-    }
-    
-    struct upgrade_info_t *_info = (struct upgrade_info_t *)(&((stategrid_context_t *)instance)->upgrade_info);
-    
-    
-    if(0xef87 != _info->magic_num){
-        //读取_info
-    }
-    if(0xef87 == _info->magic_num){
-      
-    }
-    return 0; 
+    (void)instance;
+    return 0;
 }
