@@ -45,6 +45,8 @@ extern int uart_chl_initialize(struct stategrid_board_state *state,
                                struct uart_chl_init_t *uart_chl);
 extern int uart_chl_open(struct stategrid_board_state *state,
                          uint8_t chl_type);
+void sg_uart_rx_timeout(uint8_t chl_type, void *para);
+void sg_uart_tx_done(uint8_t chl_type, void *para);
 
 void nd_board_uart_init(struct stategrid_board_state *state, size_t index,
                         const void *config);

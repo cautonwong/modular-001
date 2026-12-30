@@ -36,7 +36,7 @@ DEFAULT_ELF_BUDGETS = {
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 14040},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 137127,
+        "rom_span": 135668,
         "static_ram": 24176,
         "worst_stack": 1248,
         "total_ram": 25424,
@@ -210,8 +210,8 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,494 + profile object 3,740 = "
-                                  "9,234 total (3 generated files verified) "
+                                  "LOC 5,284 + profile object 3,632 = "
+                                  "8,916 total (3 generated files verified) "
                                   "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "

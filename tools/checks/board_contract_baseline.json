@@ -302,8 +302,6 @@
         "stategrid_wiring_power_init": [
           "stategrid_context_init",
           "app_core_init",
-          "nd_display_data_port",
-          "nd_freeze_data_port",
           "csstack_base_init",
           "read_mcu_rtc"
         ]

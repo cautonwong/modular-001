@@ -62,8 +62,12 @@ ENTRY(Reset_Handler)
  * -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance. */
 /* P10-M0-3c-W1 (2026-12-30): direct sg_param ports, 4B GPIO ops, 0xA5 default
  * RLE and protocol/profile compaction measure 137,127 B (max of EWP 137,096 B
- * and --product 137,127 B); limit 136,999 + 128 B tolerance. */
-__w0_02_rom_budget = 136999;
+ * and --product 137,127 B); limit 136,999 + 128 B tolerance.
+ * P10-M0-3c-W2 (2026-12-30): unified sg_esam_security.c, sg_report.c and
+ * sg_adapters.c (19 legacy files deleted) plus devirtualization measure
+ * 135,668 B on both EWP and --product link orders (-1,459 B vs W1); limit
+ * 135,540 + 128 B tolerance, 55 indirect calls (down from 85), 0 recursion. */
+__w0_02_rom_budget = 135540;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -109,6 +113,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 136999 B ceiling + 128 B LTO tolerance (137127 B)")
+       "ROM budget exceeded: 135540 B ceiling + 128 B LTO tolerance (135668 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

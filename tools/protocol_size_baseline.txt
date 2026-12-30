@@ -30,13 +30,13 @@ components/protocol/dl698/nd698_esam.c 226
 components/protocol/dl698/nd698_frame.c 273
 components/protocol/dl698/nd698_object.c 482
 components/protocol/dl698/nd698_record.c 239
-components/protocol/dl698/nd698_report.c 485
+components/protocol/dl698/nd698_report.c 463
 components/protocol/dl698/nd698_request.c 177
 components/protocol/dl698/nd698_security.c 139
 components/protocol/dl698/nd698_segment.c 182
 components/protocol/dl698/nd698_session.c 477
 components/protocol/dl698/nd698_time.c 90
 components/protocol/dl698/nd698_wire.c 174
-protocol_total 5306
+protocol_total 5284
 object_total 3632
-total 8938
+total 8916

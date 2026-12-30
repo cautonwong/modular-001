@@ -243,29 +243,32 @@ static uint8_t is_illagle_frame_len(struct image_transfer_state_t *st,
     return 1;
 }
 
-static uint8_t process_id_0xcafd(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
+uint8_t dlt645_image_transfer_dispatch(uint16_t id, void *instance,
+                                       uint8_t *p_rx, uint8_t *p_tx,
+                                       uint8_t *tx_len,
+                                       struct context_645_t *ctx)
 {
-    (void)instance; (void)p_rx; (void)p_tx; (void)tx_len; (void)ctx;
-    return 0;
-}
+    static const uint8_t password[4] = { 0x03, 0xFF, 0xFF, 0xFF };
+    uint8_t expected_len;
 
-static const struct pro_imange_transfer_id_t CODE imange_transfer_id_list[] = {
-    { 0xcafd, 0x01, 0xff, process_id_0xcafd },
-    { 0xcb50, 0x01, 0x07, process_id_0xcb50 },
-    { 0xcb51, 0x01, 0x07, process_id_0xcb51 },
-    { 0xcb53, 0x01, 0x2d, process_id_0xcb53 },
-};
-
-const struct pro_imange_transfer_id_t *find_image_transfer_process(const uint16_t id)
-{
-    const uint8_t count = (uint8_t)(sizeof(imange_transfer_id_list)
-                                    / sizeof(imange_transfer_id_list[0]));
-    const struct pro_imange_transfer_id_t *p = imange_transfer_id_list;
-    for (uint8_t i = 0; i < count; i++, p++) {
-        if (id == p->id) return p;
+    switch (id) {
+    case 0xcafd: expected_len = 0xff; break;
+    case 0xcb50:
+    case 0xcb51: expected_len = 0x07; break;
+    case 0xcb53: expected_len = 0x2d; break;
+    default: return RS_ERR_OTHERS;
     }
-    return __NULL;
+    if (expected_len != 0xff && ctx->apdu_rx_len != expected_len) {
+        return RS_ERR_OTHERS;
+    }
+    if (mem_compare(p_rx, (void *)password, 4) != 0) {
+        return RS_ERR_PASS;
+    }
+    uint8_t ok = 0;
+    if (id == 0xcb50) ok = process_id_0xcb50(instance, p_rx, p_tx, tx_len, ctx);
+    else if (id == 0xcb51) ok = process_id_0xcb51(instance, p_rx, p_tx, tx_len, ctx);
+    else if (id == 0xcb53) ok = process_id_0xcb53(instance, p_rx, p_tx, tx_len, ctx);
+    return ok ? RS_SUCCESS : RS_ERR_OTHERS;
 }
 
 static uint8_t process_id_0xcb52(void *instance, uint8_t *p_rx, uint8_t *p_tx,
@@ -334,19 +337,16 @@ static uint8_t process_id_0xcb57(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     return 1;
 }
 
-const struct image_read_id_t CODE image_read_id_cb52_cfg = { 0xcb52, __NULL, process_id_0xcb52 };
-const struct image_read_id_t CODE image_read_id_cb54_cfg = { 0xcb54, __NULL, process_id_0xcb54 };
-const struct image_read_id_t CODE image_read_id_cb56_cfg = { 0xcb56, __NULL, process_id_0xcb56 };
-const struct image_read_id_t CODE image_read_id_cb57_cfg = { 0xcb57, __NULL, process_id_0xcb57 };
-
-const struct image_read_id_t *find_image_read_id_processor(uint16_t id)
+uint8_t dlt645_image_read_dispatch(uint16_t id, void *instance, uint8_t *p_rx,
+                                   uint8_t *p_tx, uint8_t *tx_len,
+                                   struct context_645_t *ctx)
 {
     switch (id) {
-    case 0xcb52: return &image_read_id_cb52_cfg;
-    case 0xcb54: return &image_read_id_cb54_cfg;
-    case 0xcb56: return &image_read_id_cb56_cfg;
-    case 0xcb57: return &image_read_id_cb57_cfg;
-    default: return __NULL;
+    case 0xcb52: return process_id_0xcb52(instance, p_rx, p_tx, tx_len, ctx);
+    case 0xcb54: return process_id_0xcb54(instance, p_rx, p_tx, tx_len, ctx);
+    case 0xcb56: return process_id_0xcb56(instance, p_rx, p_tx, tx_len, ctx);
+    case 0xcb57: return process_id_0xcb57(instance, p_rx, p_tx, tx_len, ctx);
+    default: return 0;
     }
 }
 

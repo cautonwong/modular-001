@@ -13,6 +13,7 @@
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/core/utils/utils.h"
 #include "targets/metering/stategrid_single/app/display/display_data_port.h"
+#include "targets/metering/stategrid_single/app/sg_adapters.h"
 #include "components/core/ports/resource_access.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
@@ -651,7 +652,6 @@ static unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned s
 	unsigned char D1,D2,D3,len=0;
     unsigned long temp=0;
     nd_display_energy_dir_t direction;
-    const nd_display_data_port_t *port = display_data(instance);
 
     D2 = (ID & 0x07F0)>>4;
     if(D2 > 0x18)   return 1;
@@ -684,13 +684,13 @@ static unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned s
     }
     if(D2 == 0x00)//当前
     {
-        port->energy(instance, direction, D3, data);
+        sg_display_energy(instance, direction, D3, data);
         ndv_move_buffer(data+1, data, 8);
     }
     else
     {   
-        len = (unsigned char)port->settlement(instance, direction, D3, D2,
-                                               data, 20);
+        len = (unsigned char)sg_display_settlement(instance, direction, D3, D2,
+                                                   data, 20);
         if(len == 10)   //电量10字节
         {
             ndv_move_buffer(data+2, data, 8);   //历史电量返回成功01+TAG+8字节数据
@@ -1004,9 +1004,7 @@ static void Display_Page(void *instance, void *pipeline,
         Len = (unsigned char)(Info1 & DispDataLen);
         if((Info1 & DispData_E2PROM) == DispData_E2PROM)
         {
-            display_data(instance)->identity(instance,
-                                             (nd_display_identity_t)source,
-                                             buf);
+            sg_display_identity(instance, (nd_display_identity_t)source, buf);
         }   
         else if((Info1 & DispData_RAM) == DispData_RAM)
         {

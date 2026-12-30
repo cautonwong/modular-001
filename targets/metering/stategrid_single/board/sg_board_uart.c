@@ -93,9 +93,9 @@ void UartTransmissionHandle(void *para)
         {
             mcu_uart_send_enable(false, uartIndex);
             
-            if(chl->CallBackSendTimeOut)
+            if (chl->CallBackPara != NULL)
             {
-                chl->CallBackSendTimeOut(chl->CallBackPara);
+                sg_uart_tx_done(chl->chl_type, chl->CallBackPara);
             }
         }
     }
@@ -113,10 +113,9 @@ uint8_t uart_time_process(void *tickpara)
             chl->rx_time_out--;
         }
         
-        if(chl->rx_time_out == 1 && chl->CallBackReceiveTimeOut != NULL)
+        if (chl->rx_time_out == 1 && chl->CallBackPara != NULL)
         {
-            chl->CallBackReceiveTimeOut(chl->CallBackPara);
-            //chl->rx_time_out = 0xFFFFFFFF;
+            sg_uart_rx_timeout(chl->chl_type, chl->CallBackPara);
         }  
     //}
     if(chl->tx_time_out > 0)

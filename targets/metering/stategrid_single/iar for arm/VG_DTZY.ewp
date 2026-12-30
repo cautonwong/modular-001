@@ -2527,9 +2527,6 @@
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\demand_adapter.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\display_control_adapter.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\common\calendar.c</name>
             </file>
             <file>
@@ -2683,7 +2680,6 @@
         <name>$PROJ_DIR$\..\app\metering_energy_adapter.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\relay_control_adapter.c</name>
         <name>$PROJ_DIR$\..\app\relay_control_ui.c</name>
     </file>
     <file>
@@ -2696,18 +2692,6 @@
         <name>$PROJ_DIR$\..\app\protocol\dl645_object_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\display_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\freeze_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\event_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\meter_status_adapter.c</name>
     </file>
     <file>
@@ -2718,6 +2702,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_context.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_adapters.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\sg_esam_security.c</name>

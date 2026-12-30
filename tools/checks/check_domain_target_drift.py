@@ -175,9 +175,17 @@ def scan_legacy(root: Path) -> tuple[dict[str, int], list[str]]:
     errors: list[str] = []
     for directory_name in FROZEN_DIRS:
         directory = root / STG_TARGET / directory_name
-        if directory.is_symlink() or not directory.is_dir():
+        if directory.is_symlink():
             errors.append(
-                "legacy directory missing or not a directory: "
+                "legacy directory is a symlink: "
+                f"{directory.relative_to(root)}")
+            continue
+        if not directory.exists():
+            # Git drops empty directories once all legacy files inside are deleted.
+            continue
+        if not directory.is_dir():
+            errors.append(
+                "legacy directory is not a directory: "
                 f"{directory.relative_to(root)}")
             continue
         for path in sorted(directory.rglob("*")):

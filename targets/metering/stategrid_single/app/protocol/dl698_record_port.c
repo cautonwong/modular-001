@@ -116,8 +116,7 @@ static int record_value_len(record_pkg_call_t *a, uint8_t *tmpbuf,
     int len = record_format_call(a, tmpbuf, src, req, 0,
                                  ND_RECORD_GET_STORE_LEN);
     if (len < 0) {
-        len = a->d645 ? nd_size(a->instance, tmpbuf, req)
-                      : a->ctx->object_size(a->instance, tmpbuf, req);
+        len = nd_size(a->instance, tmpbuf, req);
     }
     return len;
 }
@@ -128,7 +127,8 @@ static int record_data_package_01(record_pkg_call_t *a, uint8_t *des,
                                   uint8_t mode)
 {
     uint8_t *p_des = des, *p_src = a->src;
-    uint8_t tmpbuf[200];
+    uint8_t *tmpbuf =
+        ((stategrid_context_t *)a->instance)->work.work.record.capture_value;
     uint8_t d645 = a->d645;
     uint32_t req_count = a->rcsd_req[0];
     uint32_t src_count = a->rcsd_src[0];
@@ -310,7 +310,8 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
     circular_info.start_mark = 0;
     circular_info.end_mark = 0;
     circular_info.mode = 0;
-    uint32_t rcsd_src[ND_DL698_RECORD_MAX_RCSD];
+    uint32_t *rcsd_src =
+        ((stategrid_context_t *)ctx->instance)->work.work.record.captures;
     uint16_t i, read_num, number = 0;
     uint16_t one_len = 0, prev_len = 0, len = 0;
     uint8_t count = 0, rcsd_schem = 0, non_period = 0, check_result = 0;
@@ -338,10 +339,6 @@ static int record_data_package(nd_dl698_record_ctx_t *ctx,
                                        &record_save_index);
     if (ret < 0) return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
 
-    if (!d645 && (req->oad & 0xF0000000u) == 0x30000000u) {
-        (void)stategrid_report_3320_list_confirmed(ctx->instance, ctx->channel,
-                                                   req->oad, 0);
-    }
     non_period = (oi < 0x5001u) || (oi > 0x5007u) || (oi == 0x5005u);
     circular_info.start_mark = req->start_mark;
     circular_info.end_mark = req->end_mark;
@@ -455,11 +452,63 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
     return record_data_package(&ctx, &req, rcsd_req, &ex);
 }
 
-static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
+static __attribute__((noinline)) int record_port_read_multi(
+    nd_dl698_record_ctx_t *binding, const nd_dl698_record_req_t *req)
+{
+    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1];
+
+    if (req->rcsd_n == 0)
+    {
+        rcsd_req[0] = 0;
+        (void)get_capture_list(binding->instance, req->oad, rcsd_req, 3);
+        if (rcsd_req[0] > ND_DL698_RECORD_MAX_RCSD)
+        {
+            return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+        }
+    }
+    else
+    {
+        rcsd_req[0] = req->rcsd_n;
+        memcpy(&rcsd_req[1], req->rcsd,
+               (size_t)req->rcsd_n * sizeof(rcsd_req[0]));
+    }
+    return record_data_package(binding, req, rcsd_req, NULL);
+}
+
+static int record_port_finish(int ret, nd_dl698_record_rsp_t *rsp)
+{
+    if (ret < 0)
+    {
+        rsp->dar = (int16_t)-ret;
+        return -1;
+    }
+    rsp->length = (uint16_t)ret;
+    return 0;
+}
+
+int dl698_record_port_read_one(void *ctx, const nd_dl698_record_req_t *req,
+                               nd_dl698_record_rsp_t *rsp)
+{
+    nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
+    uint32_t rcsd_one[2];
+
+    rsp->length = 0;
+    rsp->dar = 0;
+    if ((req->rcsd_n != 1u) || (req->rcsd == NULL))
+    {
+        rsp->dar = ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+        return -1;
+    }
+    rcsd_one[0] = 1u;
+    rcsd_one[1] = req->rcsd[0];
+    return record_port_finish(
+        record_data_package(binding, req, rcsd_one, NULL), rsp);
+}
+
+static int record_port_read(void *ctx, const nd_dl698_record_req_t *req,
                             nd_dl698_record_rsp_t *rsp)
 {
     nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
-    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1];
     int ret;
 
     rsp->length = 0;
@@ -472,36 +521,17 @@ static int record_port_read(void * ctx, const nd_dl698_record_req_t *req,
         return -1;
     }
 
-    if (req->rcsd_n == 0)
+    ret = record_port_read_multi(binding, req);
+    if (((req->oad & 0xF0000000u) == 0x30000000u)
+        && (ret != -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST)
+        && !((record_oad_oi(req->oad) == 0x3005u)
+             && (record_oad_attribute(req->oad) != 7u)))
     {
-        /* Legacy default capture list: RCSD count 0 expands to the stored
-         * capture list for every record OAD except 0x50020200, which the
-         * protocol rejects before reaching the port. The legacy decoder
-         * ignored the helper result and kept the record-head entries it had
-         * already filled, so a failed capture read is not fatal. */
-        rcsd_req[0] = 0;
-        (void)get_capture_list(binding->instance, req->oad, rcsd_req, 3);
-        if (rcsd_req[0] > ND_DL698_RECORD_MAX_RCSD)
-        {
-            rsp->dar = ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
-            return -1;
-        }
+        (void)stategrid_report_3320_list_confirmed(binding->instance,
+                                                   binding->channel,
+                                                   req->oad, 0);
     }
-    else
-    {
-        rcsd_req[0] = req->rcsd_n;
-        memcpy(&rcsd_req[1], req->rcsd,
-               (size_t)req->rcsd_n * sizeof(rcsd_req[0]));
-    }
-
-    ret = record_data_package(binding, req, rcsd_req, NULL);
-    if (ret < 0)
-    {
-        rsp->dar = (int16_t)-ret;
-        return -1;
-    }
-    rsp->length = (uint16_t)ret;
-    return 0;
+    return record_port_finish(ret, rsp);
 }
 
 static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
