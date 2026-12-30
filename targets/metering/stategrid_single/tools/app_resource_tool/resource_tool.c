@@ -5,6 +5,7 @@
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
+#include "targets/metering/stategrid_single/app/sg_param_store.h"
 #include "targets/metering/stategrid_single/app/storage_device.h"
 #include "targets/metering/stategrid_single/board/board_eeprom.h"
 #include "targets/metering/stategrid_single/board/board_flash.h"
@@ -38,10 +39,10 @@ struct search_tempinfo_t
 #define RAM_OFF_MCACHE (RAM_OFF_MBASE + STG_RAM_MBASE_STATIC_SIZE)
 #define RAM_OFF_PERS   (RAM_OFF_MCACHE + STG_RAM_MBASE_CACHE_SIZE)
 
-#define EE_OFF_PARAM1    0u
-#define EE_OFF_PARAM1_BP 1024u
-#define EE_OFF_PARAM     (EE_OFF_PARAM1_BP + 1024u)
-#define EE_OFF_STATIC    (EE_OFF_PARAM + 15u * 1024u)
+#define EE_OFF_PARAM1    SG_EE_OFF_PARAM1
+#define EE_OFF_PARAM1_BP SG_EE_OFF_PARAM1_BP
+#define EE_OFF_PARAM     SG_EE_OFF_PARAM
+#define EE_OFF_STATIC    SG_EE_OFF_STATIC
 #define EE_OFF_STATIC_BP (EE_OFF_STATIC + STG_RAM_MBASE_STATIC_SIZE)
 #define EE_OFF_PERSIST   (EE_OFF_STATIC_BP + STG_RAM_MBASE_STATIC_SIZE)
 #define EE_OFF_EVENT     (EE_OFF_PERSIST + STG_RAM_MBASE_PERSISTENT_SIZE)
@@ -80,11 +81,11 @@ static const resource_block_desc_t k_blocks[] = {
     { RES_DEV_RAM, mbase_block_persistent, 0, 0, RAM_OFF_PERS,
       STG_RAM_MBASE_PERSISTENT_SIZE, NULL },
     { RES_DEV_EEPROM, mbase_block_parameter_1, 0, 0, EE_OFF_PARAM1,
-      1024u, (resource_supply_fn)supply_parameter_1_info },
+      1024u, NULL },
     { RES_DEV_EEPROM, mbase_block_parameter_1_bp, 0, 0, EE_OFF_PARAM1_BP,
-      1024u, (resource_supply_fn)supply_parameter_1_info },
+      1024u, NULL },
     { RES_DEV_EEPROM, mbase_block_parameter, 0, 0, EE_OFF_PARAM,
-      15u * 1024u, (resource_supply_fn)supply_parameter_info },
+      15u * 1024u, NULL },
     { RES_DEV_EEPROM, mbase_block_static_eprom, 0, 0, EE_OFF_STATIC,
       STG_RAM_MBASE_STATIC_SIZE, NULL },
     { RES_DEV_EEPROM, mbase_block_static_eprom_bp, 0, 0, EE_OFF_STATIC_BP,
@@ -92,11 +93,11 @@ static const resource_block_desc_t k_blocks[] = {
     { RES_DEV_EEPROM, mbase_block_persistent_eprom, 0, 0, EE_OFF_PERSIST,
       STG_RAM_MBASE_PERSISTENT_SIZE, NULL },
     { RES_DEV_EEPROM, mbase_block_event, RES_DEV_EEPROM, mbase_block_parameter,
-      EE_OFF_EVENT, 26u * 1024u, (resource_supply_fn)supply_event_info },
+      EE_OFF_EVENT, 26u * 1024u, NULL },
     { RES_DEV_FLASH, mbase_block_event_flash1, RES_DEV_EEPROM, mbase_block_parameter,
-      FL_OFF_FREEZE1, FL_SIZE_FREEZE1, (resource_supply_fn)supply_event_flash_1_info },
+      FL_OFF_FREEZE1, FL_SIZE_FREEZE1, NULL },
     { RES_DEV_FLASH, mbase_block_event_flash2, RES_DEV_EEPROM, mbase_block_parameter,
-      FL_OFF_FREEZE2, FL_SIZE_FREEZE2, (resource_supply_fn)supply_event_flash_2_info },
+      FL_OFF_FREEZE2, FL_SIZE_FREEZE2, NULL },
     { RES_DEV_FLASH, public_block_flash, 0, 0, FL_OFF_PUBLIC,
       FL_SIZE_PUBLIC, NULL },
 };
@@ -202,58 +203,6 @@ void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
     uint8_t *p = (uint8_t *)(uintptr_t)(block_base(instance, b) + used);
     memset(p, 0, bytes);
     return p;
-}
-
-static int16_t verify_data_common(stategrid_context_t *instance,
-                                  uint8_t device_name, uint32_t addr,
-                                  uint16_t offset, uint8_t *buf, uint16_t size,
-                                  uint16_t len, int update)
-{
-    uint32_t checksum = 0xA5A5, rchecksum = 0;
-    uint16_t n, k, cnt;
-
-    if (instance == NULL || len < 2) return -1;
-    uint8_t *s_buf = instance->work.verify;
-    if (!update) memset(buf, 0, size);
-    cnt = (uint16_t)((len + 127u) / 128u);
-    for (k = 0; k < cnt; k++) {
-        uint32_t base = (uint32_t)k * 128u;
-        uint16_t u_len = (uint16_t)((len - base) > 128u ? 128u : (len - base));
-        if (0x00 > nd_storage_read(instance, device_name, addr + base, s_buf, u_len)) return -1;
-        uint32_t lo = offset > base ? offset : base;
-        uint32_t hi = (uint32_t)offset + size;
-        if (hi > base + u_len) hi = base + u_len;
-        if (hi > lo) {
-            uint16_t i = (uint16_t)(lo - base);
-            uint16_t j = (uint16_t)(lo - offset);
-            uint16_t copy = (uint16_t)(hi - lo);
-            if (update) memcpy(s_buf + i, buf + j, copy);
-            else memcpy(buf + j, s_buf + i, copy);
-        }
-        for (n = 0; n < u_len; n++) {
-            uint16_t pos = (uint16_t)(base + n);
-            if (pos + 2u < len) checksum += s_buf[n];
-            else if (update) s_buf[n] = (uint8_t)(pos == len - 0x02 ? checksum >> 8 : checksum);
-            else rchecksum += (uint16_t)s_buf[n] << (pos == len - 0x02 ? 8 : 0);
-        }
-        if (update && 0x00 > nd_storage_write(instance, device_name, addr + base, s_buf, u_len)) return -1;
-    }
-    if (update) return 1;
-    return (uint16_t)checksum == rchecksum ? 1 : -1;
-}
-
-static int16_t verify_data(stategrid_context_t *instance, uint8_t device_name,
-                           uint32_t addr, uint16_t offset, uint8_t *buf,
-                           uint16_t size, uint16_t len)
-{
-    return verify_data_common(instance, device_name, addr, offset, buf, size, len, 0);
-}
-
-static int16_t update_verify(stategrid_context_t *instance, uint8_t device_name,
-                             uint32_t addr, uint16_t offset, uint8_t *buf,
-                             uint16_t size, uint16_t len)
-{
-    return verify_data_common(instance, device_name, addr, offset, buf, size, len, 1);
 }
 
 int16_t get_block_frist_addr(stategrid_context_t *instance, uint8_t device_name,
@@ -364,8 +313,13 @@ uint16_t search_mid_way(stategrid_context_t *instance, uint32_t key, uint16_t st
     return mid_ptr;
 }
 
-static int16_t __search_circular(stategrid_context_t *instance, struct circular_info_t *info, struct log_manager_t *manager, struct search_tempinfo_t *tempinfo,
-    uint16_t (*fun)(stategrid_context_t *, uint32_t, uint16_t, uint16_t, struct search_tempinfo_t *, uint8_t))
+static uint16_t search_dispatch(uint8_t use_enum, stategrid_context_t *instance, uint32_t key, uint16_t start, uint16_t end, struct search_tempinfo_t *tempinfo, uint8_t direct)
+{
+    return use_enum ? search_enum_way(instance, key, start, end, tempinfo, direct)
+                    : search_mid_way(instance, key, start, end, tempinfo, direct);
+}
+
+static int16_t __search_circular(stategrid_context_t *instance, struct circular_info_t *info, struct log_manager_t *manager, struct search_tempinfo_t *tempinfo, uint8_t use_enum)
 {
     uint16_t ptr[4] = { manager->r_ptr, 0x00, 0x00, 0x00 };
     uint16_t start_ptr, end_ptr;
@@ -397,14 +351,14 @@ static int16_t __search_circular(stategrid_context_t *instance, struct circular_
         if ((info->end_mark >= t4) && (info->end_mark < t1)) info->end_mark = t4;
         if ((info->start_mark > t2) || (info->end_mark < t3)) goto zero;
     }
-    start_ptr = fun(instance, info->start_mark, ptr[0], ptr[1], tempinfo, 0x00);
+    start_ptr = search_dispatch(use_enum, instance, info->start_mark, ptr[0], ptr[1], tempinfo, 0x00);
     if ((start_ptr == 0xFFFF) && (cnt == 0x02)) {
-        start_ptr = fun(instance, info->start_mark, ptr[2], ptr[3], tempinfo, 0x00);
+        start_ptr = search_dispatch(use_enum, instance, info->start_mark, ptr[2], ptr[3], tempinfo, 0x00);
         start_mark = 1;
     }
-    end_ptr = fun(instance, info->end_mark, ptr[0], ptr[1], tempinfo, 0x01);
+    end_ptr = search_dispatch(use_enum, instance, info->end_mark, ptr[0], ptr[1], tempinfo, 0x01);
     if ((end_ptr == 0xFFFF) && (cnt == 0x02)) {
-        end_ptr = fun(instance, info->end_mark, ptr[2], ptr[3], tempinfo, 0x01);
+        end_ptr = search_dispatch(use_enum, instance, info->end_mark, ptr[2], ptr[3], tempinfo, 0x01);
         end_mark = 1;
     }
     if (start_ptr != 0xFFFF && end_ptr != 0xFFFF) {
@@ -436,10 +390,10 @@ static int16_t search_circular(stategrid_context_t *instance, uint8_t device_nam
         case 0x02:
             tempinfo.offset = info->mode == 0x01 ? CIRCULAR_OFFSET_SEQUENCE
                                                  : CIRCULAR_OFFSET_TIME;
-            return __search_circular(instance, info, manager, &tempinfo, search_mid_way);
+            return __search_circular(instance, info, manager, &tempinfo, 0);
         case 0x03:
             tempinfo.offset = 0x04;
-            return __search_circular(instance, info, manager, &tempinfo, search_enum_way);
+            return __search_circular(instance, info, manager, &tempinfo, 1);
         default: break;
         }
     }
@@ -462,8 +416,8 @@ static int application_norflash_erase(stategrid_context_t *instance, uint8_t dev
 
 typedef struct {
     struct log_manager_t manager;
-    const resource_block_desc_t *b1;
-    const resource_block_desc_t *b2;
+    uint8_t dev1;
+    uint8_t dev2;
     uint32_t base1;
     uint32_t base2;
     uint32_t len1;
@@ -474,6 +428,7 @@ typedef struct {
 
 static int log_resolve(stategrid_context_t *instance, uint32_t index, log_pair_t *out)
 {
+#ifdef ND_RESOURCE_TOOL_TEST
     const resource_block_desc_t *b1 = find_block(instance, (uint8_t)(index >> 24),
                                                  (uint8_t)(index >> 16), NULL);
     if (b1 == NULL || b1->hook == NULL) return -1;
@@ -485,10 +440,42 @@ static int log_resolve(stategrid_context_t *instance, uint32_t index, log_pair_t
     uint32_t len02 = 0;
     (void)b2->hook(instance, (uint16_t)index, &out->base2, &len02, NULL);
     if (len02 != sizeof(struct log_manager_t) + 2) return -1;
-    out->b1 = b1; out->b2 = b2;
+    out->dev1 = b1->dev; out->dev2 = b2->dev;
     out->base1 += block_base(instance, b1);
     out->base2 += block_base(instance, b2);
     return 0;
+#else
+    (void)instance;
+    uint8_t block = (uint8_t)(index >> 16);
+    uint16_t id = (uint16_t)index;
+    uint32_t base1 = 0, len1 = 0, depth = 0;
+    uint32_t addr2 = 0, len02 = 0;
+    switch (block) {
+    case mbase_block_event:
+        (void)supply_event_info(instance, id, &base1, &len1, &depth);
+        base1 += EE_OFF_EVENT;
+        out->dev1 = RES_DEV_EEPROM;
+        break;
+    case mbase_block_event_flash1:
+        (void)supply_event_flash_1_info(instance, id, &base1, &len1, &depth);
+        base1 += FL_OFF_FREEZE1;
+        out->dev1 = RES_DEV_FLASH;
+        break;
+    case mbase_block_event_flash2:
+        (void)supply_event_flash_2_info(instance, id, &base1, &len1, &depth);
+        base1 += FL_OFF_FREEZE2;
+        out->dev1 = RES_DEV_FLASH;
+        break;
+    default:
+        return -1;
+    }
+    (void)supply_parameter_info(instance, id, &addr2, &len02, NULL);
+    if (len02 != sizeof(struct log_manager_t) + 2) return -1;
+    out->base1 = base1; out->base2 = EE_OFF_PARAM + addr2;
+    out->len1 = len1; out->depth = depth;
+    out->dev2 = RES_DEV_EEPROM;
+    return 0;
+#endif
 }
 
 static int log_manager_read(stategrid_context_t *instance, uint32_t index,
@@ -496,7 +483,7 @@ static int log_manager_read(stategrid_context_t *instance, uint32_t index,
 {
     if (log_resolve(instance, index, pair) < 0) return -1;
     memset((uint8_t *)&pair->manager, 0x00, sizeof(pair->manager));
-    pair->verified = 0x00 > verify_data(instance, pair->b2->dev, pair->base2, 0x00,
+    pair->verified = 0x00 > sg_verify_data(instance, pair->base2, 0x00,
                                    (uint8_t *)&pair->manager, sizeof(pair->manager),
                                    sizeof(pair->manager) + 0x02) ? 0 : 1;
     return 0;
@@ -594,7 +581,7 @@ uint16_t nd_log_append_rollback(void *ctx, uint32_t index, uint8_t public_flash_
     const uint32_t ends[2] = { last_time, curr_time };
     for (uint8_t i = 0; i < 2; i++) {
         info.end_mark = ends[i];
-        search_circular(instance, pair.b1->dev, pair.base1, &info, manager, over_num);
+        search_circular(instance, pair.dev1, pair.base1, &info, manager, over_num);
         num[i] = info.valid_num;
     }
     uint16_t last_num = num[0], curr_num = num[1];
@@ -604,119 +591,84 @@ uint16_t nd_log_append_rollback(void *ctx, uint32_t index, uint8_t public_flash_
     manager->w_ptr = (uint16_t)w_ptr;
     manager->num = curr_num;
     if (manager->num == 0) { manager->r_ptr = 0; manager->w_ptr = 0; }
-    if (0x00 > update_verify(instance, pair.b2->dev, pair.base2, 0x00,
+    if (0x00 > sg_update_verify(instance, pair.base2, 0x00,
                              (uint8_t *)manager, sizeof(*manager),
                              sizeof(*manager) + 0x02)) return 0;
-    const resource_block_desc_t *b3 = find_block(instance, pair.b1->dev,
-                                                 public_flash_name, NULL);
-    if (b3 == NULL) return 0;
+    (void)public_flash_name;
     uint32_t addr01 = pair.base1 + manager->w_ptr * manager->unit_size;
     int32_t s_len = (int32_t)(addr01 % 4096);
     addr01 -= (uint32_t)s_len;
     if (s_len > 0) {
         if (0x00 > data_handling(instance, addr01,
-                                 block_base(instance, b3), s_len,
-                                 pair.b1->dev)) return 0;
+                                 FL_OFF_PUBLIC, s_len,
+                                 pair.dev1)) return 0;
     }
     return (uint16_t)(last_num - curr_num);
 }
 
-static int16_t index_transfer(stategrid_context_t *instance, uint32_t index,
-                              uint8_t *buf, uint16_t size, int write)
+static int16_t legacy_index_io(void *ctx, uint32_t index, uint8_t *buf,
+                               uint16_t size, int write)
 {
-    const resource_block_desc_t *b;
     uint8_t dev = (uint8_t)(index >> 24);
-    uint32_t len = 0, addr = 0, offset = 0, base = 0;
-    b = find_block(instance, dev, (uint8_t)(index >> 16), NULL);
-    if (b == NULL || b->hook == NULL) return -1;
-    base = block_base(instance, b);
-    if (0x00 > b->hook(instance, (uint16_t)index, &addr, &len, &offset)) return -1;
-    addr += base;
-    if (addr + offset + size > base + b->size) return -1;
-    int rc = write ? update_verify(instance, dev, addr, (uint16_t)offset, buf, size, (uint16_t)len)
-                   : verify_data(instance, dev, addr, (uint16_t)offset, buf, size, (uint16_t)len);
-    return 0x00 > rc ? -1 : (int16_t)size;
-}
-
-static int16_t index_port(stategrid_context_t *instance, uint32_t index,
-                          uint8_t *buf, uint16_t size, int write)
-{
-    int16_t ret = index_transfer(instance, index, buf, size, write);
-    if (((uint8_t)(index >> 16)) == mbase_block_parameter_1
-        && (write ? ret >= 0 : ret < 0))
-        ret = index_transfer(instance, index + (1 << 16), buf, size, write);
-    return ret;
+    uint8_t block = (uint8_t)(index >> 16);
+    if (dev != RES_DEV_EEPROM) return -1;
+    if (block == mbase_block_parameter) {
+        return write ? sg_param_write(ctx, (uint16_t)index, buf, size)
+                     : sg_param_read(ctx, (uint16_t)index, buf, size);
+    }
+    if (block == mbase_block_parameter_1) {
+        return sg_param1_io(ctx, (uint16_t)index, buf, size, (uint8_t)write);
+    }
+    return -1;
 }
 
 int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size)
 {
-    return index_port((stategrid_context_t *)ctx, index, buf, size, 0);
+    return legacy_index_io(ctx, index, buf, size, 0);
 }
 
 int16_t nd_set_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size)
 {
-    return index_port((stategrid_context_t *)ctx, index, buf, size, 1);
+    return legacy_index_io(ctx, index, buf, size, 1);
 }
 
-static int16_t offset_transfer(stategrid_context_t *instance, uint32_t offset,
-                               uint8_t *buf, uint16_t len, int write)
+static int16_t legacy_offset_io(void *ctx, uint32_t offset, uint8_t *buf,
+                                uint16_t len, uint8_t write)
 {
-    uint8_t dev = (uint8_t)(offset >> 24);
-    const resource_block_desc_t *b = find_block(instance, dev,
-                                                (uint8_t)(offset >> 16), NULL);
-    if (b == NULL || find_device(instance, dev) == NULL) return -1;
-    uint32_t base = block_base(instance, b);
-    uint32_t addr = base + (uint16_t)offset;
-    if (addr + len > base + b->size) return -1;
-    int rc = write ? nd_storage_write(instance, dev, addr, buf, len)
-                   : nd_storage_read(instance, dev, addr, buf, len);
-    return 0x00 > rc ? -1 : (int16_t)len;
+    if ((uint8_t)(offset >> 24) != RES_DEV_EEPROM) return -1;
+    uint8_t block = (uint8_t)(offset >> 16);
+    uint8_t region;
+    if (block == mbase_block_static_eprom) region = SG_EE_STATIC;
+    else if (block == mbase_block_static_eprom_bp) region = SG_EE_STATIC_BP;
+    else if (block == mbase_block_persistent_eprom) region = SG_EE_PERSIST;
+    else return -1;
+    return sg_ee_region_io(ctx, region, (uint16_t)offset, buf, len, write);
 }
 
 int16_t nd_get_offset_port(void *ctx, uint32_t offset, uint8_t *buf, uint16_t len)
 {
-    return offset_transfer((stategrid_context_t *)ctx, offset, buf, len, 0);
+    return legacy_offset_io(ctx, offset, buf, len, 0);
 }
 
 int16_t nd_set_offset_port(void *ctx, uint32_t offset, uint8_t *buf, uint16_t len)
 {
-    stategrid_context_t *instance = ctx;
-    struct mbase_control_block_t *mbase_cb = instance->mbase;
-    uint32_t end_addr = nd_mbase_offset_static_chksum();
-    uint8_t block_name = (uint8_t)(offset >> 16);
-    int16_t ret = offset_transfer(instance, offset, buf, len, 1);
-    if (0x00 > ret) return -1;
-    if (block_name == mbase_block_static_eprom) {
-        if ((offset & 0x000000FFu) < end_addr) {
-            nd_mbase_static_chksum(mbase_cb) = do_block_static_checksum(instance);
-            uint32_t chkaddr = ((uint32_t)(RES_DEV_EEPROM << 24)
-                                + ((uint32_t)mbase_block_static_eprom << 16)
-                                + nd_mbase_offset_static_chksum());
-            ret = offset_transfer(instance, chkaddr,
-                                  (uint8_t *)&nd_mbase_static_chksum(mbase_cb), 4, 1);
-            if (0x00 > ret) return -1;
-            ret = offset_transfer(instance, offset + (1 << 16), buf, len, 1);
-            if (0x00 > ret) return -1;
-            chkaddr += ((uint32_t)(mbase_block_static_eprom_bp - mbase_block_static_eprom) << 16);
-            ret = offset_transfer(instance, chkaddr,
-                                  (uint8_t *)&nd_mbase_static_chksum(mbase_cb), 4, 1);
-        }
-    }
-    return ret;
+    return legacy_offset_io(ctx, offset, buf, len, 1);
 }
 
 __attribute__((noinline))
 int16_t nd_get_index_e2p_port(void *ctx, uint8_t *buf, uint8_t block_name, uint16_t id, uint16_t len)
 {
-    uint32_t s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return nd_get_index_port(ctx, s_index, buf, len);
+    if (block_name == mbase_block_parameter) return sg_param_read(ctx, id, buf, len);
+    if (block_name == mbase_block_parameter_1) return sg_param1_io(ctx, id, buf, len, 0);
+    return -1;
 }
 
 __attribute__((noinline))
 int16_t nd_set_index_e2p_port(void *ctx, uint8_t *buf, uint8_t block_name, uint16_t id, uint16_t len)
 {
-    uint32_t s_index = ((RES_DEV_EEPROM << 24) + (block_name << 16) + id);
-    return nd_set_index_port(ctx, s_index, buf, len);
+    if (block_name == mbase_block_parameter) return sg_param_write(ctx, id, buf, len);
+    if (block_name == mbase_block_parameter_1) return sg_param1_io(ctx, id, buf, len, 1);
+    return -1;
 }
 
 static int flash_ref(stategrid_context_t *instance, uint8_t blockname,
@@ -766,7 +718,7 @@ int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
         info->valid_num = manager->num;
         info->read_ptr = manager->r_ptr;
         if ((info->valid_num == 0x00) || (manager->unit_size == 0x00)) return 0x00;
-        search_circular(instance, pair.b1->dev, pair.base1, info, manager,
+        search_circular(instance, pair.dev1, pair.base1, info, manager,
                         pair.len1 / manager->unit_size);
     }
     uint16_t unit = info->unit_size;
@@ -776,7 +728,7 @@ int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
     uint32_t over_num = pair.len1 / unit;
     uint32_t pos = (uint32_t)info->read_ptr + info->curr_num;
     uint16_t ut_ptr = (uint16_t)(pos >= over_num ? pos - over_num : pos);
-    if (0x00 > nd_storage_read(instance, pair.b1->dev,
+    if (0x00 > nd_storage_read(instance, pair.dev1,
                                pair.base1 + ut_ptr * unit, buf,
                                unit)) return -1;
     info->curr_num++;
@@ -792,7 +744,7 @@ int nd_log_clean_port(void *ctx, uint32_t index)
     if (log_resolve(instance, index, &pair) < 0) return -1;
     memset(buf, 0x00, 20);
     uint32_t len02 = sizeof(struct log_manager_t) + 2;
-    if (0x00 > nd_storage_write(instance, pair.b2->dev, pair.base2, buf, (uint16_t)len02)) return -1;
+    if (0x00 > nd_storage_write(instance, pair.dev2, pair.base2, buf, (uint16_t)len02)) return -1;
     return 1;
 }
 
@@ -808,11 +760,11 @@ int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t uni
         || unit_size > manager->unit_size) return -1;
     uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size;
 #ifndef WIN32
-    if (pair.b1->dev == RES_DEV_FLASH) {
-        if (0x00 > application_norflash_erase(instance, pair.b1->dev, addr, unit_size)) return -1;
+    if (pair.dev1 == RES_DEV_FLASH) {
+        if (0x00 > application_norflash_erase(instance, pair.dev1, addr, unit_size)) return -1;
     }
 #endif
-    if (0x00 > nd_storage_write(instance, pair.b1->dev, addr, buf, unit_size)) return -1;
+    if (0x00 > nd_storage_write(instance, pair.dev1, addr, buf, unit_size)) return -1;
     if (manager->num >= manager->max_num) {
         manager->num = manager->max_num;
         manager->r_ptr++;
@@ -820,7 +772,7 @@ int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t uni
     if (manager->r_ptr >= pair.over_num) manager->r_ptr = 0;
     manager->w_ptr++;
     if (manager->w_ptr >= pair.over_num) manager->w_ptr = 0;
-    if (0x00 > update_verify(instance, pair.b2->dev, pair.base2, 0x00,
+    if (0x00 > sg_update_verify(instance, pair.base2, 0x00,
                              (uint8_t *)manager, sizeof(*manager),
                              sizeof(*manager) + 0x02)) return -1;
     return (int16_t)unit_size;
@@ -842,6 +794,6 @@ int16_t nd_log_append_revise_port(void *ctx, uint32_t index, uint8_t *buf, uint1
     }
     if ((uint32_t)offset + unit_size > manager->unit_size) return -1;
     uint32_t addr = pair.base1 + manager->w_ptr * manager->unit_size + offset;
-    if (0x00 > nd_storage_write(instance, pair.b1->dev, addr, buf, unit_size)) return -1;
+    if (0x00 > nd_storage_write(instance, pair.dev1, addr, buf, unit_size)) return -1;
     return (int16_t)unit_size;
 }

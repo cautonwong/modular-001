@@ -5,6 +5,20 @@
 
 #define get_res(device_name, block_name) (uint32_t)(((device_name) << 24) + ((block_name) << 16))
 
+/* Direct EEPROM parameter and region ports. Cardinality 1: the firmware
+ * target implements them without the resource block table. Parameter ids are
+ * the 16-bit parameter_item ids; region selects STATIC, STATIC_BP or PERSIST. */
+#define SG_EE_STATIC    0u
+#define SG_EE_STATIC_BP 1u
+#define SG_EE_PERSIST   2u
+
+int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf, uint16_t len);
+int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf, uint16_t len);
+int16_t sg_param1_io(void *ctx, uint16_t param_id, void *buf, uint16_t len,
+                     uint8_t is_write);
+int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
+                        uint16_t len, uint8_t is_write);
+
 #define CIRCULAR_OFFSET_SEQUENCE 0x01
 #define CIRCULAR_OFFSET_TIME 0x06
 

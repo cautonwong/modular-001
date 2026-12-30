@@ -16,7 +16,6 @@
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
-#define PARAM1_BASE ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter_1 << 16))
 
 static unsigned char CommWrite_SpecProc(void *instance, unsigned char *prx,
                                         unsigned long ID)
@@ -27,53 +26,69 @@ static unsigned char CommWrite_SpecProc(void *instance, unsigned char *prx,
     uint32_t temp;
 
     if (!nd_mb_valid(instance)) return (unsigned char)-1;
-    switch (ID) {
-    case 0xA8000202:
-        meteric_para_clr(instance, 0);
-        emu_calibration_clear(instance);
+    uint32_t id = (uint32_t)ID;
+    if ((unsigned long)id != ID) return 1;
+    switch ((uint16_t)(id >> 16)) {
+    case 0xA600:
+        if ((uint16_t)id != 0x0305u) return 1;
+        sg_param1_io(port, ADJ_Other, prx, 4, 1);
         break;
-    case 0xA8000101: case 0xA8000201: case 0xA8000203:
-    case 0xA8000204: case 0xA800020A: case 0xA800020C:
+    case 0xA8F0:
+        if ((uint16_t)id != 0x0053u) return 1;
+        {
+            uint8_t t[6];
+            bcd_to_hex_array(t, prx, 6);
+            m->v_powerdown_tm = (struct tm){
+                .tm_sec = t[0], .tm_min = t[1], .tm_hour = t[2],
+                .tm_mday = t[3], .tm_mon = t[4] - 1, .tm_year = t[5] + 100,
+            };
+        }
         break;
-    case 0xA8000105:
-        if (para_init(instance) < 0 || meter_clr(instance) == 0) return (unsigned char)-1;
-        break;
-    case 0xA6000305:
-        nd_set_index_port(port, PARAM1_BASE + ADJ_Other, prx, 4);
-        break;
-    case 0xA8000208: {
-        uint8_t flags = (uint8_t)(board->app.factory3.adjflag
-                                  & ~(F_ALadj | F_ANadj));
-        memcpy(&board->app.factory3.Ua, prx, 4);
-        memcpy(&board->app.factory3.Ia, prx + 4, 4);
-        memcpy(&board->app.factory3.Pa, prx + 8, 4);
-        memcpy(&board->app.factory3.Ian, prx + 48, 4);
-        if (board->app.factory3.Pa != 0) flags |= F_ALadj;
-        if (board->app.factory3.Ian != 0) flags |= F_ANadj;
-        board->app.factory3.adjflag = flags;
-        meterchip_adj_self(instance, &board->app.factory3);
-        break;
-    }
-    case 0xA800020B:
-        board->app.adj_poffset.tick = 0;
-        board->app.adj_poffset.flag = 0xA55AA55A;
-        board->app.adj_poffset.power_avg = 0;
-        memcpy(&board->app.adj_poffset.ps, prx, 4);
-        break;
-    case 0xA8F00053: {
-        uint8_t t[6];
-        bcd_to_hex_array(t, prx, 6);
-        m->v_powerdown_tm = (struct tm){
-            .tm_sec = t[0], .tm_min = t[1], .tm_hour = t[2],
-            .tm_mday = t[3], .tm_mon = t[4] - 1, .tm_year = t[5] + 100,
-        };
-        return 0;
-    }
-    case 0xA8FFFFF0:
-    case 0xA8FFFFF1:
+    case 0xA8FF:
+        if ((uint16_t)id != 0xFFF0u && (uint16_t)id != 0xFFF1u) return 1;
         temp = buf_to_uint32_lsb(prx);
-        if (Energy_Set(instance, temp, ID == 0xA8FFFFF0 ? 0u : 1u) == 0)
+        if (Energy_Set(instance, temp, id == 0xA8FFFFF0u ? 0u : 1u) == 0)
             return (unsigned char)-1;
+        break;
+    case 0xA800:
+        switch ((uint16_t)id) {
+        case 0x0101:
+        case 0x0201:
+        case 0x0203:
+        case 0x0204:
+        case 0x020A:
+        case 0x020C:
+            break;
+        case 0x0202:
+            meteric_para_clr(instance, 0);
+            emu_calibration_clear(instance);
+            break;
+        case 0x0105:
+            if (para_init(instance) < 0 || meter_clr(instance) == 0)
+                return (unsigned char)-1;
+            break;
+        case 0x0208: {
+            uint8_t flags = (uint8_t)(board->app.factory3.adjflag
+                                      & ~(F_ALadj | F_ANadj));
+            memcpy(&board->app.factory3.Ua, prx, 4);
+            memcpy(&board->app.factory3.Ia, prx + 4, 4);
+            memcpy(&board->app.factory3.Pa, prx + 8, 4);
+            memcpy(&board->app.factory3.Ian, prx + 48, 4);
+            if (board->app.factory3.Pa != 0) flags |= F_ALadj;
+            if (board->app.factory3.Ian != 0) flags |= F_ANadj;
+            board->app.factory3.adjflag = flags;
+            meterchip_adj_self(instance, &board->app.factory3);
+            break;
+        }
+        case 0x020B:
+            board->app.adj_poffset.tick = 0;
+            board->app.adj_poffset.flag = 0xA55AA55A;
+            board->app.adj_poffset.power_avg = 0;
+            memcpy(&board->app.adj_poffset.ps, prx, 4);
+            break;
+        default:
+            return 1;
+        }
         break;
     default:
         return 1;

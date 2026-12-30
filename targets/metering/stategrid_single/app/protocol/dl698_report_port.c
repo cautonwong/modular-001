@@ -81,12 +81,14 @@ static void active_report_normal_CMD_set(void *instance, uint8_t chn,
         return;
     }
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *dly = nd_mbase_active_report_retry_dly(m);
+    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
     uint16_t add = setType ? ND_REPORT_CMD_3320 : ND_REPORT_CMD_2015;
     nd_mbase_active_report_CMDtype(m) |= add;
-    nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_3320] = 0;
-    nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_2015] = 0;
-    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3320] = 0;
-    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0;
+    dly[ND_REPORT_RETRY_3320] = 0;
+    dly[ND_REPORT_RETRY_2015] = 0;
+    cnt[ND_REPORT_RETRY_3320] = 0;
+    cnt[ND_REPORT_RETRY_2015] = 0;
     if (!power_state_on(instance)) {
         nd_mb_save_active_report_state(instance);
     }
@@ -95,12 +97,10 @@ static void active_report_normal_CMD_set(void *instance, uint8_t chn,
 static int report_parameter_read(nd_dl698_report_ctx_t *ctx, uint16_t id,
                                  uint8_t *buffer, uint16_t length)
 {
-    uint32_t address = ((uint32_t)RES_DEV_EEPROM << 24)
-                       + ((uint32_t)mbase_block_parameter << 16) + id;
     if ((ctx == NULL) || (ctx->resource == NULL)) {
         return -1;
     }
-    return nd_get_index_port(ctx->resource, address, buffer, length) < 0
+    return sg_param_read(ctx->resource, id, buffer, length) < 0
                ? -1 : 0;
 }
 
@@ -230,7 +230,7 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
     report_retry_io(ctx->instance, &retry, 0);
     stategrid_context_t *sg = ctx->instance;
     struct mbase_control_block_t *m = nd_mb_mbase(sg);
-    input.power_on = power_state_on(sg) ? 1u : 0u;
+    input.power_on = (uint8_t)power_state_on(sg);
     input.reset_flag = ctx->reset_flag != NULL ? *ctx->reset_flag : 0u;
     input.ac_power_off_sec = ctx->ac_power_off_sec_cnt != NULL
                                  ? (uint8_t)*ctx->ac_power_off_sec_cnt : 0u;
@@ -241,7 +241,7 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
         retry.cmdtype &= (uint16_t)~ND_REPORT_CMD_3011_START;
     }
     nd_report_action_t action = nd_report_retry_next(&retry, &input);
-    if ((action == ND_REPORT_ACTION_NONE) || (action == ND_REPORT_ACTION_WAIT)) {
+    if (((unsigned)action - 1u) > 2u) {
         return 0;
     }
     job->oad = 0;
@@ -286,8 +286,7 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
         }
         uint8_t rptflag = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 0);
         uint8_t rptmode = read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 1);
-        if (!nd_report_3011_active_allowed(event_type, rptflag, rptmode,
-                                           has_start_record)) {
+        if (!nd_report_3011_active_allowed(event_type, rptflag, rptmode, 1)) {
             return 0;
         }
         if ((src->rcsd == NULL) ||
@@ -388,23 +387,23 @@ static int report_follow(void *ctxp, nd_dl698_report_follow_action_t action,
                          const nd_dl698_report_list_t *list,
                          nd_dl698_report_value_t *value)
 {
-    switch (action) {
-    case ND_DL698_REPORT_FOLLOW_ENABLED:
+    if (action == ND_DL698_REPORT_FOLLOW_ENABLED) {
         return follow_report_enabled(ctxp);
-    case ND_DL698_REPORT_CHANNEL_ENABLED:
+    }
+    if (action == ND_DL698_REPORT_CHANNEL_ENABLED) {
         return report_channel_enabled(ctxp, channel);
-    case ND_DL698_REPORT_LATEST_OAD:
-        return (value != NULL) ? follow_latest(ctxp, list, &value->oad) : 0;
-    case ND_DL698_REPORT_MASK_2015:
-        if (value == NULL) {
-            return 0;
-        }
+    }
+    if (value == NULL) {
+        return 0;
+    }
+    if (action == ND_DL698_REPORT_LATEST_OAD) {
+        return follow_latest(ctxp, list, &value->oad);
+    }
+    if (action == ND_DL698_REPORT_MASK_2015) {
         value->mask = follow_2015_mask(ctxp, channel);
         return 1;
-    case ND_DL698_REPORT_CONFIRM_VARIANT: {
-        if (value == NULL) {
-            return 0;
-        }
+    }
+    if (action == ND_DL698_REPORT_CONFIRM_VARIANT) {
         uint32_t base = value->oad & 0xffff0000u;
         if (get_event_oad_class(base) == 24) {
             value->oad = base + 0x00000600u;
@@ -415,9 +414,7 @@ static int report_follow(void *ctxp, nd_dl698_report_follow_action_t action,
         }
         return 1;
     }
-    default:
-        return 0;
-    }
+    return 0;
 }
 
 static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
@@ -475,7 +472,7 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
                 i++;
             }
         }
-        if ((removed != 0) && (ctx != NULL)) {
+        if (removed != 0) {
             ctx->piid_pending = 1;
         }
         return removed;
@@ -517,7 +514,7 @@ static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
         return 1;
     }
     case ND_DL698_REPORT_STATE_EVENT_OUT: {
-        if ((ctx != NULL) && (ctx->piid_pending != 0)) {
+        if (ctx->piid_pending != 0) {
             ctx->piid_pending = 0;
             struct mbase_control_block_t *m = nd_mb_mbase(ctx->instance);
             nd_mbase_report_piid(m)++;
@@ -543,11 +540,6 @@ static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
     }
 }
 
-static const uint16_t report_3320_list_ids[4] = {
-    Report3320_OADList1, Report3320_OADList2, Report3320_OADList3,
-    Report3320_OADList4,
-};
-
 static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
                           uint16_t channel, uint8_t *buffer, uint16_t length)
 {
@@ -555,14 +547,11 @@ static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
     if ((ctx == NULL) || (ctx->resource == NULL) || (channel >= 4u)) {
         return -1;
     }
-    uint32_t address = ((uint32_t)RES_DEV_EEPROM << 24)
-                       + ((uint32_t)mbase_block_parameter << 16)
-                       + (uint16_t)(Report3320_OADList1 + channel);
+    uint16_t id = (uint16_t)(Report3320_OADList1 + channel);
     if (action == ND_DL698_REPORT_STORAGE_READ) {
-        return nd_get_index_port(ctx->resource, address, buffer, length) < 0
-                   ? -1 : 0;
+        return report_parameter_read(ctx, id, buffer, length);
     }
-    return nd_set_index_port(ctx->resource, address, buffer, length) < 0
+    return sg_param_write(ctx->resource, id, buffer, length) < 0
                ? -1 : 0;
 }
 

@@ -12,11 +12,10 @@
 #include "domains/power_control/tariff/tariff.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 
-#define PARAM_BASE ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter << 16))
 
 unsigned char Comm485Baut_Check(unsigned char Baut)
 {
-    if ((Baut >= 0x02) && (Baut <= 0x40) && ((Baut & (Baut - 1)) == 0)) return 0;
+    if ((uint8_t)(Baut - 0x02u) <= 0x3Eu && (Baut & (Baut - 1u)) == 0u) return 0;
     return RS_ERR_BAUT;
 }
 
@@ -46,9 +45,8 @@ unsigned char GetMonMaxDay645(unsigned char *Addr)
 
 static unsigned char date_part_check(unsigned char *p)
 {
-    if ((*p < 0x01) || (*p > 0x31)) return RS_ERR_OTHERS;
-    if ((p[1] < 0x01) || (p[1] > 0x12)) return RS_ERR_OTHERS;
-    if (*p > GetMonMaxDay645(p + 1)) return RS_ERR_OTHERS;
+    if ((uint8_t)(*p - 1u) > 0x30u || (uint8_t)(p[1] - 1u) > 0x11u
+        || *p > GetMonMaxDay645(p + 1)) return RS_ERR_OTHERS;
     return 0;
 }
 
@@ -72,12 +70,11 @@ static unsigned char tariff_table_check(void *instance, unsigned char *Addr,
     uint8_t buf[5] = { 0 };
     nd_tariff_interval_t rows[ND_TARIFF_MAX_PERIODS];
     uint8_t num = (uint8_t)(*Len / 3);
-    uint32_t base = PARAM_BASE + SeasonDay_Para;
     uint8_t slot = is_day ? 1 : 3;
     uint8_t cap = is_day ? ND_TARIFF_MAX_DAY_TABLES : ND_TARIFF_MAX_FEES;
     uint8_t max = is_day ? ND_TARIFF_MAX_SEASONS : ND_TARIFF_MAX_PERIODS;
 
-    nd_get_index_port(port, base, buf, 5);
+    sg_param_read(port, SeasonDay_Para, buf, 5);
     if (buf[slot] > cap) buf[slot] = cap;
     if (num == 0 || num > max) return RS_ERR_OTHERS;
     for (uint8_t i = 0; i < num; i++) {
@@ -91,8 +88,13 @@ static unsigned char tariff_table_check(void *instance, unsigned char *Addr,
         : nd_tariff_validate_periods(rows, num, buf[3]);
     if (!is_day && err == ND_TARIFF_ERR_VALUE) return RS_ERR_FEEOV;
     if (err != ND_TARIFF_VALID) return RS_ERR_OTHERS;
+    const uint8_t *last = Addr + 3u * num - 3u;
+    uint8_t a = last[0], b = last[1], c = last[2];
     for (uint8_t i = num; i < max; i++) {
-        memcpy(Addr + 3 * i, Addr + 3 * num - 3, 3);
+        uint8_t *d = Addr + 3u * i;
+        d[0] = a;
+        d[1] = b;
+        d[2] = c;
     }
     *Len = (uint8_t)(3 * max);
     return 0;

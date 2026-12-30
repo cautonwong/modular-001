@@ -3,11 +3,6 @@
 #include "domains/common/calendar.h"
 #include "components/profiles/stategrid_single/persistence/legacy_tariff_ids.h"
 
-static __attribute__((noinline)) uint8_t cap(uint8_t value, uint8_t maximum)
-{
-    return value > maximum ? maximum : value;
-}
-
 int legacy_tariff_load(const nd_parameter_store_t *store, nd_tariff_table_t *table)
 {
     uint8_t parameters[5];
@@ -17,11 +12,16 @@ int legacy_tariff_load(const nd_parameter_store_t *store, nd_tariff_table_t *tab
     }
 
     nd_tariff_table_init(table);
-    table->season_count = cap(parameters[0], ND_TARIFF_MAX_SEASONS);
-    table->day_table_count = cap(parameters[1], ND_TARIFF_MAX_DAY_TABLES);
-    table->fee_count = cap(parameters[3], ND_TARIFF_MAX_FEES);
-    table->holiday_count = cap(parameters[4], ND_TARIFF_MAX_HOLIDAYS);
-    uint8_t periods = cap(parameters[2], ND_TARIFF_MAX_PERIODS);
+    table->season_count = parameters[0] > ND_TARIFF_MAX_SEASONS
+                              ? ND_TARIFF_MAX_SEASONS : parameters[0];
+    table->day_table_count = parameters[1] > ND_TARIFF_MAX_DAY_TABLES
+                                 ? ND_TARIFF_MAX_DAY_TABLES : parameters[1];
+    table->fee_count = parameters[3] > ND_TARIFF_MAX_FEES
+                           ? ND_TARIFF_MAX_FEES : parameters[3];
+    table->holiday_count = parameters[4] > ND_TARIFF_MAX_HOLIDAYS
+                               ? ND_TARIFF_MAX_HOLIDAYS : parameters[4];
+    uint8_t periods = parameters[2] > ND_TARIFF_MAX_PERIODS
+                          ? ND_TARIFF_MAX_PERIODS : parameters[2];
 
     uint8_t weekend = 0xFF;
     uint8_t weekend_fee = 1;

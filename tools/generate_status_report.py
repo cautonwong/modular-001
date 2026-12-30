@@ -36,11 +36,11 @@ DEFAULT_ELF_BUDGETS = {
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
     "bms_pcs_dualcore_core0_rtthread": {"rom_span": 14040},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 140493,
+        "rom_span": 137127,
         "static_ram": 24176,
-        "worst_stack": 1272,
-        "total_ram": 25448,
-        "ram_percent": 77.7,
+        "worst_stack": 1248,
+        "total_ram": 25424,
+        "ram_percent": 77.6,
     },
     # RN8615 RV32 images.
     "rn8615_dualcore_core0_baremetal": {"rom_span": 11340},

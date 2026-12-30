@@ -29,13 +29,12 @@ void save_relay_state(stategrid_context_t *instance)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
 
     struct mbase_control_block_t *mbase_cb = ((stategrid_context_t *)instance)->mbase;
-    uint32_t s_addr = ((uint32_t)(RES_DEV_EEPROM << 24)
-                       + ((uint32_t)mbase_block_persistent_eprom << 16)
-                       + nd_mbase_offset_cmd()
-                       - nd_mbase_offset_persistent_section_start());
     uint32_t len = nd_mbase_offset_sta() - nd_mbase_offset_cmd()
                    + sizeof(nd_mbase_sta(mbase_cb));
-    nd_set_offset_port(port, s_addr, (uint8_t *)&nd_mbase_cmd(mbase_cb), len);
+    sg_ee_region_io(port, SG_EE_PERSIST,
+                    (uint16_t)(nd_mbase_offset_cmd()
+                               - nd_mbase_offset_persistent_section_start()),
+                    (uint8_t *)&nd_mbase_cmd(mbase_cb), (uint16_t)len, 1);
 }
 
 void relay_control_second(void *instance)
@@ -82,13 +81,13 @@ void relay_control_second(void *instance)
     nd_mbase_limitmin(mbase_cb) = load_control_limit_minutes(state);
     nd_mbase_sta(mbase_cb) = load_control_command(state);
 
-    if (actions.connect) {
-        Magnetic_hold_relay_connect();
-        relay_off_chk = 0;
-        relay_on_chk = 0;
-    }
-    if (actions.disconnect) {
-        Magnetic_hold_relay_disconnect();
+    if (actions.connect || actions.disconnect) {
+        if (actions.connect) {
+            Magnetic_hold_relay_connect();
+        }
+        if (actions.disconnect) {
+            Magnetic_hold_relay_disconnect();
+        }
         relay_off_chk = 0;
         relay_on_chk = 0;
     }

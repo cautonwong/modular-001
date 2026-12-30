@@ -21,18 +21,14 @@
 #define OTHER_ESAM_BUF 45
 
 
-static const uint8_t other_name_rs485[5] = { 'R', 'S', '4', '8', '5' };
-static const uint8_t other_name_ir[5] = { 'I', 'N', 'F', 'R', 'A' };
+static const uint8_t other_rs485_entry[9] = { 0x02, 0x03, 0x0a, 0x05, 'R', 'S', '4', '8', '5' };
+static const uint8_t other_ir_entry[9] = { 0x02, 0x02, 0x0a, 0x05, 'I', 'N', 'F', 'R', 'A' };
 static const uint8_t other_name_relay[5] = { 'R', 'E', 'L', 'A', 'Y' };
 
 static inline __attribute__((always_inline)) int other_fits(const nd_dl698_object_rsp_t *rsp, uint32_t need)
 {
     return (uint32_t)rsp->capacity >= need;
 }
-
-#define other_eeprom_addr(id) (((uint32_t)DEV_EEPROM << 24) | \
-                               ((uint32_t)mbase_block_parameter << 16) | \
-                               (uint32_t)(id))
 
 static inline __attribute__((always_inline)) int other_name(const nd_dl698_object_rsp_t *rsp, uint16_t oi)
 {
@@ -56,9 +52,9 @@ static inline __attribute__((always_inline)) int other_one(nd_dl698_object_rsp_t
     return 2;
 }
 
-static inline __attribute__((always_inline)) uint8_t other_plc_baud(void *ctx)
+static inline __attribute__((always_inline)) uint8_t other_plc_baud(
+    struct mbase_control_block_t *m)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t baud = nd_mbase_Baut_plc_neg(m);
 
     if (baud <= 10) {
@@ -76,6 +72,7 @@ static inline __attribute__((always_inline)) int other_comm(void *ctx, nd_dl698_
     uint32_t need;
     uint8_t is_rs485;
     uint8_t is_plc;
+    uint8_t is_relay;
 
     if (attr == 0x03) {
         return other_one(rsp, index);
@@ -83,51 +80,25 @@ static inline __attribute__((always_inline)) int other_comm(void *ctx, nd_dl698_
     if (attr != 0x02) {
         return -DAR_OTHERS_ERROR;
     }
+    {
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     if (src == ND_OBJ_SRC_MUL_PORT) {
         if (!other_fits(rsp, 4)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         uint32_to_buf_msb(((uint32_t)TYPE_array << 24) | (1u << 16)
                           | ((uint32_t)TYPE_enum << 8)
-                          | nd_mbase_MulPortMode(nd_mb_mbase(ctx)), rsp->data);
+                          | nd_mbase_MulPortMode(m), rsp->data);
         return 4;
     }
-    if (src == ND_OBJ_SRC_RELAY_OUT) {
-        if (index > 1) {
-            return -DAR_OBJECT_UNDEF;
-        }
-        need = ((index == 0) ? 2u : 0u) + 15u;
-        if (!other_fits(rsp, need)) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        if (index == 0) {
-            *p++ = TYPE_array;
-            *p++ = 1;
-        }
-        *p++ = TYPE_structure;
-        *p++ = 4;
-        *p++ = TYPE_visible_string;
-        *p++ = 5;
-        memcpy(p, other_name_relay, 5);
-        p += 5;
-        {
-            struct mbase_control_block_t *m = nd_mb_mbase(ctx);
-            *p++ = TYPE_enum;
-            *p++ = nd_mbase_relay_true_sta(m);
-            *p++ = TYPE_enum;
-            *p++ = nd_mbase_relay_ctl_mode(m);
-        }
-        *p++ = TYPE_enum;
-        *p++ = 0;
-        return (int)(p - rsp->data);
-    }
+    is_relay = (uint8_t)(src == ND_OBJ_SRC_RELAY_OUT);
     is_rs485 = (uint8_t)(src == ND_OBJ_SRC_RS485_MODULE);
     is_plc = (uint8_t)(src == ND_OBJ_SRC_PLC_MODULE);
     if (index > 1) {
-        return -DAR_OTHERS_ERROR;
+        return is_relay ? -DAR_OBJECT_UNDEF : -DAR_OTHERS_ERROR;
     }
     need = ((index == 0) ? 2u : 0u)
-           + (is_plc ? 10u : (is_rs485 ? 17u : 15u));
+           + (is_relay ? 15u : (is_plc ? 10u : (is_rs485 ? 17u : 15u)));
     if (!other_fits(rsp, need)) {
         return -DAR_BUFFER_OVERFLOW;
     }
@@ -135,11 +106,23 @@ static inline __attribute__((always_inline)) int other_comm(void *ctx, nd_dl698_
         *p++ = TYPE_array;
         *p++ = 1;
     }
+    if (is_relay) {
+        *p++ = TYPE_structure;
+        *p++ = 4;
+        *p++ = TYPE_visible_string;
+        *p++ = 5;
+        memcpy(p, other_name_relay, 5);
+        p += 5;
+        *p++ = TYPE_enum;
+        *p++ = nd_mbase_relay_true_sta(m);
+        *p++ = TYPE_enum;
+        *p++ = nd_mbase_relay_ctl_mode(m);
+        *p++ = TYPE_enum;
+        *p++ = 0;
+        return (int)(p - rsp->data);
+    }
     if (is_rs485 || src == ND_OBJ_SRC_IR_MODULE) {
-        const uint8_t *nm = is_rs485 ? other_name_rs485 : other_name_ir;
-        uint32_to_buf_lsb(is_rs485 ? 0x050a0302u : 0x050a0202u, p);
-        memcpy(p + 4, nm, 4);
-        p[8] = nm[4];
+        memcpy(p, is_rs485 ? other_rs485_entry : other_ir_entry, 9);
         p += 9;
     } else {
         uint16_to_buf_lsb(0x0302u, p);
@@ -148,9 +131,9 @@ static inline __attribute__((always_inline)) int other_comm(void *ctx, nd_dl698_
     }
     *p++ = TYPE_COMDCB;
     if (is_rs485) {
-        *p++ = nd_mbase_Baut_rs485(nd_mb_mbase(ctx));
+        *p++ = nd_mbase_Baut_rs485(m);
     } else if (is_plc) {
-        *p++ = other_plc_baud(ctx);
+        *p++ = other_plc_baud(m);
     } else {
         *p++ = 2;
     }
@@ -163,6 +146,7 @@ static inline __attribute__((always_inline)) int other_comm(void *ctx, nd_dl698_
     } else if (is_rs485) {
         *p++ = TYPE_enum;
         *p++ = 0;
+    }
     }
     return (int)(p - rsp->data);
 }
@@ -211,7 +195,7 @@ static inline __attribute__((always_inline)) int other_display(void *ctx, nd_dl6
 {
     void *port = stategrid_resource_port(ctx);
     struct mbase_control_block_t *m = nd_mb_mbase(ctx);
-    uint8_t esam[OTHER_ESAM_BUF] = { 0 };
+    uint8_t esam[OTHER_ESAM_BUF];
     uint8_t *p = rsp->data;
     uint8_t is_auto = (uint8_t)(oi == 0xF300u);
     uint16_t base = is_auto ? (uint16_t)AutoDisplayList
@@ -243,7 +227,7 @@ static inline __attribute__((always_inline)) int other_display(void *ctx, nd_dl6
         for (i = first; i < last; i++) {
             uint16_t displayid = 0;
 
-            nd_get_index_port(port, other_eeprom_addr((uint16_t)(base + i)),
+            sg_param_read(port, (uint16_t)(base + i),
                               (uint8_t *)&displayid, 2);
             n = other_csd_entry(
                 p, (uint16_t)(rsp->capacity - (uint16_t)(p - rsp->data)),
@@ -347,23 +331,23 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
         { ND_OBJ_SRC_TERMINAL_ADDR, 0x12, TYPE_octet_string, 8, 0x11 },
         { ND_OBJ_SRC_BCAST_COUNTER, 0x13, TYPE_double_long_unsigned, 4, 0x12 },
         { ND_OBJ_SRC_TERM_SESSION_COUNTER, 0x14, TYPE_double_long_unsigned, 4, 0x13 },
-        { ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER, 0x04, 0, 0, 0 },
-        { ND_OBJ_SRC_SESSION_REMAINING, 0x06, 0, 0, 0 },
-        { ND_OBJ_SRC_IR_AUTH_REMAINING, 0x0F, 0, 0, 0 },
-        { ND_OBJ_SRC_SESSION_COUNTERS, 0x07, 0, 0, 0 },
-        { ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME, 0x0E, 0, 0, 0 },
-        { ND_OBJ_SRC_AUTH_ON, 0x11, 0, 0, 0 },
-        { ND_OBJ_SRC_TERM_SESSION_TIME, 0x15, 0, 0, 0 },
+        { ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER, 0x04, 0, 0, 1 },
+        { ND_OBJ_SRC_SESSION_REMAINING, 0x06, 0, 0, 2 },
+        { ND_OBJ_SRC_IR_AUTH_REMAINING, 0x0F, 0, 0, 2 },
+        { ND_OBJ_SRC_SESSION_COUNTERS, 0x07, 0, 0, 3 },
+        { ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME, 0x0E, 0, 0, 4 },
+        { ND_OBJ_SRC_AUTH_ON, 0x11, 0, 0, 5 },
+        { ND_OBJ_SRC_TERM_SESSION_TIME, 0x15, 0, 0, 6 },
     };
-    const struct other_esam_row *row = NULL;
+    const struct other_esam_row *row = rows;
+    const struct other_esam_row *end = rows + sizeof(rows) / sizeof(rows[0]);
 
-    for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-        if (rows[i].src == src) {
-            row = &rows[i];
+    for (; row != end; row++) {
+        if (row->src == src) {
             break;
         }
     }
-    if (row == NULL || attr != row->attr) {
+    if (row == end || attr != row->attr) {
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (row->tag != 0) {
@@ -380,14 +364,13 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
         memcpy(p, esam, row->payload);
         return (int)(prefix + row->payload);
     }
-    switch (src) {
-    case ND_OBJ_SRC_PARAM_BEFOR_SET_KEY_VER:
+    switch (row->cmd) {
+    case 1:
         if (!other_fits(rsp, 18)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         if (get_OAD_Schem(req->oad)) {
-            nd_get_index_port(port, other_eeprom_addr(BeforSet_KeyVer),
-                              p, 18);
+            sg_param_read(port, BeforSet_KeyVer, p, 18);
             return 18;
         }
         *p++ = TYPE_octet_string;
@@ -395,8 +378,7 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
         read_esam_info(ctx, esam, sizeof(esam), 0x04);
         memcpy(p, esam, 16);
         return 18;
-    case ND_OBJ_SRC_SESSION_REMAINING:
-    case ND_OBJ_SRC_IR_AUTH_REMAINING:
+    case 2:
         if (!other_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -411,7 +393,7 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
         }
         p = other_put_dlu(p, value);
         return (int)(p - rsp->data);
-    case ND_OBJ_SRC_SESSION_COUNTERS:
+    case 3:
         if (!other_fits(rsp, 17)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -424,14 +406,14 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
             p += 4;
         }
         return 17;
-    case ND_OBJ_SRC_PARAM_IR_AUTHEN_TIME:
+    case 4:
         if (!other_fits(rsp, 5)) {
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_double_long_unsigned;
-        nd_get_index_port(port, other_eeprom_addr(IrAuthenTime), p, 4);
+        sg_param_read(port, IrAuthenTime, p, 4);
         return 5;
-    case ND_OBJ_SRC_AUTH_ON:
+    case 5:
         if (!other_fits(rsp, 2)) {
             return -DAR_BUFFER_OVERFLOW;
         }
@@ -443,7 +425,7 @@ static inline __attribute__((always_inline)) int other_esam(void *ctx, nd_dl698_
             *p++ = nd_mbase_AuthOn(m);
         }
         return 2;
-    case ND_OBJ_SRC_TERM_SESSION_TIME:
+    case 6:
         read_esam_info(ctx, esam, sizeof(esam), 0x14);
         if (index > 2) {
             return -DAR_OTHERS_ERROR;
@@ -490,7 +472,7 @@ static inline __attribute__((always_inline)) int other_security(void *ctx, nd_dl
             return -DAR_BUFFER_OVERFLOW;
         }
         *p++ = TYPE_enum;
-        nd_get_index_port(port, other_eeprom_addr(SecurityMode_En), p, 1);
+        sg_param_read(port, SecurityMode_En, p, 1);
         return 2;
     }
     if (attr != 0x03) {
@@ -499,7 +481,7 @@ static inline __attribute__((always_inline)) int other_security(void *ctx, nd_dl
     if (index != 0) {
         return -DAR_OTHERS_ERROR;
     }
-    nd_get_index_port(port, other_eeprom_addr(SecurityMode_EXData), exdata,
+    sg_param_read(port, SecurityMode_EXData, exdata,
                       (uint16_t)sizeof(exdata));
     count = exdata[0];
     if (count > (SecurityMode_EXData_LEN - 1u) / 4u) {
@@ -533,13 +515,13 @@ static inline __attribute__((always_inline)) int other_special(void *ctx, nd_dl6
     uint8_t *p = rsp->data;
 
     if (src == ND_OBJ_SRC_PARAM_METERWR645_LIST) {
-        if ((attr != 0x00) || (index != 0x00)) {
+        if ((uint8_t)(attr | index) != 0) {
             return -DAR_OBJECT_NOT_EXIST;
         }
         if (!other_fits(rsp, 52)) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        nd_get_index_port(port, other_eeprom_addr(MeterWr645_List), p, 52);
+        sg_param_read(port, MeterWr645_List, p, 52);
         return 52;
     }
     if (src == ND_OBJ_SRC_MBASE_HANDLER_CODE) {
@@ -587,7 +569,10 @@ int nd_obj_get_other(void *ctx, const nd_obj_row_t *row,
         return -DAR_OTHERS_ERROR;
     }
     {
-        static const struct { uint8_t src; uint8_t family; } families[] = {
+        static const struct other_family {
+            uint8_t src;
+            uint8_t family;
+        } families[] = {
             { ND_OBJ_SRC_NAME, 0 },
             { ND_OBJ_SRC_RS485_MODULE, 1 }, { ND_OBJ_SRC_IR_MODULE, 1 },
             { ND_OBJ_SRC_PLC_MODULE, 1 }, { ND_OBJ_SRC_RELAY_OUT, 1 },
@@ -614,17 +599,17 @@ int nd_obj_get_other(void *ctx, const nd_obj_row_t *row,
             { ND_OBJ_SRC_MBASE_HANDLER_CODE, 5 },
             { ND_OBJ_SRC_RESET_INFO, 5 },
         };
+        uint16_t src = row->src_a;
         uint8_t family = 0xFF;
-        for (unsigned int i = 0; i < sizeof(families) / sizeof(families[0]); i++) {
-            if (families[i].src == row->src_a) {
-                family = families[i].family;
+        const struct other_family *it = families;
+        for (unsigned int i = 0; i < sizeof(families) / sizeof(families[0]);
+             i++, it++) {
+            if ((uint16_t)it->src == src) {
+                family = it->family;
                 break;
             }
         }
-        if (family == 0) {
-            return other_name(rsp, oi);
-        }
-        if (attr == 0x01u && family <= 4u) {
+        if (family == 0 || (attr == 0x01u && family <= 4u)) {
             return other_name(rsp, oi);
         }
         switch (family) {

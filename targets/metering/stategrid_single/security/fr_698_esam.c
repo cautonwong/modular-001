@@ -31,8 +31,10 @@ static __attribute__((noinline)) int esam_call(void *instance, int request,
     return esam_pro_handle(instance, 0, request, &param);
 }
 
-static int esam_call_cache(void *instance, int request,
-                           esam_in_t *in, esam_out_t *out)
+static __attribute__((noinline)) int esam_call_cache(void *instance,
+                                                     int request,
+                                                     esam_in_t *in,
+                                                     esam_out_t *out)
 {
     in->data_buf = ((stategrid_context_t *)instance)->apdu_cache;
     in->data_buf_len = cache_max;
@@ -41,8 +43,8 @@ static int esam_call_cache(void *instance, int request,
 
 uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t *data, uint8_t p2, uint16_t datalen, uint8_t *outbuf)
 {
-    esam_in_t  input = {0};
-    esam_out_t output= {0};
+    esam_in_t  input;
+    esam_out_t output;
 
     input.cmd_type      = p2;
     input.Dispersion_factor = key;
@@ -52,6 +54,8 @@ uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t 
     input.data          = data;
     input.data_len      = datalen;
     output.data         = outbuf;
+    output.data_len     = 0;
+    output.esam_err_no  = 0;
 
     esam_call_cache(instance, esam_type_softwarecheck_cmd, &input, &output);
 
@@ -90,8 +94,8 @@ int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 
 int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
 {
-    esam_in_t  input = {0};
-    esam_out_t output= {0};
+    esam_in_t  input;
+    esam_out_t output;
     uint16_t offset = 0;
     uint16_t data_len = 0;
     uint32_t addr = 0;
@@ -130,6 +134,8 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     input.MAC_len = 4;
     offset = (uint16_t)(offset + 5u);
     output.data = buf;
+    output.data_len = 0;
+    output.esam_err_no = 0;
 
     esam_call_cache(instance, esam_type_write_cmd, &input, &output);
 
@@ -173,20 +179,22 @@ int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity)
 
 int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 {
-    esam_in_t  input = {0};
-    esam_out_t output = {0};
-    uint8_t tmpbuf[164] = {0};
+    esam_in_t  input;
+    esam_out_t output;
+    uint8_t tmpbuf[164];
     int ret = 0;
 
     input.data      = buf;
     input.data_len  = len;
     input.sid_id    = addr;
-
+    input.AttachData = NULL;
+    input.AttachData_len = 0;
     input.data_buf      = tmpbuf;
     input.data_buf_len  = 164;
 
     output.data = buf;
     output.data_len = len;
+    output.esam_chip_abnormal = 0;
     ret = esam_call(instance, esam_type_read_esam_data_cmd, &input, &output);
     nd_esam_status_chip_abnormal_set(instance, output.esam_chip_abnormal);
 
@@ -198,31 +206,20 @@ int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
     return output.data_len;
 }
 
-int read_esam_random(void *instance,uint8_t read_num,  uint8_t *read_buf)
+int read_esam_random(void *instance, uint8_t read_num, uint8_t *read_buf)
 {
-    int rxlen = 0;
-    uint16_t txlen = 0;
-    uint32_t addr = 0x80040000;
-
-    addr |= read_num;
-    rxlen = write_esam(instance, addr , read_buf , txlen);
-    return rxlen;
+    return write_esam(instance, 0x80040000u | read_num, read_buf, 0u);
 }
 
 int read_esam_serial_number(void *instance, uint8_t *read_buf)
 {
-    int rxlen = 0;
-    uint16_t txlen = 0;
-    uint32_t addr = 0x80360002;
-
-    rxlen = write_esam(instance, addr , read_buf , txlen);
-    return rxlen;
+    return write_esam(instance, 0x80360002u, read_buf, 0u);
 }
 
 int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
 {
-    esam_in_t  input = {0};
-    esam_out_t output= {0};
+    esam_in_t  input;
+    esam_out_t output;
     int ret = 0;
 
     input.cmd_type = cmd;
@@ -232,6 +229,7 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
     input.MAC_len  = 4;
 
     output.data     = p;
+    output.data_len = 0;
     if(cmd == 1){
         output.MAC_data = p+64;
     }else{
@@ -260,31 +258,25 @@ uint8_t get_key_status(void *instance)
     read_esam_info(instance, Buf, sizeof(Buf), 0X04);
     uint32_t keystate = buf_to_uint32_lsb(Buf);
 
-    if( (keystate >= 0x7FFFFFFF) && (Buf[4] >= 0xF0) )
-        return false;
-    else
-        return true;
+    return !((keystate >= 0x7FFFFFFFu) && (Buf[4] >= 0xF0u));
 }
 
 void esam_698_init(void *instance, uint8_t power_mode)
 {
-    esam_data_t param = {0};
-
-    if(power_mode == ND_WIRE_POWER_ON)
-    {
-        esam_pro_handle(instance, 0, esam_type_poweron_cmd, (void *)&param);
+    if (power_mode == ND_WIRE_POWER_ON) {
+        esam_pro_handle(instance, 0, esam_type_poweron_cmd, NULL);
     }
 }
 
 void esam_698_power_on(void *instance)
 {
-    uint8_t esam_inf[45] = {0};
+    uint8_t esam_inf[45];
     int ret = 0;
 
     nd_esam_status_key_state_set(instance, get_key_status(instance));
 
     ret = read_esam_info(instance, esam_inf, sizeof(esam_inf), 8);
-    if (ret < 0)
+    if (ret <= 0)
     {
         esam_inf[0] = 0;
     }
@@ -301,8 +293,6 @@ void esam_698_power_on(void *instance)
 
 void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 {
-    esam_data_t param = {0};
-
     (void)pipeline;
 
     if (nd_meter_status_esam_power(instance) == 0)
@@ -318,7 +308,7 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
         return;
     }
 
-    esam_pro_handle(instance, 0, esam_type_poweroff_cmd, (void *)&param);
+    esam_pro_handle(instance, 0, esam_type_poweroff_cmd, NULL);
     nd_meter_status_esam_power_set(instance, 0,
                                    nd_meter_status_esam_close_delay(instance));
 }
@@ -326,7 +316,7 @@ void esam_698_power_supply_ctrl(void *instance, void *pipeline)
 int esam_self_check(void *instance, void *pipeline)
 {
     int result = 0;
-    uint8_t temp[42] = {0};
+    uint8_t temp[42];
 
     (void)pipeline;
 
@@ -352,18 +342,13 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
     uint8_t sec = in->security_choice;
 
     if (ver <= verification_choice_SID) {
-        int sid = (ver == verification_choice_SID_MAC
-                   || ver == verification_choice_SID);
+        int sid = ((ver & 1u) == (unsigned)(ver >> 1));
         if (cmd == 0) {
-            static const uint8_t cmd_plain[4] = { 1, 1, 1, 0 };
-            static const uint8_t cmd_cipher[4] = { 3, 2, 3, 2 };
             request = sid ? esam_type_sid_mac_cmd : esam_type_rn_mac_cmd;
             if (sec == SECURITY_CHOICE_0_Plaintext) {
-                cmd = cmd_plain[ver];
-            } else if (sec == SECURITY_CHOICE_1_Ciphertext
-                       || ver == verification_choice_RN
-                       || ver == verification_choice_RN_MAC) {
-                cmd = cmd_cipher[ver];
+                cmd = (ver == verification_choice_SID) ? 0u : 1u;
+            } else if ((sec == SECURITY_CHOICE_1_Ciphertext) || !sid) {
+                cmd = (uint8_t)(3u - (ver & 1u));
             } else {
                 cmd = 0;
             }
@@ -389,13 +374,14 @@ int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct 
 
 uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu, uint16_t apdu_len , uint8_t *dst)
 {
-    esam_in_t  input = {0};
-    esam_out_t output= {0};
+    esam_in_t  input;
+    esam_out_t output;
     int ret = 0;
 
     input.data = apdu;
     input.data_len = apdu_len;
     output.data = dst;
+    output.data_len = 0;
 
     ret = esam_call_cache(instance, esam_type_upreport_cmd, &input, &output);
     nd_meter_status_esam_close_delay_set(instance, 15);
@@ -408,14 +394,7 @@ int check_upreport_esam_rn_mac(void *instance, struct esam_698_input_t *p_input,
     esam_out_t *out = (esam_out_t *)p_output;
 
     (void)esam_call(instance, esam_type_upreportcheck_cmd, in, out);
-
-    if((0x9000 == out->esam_err_no)){
-        return 1;
-    }
-    else
-    {
-        return -1;
-    }
+    return (out->esam_err_no == 0x9000) ? 1 : -1;
 }
 
 void esam_sec_pro(void *instance, void *pipeline)

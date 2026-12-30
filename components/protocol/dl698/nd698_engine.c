@@ -1,8 +1,6 @@
 #include "components/protocol/dl698/nd698_engine.h"
-
 #include <stddef.h>
 #include <string.h>
-
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_esam.h"
 #include "components/protocol/dl698/nd698_frame.h"
@@ -14,7 +12,6 @@
 #include "components/protocol/dl698/nd698_segment.h"
 #include "components/protocol/dl698/nd698_session.h"
 #include "domains/common/secure_wipe.h"
-
 /* Single-owner lease on the shared work area. A non-IDLE lease means this
  * link owns work->apdu and work->response; every path that takes work either
  * finishes the transaction, aborts it, or times out. */
@@ -237,8 +234,7 @@ static inline __attribute__((always_inline)) int security_wrap(nd698_engine_t *e
     if (total < 0) {
         return 0;
     }
-    header_len = (uint16_t)(2u + ((protected_len < 128u) ? 1u
-                                  : ((protected_len < 256u) ? 2u : 3u)));
+    header_len = (uint16_t)(2u + axdr_len_encode(NULL, protected_len));
     if ((uint32_t)header_len + (uint32_t)total > work->response_cap) {
         return 0;
     }
@@ -282,6 +278,7 @@ static inline __attribute__((always_inline)) void finish_reply(nd698_engine_t *e
     wrap_and_queue(engine, security_wrapped, fields);
 }
 
+__attribute__((noinline))
 static void handle_inner(nd698_engine_t *engine, uint16_t offset,
                          uint8_t security_wrapped,
                          const nd698_esam_fields_t *esam_fields)
@@ -406,6 +403,7 @@ fail:
     inner_error(engine, fail_dar, security_wrapped, esam_fields);
 }
 
+__attribute__((noinline))
 static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
 {
     nd698_apdu_work_t *work = engine->bind.work;
@@ -432,10 +430,10 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         engine->bind.security_port, engine->bind.security_ctx, &wire,
         request->service, (uint8_t)((request->header.sa >> 6) & 3u),
         request->client_index, channel_is_ir);
-    if (checked.status == ND698_STATUS_SILENT) {
-        return 0;
-    }
-    if (checked.status == ND698_STATUS_ERROR) {
+    if (checked.status != ND698_STATUS_OK) {
+        if (checked.status == ND698_STATUS_SILENT) {
+            return 0;
+        }
         fail_dar = (uint8_t)checked.dar;
         goto fail;
     }
@@ -456,10 +454,10 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         engine->bind.scratch.ptr, engine->bind.scratch.cap,
         engine->session.rn, (uint16_t)sizeof(engine->session.rn),
         &response_len, &stored_rn, &mechanism_len);
-    if (verified.status == ND698_STATUS_SILENT) {
-        return 0;
-    }
-    if (verified.status == ND698_STATUS_ERROR) {
+    if (verified.status != ND698_STATUS_OK) {
+        if (verified.status == ND698_STATUS_SILENT) {
+            return 0;
+        }
         fail_dar = DAR_UNAUTHORIZED;
         goto fail;
     }
@@ -507,7 +505,7 @@ static void handle_request(nd698_engine_t *engine)
     request->header.addr_len = engine->rx.addr_len;
     memcpy(request->header.addr, engine->rx.addr,
            sizeof(request->header.addr));
-    request->client_index = ND698_CA_IS_TERMINAL(engine->rx.ca) ? 1u : 0u;
+    request->client_index = (uint8_t)ND698_CA_IS_TERMINAL(engine->rx.ca);
     request->channel = engine->bind.channel;
     request->security_choice = 0xFF;
     request->verification_choice = 0xFF;
@@ -604,6 +602,7 @@ static nd698_engine_rx_t process_frame(nd698_engine_t *engine)
     return ND698_RX_NEED_MORE;
 }
 
+__attribute__((noinline))
 nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
 {
     nd698_engine_t *engine = storage;
@@ -649,6 +648,7 @@ void nd698_engine_tick(void *storage, uint32_t now_seconds)
     engine->effect_count = sink.count;
 }
 
+__attribute__((noinline))
 int nd698_engine_take_response(void *storage, nd_mut_span_t out)
 {
     nd698_engine_t *engine = storage;

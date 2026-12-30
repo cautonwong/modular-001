@@ -15,10 +15,8 @@ static int rate_count(void *ctx)
 {
     void *port =
         stategrid_resource_port((stategrid_context_t *)ctx);
-    uint32_t index = get_res(DEV_EEPROM, mbase_block_parameter)
-                     + SeasonDay_Para + 3;
     uint8_t stored = 0;
-    (void)nd_get_index_port(port, index, &stored, 1);
+    (void)sg_param_read(port, (uint16_t)(SeasonDay_Para + 3), &stored, 1);
     if (stored == 0 || stored > 12) {
         return 1;
     }

@@ -50,11 +50,6 @@ void nd_sim_stage(const char *name); void nd_sim_poweroff(int on);
 //#define     P_BACKLIGHT_OFF     GPIOB->OEN &=~0x10; GPIOB->IE &=~0x10; GPIOB->ATT &=~0x10; GPIOB->DAT &=~0x10; //推挽输出低
 
 
-static int persist_mbase_block(stategrid_context_t *instance)
-{
-    return nd_storage_persist_block(instance) < 0 ? -1 : 1;
-}
-
 static __attribute__((noinline)) void gpio_eeprom_power_on(void)
 {
     CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
@@ -71,13 +66,11 @@ static __attribute__((noinline)) void restore_persistent_tail(
                              - nd_mbase_offset_persistent_section_start() + 1;
     size_t ec_size = nd_mbase_offset_persistent_energy_EC_label()
                      - nd_mbase_offset_persistent_section_start();
-    uint32_t addr = ((uint32_t)(RES_DEV_EEPROM << 24)
-                     + ((uint32_t)mbase_block_persistent_eprom << 16)
-                     + nd_mbase_offset_persistent_energy_EC_label()
-                     - nd_mbase_offset_persistent_section_start());
-    nd_get_offset_port(port, addr,
-                       (uint8_t *)&nd_mbase_persistent_energy_EC_label(mbase_cb),
-                       (uint16_t)(persistent_size - ec_size));
+    sg_ee_region_io(port, SG_EE_PERSIST,
+                    (uint16_t)(nd_mbase_offset_persistent_energy_EC_label()
+                               - nd_mbase_offset_persistent_section_start()),
+                    (uint8_t *)&nd_mbase_persistent_energy_EC_label(mbase_cb),
+                    (uint16_t)(persistent_size - ec_size), 0);
 }
 
 int PowerOff_Save_data(stategrid_context_t *instance)
@@ -118,13 +111,10 @@ int PowerOff_Save_data(stategrid_context_t *instance)
         size_t ec_size = nd_mbase_offset_persistent_energy_EC_label()
                        - nd_mbase_offset_persistent_section_start();
         uint32_t ram = 0;
-        uint32_t s_index = (uint32_t)(RES_DEV_EEPROM << 24)
-                         + ((uint32_t)mbase_block_persistent_eprom << 16);
-
         get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_persistent,
                              &ram);
-        if (nd_get_offset_port(port, s_index, (uint8_t *)(uintptr_t)ram,
-                          (uint16_t)ec_size) < 0)
+        if (sg_ee_region_io(port, SG_EE_PERSIST, 0, (uint8_t *)(uintptr_t)ram,
+                            (uint16_t)ec_size, 0) < 0)
         {
             /* The RAM energy prefix stays the unknown (zero) book, so the
              * block write below would replace the durable mirror with it. */
@@ -138,15 +128,14 @@ int PowerOff_Save_data(stategrid_context_t *instance)
 
     if (mirror)
     {
-        (void)persist_mbase_block(instance); mcu_clear_watchdog();
+        (void)nd_storage_persist_block(instance); mcu_clear_watchdog();
     }
 
     //保存 冻结停电时间
     if (nd_mbase_frz_replenish_end(mbase_cb) == 0x5A)
     {
         tmp_u32 = rtc_mktime((&nd_mbase_powerdown_tm(mbase_cb)));
-        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + PDTime_Frez); // 冻结停电时间
-        nd_set_index_port(port, addr, (uint8_t *)(&tmp_u32), 4);
+        sg_param_write(port, PDTime_Frez, (uint8_t *)(&tmp_u32), 4);
         nd_mbase_frz_replenish_end(mbase_cb) = 0; mcu_clear_watchdog();
     }
 
@@ -192,7 +181,7 @@ int Demand_Save_data(stategrid_context_t *instance)
          * below would replace the durable legacy record with it. */
         return 0;
     }
-    if (persist_mbase_block(instance) < 0)
+    if (nd_storage_persist_block(instance) < 0)
     {
         ctx->storage_fault = 1;
         return 0;
@@ -443,19 +432,15 @@ int app_meter_base_event(stategrid_context_t * instance, uint8_t event)
             nd_mbase_baud_chg(mbase_cb) = (BIT0|BIT1);               // 上电 更新波特率标志  
             nd_mbase_plc_baut_tick(mbase_cb) = 1; 
             //获取防潜开关
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Pstart_En);
-            nd_get_index_port(port, addr, (uint8_t*)&nd_mbase_no_filt(mbase_cb), 1);
+            sg_param_read(port, Pstart_En, (uint8_t*)&nd_mbase_no_filt(mbase_cb), 1);
             
             //背光配置字
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + Blt_Alarm_Byte);
-            nd_get_index_port(port, addr, (uint8_t*)&nd_mbase_blt_alarm(mbase_cb), 4);
+            sg_param_read(port, Blt_Alarm_Byte, (uint8_t*)&nd_mbase_blt_alarm(mbase_cb), 4);
             
             //大电流延时时间赋值
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectValue);
-            nd_get_index_port(port, addr, tmp, 4);
+            sg_param_read(port, ImaxProtectValue, tmp, 4);
             mem_swap_cpy((uint8_t*)&nd_mbase_I_Prot(mbase_cb), tmp, 4);
-            addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ImaxProtectTime);
-            nd_get_index_port(port, addr, tmp, 2);
+            sg_param_read(port, ImaxProtectTime, tmp, 2);
             mem_swap_cpy((uint8_t*)&nd_mbase_Prot_time(mbase_cb), tmp, 2);
             
             freeze_power_on_pro(instance, pipeline, mesg);

@@ -56,48 +56,19 @@ static void legacy_energy_replay(void *ctx, uint8_t lane, uint32_t count)
  * cleared it after the next boot consumed it. */
 #define LEGACY_POWEROFF_FLAG 0x5AA5u
 
-static int read_poweroff_record(const legacy_energy_sources_t *sources,
-                                legacy_energy_record_t *record)
-{
-    return nd_store_read(sources->eeprom, sources->poweroff_offset,
-                         (uint8_t *)record, sizeof(*record));
-}
-
 /* EC2 stores the energy item through Energy_chksum and the month item from
  * MonthEnegery_dec; together they cover the same 172 bytes as EC1 but are
  * separate parameter items with their own checksums. The parameter manager
  * reports a bad item checksum the same way as a bus error, so retry once. A
  * persistent month failure still counts as an absent half; a persistent energy
  * failure is a storage fault, not an absent item (adopt_legacy_energy). */
-static int read_backup_energy(const legacy_energy_sources_t *sources,
-                              legacy_energy_record_t *record)
+static __attribute__((noinline)) int read_backup_item(
+    const nd_store_t *store, uint32_t index, uint8_t *buffer, size_t length)
 {
-    if (nd_store_read(sources->backup, sources->backup_energy,
-                      (uint8_t *)record,
-                      offsetof(legacy_energy_record_t, month_energy_dec))
-        == 0) {
+    if (nd_store_read(store, index, buffer, length) == 0) {
         return 0;
     }
-    return nd_store_read(sources->backup, sources->backup_energy,
-                         (uint8_t *)record,
-                         offsetof(legacy_energy_record_t, month_energy_dec));
-}
-
-static int read_backup_month(const legacy_energy_sources_t *sources,
-                             legacy_energy_record_t *record)
-{
-    size_t energy_bytes =
-        offsetof(legacy_energy_record_t, month_energy_dec);
-
-    if (nd_store_read(sources->backup, sources->backup_month,
-                      (uint8_t *)record + energy_bytes,
-                      sizeof(*record) - energy_bytes)
-        == 0) {
-        return 0;
-    }
-    return nd_store_read(sources->backup, sources->backup_month,
-                         (uint8_t *)record + energy_bytes,
-                         sizeof(*record) - energy_bytes);
+    return nd_store_read(store, index, buffer, length);
 }
 
 /* Mirror Check_EC_recover: the power-off record is authoritative only while
@@ -107,24 +78,20 @@ static int read_backup_month(const legacy_energy_sources_t *sources,
  * is a fault, not an absent half: on first boot it must not fall back to EC1,
  * and on a torn snapshot the EC1 fallback is recovered but reported through
  * *degraded because the total may regress to the last power-off value. */
-static __attribute__((noinline)) void try_adopt_energy(
-    legacy_energy_record_t *record, nd_metering_snapshot_t *snapshot,
-    int read_ok, int *adopted)
+static __attribute__((noinline)) void adopt_halves(
+    const legacy_energy_record_t *record, nd_metering_snapshot_t *snapshot,
+    uint8_t ok_mask, uint8_t *adopted)
 {
-    if (read_ok == 0 && !*adopted && legacy_energy_valid_energy(record)) {
+    if ((ok_mask & ~*adopted & 1u) != 0
+        && legacy_energy_valid_energy(record)) {
         legacy_energy_decode_energy(record, &snapshot->forward,
                                     &snapshot->reverse);
-        *adopted = 1;
+        *adopted |= 1u;
     }
-}
-
-static __attribute__((noinline)) void try_adopt_month(
-    legacy_energy_record_t *record, nd_metering_snapshot_t *snapshot,
-    int read_ok, int *adopted)
-{
-    if (read_ok == 0 && !*adopted && legacy_energy_valid_month(record)) {
+    if ((ok_mask & ~*adopted & 2u) != 0
+        && legacy_energy_valid_month(record)) {
         legacy_energy_decode_month(record, &snapshot->month);
-        *adopted = 1;
+        *adopted |= 2u;
     }
 }
 
@@ -137,8 +104,7 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
     int poweroff_read = -1;
     int backup_energy_read = -1;
     int backup_month_read = -1;
-    int energy = 0;
-    int month = 0;
+    uint8_t adopted = 0;
 
     *degraded = 0;
 
@@ -150,24 +116,36 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
     }
 
     memset(snapshot, 0, sizeof(*snapshot));
-    /* One record buffer serves every source read, so each source's valid
-     * halves are decoded before the next read. The flag picks the priority:
-     * the unconsumed power-off record, otherwise the EC2 backup. Both EC2
-     * halves are read even when already adopted, because a persistent EC2
-     * energy read fault must stay visible to the first-boot check below. */
+    /* One record buffer serves every source read; EC2's month read starts at
+     * month_energy_dec so it leaves the already-read energy half intact and
+     * both halves are adopted together. The flag picks the priority: the
+     * unconsumed power-off record, otherwise the EC2 backup. Both EC2 halves
+     * are read even when already adopted, because a persistent EC2 energy read
+     * fault must stay visible to the first-boot check below. */
     for (uint8_t pass = 0; pass < 2; pass++) {
         int poweroff_pass = (flag == LEGACY_POWEROFF_FLAG)
                                 ? (pass == 0) : (pass == 1);
 
         if (poweroff_pass) {
-            poweroff_read = read_poweroff_record(sources, record);
-            try_adopt_energy(record, snapshot, poweroff_read, &energy);
-            try_adopt_month(record, snapshot, poweroff_read, &month);
+            poweroff_read = nd_store_read(sources->eeprom,
+                                          sources->poweroff_offset,
+                                          (uint8_t *)record, sizeof(*record));
+            adopt_halves(record, snapshot,
+                         poweroff_read == 0 ? 3u : 0u, &adopted);
         } else if (sources->backup != NULL) {
-            backup_energy_read = read_backup_energy(sources, record);
-            try_adopt_energy(record, snapshot, backup_energy_read, &energy);
-            backup_month_read = read_backup_month(sources, record);
-            try_adopt_month(record, snapshot, backup_month_read, &month);
+            const size_t split =
+                offsetof(legacy_energy_record_t, month_energy_dec);
+            uint8_t ok_mask;
+
+            backup_energy_read = read_backup_item(
+                sources->backup, sources->backup_energy,
+                (uint8_t *)record, split);
+            backup_month_read = read_backup_item(
+                sources->backup, sources->backup_month,
+                (uint8_t *)record + split, sizeof(*record) - split);
+            ok_mask = (uint8_t)((backup_energy_read == 0 ? 1u : 0u)
+                                | (backup_month_read == 0 ? 2u : 0u));
+            adopt_halves(record, snapshot, ok_mask, &adopted);
         }
     }
 
@@ -179,7 +157,7 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
      * supply energy either, both sources are unusable and the zero start
      * applies. */
     if (sources->backup != NULL && backup_energy_read != 0
-        && flag != LEGACY_POWEROFF_FLAG && energy) {
+        && flag != LEGACY_POWEROFF_FLAG && (adopted & 1u) != 0) {
         if (!torn) {
             return -1;
         }
@@ -187,7 +165,7 @@ static int adopt_legacy_energy(const legacy_energy_sources_t *sources,
     }
     /* An unreadable EC1 leaves the half only it could supply unknown; that is
      * a bus fault, not a zero meter. Both EC2 halves still recover alone. */
-    if (poweroff_read != 0 && (!energy || !month)) {
+    if (poweroff_read != 0 && (adopted & 3u) != 3u) {
         return -1;
     }
     return 0;
@@ -198,7 +176,6 @@ static int persist_snapshot(nd_pulse_store_t *store,
 {
     legacy_energy_record_t record;
 
-    memset(&record, 0, sizeof(record));
     legacy_energy_encode(snapshot, &record);
     legacy_energy_seal(&record);
     return nd_pulse_store_commit(store, (const uint8_t *)&record,

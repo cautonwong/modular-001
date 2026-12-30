@@ -103,25 +103,20 @@ uint16_t nd_security_mode_lookup(uint16_t oi)
     mode = find_entry(security_mode_exact,
                       sizeof(security_mode_exact) / sizeof(security_mode_exact[0]),
                       oi);
-    if (mode != 0u) {
-        return mode;
+    if (mode == 0u) {
+        mode = find_entry(security_mode_high_byte,
+                          sizeof(security_mode_high_byte)
+                              / sizeof(security_mode_high_byte[0]),
+                          (uint16_t)(oi | 0x00FFu));
+    }
+    if (mode == 0u) {
+        mode = find_entry(security_mode_high_half_byte,
+                          sizeof(security_mode_high_half_byte)
+                              / sizeof(security_mode_high_half_byte[0]),
+                          (uint16_t)(oi | 0x0FFFu));
     }
 
-    mode = find_entry(security_mode_high_byte,
-                      sizeof(security_mode_high_byte) / sizeof(security_mode_high_byte[0]),
-                      (uint16_t)(oi | 0x00FFu));
-    if (mode != 0u) {
-        return mode;
-    }
-
-    mode = find_entry(security_mode_high_half_byte,
-                      sizeof(security_mode_high_half_byte) / sizeof(security_mode_high_half_byte[0]),
-                      (uint16_t)(oi | 0x0FFFu));
-    if (mode != 0u) {
-        return mode;
-    }
-
-    return SECURITY_DEFAULT_MODE;
+    return (mode != 0u) ? mode : SECURITY_DEFAULT_MODE;
 }
 
 static __attribute__((noinline)) int plain_read_listed(uint32_t oad)

@@ -43,22 +43,45 @@
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 
 #define MBASE_OF(instance) (((stategrid_context_t *)(instance))->mbase)
-#define PARAM_ADDR(id) (((uint32_t)(DEV_EEPROM) << 24) + \
-                        ((uint32_t)mbase_block_parameter << 16) + \
-                        (uint32_t)(id))
-#define PERSISTENT_ADDR(offset) \
-    (((uint32_t)(DEV_EEPROM << 24)) + \
-     ((uint32_t)mbase_block_persistent_eprom << 16) + (uint32_t)(offset) - \
-     nd_mbase_offset_persistent_section_start())
+#define PERSISTENT_OFF(offset) \
+    ((uint16_t)((uint32_t)(offset) - nd_mbase_offset_persistent_section_start()))
+
+uint32_t sg_event_seq_read(void *instance, uint32_t sequence_index);
+void sg_event_seq_write(void *instance, uint32_t sequence_index, uint32_t sequence,
+                        int persist_minute);
+void sg_tm_to_datetime(const struct tm *t, nd_datetime_t *d);
+void sg_datetime_to_tm(const nd_datetime_t *in, struct tm *out);
+
+__attribute__((noinline))
+void sg_tm_to_datetime(const struct tm *t, nd_datetime_t *d)
+{
+    d->second = (uint8_t)t->tm_sec;
+    d->minute = (uint8_t)t->tm_min;
+    d->hour = (uint8_t)t->tm_hour;
+    d->day = (uint8_t)t->tm_mday;
+    d->month = (uint8_t)(t->tm_mon + 1);
+    d->year = (uint16_t)(t->tm_year + 1900);
+}
+
+__attribute__((noinline))
+void sg_datetime_to_tm(const nd_datetime_t *in, struct tm *out)
+{
+    out->tm_sec = in->second;
+    out->tm_min = in->minute;
+    out->tm_hour = in->hour;
+    out->tm_mday = in->day;
+    out->tm_mon = in->month - 1;
+    out->tm_year = in->year - 1900;
+}
 
 static int param_read(void *instance, uint32_t id, void *buf, uint16_t len)
 {
-    return nd_get_index_port(instance, PARAM_ADDR(id), (uint8_t *)buf, len);
+    return sg_param_read(instance, (uint16_t)id, buf, len);
 }
 
 static int param_write(void *instance, uint32_t id, const void *buf, uint16_t len)
 {
-    return nd_set_index_port(instance, PARAM_ADDR(id), (uint8_t *)buf, len);
+    return sg_param_write(instance, (uint16_t)id, buf, len);
 }
 
 static __attribute__((noinline)) uint8_t *flag_byte(void *instance, uint16_t id, int record)
@@ -100,11 +123,6 @@ void clr_recordflag(void *instance, uint16_t RecordId)
     flag_change(instance, RecordId, 1, 0);
 }
 
-#define PERSISTENT_ADDR(offset) \
-    (((uint32_t)(DEV_EEPROM << 24)) + \
-     ((uint32_t)mbase_block_persistent_eprom << 16) + (uint32_t)(offset) - \
-     nd_mbase_offset_persistent_section_start())
-
 void send_recordflag_mesg(void *instance, void *task, uint16_t RecordId,
                           uint8_t *payload)
 {
@@ -122,6 +140,7 @@ static uint16_t mode_id(uint16_t id, int mode)
 void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId,
                          uint8_t *payload, int mode)
 {
+    (void)payload;
     uint16_t id = mode_id(RecordId, mode);
     if (id != 0) {
         send_recordflag_mesg(instance, task, id, NULL);
@@ -137,25 +156,6 @@ void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId,
     if (id != 0) {
         set_recordflag(instance, id);
         recv_record_process(instance, id, NULL);
-    }
-}
-
-static __attribute__((noinline)) void clr_sequence(void *instance, uint32_t sequence_index)
-{
-    struct mbase_control_block_t *m = MBASE_OF(instance);
-    void *port = instance;
-    uint16_t seq = (uint16_t)sequence_index;
-    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
-    if (slot <= 7u) {
-        uint32_t *seq_ptr = &nd_mbase_minute_freeze_seq(m)[slot];
-        *seq_ptr = 0;
-        nd_set_offset_port(port,
-                           PERSISTENT_ADDR(nd_mbase_offset_minute_freeze_seq() + slot * 4u),
-                           (uint8_t *)seq_ptr, 4);
-    } else {
-        uint32_t sequence = 0;
-        nd_set_index_port(port, sequence_index, (uint8_t *)&sequence,
-                          sizeof(sequence));
     }
 }
 
@@ -188,7 +188,7 @@ static int clr_record_id(void *instance, uint16_t record_id)
     }
     struct mbase_control_block_t *m = MBASE_OF(instance);
     nd_log_clean_port(port, info.save_index);
-    clr_sequence(instance, info.sequence_index);
+    sg_event_seq_write(instance, info.sequence_index, 0, 1);
     if (info.acc_time) {
         *info.acc_time = 0;
     }
@@ -223,7 +223,7 @@ int clr_record(void *instance, uint32_t oad)
     return clr_record_id(instance, record_id);
 }
 
-static __attribute__((noinline)) int clear_ids(void *instance, const uint16_t *ids, uint16_t num,
+static __attribute__((noinline)) int clear_ids(void *instance, const uint8_t *ids, uint16_t num,
                      uint8_t skip_clear_events)
 {
     for (uint16_t i = 0; i < num; i++) {
@@ -238,13 +238,13 @@ static __attribute__((noinline)) int clear_ids(void *instance, const uint16_t *i
     return 1;
 }
 
-static const uint16_t freeze_clear_ids[] = {
+static const uint8_t freeze_clear_ids[] = {
     MinuteFreeze1, MinuteFreeze2, MinuteFreeze3, MinuteFreeze4,
     MinuteFreeze5, MinuteFreeze6, MinuteFreeze7, MinuteFreeze8,
     HourFreeze, DayFreeze, BillFreeze, MonthFreeze, SeasonTabCutFreeze,
     DayTabCutFreeze, StepCutFreeze, InstantFreeze,
 };
-static const uint16_t event_clear_ids[] = {
+static const uint8_t event_clear_ids[] = {
     OverCurrentAS, PowerOffS, MeterWrS, MeterClrS, EventClrS, SetTimeS,
     DayTabWrS, SeasonTabWrS, WeekTabWrS, BillDayWrS, CoverOpenS, SwitchOffS,
     SwitchOnS, HolidayWrS, ActCombWrS, SecretKeyWrS, SwitchErrS,
@@ -264,6 +264,12 @@ int freeze_clr(void *instance)
     return clear_ids(instance, freeze_clear_ids, (uint16_t)(sizeof(freeze_clear_ids) / sizeof(freeze_clear_ids[0])), 0);
 }
 
+static void clr_bill_times(void *instance)
+{
+    (void)clr_last_bill_time(instance, LastBillingTime);
+    (void)clr_last_bill_time(instance, LastDayFreezTime);
+}
+
 int meter_clr(void *instance)
 {
     struct mbase_control_block_t *m = MBASE_OF(instance);
@@ -279,8 +285,7 @@ int meter_clr(void *instance)
     freeze_clr(instance);
     event_clr(instance);
     clr_record_id(instance, EventClrS);
-    clr_last_bill_time(instance, LastBillingTime);
-    clr_last_bill_time(instance, LastDayFreezTime);
+    clr_bill_times(instance);
     if (nd_mbase_factor_mode(m) == true) {
         clr_record_id(instance, MeterClrS);
         (void)param_write(instance, Bat_UseTime, init_zero_pool, 4);
@@ -339,6 +344,16 @@ static __attribute__((noinline)) int low_power_begin(uint8_t active)
                (nd_event_duration_t *)(void *)&state) == ND_EVENT_STARTED;
 }
 
+static __attribute__((noinline)) nd_event_transition_t cover_open_step(
+    void *instance, nd_cover_open_state_view_t *view, uint8_t low_power)
+{
+    nd_cover_open_rule_t rule = {.debounce_seconds = 2};
+    return nd_cover_open_step((nd_cover_open_state_t *)(void *)view, &rule,
+                              (uint8_t)(nd_mbase_CoverOpenS_status(MBASE_OF(instance))
+                                        == ND_WIRE_STATUS_SET),
+                              low_power);
+}
+
 int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
 {
     (void)pipeline;
@@ -372,23 +387,15 @@ int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
 
     id = CoverOpenS;
     if (pd[0] != 0x5A) {
-        nd_cover_open_rule_t rule = {.debounce_seconds = 2};
-        union {
-            nd_cover_open_state_storage_t storage;
-            nd_cover_open_state_view_t view;
-        } state;
-        nd_cover_open_state_view_t *view = &state.view;
-        *view = (nd_cover_open_state_view_t){
+        nd_cover_open_state_view_t view = {
             .duration = nd_mbase_CoverOpenS_duration(m),
             .active = get_activeflag(instance, id),
             .accumulated_seconds = 0,
             .accumulated_low_power_seconds = low[1],
         };
-        nd_event_transition_t transition = nd_cover_open_step(
-            (nd_cover_open_state_t *)(void *)&state.storage, &rule,
-            (uint8_t)(nd_mbase_CoverOpenS_status(m) == ND_WIRE_STATUS_SET), 1);
-        nd_mbase_CoverOpenS_duration(m) = view->duration;
-        low[1] = view->accumulated_low_power_seconds;
+        nd_event_transition_t transition = cover_open_step(instance, &view, 1);
+        nd_mbase_CoverOpenS_duration(m) = view.duration;
+        low[1] = view.accumulated_low_power_seconds;
         if (transition == ND_EVENT_STARTED) {
             low_power_start(instance, id);
         } else if (transition == ND_EVENT_ENDED) {
@@ -398,8 +405,9 @@ int event_LowPower_pro(void *instance, void *pipeline, void *mesg)
         }
     }
     if (pd[1] == 0x5A) {
-        uint32_t s_index = PERSISTENT_ADDR(nd_mbase_offset_active_flag());
-        nd_set_offset_port(instance, s_index, (uint8_t *)&(nd_mbase_active_flag(m))[0], 50);
+        sg_ee_region_io(instance, SG_EE_PERSIST,
+                        PERSISTENT_OFF(nd_mbase_offset_active_flag()),
+                        (uint8_t *)&(nd_mbase_active_flag(m))[0], 50, 1);
     }
     return true;
 }
@@ -426,7 +434,7 @@ typedef struct {
 #define EVENT_RTC_SLOT 6u
 #define EVENT_SKIP_SLOT 4u
 
-static const uint16_t event_ids[] = {
+static const uint8_t event_ids[] = {
     OverCurrentAS, PowerOffS, CoverOpenS, SwitchErrS, PowerAbnormalS,
     EmuErrS, RTCErrS, ZeroLineErrS,
 };
@@ -453,12 +461,16 @@ int event_pro(void *instance, void *pipeline, void *mesg)
         }
         uint16_t id = event_ids[i];
         event_view_t view;
+        uint32_t *acc = NULL;
         view.duration = base[EVENT_DUR_OFF + i];
         view.active = get_activeflag(instance, id);
-        uint8_t acc_slot = (uint8_t)(i < EVENT_RTC_SLOT ? i : i - 1u);
-        view.accumulated_seconds = (i == EVENT_RTC_SLOT)
-            ? 0
-            : *(uint32_t *)(base + EVENT_ACC_OFF + acc_slot * 4u);
+        if (i == EVENT_RTC_SLOT) {
+            view.accumulated_seconds = 0;
+        } else {
+            uint8_t acc_slot = (uint8_t)(i < EVENT_RTC_SLOT ? i : i - 1u);
+            acc = (uint32_t *)(base + EVENT_ACC_OFF + acc_slot * 4u);
+            view.accumulated_seconds = *acc;
+        }
         view.accumulated_low_power_seconds = 0;
         nd_event_transition_t r;
         switch (i) {
@@ -478,13 +490,10 @@ int event_pro(void *instance, void *pipeline, void *mesg)
                                   &rule, voltages, 1, nd_mbase_volt_60(m), 0);
             break;
         }
-        case 2: {
-            nd_cover_open_rule_t rule = {.debounce_seconds = 2};
-            r = nd_cover_open_step(
-                (nd_cover_open_state_t *)(void *)&view, &rule,
-                (uint8_t)(nd_mbase_CoverOpenS_status(m) == ND_WIRE_STATUS_SET), 0);
+        case 2:
+            r = cover_open_step(
+                instance, (nd_cover_open_state_view_t *)(void *)&view, 0);
             break;
-        }
         case 3:
             r = nd_switch_err_step(
                 (nd_switch_err_state_t *)(void *)&view, 3,
@@ -520,8 +529,8 @@ int event_pro(void *instance, void *pipeline, void *mesg)
             break;
         }
         base[EVENT_DUR_OFF + i] = view.duration;
-        if (i != EVENT_RTC_SLOT) {
-            *(uint32_t *)(base + EVENT_ACC_OFF + acc_slot * 4u) = view.accumulated_seconds;
+        if (acc != NULL) {
+            *acc = view.accumulated_seconds;
         }
         if (r == ND_EVENT_STARTED) {
             set_activeflag(instance, id);
@@ -536,7 +545,7 @@ int event_pro(void *instance, void *pipeline, void *mesg)
     return 1;
 }
 
-static const uint16_t power_grid_close_ids[] = {
+static const uint8_t power_grid_close_ids[] = {
     OverCurrentAS, SwitchErrS, EmuErrS, ZeroLineErrS, PowerAbnormalS,
 };
 
@@ -570,12 +579,10 @@ int event_PowerOn_pro(void *instance, void *pipeline, void *mesg)
     uint8_t *base = (uint8_t *)m;
     uint32_t *low = (uint32_t *)(base + nd_mbase_offset_PowerOffS_time_low_power_cnt());
     uint32_t *acc = (uint32_t *)(base + EVENT_ACC_OFF);
-    acc[1] += low[0];
-    low[0] = 0;
-    acc[2] += low[1];
-    low[1] = 0;
-    acc[4] += low[2];
-    low[2] = 0;
+    for (uint8_t i = 0; i < 3; i++) {
+        acc[i == 2 ? 4 : i + 1] += low[i];
+        low[i] = 0;
+    }
     return true;
 }
 
@@ -588,17 +595,22 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload)
     uint8_t *data_buff = sg->work.work.record.data;
     uint32_t *capture = sg->work.work.record.captures;
     uint16_t remain_size = (uint16_t)STG_EVENT_RECORD_MAX;
-    uint32_t save_index = 0;
-    uint8_t mode = ND_RECORD_CAPTURE_START_MODE;
+    nd_event_catalog_entry_t entry;
+    struct record_storage_id_info_t info;
     memset(data_buff, 0, STG_EVENT_RECORD_MAX);
-    if (nd_event_record_mode(instance, record_id, &mode) < 0) {
+    if (!nd_event_catalog_lookup(record_id, &entry)) {
         return 0;
     }
-    if (nd_event_record_slot(instance, record_id, &save_index) < 0) {
+    uint8_t mode = entry.mode;
+    if (get_record_id_info(instance, entry.oad, &info) <= 0) {
         return -1;
     }
-    (void)nd_event_capture_list(instance, record_id, capture,
-                                (uint8_t)STG_EVENT_CAPTURE_SLOTS);
+    uint32_t save_index = info.save_index;
+    capture[0] = 0;
+    (void)get_capture_list(instance, entry.oad, capture, 3);
+    if (capture[0] > (uint32_t)(STG_EVENT_CAPTURE_SLOTS - 1u)) {
+        capture[0] = STG_EVENT_CAPTURE_SLOTS - 1u;
+    }
     uint8_t *p = data_buff;
     if (mode == ND_RECORD_CAPTURE_END_MODE) {
         struct circular_info_t circular_info;
@@ -629,7 +641,9 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload)
     if (mode == ND_RECORD_CAPTURE_END_MODE) {
         nd_log_append_revise_port(instance, save_index, data_buff, 0, captured);
     } else {
-        (void)nd_event_sequence_next(instance, record_id, (data_buff + 1));
+        uint32_t sequence = sg_event_seq_read(instance, info.sequence_index);
+        mem_swap_cpy(data_buff + 1, (uint8_t *)&sequence, 4);
+        sg_event_seq_write(instance, info.sequence_index, sequence + 1u, 0);
         nd_log_append_port(instance, save_index, data_buff, captured);
     }
     if ((uint8_t)(mode - ND_RECORD_CAPTURE_START_MODE) <= 1u &&
@@ -661,6 +675,7 @@ static int program_list_add(void *instance, void *task, void *mesg,
                             const program_list_t *list, uint32_t oad,
                             uint8_t tag)
 {
+    (void)mesg;
     struct mbase_control_block_t *m = MBASE_OF(instance);
     uint8_t tempbuf[52];
     memset(tempbuf, 0, sizeof(tempbuf));
@@ -723,16 +738,6 @@ int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag)
     return 0;
 }
 
-static __attribute__((noinline)) void tm_to_datetime(const struct tm *t, nd_datetime_t *d)
-{
-    d->second = (uint8_t)t->tm_sec;
-    d->minute = (uint8_t)t->tm_min;
-    d->hour = (uint8_t)t->tm_hour;
-    d->day = (uint8_t)t->tm_mday;
-    d->month = (uint8_t)(t->tm_mon + 1);
-    d->year = (uint16_t)(t->tm_year + 1900);
-}
-
 static void mac_run(void *instance, int add)
 {
     stategrid_context_t *ctx = instance;
@@ -742,7 +747,7 @@ static void mac_run(void *instance, int add)
     nd_mac_suspend_state_t *state =
         (nd_mac_suspend_state_t *)(void *)&ctx->mac_suspend;
     nd_datetime_t now;
-    tm_to_datetime(&ctx->time, &now);
+    sg_tm_to_datetime(&ctx->time, &now);
     uint8_t *mac = (uint8_t *)m + nd_mbase_offset_mac_err_cnt();
     *view = (nd_mac_suspend_state_view_t){
         .error_count = mac[0],
@@ -816,12 +821,7 @@ int rtc_check_poweron(void *instance)
     if (!rtc_tm_valid(&temp_tm)) {
         nd_datetime_t value;
         nd_rtc_default_datetime(&value);
-        temp_tm.tm_sec = value.second;
-        temp_tm.tm_min = value.minute;
-        temp_tm.tm_hour = value.hour;
-        temp_tm.tm_mday = value.day;
-        temp_tm.tm_mon = (int)(value.month - 1);
-        temp_tm.tm_year = (int)(value.year - 1900);
+        sg_datetime_to_tm(&value, &temp_tm);
     }
     if (!nd_rtc_poweron_fault((uint8_t)rtc_tm_valid(now),
                               rtc_mktime(now), rtc_mktime(&temp_tm))) {
@@ -832,31 +832,30 @@ int rtc_check_poweron(void *instance)
     set_time_marker(instance, AfterSetT_Time, &temp_tm);
     record_rollback_after_set_time(instance, 0);
     nd_datetime_t value;
-    tm_to_datetime(&temp_tm, &value);
+    sg_tm_to_datetime(&temp_tm, &value);
     nd_calendar_to_rtc_bcd(&value, settimebuf);
     settimebuf[6] = nd_calendar_weekday(value.day, value.month, value.year);
     write_mcu_rtc(0, settimebuf, 7);
     read_mcu_rtc(0x00, now);
     nd_mbase_RTCErrS_status(m) = 1;
-    clr_last_bill_time(instance, LastBillingTime);
-    clr_last_bill_time(instance, LastDayFreezTime);
+    clr_bill_times(instance);
     return -1;
 }
 
 void write_powerdown_time(void *instance)
 {
     struct mbase_control_block_t *m = MBASE_OF(instance);
-    uint32_t addr = PERSISTENT_ADDR(nd_mbase_offset_powerdown_tm());
     nd_mbase_powerdown_tm(m) = ((stategrid_context_t *)instance)->time;
-    nd_set_offset_port(instance, addr,
-                       (uint8_t *)&nd_mbase_powerdown_tm(m),
-                       sizeof(struct tm));
+    sg_ee_region_io(instance, SG_EE_PERSIST,
+                    PERSISTENT_OFF(nd_mbase_offset_powerdown_tm()),
+                    (uint8_t *)&nd_mbase_powerdown_tm(m),
+                    sizeof(struct tm), 1);
 }
 
 void updata_powerdown_time(void *instance)
 {
     nd_datetime_t now;
-    tm_to_datetime(&((stategrid_context_t *)instance)->time, &now);
+    sg_tm_to_datetime(&((stategrid_context_t *)instance)->time, &now);
     if (nd_rtc_snapshot_due(&now)) {
         write_powerdown_time(instance);
     }

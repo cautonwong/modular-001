@@ -96,10 +96,9 @@ int stategrid_wiring_storage_restore(stategrid_context_t *ctx)
 
     //复位次数
     uint32_t count = 0;
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ResetCount);
-    nd_get_index_port(port, addr, (uint8_t*)&count, sizeof(count));
+    sg_param_read(port, ResetCount, (uint8_t *)&count, sizeof(count));
     count++;
-    nd_set_index_port(port, addr, (uint8_t*)&count, sizeof(count));
+    sg_param_write(port, ResetCount, (uint8_t *)&count, sizeof(count));
 
     /* Load the energy base before the loop starts: a clear or a 645 command
      * that arrives in the first second must see a restored book. A failed

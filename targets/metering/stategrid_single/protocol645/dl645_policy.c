@@ -68,17 +68,18 @@ uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
         return 1;
     }
     void *port = stategrid_resource_port(ctx);
-    uint8_t stored[4] = { 0, 0, 0, 0 }, all_ff = 0xFFu;
+    uint8_t stored[4] = { 0, 0, 0, 0 };
     uint8_t ok = 0;
     if (port != NULL) {
-        uint32_t index = ((uint32_t)RES_DEV_EEPROM << 24)
-            + ((uint32_t)mbase_block_parameter << 16)
-            + (level == 0x02u ? Meter_02Password : Meter_04Password);
-        if (nd_get_index_port(port, index, stored, 4) > 0) {
-            for (uint8_t i = 1; i < 4; i++) all_ff &= stored[i];
-            ok = (all_ff != 0xFFu);
-            for (uint8_t i = 1; i < 4 && ok; i++)
+        uint16_t id = (uint16_t)(level == 0x02u ? Meter_02Password : Meter_04Password);
+        if (sg_param_read(port, id, stored, 4) > 0) {
+            uint8_t all_ff = 0xFFu;
+            ok = 1;
+            for (uint8_t i = 1; i < 4; i++) {
+                all_ff &= stored[i];
                 if (entered[i] != stored[i]) ok = 0;
+            }
+            if (all_ff == 0xFFu) ok = 0;
         }
     }
     if (!ok) {

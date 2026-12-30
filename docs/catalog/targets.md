@@ -12,7 +12,7 @@
 | `energy_control/bms_pcs_dualcore` | 2 | `nxp/mcxn947` | freertos, baremetal, rtthread | 11 | `bms_pcs_dualcore_core0`: ROM 10424 / RAM 131072; `bms_pcs_dualcore_core0_rtthread`: ROM 14040 / RAM 131072; `bms_pcs_dualcore_core1`: ROM 2524 / RAM 131072 | no |
 | `energy_control/rn8615_dualcore` | 2 | `renergy/rn8615` | baremetal, freertos, threadx | 8 | `rn8615_dualcore_core0_baremetal`: ROM 11340 / RAM 81920; `rn8615_dualcore_core0_freertos`: ROM 14880 / RAM 81920; `rn8615_dualcore_core0_threadx`: ROM 15248 / RAM 81920; `rn8615_dualcore_core1`: ROM 7036 / RAM 81920 | no |
 | `metering/idis_single` | 2 | `v85xxp/v8500` | baremetal, freertos | 26 | `idis_single_baremetal_poll`: ROM 90480 / RAM 65536; `idis_single_baremetal_irq`: ROM 92072 / RAM 65536; `idis_single_freertos_poll`: ROM 95200 / RAM 65536; `idis_single_freertos_irq`: ROM 97048 / RAM 65536 | no |
-| `metering/stategrid_single` | 2 | `v85xxp/v8500` | baremetal | 40 | `stategrid_gnu_linkcheck`: ROM 140493 / RAM 32768 | no |
+| `metering/stategrid_single` | 2 | `v85xxp/v8500` | baremetal | 40 | `stategrid_gnu_linkcheck`: ROM 137127 / RAM 32768 | no |
 | `sensor/env_monitor` | 2 | `st/stm32u5` | baremetal | 9 | `env_monitor_baremetal`: ROM 7312 / RAM 32768 | no |
 
 ## Example profile

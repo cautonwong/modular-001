@@ -235,3 +235,29 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     (void)nd_obj_action_other(fake_ctx, &row, &req, &rsp);
     return 0;
 }
+
+int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf, uint16_t len)
+{
+    return nd_get_index_port(ctx, param_id, (uint8_t *)buf, len);
+}
+
+int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf,
+                       uint16_t len)
+{
+    return nd_set_index_port(ctx, param_id, (uint8_t *)(uintptr_t)buf, len);
+}
+
+int16_t sg_param1_io(void *ctx, uint16_t param_id, void *buf, uint16_t len,
+                     uint8_t is_write)
+{
+    return is_write ? nd_set_index_port(ctx, param_id, (uint8_t *)buf, len)
+                    : nd_get_index_port(ctx, param_id, (uint8_t *)buf, len);
+}
+
+int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
+                        uint16_t len, uint8_t is_write)
+{
+    (void)region;
+    return is_write ? nd_set_offset_port(ctx, off, (uint8_t *)buf, len)
+                    : nd_get_offset_port(ctx, off, (uint8_t *)buf, len);
+}

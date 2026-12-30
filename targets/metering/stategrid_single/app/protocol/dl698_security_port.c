@@ -14,29 +14,20 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/app/protocol/security_mode_map.h"
 
-/* Channel order used by the meter-base session state. */
-enum {
-    SECURITY_CH_IR = 0,
-    SECURITY_CH_RS485_1 = 1,
-    SECURITY_CH_PLC = 2,
-    SECURITY_CH_RS485_2 = 3
-};
-
-static __attribute__((noinline)) uint8_t current_connect_status(struct mbase_control_block_t *m,
+static __attribute__((noinline)) uint8_t current_connect_status(
+                                      struct mbase_control_block_t *m,
                                       uint8_t client_index)
 {
-    static const uint8_t comm_chn[4] = {
-        SECURITY_CH_IR, SECURITY_CH_RS485_1, SECURITY_CH_PLC, SECURITY_CH_RS485_2
-    };
+    uint8_t channel;
+
     if (m == NULL) {
         return 0;
     }
-    for (uint8_t i = 0; i < 4u; i++) {
-        if (nd_mbase_current_connect_channel(m)[client_index] == comm_chn[i]) {
-            return nd_mbase_connect_status(m)[i][client_index];
-        }
+    channel = nd_mbase_current_connect_channel(m)[client_index];
+    if (channel >= 4u) {
+        return 0;
     }
-    return 0;
+    return nd_mbase_connect_status(m)[channel][client_index];
 }
 
 static int plain_read_check(struct mbase_control_block_t *m,
@@ -113,8 +104,7 @@ static int infrared_auth_check(nd_dl698_security_ctx_t *ctx,
     void *instance = ctx->instance;
 
     if ((!access->channel_is_ir)
-        || (nd_mbase_infrared_auth_timeout(m) != 0)
-        || (nd_mbase_factor_mode(m) == true)) {
+        || (nd_mbase_infrared_auth_timeout(m) != 0)) {
         return ND_DL698_SEC_ALLOW;
     }
 
@@ -156,10 +146,6 @@ static int mode_check_base(nd_dl698_security_ctx_t *ctx,
     uint32_t oad = access->oad;
     uint16_t security_mode;
     int ret;
-
-    if (nd_mbase_factor_mode(m) == true) {
-        return ND_DL698_SEC_ALLOW;
-    }
 
     if (access->channel_is_ir) {
         if (access->client_index == 1) {
@@ -209,8 +195,12 @@ static int mode_check(void *ctx, const nd_dl698_security_access_t *access)
 {
     nd_dl698_security_ctx_t *security = ctx;
     struct mbase_control_block_t *m = nd_mb_mbase(security->instance);
-    int result = mode_check_base(security, access, m);
+    int result;
 
+    if (nd_mbase_factor_mode(m) == true) {
+        return ND_DL698_SEC_ALLOW;
+    }
+    result = mode_check_base(security, access, m);
     if (result < 0) {
         return result;
     }

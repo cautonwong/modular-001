@@ -76,6 +76,7 @@ static __attribute__((noinline)) uint32_t consult_value(uint32_t value, uint32_t
     return ((value - 1u) < fallback) ? value : fallback;
 }
 
+__attribute__((noinline))
 static void consult(nd698_connect_t *connect, const uint8_t *p,
                     uint16_t factory_size)
 {
@@ -105,22 +106,29 @@ static void consult(nd698_connect_t *connect, const uint8_t *p,
 static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
                       uint16_t *len)
 {
-    nd_wire_w_t w;
+    uint8_t *p = out.ptr;
+    uint32_t ctime = cfg->connect_time;
+
     if (out.cap < 69) {
         return -1;
     }
-    nd_w_init(&w, out);
-    memset(w.ptr, 0x30, 32);
-    w.len = 32;
-    nd_w_u16_be(&w, cfg->pro_ver);
-    nd_w_bytes(&w, cfg->protocal_conformance, 24);
-    nd_w_u16_be(&w, cfg->send_frm_size);
-    nd_w_u16_be(&w, cfg->recv_frm_size);
-    nd_w_u8(&w, cfg->client_win_size);
-    nd_w_u16_be(&w, cfg->client_apdu_size);
-    nd_w_u32_be(&w, cfg->connect_time);
-    *len = w.len;
-    return (w.err != 0u) ? -1 : 0;
+    memset(p, 0x30, 32);
+    p[32] = (uint8_t)(cfg->pro_ver >> 8);
+    p[33] = (uint8_t)cfg->pro_ver;
+    memcpy(p + 34, cfg->protocal_conformance, 24);
+    p[58] = (uint8_t)(cfg->send_frm_size >> 8);
+    p[59] = (uint8_t)cfg->send_frm_size;
+    p[60] = (uint8_t)(cfg->recv_frm_size >> 8);
+    p[61] = (uint8_t)cfg->recv_frm_size;
+    p[62] = cfg->client_win_size;
+    p[63] = (uint8_t)(cfg->client_apdu_size >> 8);
+    p[64] = (uint8_t)cfg->client_apdu_size;
+    p[65] = (uint8_t)(ctime >> 24);
+    p[66] = (uint8_t)(ctime >> 16);
+    p[67] = (uint8_t)(ctime >> 8);
+    p[68] = (uint8_t)ctime;
+    *len = 69;
+    return 0;
 }
 
 static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
@@ -438,9 +446,9 @@ __attribute__((noinline)) int nd698_session_release(nd698_session_t *session,
     return 1;
 }
 
-void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
-                        nd698_effect_sink_t *effects)
+void nd698_session_tick(nd698_session_t *session, uint32_t now, nd698_effect_sink_t *effects)
 {
+    uint32_t now_seconds = now;
     if (session->phase == ND698_SESSION_NONE) {
         return;
     }
@@ -449,29 +457,21 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
      * one second later. */
     if (((session->connect_deadline != 0)
          && ((int32_t)(now_seconds - session->connect_deadline) >= 0))
-        || ((session->esam_deadline != 0)
-            && ((int32_t)(now_seconds - session->esam_deadline) >= 0))) {
-        push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT,
-                    session->client_index, session->channel, 0);
-        push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
-                    session->client_index, session->channel, 0);
+        || ((session->esam_deadline != 0) && ((int32_t)(now_seconds - session->esam_deadline) >= 0))) {
+        push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT, session->client_index, session->channel, 0);
+        push_effect(effects, ND698_EFFECT_CONNECT_CLEAR, session->client_index, session->channel, 0);
         session_stop(session);
     }
 }
 
-int nd698_session_disconnect(nd698_session_t *session,
-                             const nd698_engine_bind_t *bind,
-                             uint8_t client_index, uint8_t channel,
-                             nd698_effect_sink_t *effects)
+int nd698_session_disconnect(nd698_session_t *session, const nd698_engine_bind_t *bind,
+                             uint8_t client_index, uint8_t channel, nd698_effect_sink_t *effects)
 {
     if ((client_index > 1u) || (channel >= ND698_CHL_NUM)) {
         return -1;
     }
     clear_effects(bind, effects, client_index, channel);
-    if ((session->phase != ND698_SESSION_NONE)
-        && (session->client_index == client_index)
-        && (session->channel == channel)) {
-        session_stop(session);
-    }
+    if ((session->phase != ND698_SESSION_NONE) && (session->client_index == client_index)
+        && (session->channel == channel)) session_stop(session);
     return 0;
 }

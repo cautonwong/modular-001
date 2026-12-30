@@ -20,7 +20,6 @@
 #include "targets/metering/stategrid_single/protocol645/645id_table.h"
 #include "targets/metering/stategrid_single/protocol645/dl645_policy.h"
 
-#define PARAM_BASE ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_parameter << 16))
 
 static void swap_blocks(uint8_t *p, uint8_t count, uint8_t width)
 {
@@ -83,19 +82,19 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     }
     uint8_t *apdu = p_rx;
     uint32_t di = 0;
-    uint16_t hdr = 8;
-    if (ctrl == 0x14) {
+    bool is14 = (ctrl == 0x14);
+    if (is14) {
         if (apdu_len < 16) return -RS_ERR_OTHERS;
         memcpy(&di, apdu, 4);
-        apdu += 4; hdr = 12;
+        apdu += 4;
     } else if (apdu_len < 8) {
         return -RS_ERR_OTHERS;
     }
     apdu += 4;
     memcpy(nd_mbase_handler_code(m), apdu, 4);
     apdu += 4;
-    uint16_t tail = (ctrl == 0x14) ? 4u : 0u;
-    uint16_t payload_len = (uint16_t)(apdu_len - hdr - tail);
+    uint16_t tail = is14 ? 4u : 0u;
+    uint16_t payload_len = (uint16_t)(apdu_len - 8u - (is14 ? 8u : 0u));
     nd_wslice_t out = nd_wslice_make(buf, (uint16_t)sizeof(buf));
     if (nd_wslice_reserve(&out, (uint16_t)(payload_len + tail)) != 0) return -RS_ERR_OTHERS;
     mem_swap_cpy(buf, apdu, payload_len);
@@ -112,7 +111,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     if (ctrl == 0x1b) {
         mem_swap_cpy(&p_rx[8], buf, decode_len);
         swap_buffer(&p_rx[12], 8);
-    } else if (ctrl == 0x14) {
+    } else if (is14) {
         if (decode_len < 1 || (uint8_t)(buf[0] + 1) != decode_len)
             return -RS_ERR_OTHERS;
         decode_len--;
@@ -139,7 +138,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         if (nd645_cmp_password(instance, ctx->password) == 0) {
             if (ctrl == 0x14) memcpy(&di, p_rx, 4);
             err = ((nd_mbase_metertype(m) & F_Password_En)
-                   || ctrl == 0x1B || ctrl == 0x1C
+                   || (uint8_t)(ctrl - 0x1Bu) <= 1u
                    || di == 0x04001503u) ? 1 : 0;
         } else {
             err = -RS_ERR_PASS;
@@ -193,7 +192,7 @@ static int dl645_remote_authenticate(void *instance,
     mem_swap_cpy(p_tx, buf, 8);
     p_tx += 8;
     uint8_t tbuf[2] = { 0 };
-    ret = nd_get_index_e2p_port(port, tbuf, mbase_block_parameter, AuthTime_DL645, 2);
+    ret = sg_param_read(port, AuthTime_DL645, tbuf, 2);
     auth_tmr = (ret < 0) ? 30 : buf_to_uint16_lsb(tbuf);
     nd_mbase_auth_timeout_645(m) = auth_tmr * 60;
     *tx_len = (uint8_t)(p_tx - p_tx_cache);
@@ -230,11 +229,19 @@ static int dl645_Identity_auth_time_set(void *instance,
     time = (uint16_t)(p_rx[8] | ((uint16_t)p_rx[9] << 8));
     time = word_bcd_to_hex(time);
     if (time == 0) return SC_ERR_OTHER;
-    nd_set_index_e2p_port(port, (uint8_t *)&time, mbase_block_parameter,
-                          AuthTime_DL645, 2);
+    sg_param_write(port, AuthTime_DL645, &time, 2);
     nd_mbase_auth_timeout_645(m) = (uint32_t)time * 60;
     trigger_MeterWr645_record(instance, 0x070001FF, 0);
     *tx_len = 0;
+    return 0;
+}
+
+static __attribute__((noinline)) int ir_request_ready(
+    struct mbase_control_block_t *m, struct context_645_t *ctx)
+{
+    if (ctx->apdu_rx_len < 16) return SC_ERR_OTHER;
+    if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
+    nd_mbase_infrared_auth_timeout(m) = 0;
     return 0;
 }
 
@@ -246,9 +253,8 @@ static int dl645_ir_atuh_request_step1(void *instance,
 {
     uint8_t *p_tx_cache = p_tx;
     uint8_t buf[64] = { 0 }, tmp[16];
-    if (ctx->apdu_rx_len < 16) return SC_ERR_OTHER;
-    if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
-    nd_mbase_infrared_auth_timeout(m) = 0;
+    int err = ir_request_ready(m, ctx);
+    if (err != 0) return err;
     (void)read_esam_no(instance, buf, sizeof(buf));
     memcpy(tmp, &buf[5], 8);
     mem_swap_cpy(&tmp[8], &p_rx[8], 8);
@@ -279,12 +285,11 @@ static int dl645_ir_atuh_request_step2(void *instance,
     uint8_t buf[8];
     uint32_t temp;
     (void)p_tx;
-    if (ctx->apdu_rx_len < 16) return SC_ERR_OTHER;
-    if (ctx->channel != FR_698_CHL_IR) return SC_ERR_OTHER;
-    nd_mbase_infrared_auth_timeout(m) = 0;
+    int err = ir_request_ready(m, ctx);
+    if (err != 0) return err;
     mem_swap_cpy(buf, &p_rx[8], 8);
     if (write_esam(instance, 0x80060001, buf, 8) < 0) return SC_ERR_OTHER;
-    nd_get_index_port(port, PARAM_BASE + IrAuthenTime, buf, 4);
+    sg_param_read(port, IrAuthenTime, buf, 4);
     mem_swap_cpy(&temp, buf, 4);
     nd_mbase_auth_timeout_645(m) = 0;
     nd_mbase_infrared_auth_timeout(m) = temp * 60;
@@ -299,27 +304,24 @@ int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     int err_byte;
     uint8_t tx_apdu_len = 0;
 
-    if (ctx->SA == SA_TYPE_GENERAL645)
-        return (int8_t)response_x_byte_err_645(p_err, SC_ERR_OTHER, 2, tx_len);
     if (ctx->SA == SA_TYPE_BROADECAST645) return -1;
-    if (ctx->apdu_rx_len < 8)
+    if (ctx->SA == SA_TYPE_GENERAL645 || ctx->apdu_rx_len < 8)
         return (int8_t)response_x_byte_err_645(p_err, SC_ERR_OTHER, 2, tx_len);
     if (nd_mbase_mac_suspend_state(m) == true)
         return (int8_t)response_x_byte_err_645(p_err, SC_ERR_HALT, 2, tx_len);
     memcpy(p_tx, p_rx, 4);
     p_tx += 4;
     *tx_len = 4;
-    uint32_t di = buf_to_uint32_lsb(p_rx);
     memcpy(nd_mbase_handler_code(m), p_rx + 4, 4);
-    uint8_t idx = (uint8_t)(di >> 8);
-    if ((di & 0xFFFF00FFu) == 0x070000FFu && idx <= 3u) {
+    uint8_t idx = p_rx[1];
+    if (p_rx[0] == 0xFF && p_rx[2] == 0x00 && p_rx[3] == 0x07 && idx <= 3u) {
         switch (idx) {
         case 0: err_byte = dl645_remote_authenticate(instance, m, p_rx, p_tx, &tx_apdu_len, ctx); break;
         case 1: err_byte = dl645_Identity_auth_time_set(instance, m, p_rx, p_tx, &tx_apdu_len, ctx); break;
         case 2: err_byte = dl645_esamcleartime(m, p_rx, p_tx, &tx_apdu_len, ctx); break;
         default: err_byte = dl645_ir_atuh_request_step2(instance, m, p_rx, p_tx, &tx_apdu_len, ctx); break;
         }
-    } else if (di == 0x078003FFu) {
+    } else if (p_rx[0] == 0xFF && idx == 0x03 && p_rx[2] == 0x80 && p_rx[3] == 0x07) {
         err_byte = dl645_ir_atuh_request_step1(instance, m, p_rx, p_tx, &tx_apdu_len, ctx);
     } else {
         err_byte = SC_ERR_OTHER;

@@ -3,10 +3,13 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
 #include "components/core/ports/resource_access.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "domains/common/timer.h"
 #include "domains/power_control/load_control/relay_status.h"
 #include "domains/metering/metering_input.h"
@@ -76,6 +79,45 @@ WEAK int16_t nd_set_index_e2p_port(void *ctx, uint8_t *buf,
     (void)id;
     (void)len;
     return 0;
+}
+
+WEAK int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf,
+                            uint16_t len)
+{
+    int16_t rc = nd_get_index_port(ctx, get_res(DEV_EEPROM, mbase_block_parameter)
+                                   + param_id, (uint8_t *)buf, len);
+    if (rc < 0 && buf != NULL && len > 0u) memset(buf, 0, len);
+    return rc;
+}
+
+WEAK int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf,
+                            uint16_t len)
+{
+    return nd_set_index_port(ctx, get_res(DEV_EEPROM, mbase_block_parameter)
+                             + param_id, (uint8_t *)(uintptr_t)buf, len);
+}
+
+WEAK int16_t sg_param1_io(void *ctx, uint16_t param_id, void *buf,
+                          uint16_t len, uint8_t is_write)
+{
+    uint32_t index = get_res(DEV_EEPROM, mbase_block_parameter_1) + param_id;
+    return is_write
+        ? nd_set_index_port(ctx, index, (uint8_t *)buf, len)
+        : nd_get_index_port(ctx, index, (uint8_t *)buf, len);
+}
+
+WEAK int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off,
+                             void *buf, uint16_t len, uint8_t is_write)
+{
+    static const uint8_t k_block[3] = {
+        mbase_block_static_eprom, mbase_block_static_eprom_bp,
+        mbase_block_persistent_eprom,
+    };
+    if (region > 2u) return -1;
+    uint32_t index = get_res(DEV_EEPROM, k_block[region]) + off;
+    return is_write
+        ? nd_set_offset_port(ctx, index, (uint8_t *)buf, len)
+        : nd_get_offset_port(ctx, index, (uint8_t *)buf, len);
 }
 
 WEAK int16_t nd_get_offset_flash_port(void *ctx, uint8_t blockname,

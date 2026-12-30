@@ -32,7 +32,7 @@ static uint8_t *put_be(uint8_t *p, uint8_t tag, uint8_t *raw, uint16_t len)
  * 16-bit type contributes its low two bytes on this little-endian target. */
 static void variable_measurement(void *ctx, uint8_t src, uint8_t *raw)
 {
-    static const struct {
+    static const struct variable_measurement_field {
         uint8_t src;
         uint8_t len;
         uint16_t off;
@@ -51,12 +51,12 @@ static void variable_measurement(void *ctx, uint8_t src, uint8_t *raw)
         { ND_OBJ_SRC_CMD_DOSTATE, 2, (uint16_t)nd_mbase_offset_cmd_dostate() },
         { ND_OBJ_SRC_CMD_ERRSTATE, 2, (uint16_t)nd_mbase_offset_cmd_errstate() },
     };
+    const struct variable_measurement_field *f = fields;
     uint8_t i;
 
-    for (i = 0; i < (uint8_t)(sizeof(fields) / sizeof(fields[0])); i++) {
-        if (fields[i].src == src) {
-            memcpy(raw, (uint8_t *)nd_mb_mbase(ctx) + fields[i].off,
-                   fields[i].len);
+    for (i = 0; i < (uint8_t)(sizeof(fields) / sizeof(fields[0])); i++, f++) {
+        if (f->src == src) {
+            memcpy(raw, (uint8_t *)nd_mb_mbase(ctx) + f->off, f->len);
             return;
         }
     }
@@ -68,17 +68,15 @@ static int variable_battery_time(void *ctx, nd_dl698_object_rsp_t *rsp)
     void *port =
         stategrid_resource_port((stategrid_context_t *)ctx);
     uint32_t seconds = 0;
-    uint32_t address;
     uint8_t *p = rsp->data;
 
     if (rsp->capacity < 5) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    address = get_res(DEV_EEPROM, mbase_block_parameter) + Bat_UseTime;
-    nd_get_index_port(port, address, (uint8_t *)&seconds, 4);
+    sg_param_read(port, Bat_UseTime, (uint8_t *)&seconds, 4);
     seconds /= 60;
     *p++ = TYPE_double_long_unsigned;
-    mem_swap_cpy(p, &seconds, 4);
+    uint32_to_buf_msb(seconds, p);
     return 5;
 }
 
@@ -126,7 +124,7 @@ static int variable_report_flag(void *ctx, const nd_dl698_object_req_t *req,
         return -DAR_OBJECT_NOT_EXIST;
     }
     if (addr.report_mode != 0) {
-        nd_get_index_port(port, addr.report_mode, &value, 1);
+        sg_param_read(port, (uint16_t)addr.report_mode, &value, 1);
     }
     if (value == 0xFF) {
         return -DAR_OBJECT_NOT_EXIST;
@@ -273,8 +271,8 @@ static int variable_value(void *ctx, const nd_obj_row_t *row,
 
 static int variable_scaler(uint16_t oi, nd_dl698_object_rsp_t *rsp)
 {
-    size_t i;
     uint8_t *p = rsp->data;
+    size_t i;
 
     if (rsp->capacity < 3) {
         return -DAR_BUFFER_OVERFLOW;

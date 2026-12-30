@@ -11,15 +11,8 @@
 static uint32_t display_energy_oad(nd_display_energy_dir_t direction,
                                    uint8_t tariff)
 {
-    switch (direction) {
-    case ND_DISPLAY_ENERGY_FORWARD:
-        return 0x00100400u + tariff;
-    case ND_DISPLAY_ENERGY_REVERSE:
-        return 0x00200400u + tariff;
-    case ND_DISPLAY_ENERGY_COMBINED:
-    default:
-        return 0x00000400u + tariff;
-    }
+    uint32_t id = ((unsigned int)direction > 2u) ? 0u : (uint32_t)direction;
+    return (id << 20) + 0x400u + tariff;
 }
 
 static int display_energy(void *ctx, nd_display_energy_dir_t direction,
@@ -43,21 +36,12 @@ static int display_identity(void *ctx, nd_display_identity_t item,
 {
     uint32_t oad;
 
-    switch (item) {
-    case ND_DISPLAY_ID_METER_ADDRESS:
-        oad = 0x40010200u;
-        break;
-    case ND_DISPLAY_ID_METER_NUMBER:
-        oad = 0x40020200u;
-        break;
-    case ND_DISPLAY_ID_CUSTOMER_NUMBER:
-        oad = 0x40030200u;
-        break;
-    case ND_DISPLAY_ID_METER_CONSTANT:
+    if (item == ND_DISPLAY_ID_METER_CONSTANT) {
         oad = 0x41090200u;
-        break;
-    default:
+    } else if ((unsigned int)item - 1u > 2u) {
         return -1;
+    } else {
+        oad = 0x40000200u + ((uint32_t)item << 16);
     }
 
     return nd_sg698_read_oad(ctx, oad, out, 64);

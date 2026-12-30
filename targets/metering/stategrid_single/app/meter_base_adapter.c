@@ -92,10 +92,9 @@ static void mb_persist_save(void *instance, uint32_t off, uint8_t *buf,
                             uint16_t len)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint32_t addr = ((uint32_t)RES_DEV_EEPROM << 24)
-                    + ((uint32_t)mbase_block_persistent_eprom << 16)
-                    + off - nd_mbase_offset_persistent_section_start();
-    nd_set_offset_port(port, addr, buf, len);
+    sg_ee_region_io(port, SG_EE_PERSIST,
+                    (uint16_t)(off - nd_mbase_offset_persistent_section_start()),
+                    buf, len, 1);
 }
 
 void nd_mb_save_report_2015_state(void *instance)
