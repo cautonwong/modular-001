@@ -606,11 +606,17 @@ target_sources(test_ota_verify PRIVATE
 )
 
 target_sources(test_report_policy PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_policy.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_policy PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_report_policy PRIVATE -Wl,--gc-sections)
 target_sources(test_report_retry PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_retry.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_retry PRIVATE
+    -ffunction-sections -fdata-sections)
+target_link_options(test_report_retry PRIVATE -Wl,--gc-sections)
 
 target_sources(test_security_mode_map PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
