@@ -2254,12 +2254,6 @@
             <file>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\security\fr_698_esam.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\security\dl698_esam_port.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\protocol\dl698\nd698_axdr_codec.c</name>
             </file>
             <file>
@@ -2376,9 +2370,6 @@
         </group>
         <group>
             <name>esam</name>
-            <file>
-                <name>$PROJ_DIR$\..\security\esam_pro.c</name>
-            </file>
         </group>
         <group>
             <name>kernel</name>
@@ -2705,19 +2696,10 @@
         <name>$PROJ_DIR$\..\app\protocol\dl698_record_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_connect_security_port.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\dl698_report_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\protocol\dl698_report_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_security_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\security_mode_map.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\protocol\dl698_report_list_state.c</name>
@@ -2747,9 +2729,6 @@
         <name>$PROJ_DIR$\..\app\meter_status_adapter.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\esam_status_adapter.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\tariff_lookup.c</name>
     </file>
     <file>
@@ -2757,6 +2736,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_context.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_esam_security.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\sg_param_store.c</name>
