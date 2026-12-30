@@ -53,41 +53,6 @@ void sg_tm_to_datetime(const struct tm *t, nd_datetime_t *d);
 void sg_datetime_to_tm(const nd_datetime_t *in, struct tm *out);
 
 __attribute__((noinline))
-uint32_t sg_event_seq_read(void *instance, uint32_t sequence_index)
-{
-    struct mbase_control_block_t *m = MBASE_OF(instance);
-    uint16_t seq = (uint16_t)sequence_index;
-    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
-    if (slot <= 7u) {
-        return nd_mbase_minute_freeze_seq(m)[slot];
-    }
-    uint32_t sequence = 0;
-    (void)sg_param_read(instance, seq, (uint8_t *)&sequence, sizeof(sequence));
-    return sequence;
-}
-
-__attribute__((noinline))
-void sg_event_seq_write(void *instance, uint32_t sequence_index, uint32_t sequence,
-                        int persist_minute)
-{
-    struct mbase_control_block_t *m = MBASE_OF(instance);
-    uint16_t seq = (uint16_t)sequence_index;
-    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
-    if (slot <= 7u) {
-        uint32_t *seq_ptr = &nd_mbase_minute_freeze_seq(m)[slot];
-        *seq_ptr = sequence;
-        if (persist_minute) {
-            sg_ee_region_io(instance, SG_EE_PERSIST,
-                            PERSISTENT_OFF(nd_mbase_offset_minute_freeze_seq() +
-                                           slot * 4u),
-                            (uint8_t *)seq_ptr, 4, 1);
-        }
-    } else {
-        (void)sg_param_write(instance, seq, &sequence, sizeof(sequence));
-    }
-}
-
-__attribute__((noinline))
 void sg_tm_to_datetime(const struct tm *t, nd_datetime_t *d)
 {
     d->second = (uint8_t)t->tm_sec;
@@ -175,6 +140,7 @@ static uint16_t mode_id(uint16_t id, int mode)
 void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId,
                          uint8_t *payload, int mode)
 {
+    (void)payload;
     uint16_t id = mode_id(RecordId, mode);
     if (id != 0) {
         send_recordflag_mesg(instance, task, id, NULL);
@@ -709,6 +675,7 @@ static int program_list_add(void *instance, void *task, void *mesg,
                             const program_list_t *list, uint32_t oad,
                             uint8_t tag)
 {
+    (void)mesg;
     struct mbase_control_block_t *m = MBASE_OF(instance);
     uint8_t tempbuf[52];
     memset(tempbuf, 0, sizeof(tempbuf));

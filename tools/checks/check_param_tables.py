@@ -174,25 +174,51 @@ def read_sym_bytes(symbol: dict, count: int) -> bytes:
     return bytes(result[:count])
 
 
-def symbol_shape(symbol: dict) -> tuple[int, int | None]:
+def rle_shape(raw: bytes) -> tuple[tuple[int, int] | None, str | None]:
+    """Validate a 0xA5 RLE default stream and return its logical shape."""
+    if len(raw) < 4:
+        return None, "truncated 0xA5 RLE stream"
+    if len(raw) % 2 != 0:
+        return None, "odd-length 0xA5 RLE stream"
+    total = raw[1]
+    if total < 1 or total > 128:
+        return None, f"0xA5 RLE expanded length {total} out of range"
+    pos = 0
+    for idx in range(2, len(raw), 2):
+        if raw[idx] == 0:
+            return None, "0xA5 RLE zero-count pair"
+        pos += raw[idx]
+    if pos != total:
+        return None, f"0xA5 RLE counts sum {pos} != declared {total}"
+    return (total, raw[3]), None
+
+
+def symbol_shape(symbol: dict) -> tuple[int, int | None] | None:
     """Return (logical_size, logical_first_byte) for an init_ symbol.
 
     0xA5-prefixed streams are RLE-compressed defaults: byte 1 is the expanded
     length and bytes 2.. are (count, value) pairs, so the first expanded byte
-    is byte 3.
+    is byte 3. Invalid streams record shape_error and return None.
     """
     if "shape" in symbol:
         return symbol["shape"]
-    raw = read_sym_bytes(symbol, 4)
-    if raw and raw[0] == 0xA5 and len(raw) >= 4:
-        shape = (int(raw[1]), int(raw[3]))
+    if "raw" in symbol:
+        raw = symbol["raw"]
     else:
-        try:
-            first = read_first_byte(symbol)
-        except KeyError:
-            first = None
-        shape = (symbol["size"], first)
+        raw = read_sym_bytes(symbol, min(4, int(symbol["size"])))
+    if raw and raw[0] == 0xA5:
+        full = raw if "raw" in symbol else read_sym_bytes(symbol, int(symbol["size"]))
+        shape, error = rle_shape(full)
+        symbol["shape"] = shape
+        symbol["shape_error"] = error
+        return shape
+    try:
+        first = read_first_byte(symbol)
+    except KeyError:
+        first = None
+    shape = (symbol["size"], first)
     symbol["shape"] = shape
+    symbol["shape_error"] = None
     return shape
 
 
@@ -237,8 +263,15 @@ def check_rows(rows: list[tuple], refs: set[str], symbols: dict[str, dict],
             skipped["non-literal length"] += 1
             continue
         symbol = symbols.get(data)
-        esize, efirst = (symbol_shape(symbol) if symbol is not None
-                         else (None, None))
+        if symbol is not None:
+            shape = symbol_shape(symbol)
+            esize, efirst = shape if shape is not None else (None, None)
+            err = symbol.get("shape_error")
+            if err is not None:
+                violations.append(f"row {index}: {data}: {err}")
+                continue
+        else:
+            esize, efirst = None, None
         if direct_all or any(low <= index_value <= high for low, high in ranges):
             stats["direct"] += 1
             if (symbol is not None and length > esize
@@ -287,6 +320,26 @@ def self_test() -> int:
         assert len(violations) == 3, violations
         assert carve_out([(1500, 1530), (2000, 2005)]) == [
             (1500, 1520), (1526, 1530), (2000, 2005)], "3320 prefix carve-out drifted"
+        good = {"raw": bytes([0xA5, 3, 2, 0x11, 1, 0x22]), "size": 6}
+        assert symbol_shape(good) == (3, 0x11), good
+        for bad in (
+            bytes([0xA5, 3, 2, 0x11]),
+            bytes([0xA5, 4, 2, 0x11, 1, 0x22]),
+            bytes([0xA5, 3, 0, 0x11, 1, 0x22]),
+            bytes([0xA5, 0, 1, 0x11]),
+            bytes([0xA5, 129, 1, 0x11]),
+            bytes([0xA5, 3]),
+        ):
+            sym = {"raw": bad, "size": len(bad)}
+            assert symbol_shape(sym) is None and sym["shape_error"], bad
+        rle_syms = {
+            "init_good": {"raw": bytes([0xA5, 3, 2, 0x11, 1, 0x22]), "size": 6},
+            "init_bad": {"raw": bytes([0xA5, 3, 0, 0x11, 1, 0x22]), "size": 6},
+        }
+        rle_violations, _, _ = check_rows(
+            [("A", 1, 1, "init_good"), ("B", 2, 1, "init_bad")],
+            {"init_good", "init_bad"}, rle_syms, [(0, 10)])
+        assert len(rle_violations) == 1 and "zero-count" in rle_violations[0], rle_violations
     print("self-test ok")
     return 0
 

@@ -90,6 +90,7 @@ int16_t sg_update_verify(void *ctx, uint32_t addr, uint16_t offset,
 int16_t sg_param_read(void *ctx, uint16_t id, void *buf, uint16_t len)
 {
     uint32_t addr = 0, size = 0, offset = 0;
+    if (buf != NULL && len > 0u) memset(buf, 0, len);
     if (ctx == NULL ||
         supply_parameter_info(ctx, id, &addr, &size, &offset) < 0) return -1;
     if (addr + offset + len > 15u * 1024u) return -1;
@@ -112,6 +113,7 @@ static int16_t param1_io_at(void *ctx, uint16_t id, void *buf, uint16_t len,
                             int write, uint32_t block_off)
 {
     uint32_t addr = 0, size = 0, offset = 0;
+    if (!write && buf != NULL && len > 0u) memset(buf, 0, len);
     if (ctx == NULL ||
         supply_parameter_1_info(ctx, id, &addr, &size, &offset) < 0) return -1;
     if (addr + offset + len > 1024u) return -1;

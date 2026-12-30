@@ -185,9 +185,10 @@ if need cbmc; then
     # The remaining count is symbolic; recursive structured values are covered
     # by tests/unit/test_nd698_axdr_codec.c because CBMC 5.12 cannot encode that
     # recursion at a useful size. POLISH-3 (A-04) rewrote the RCSD length walk,
-    # so one generated assertion site disappears (259 -> 258); the three
-    # harness assertions are unchanged.
-    cbmc_check "698 A-XDR bounded length decoder" 258 \
+    # so one generated assertion site disappears (259 -> 258). P10-M0-3c-W1
+    # extracted the shared varlen_len() helper, adding six assertion sites
+    # (258 -> 264); the three harness assertions are unchanged.
+    cbmc_check "698 A-XDR bounded length decoder" 264 \
         "$ROOT/formal/cbmc/axdr_698_len.c" \
         "$ROOT/components/protocol/dl698/nd698_axdr_codec.c" \
         -I "$ROOT" \

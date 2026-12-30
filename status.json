@@ -62,7 +62,7 @@
       "sub_items": [
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 137,068 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,248 B = 25,424 B = 77.6%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 137,127 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,248 B = 25,424 B = 77.6%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

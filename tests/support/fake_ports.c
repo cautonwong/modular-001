@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "components/core/ports/platform.h"
 #include "components/core/ports/record_storage.h"
@@ -83,8 +84,10 @@ WEAK int16_t nd_set_index_e2p_port(void *ctx, uint8_t *buf,
 WEAK int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf,
                             uint16_t len)
 {
-    return nd_get_index_port(ctx, get_res(DEV_EEPROM, mbase_block_parameter)
-                             + param_id, (uint8_t *)buf, len);
+    int16_t rc = nd_get_index_port(ctx, get_res(DEV_EEPROM, mbase_block_parameter)
+                                   + param_id, (uint8_t *)buf, len);
+    if (rc < 0 && buf != NULL && len > 0u) memset(buf, 0, len);
+    return rc;
 }
 
 WEAK int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf,

@@ -508,7 +508,7 @@ int nd_sg645_read_05(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
         req[1] = oad;
         if (di0 == 0xFF) { cycles = 12; last_no = 1; }
     } else {
-        if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50) {
+        if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] == 0 || info.rd_645obj[0] > 50) {
             err_code = RS_ERR_OTHERS; goto err_ret;
         }
         req[0] = 0;
@@ -574,7 +574,7 @@ int nd_sg645_read_06(void *instance, unsigned long ID, uint8_t *p_rx, uint8_t *p
     if (get_record_645_id_info(instance, ID, &info) <= 0) {
         err_code = RS_ERR_ID; goto err_ret;
     }
-    if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] > 50) {
+    if (!info.rd_645obj_len || !info.rd_645obj || info.rd_645obj[0] == 0 || info.rd_645obj[0] > 50) {
         err_code = RS_ERR_OTHERS; goto err_ret;
     }
     if (di0 == 0xFF) all_columns(&info, req, caplen);

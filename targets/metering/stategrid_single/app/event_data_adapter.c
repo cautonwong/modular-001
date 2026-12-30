@@ -21,10 +21,48 @@
 #include "targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h"
 
 #define MBASE_OF(ctx) (((stategrid_context_t *)(ctx))->mbase)
+#define PERSISTENT_OFF(offset) \
+    ((uint16_t)((uint32_t)(offset) - nd_mbase_offset_persistent_section_start()))
 
 uint32_t sg_event_seq_read(void *instance, uint32_t sequence_index);
 void sg_event_seq_write(void *instance, uint32_t sequence_index, uint32_t sequence,
                         int persist_minute);
+
+__attribute__((noinline))
+uint32_t sg_event_seq_read(void *instance, uint32_t sequence_index)
+{
+    struct mbase_control_block_t *m = MBASE_OF(instance);
+    uint16_t seq = (uint16_t)sequence_index;
+    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
+    if (slot <= 7u) {
+        return nd_mbase_minute_freeze_seq(m)[slot];
+    }
+    uint32_t sequence = 0;
+    (void)sg_param_read(instance, seq, (uint8_t *)&sequence, sizeof(sequence));
+    return sequence;
+}
+
+__attribute__((noinline))
+void sg_event_seq_write(void *instance, uint32_t sequence_index, uint32_t sequence,
+                        int persist_minute)
+{
+    struct mbase_control_block_t *m = MBASE_OF(instance);
+    uint16_t seq = (uint16_t)sequence_index;
+    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
+    if (slot <= 7u) {
+        uint32_t *seq_ptr = &nd_mbase_minute_freeze_seq(m)[slot];
+        *seq_ptr = sequence;
+        if (persist_minute) {
+            sg_ee_region_io(instance, SG_EE_PERSIST,
+                            PERSISTENT_OFF(nd_mbase_offset_minute_freeze_seq() +
+                                           slot * 4u),
+                            (uint8_t *)seq_ptr, 4, 1);
+        }
+    } else {
+        (void)sg_param_write(instance, seq, &sequence, sizeof(sequence));
+    }
+}
+
 
 static __attribute__((noinline)) void active_cmd_update(
     struct mbase_control_block_t *m, uint16_t set, uint16_t clear)
@@ -46,11 +84,8 @@ static uint8_t event_capture_kind(uint16_t record_id)
     }
 }
 
-void sg_event_datetime_payload(uint32_t oad, const struct tm *when,
-                               int round_minute, uint8_t *out);
-__attribute__((noinline))
-void sg_event_datetime_payload(uint32_t oad, const struct tm *when,
-                               int round_minute, uint8_t *out)
+static __attribute__((noinline)) void sg_event_datetime_payload(
+    uint32_t oad, const struct tm *when, int round_minute, uint8_t *out)
 {
     uint8_t tmp[7];
     uint32_to_buf_msb(oad, &out[0]);

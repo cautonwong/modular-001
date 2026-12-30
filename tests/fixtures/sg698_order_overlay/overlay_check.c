@@ -39,6 +39,35 @@ int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf, uint16_t size
     return (int16_t)size;
 }
 
+int16_t sg_param_read(void *ctx, uint16_t param_id, void *buf, uint16_t len)
+{
+    return nd_get_index_port(ctx, param_id, (uint8_t *)buf, len);
+}
+
+int16_t sg_param_write(void *ctx, uint16_t param_id, const void *buf,
+                       uint16_t len)
+{
+    (void)ctx;
+    (void)param_id;
+    (void)buf;
+    return (int16_t)len;
+}
+
+int16_t sg_param1_io(void *ctx, uint16_t param_id, void *buf, uint16_t len,
+                     uint8_t is_write)
+{
+    (void)is_write;
+    return nd_get_index_port(ctx, param_id, (uint8_t *)buf, len);
+}
+
+int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
+                        uint16_t len, uint8_t is_write)
+{
+    (void)region;
+    (void)is_write;
+    return nd_get_index_port(ctx, off, (uint8_t *)buf, len);
+}
+
 int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t buf_size, struct circular_info_t *info)
 {

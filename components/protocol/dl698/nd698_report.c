@@ -165,10 +165,10 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, 
     if (bind->record_port->read(bind->record_ctx, &req, &rsp) < 0) {
         return 0;
     }
-    uint16_t total = (uint16_t)(len + rsp.length);
-    if (total > apdu.cap) {
+    if ((uint32_t)len + rsp.length > apdu.cap) {
         return 0;
     }
+    uint16_t total = (uint16_t)(len + rsp.length);
     return report_tail(apdu.ptr, apdu.cap, total, (uint8_t)(event_type != 0u));
 }
 int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid, const nd_dl698_report_source_t *src,

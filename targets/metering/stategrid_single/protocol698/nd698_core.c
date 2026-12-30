@@ -11,8 +11,12 @@
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/core/ports/pipeline_view.h"
 #include "components/core/utils/utils.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.h"
+#include <string.h>
 
-#define eleof(a) (sizeof(a) / sizeof((a)[0]))
+
+void reset_all_channel_baud(void *instance);
 
 int check_oad(uint32_t oad)
 {
@@ -1371,10 +1375,12 @@ static const uint8_t *default_expand(const uint8_t *src, uint8_t *scratch)
 {
     if (src[0] != 0xA5u) return src;
     uint16_t total = src[1], pos = 0;
+    if (total > 128u) total = 128u;
     const uint8_t *p = src + 2;
     while (pos < total) {
         uint8_t n = *p++;
         uint8_t v = *p++;
+        if (n == 0u) break;
         while (n-- != 0u && pos < total) scratch[pos++] = v;
     }
     return scratch;
@@ -1385,14 +1391,8 @@ int para_init(void *instance )
     uint8_t scratch[128];
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    uint16_t i,s_len;
-    uint16_t s_index=0;
-    int ret;
-    int16_t err=0;
-
-    v85xxp_clear_watchdog();
-
-    err = Check_para_Pro(instance);
+    uint16_t i,s_len; int ret;
+    v85xxp_clear_watchdog(); (void)Check_para_Pro(instance);
 
     //RAM部分更新
 
@@ -1491,11 +1491,9 @@ int para_init(void *instance )
 int auto_parameter_inital(void *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint32_t s_index = 0;
     int ret = 0;
     uint8_t* buf = ((stategrid_context_t *)instance)->apdu_cache;
     static const uint16_t check_id[3] = {KeyDisplayList, Report_channel, OverCurrentAS_oad};
-    uint8_t i;
 
     nd_board_cover_input_enable();
     if(!nd_board_cover_closed())
@@ -1533,8 +1531,7 @@ int auto_parameter_inital(void *instance)
 
 void fr_dl645_sec_task(void *instance,  void *pipeline)
 {
-    uint8_t i,cilent_index, channel;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = nd_mb_mbase(instance); (void)pipeline;
 
     if (nd_mbase_auth_timeout_645(m) > 0)
     {
@@ -1600,6 +1597,7 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
 void fr_dl645_power_on(void *instance,  void *pipeline)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    (void)pipeline;
 
     nd_mbase_auth_timeout_645(m) = 0;
     memset(&(nd_mbase_rand8_645(m))[0], 0, 8);
@@ -1613,6 +1611,7 @@ void fr_dl645_power_on(void *instance,  void *pipeline)
 void fr_dl698_power_on(void *instance,  void *pipeline)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    (void)pipeline;
 
 
     nd_mbase_infrared_auth_timeout(m) = 0;
@@ -1960,26 +1959,26 @@ typedef struct
 
 static const general_get4 general_get4_talble[] =
 {
-    User_Number,               0x4003,     0x02,   TYPE_octet_string,      6,
-    SeasonTable_Changetime,    0x4008,     0x02,   TYPE_date_time_s,       7,
-    DayTable_Changetime,       0x4009,     0x02,   TYPE_date_time_s,       7,
-    Meter_Num,                 0x4010,     0x02,   TYPE_unsigned,          1,
-    Weekend,                   0x4012,     0x02,   TYPE_bit_string,        1,
-    WeekendFee,                0x4013,     0x02,   TYPE_unsigned,          1,
-    Meter_CT,                  0x401C,     0x02,   TYPE_double_long_unsigned,   4,
-    Meter_PT,                  0x401D,     0x02,   TYPE_double_long_unsigned,   4,
-    Pulse_Width,               0x4102,     0x02,   TYPE_unsigned,          1,
-    ASCII_AssetsMan,           0x4103,     0x02,   TYPE_visible_string,    32,
-    ASCII_Un,                  0x4104,     0x02,   TYPE_visible_string,    6,
-    ASCII_Ib,                  0x4105,     0x02,   TYPE_visible_string,    6,
-    ASCII_Imax,                0x4106,     0x02,   TYPE_visible_string,    6,
-    ASCII_Imin,                0x4106,     0x03,   TYPE_visible_string,    6,
-    ASCII_Itr,                 0x4106,     0x04,   TYPE_visible_string,    6,
-    ASCII_AccuracyClass1,      0x4107,     0x02,   TYPE_visible_string,    4,
-    Meter_Const1,              0x4109,     0x02,   TYPE_double_long_unsigned,   4,
-    ASCII_MeterType,           0x410B,     0x02,   TYPE_visible_string,    32,
-    SoftWareNo,                0x4111,     0x02,   TYPE_visible_string,    16,
-    Meter_Password,            0x4401,     0x02,   TYPE_visible_string,    8,
+    { User_Number,               0x4003,     0x02,   TYPE_octet_string,      6 },
+    { SeasonTable_Changetime,    0x4008,     0x02,   TYPE_date_time_s,       7 },
+    { DayTable_Changetime,       0x4009,     0x02,   TYPE_date_time_s,       7 },
+    { Meter_Num,                 0x4010,     0x02,   TYPE_unsigned,          1 },
+    { Weekend,                   0x4012,     0x02,   TYPE_bit_string,        1 },
+    { WeekendFee,                0x4013,     0x02,   TYPE_unsigned,          1 },
+    { Meter_CT,                  0x401C,     0x02,   TYPE_double_long_unsigned,   4 },
+    { Meter_PT,                  0x401D,     0x02,   TYPE_double_long_unsigned,   4 },
+    { Pulse_Width,               0x4102,     0x02,   TYPE_unsigned,          1 },
+    { ASCII_AssetsMan,           0x4103,     0x02,   TYPE_visible_string,    32 },
+    { ASCII_Un,                  0x4104,     0x02,   TYPE_visible_string,    6 },
+    { ASCII_Ib,                  0x4105,     0x02,   TYPE_visible_string,    6 },
+    { ASCII_Imax,                0x4106,     0x02,   TYPE_visible_string,    6 },
+    { ASCII_Imin,                0x4106,     0x03,   TYPE_visible_string,    6 },
+    { ASCII_Itr,                 0x4106,     0x04,   TYPE_visible_string,    6 },
+    { ASCII_AccuracyClass1,      0x4107,     0x02,   TYPE_visible_string,    4 },
+    { Meter_Const1,              0x4109,     0x02,   TYPE_double_long_unsigned,   4 },
+    { ASCII_MeterType,           0x410B,     0x02,   TYPE_visible_string,    32 },
+    { SoftWareNo,                0x4111,     0x02,   TYPE_visible_string,    16 },
+    { Meter_Password,            0x4401,     0x02,   TYPE_visible_string,    8 },
 };
 
 int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf)

@@ -61,9 +61,9 @@ ENTRY(Reset_Handler)
  * W2B measures 140,493 B (+42 B LTO partition variance vs W2B 140,451 B,
  * -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance. */
 /* P10-M0-3c-W1 (2026-12-30): direct sg_param ports, 4B GPIO ops, 0xA5 default
- * RLE and protocol/profile compaction measure 137,068 B; limit 136,940 + 128 B
- * tolerance. */
-__w0_02_rom_budget = 136940;
+ * RLE and protocol/profile compaction measure 137,127 B (max of EWP 137,096 B
+ * and --product 137,127 B); limit 136,999 + 128 B tolerance. */
+__w0_02_rom_budget = 136999;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -109,6 +109,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 136940 B ceiling + 128 B LTO tolerance (137068 B)")
+       "ROM budget exceeded: 136999 B ceiling + 128 B LTO tolerance (137127 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

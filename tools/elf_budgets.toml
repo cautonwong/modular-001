@@ -365,10 +365,11 @@ symbols = "stategrid_single-objects.tsv"
 # P10-M0-3b-W2B + P10-M1-2b merge (2026-12-29): V8500 board dedup combined with
 # W2B measures 140,493 B (+42 B LTO partition variance vs W2B 140,451 B,
 # -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance.
-# P10-M0-3c-W1 (2026-12-30): direct sg_param ports, 4B GPIO ops, 0xA5 default RLE
-# and protocol/profile compaction measure ROM 137,068 B, static RAM 24,176 B,
-# stack 1,248 B (RAM+stack 25,424 B = 77.6%), indirect calls 85.
-rom_limit = 136940
+# P10-M0-3c-W1 fixup (2026-12-30): max of EWP (137,096 B) and --product
+# (137,127 B) link orders measures ROM 137,127 B; ceiling 136,999 + 128 B
+# tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack 25,424 B = 77.6%),
+# indirect calls 85.
+rom_limit = 136999
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

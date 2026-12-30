@@ -14,8 +14,17 @@
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
 
 /* Every OAD the freeze module needs is built here, at the protocol boundary. */
-void sg_event_datetime_payload(uint32_t oad, const struct tm *when,
-                               int round_minute, uint8_t *out);
+static __attribute__((noinline)) void sg_event_datetime_payload(
+    uint32_t oad, const struct tm *when, int round_minute, uint8_t *out)
+{
+    uint8_t tmp[7];
+    uint32_to_buf_msb(oad, &out[0]);
+    out[4] = 8;
+    out[5] = 0x1C;
+    rtc_format_change_from_tm((struct tm *)when, tmp);
+    if (round_minute) tmp[0] = 0;
+    mem_swap_cpy(&out[6], &tmp[0], 7);
+}
 
 static const uint8_t k_freeze_oad_hi[6] = {
     0x02, 0x03, 0x04, 0x06, 0x05, 0x00,
