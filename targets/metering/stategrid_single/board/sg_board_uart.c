@@ -181,7 +181,6 @@ int uart_chl_initialize(struct stategrid_board_state *state,
     uint8_t index;
     uint8_t infrared_enable = 0;
     struct tm_list_init_t tm;
-    struct isr_reg_ctx_t IsrReg;
     struct uart_chl_init_t *chl;
 
     if(state == NULL || uart_chl == NULL)

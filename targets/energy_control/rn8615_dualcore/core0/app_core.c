@@ -452,7 +452,11 @@ int app_core_wdog_ready_and_reset(nd_app_core_t *app, uint32_t *stalled_mask)
 }
 
 #if defined(__GNUC__) || defined(__clang__)
+#if defined(__has_attribute) && __has_attribute(retain)
+__attribute__((used, retain))
+#else
 __attribute__((used))
+#endif
 #endif
 size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
 {

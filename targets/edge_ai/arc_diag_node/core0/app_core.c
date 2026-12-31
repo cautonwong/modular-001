@@ -319,7 +319,10 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
     urgent_brownout = board_lvd_active()
                       || nd_power_fsm_state(app->power)
                              == ND_POWER_BROWNOUT_SAVING;
+    uint32_t urgent_events_elapsed = 0u;
     if (urgent_brownout != 0) {
+        uint32_t urgent_start = app_now_us();
+        uint32_t urgent_elapsed;
         /* Brownout preempts the cadence; brownout_step keeps the NPU
          * power-off before delta-seal commit ordering. Publish EVT_BROWNOUT
          * only while LVD is active so an LVD-clear exit does not overwrite
@@ -328,13 +331,18 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
         if (board_lvd_active()) {
             nd_evt_latest_publish(&app->latest, (uint32_t)EVT_BROWNOUT);
         }
+        urgent_elapsed = app_now_us() - urgent_start;
+        remaining = urgent_elapsed >= remaining ? 0u : (remaining - urgent_elapsed);
         nd_progress_wdog_heartbeat(
             &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_IPC_POWER));
     }
     urgent_events = (app->events != NULL)
                     && (nd_rtc_events_pending(app->events) != 0u);
     if (urgent_events != 0) {
+        uint32_t urgent_start = app_now_us();
         drain_events();
+        urgent_events_elapsed = app_now_us() - urgent_start;
+        remaining = urgent_events_elapsed >= remaining ? 0u : (remaining - urgent_events_elapsed);
         nd_progress_wdog_heartbeat(
             &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_NPU_EVENTS));
     }
@@ -359,9 +367,8 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
         }
         start_us = app_now_us();
         if (task == APP_CORE_TASK_NPU_EVENTS && urgent_events != 0) {
-            /* Already drained at the top of the loop; keep the budget slot
-             * honest with zero measured handler time. */
-            elapsed = 0u;
+            /* Already drained at the top of the loop; report measured drain time. */
+            elapsed = urgent_events_elapsed;
         } else {
             (void)app_core_run_task(app, task, now_us, urgent_brownout);
             elapsed = app_now_us() - start_us;
@@ -370,10 +377,15 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
         nd_progress_wdog_heartbeat(&app->wdog, bit);
         ran_mask |= bit;
         ran++;
-        if (desc->declared_max_us <= remaining) {
-            remaining -= desc->declared_max_us;
-        } else {
-            remaining = 0u;
+        {
+            uint32_t charge = elapsed > desc->declared_max_us
+                                  ? elapsed
+                                  : desc->declared_max_us;
+            if (charge <= remaining) {
+                remaining -= charge;
+            } else {
+                remaining = 0u;
+            }
         }
     }
     return ran;

@@ -208,7 +208,8 @@ int nd_board_spi_dma_hw_start(void *ctx, const uint8_t *tx, uint8_t *rx,
 
 void nd_board_spi_dma_hw_stop(void *ctx)
 {
-    spi_dma_stop((stategrid_board_state_t *)ctx);
+    (void)ctx;
+    nd_v8500_dma_spi_stop();
 }
 
 void nd_board_spi_dma_hw_wait_idle(void *ctx)

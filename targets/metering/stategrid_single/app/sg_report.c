@@ -1317,7 +1317,7 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
     uint32_t oad = report_map_oad_of(&report_map[idx]);
     if ((mode & REPORT_TYPE_2015) != 0u) {
         struct mbase_control_block_t *m = sg_mb(instance);
-        uint8_t clear = (uint8_t)~oad;
+        uint32_t clear = ~oad;
         for (uint8_t i = 0; i < 4u; i++) {
             nd_mbase_report_2015state(m)[i] &= clear;
         }

@@ -14,14 +14,17 @@
 
 void nd_board_watchdog_kick(void);
 
-static inline void nd_v8500_dma_spi_config(void *raw_cfg, uint32_t src,
-                                           uint32_t dst, uint16_t len,
-                                           uint32_t request,
-                                           uint32_t src_mode,
-                                           uint32_t dst_mode)
+static inline int nd_v8500_dma_spi_config(void *raw_cfg, uint32_t src,
+                                          uint32_t dst, uint16_t len,
+                                          uint32_t request,
+                                          uint32_t src_mode,
+                                          uint32_t dst_mode)
 {
     DMA_InitType *cfg = (DMA_InitType *)raw_cfg;
 
+    if (cfg == NULL || len == 0u || len > 256u) {
+        return -1;
+    }
     cfg->DestAddr = dst;
     cfg->SrcAddr = src;
     cfg->FrameLen = 0;
@@ -32,6 +35,7 @@ static inline void nd_v8500_dma_spi_config(void *raw_cfg, uint32_t src,
     cfg->DestAddrMode = dst_mode;
     cfg->SrcAddrMode = src_mode;
     cfg->TransSize = DMA_TRANSSIZE_BYTE;
+    return 0;
 }
 
 static inline void nd_v8500_dma_spi_stop(void)

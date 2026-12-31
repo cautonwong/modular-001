@@ -149,8 +149,14 @@ int nd_env_modbus_write(nd_env_monitor_t *mon, uint16_t reg_addr,
         return nd_env_monitor_set_hysteresis(mon, (int32_t)value);
     case ND_ENV_KIND_DEBOUNCE:
         return nd_env_monitor_set_debounce(mon, (uint32_t)value);
-    case ND_ENV_KIND_CLEAR:
+    case ND_ENV_KIND_CLEAR: {
+        nd_env_monitor_status_t st;
+        if (nd_env_monitor_status(mon, &st) == 0 && st.alarm_mask == 0u
+            && st.latched_mask == 0u) {
+            return 0;
+        }
         return nd_env_monitor_clear_alarms(mon, NULL) == 1 ? 0 : -1;
+    }
     default:
         if (!is_threshold(entry->kind)) {
             return -1;

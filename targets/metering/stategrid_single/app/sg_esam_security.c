@@ -282,7 +282,7 @@ static __attribute__((noinline)) int sg_xchg_run(void *instance, uint32_t head,
         x->abnormal = 0u;
         return 0;
     }
-    nd_secure_wipe(x->buf, staged);
+    nd_secure_wipe(x->buf, x->cap);
     x->abnormal =
         nd_esam_link_ok(esam) ? ND_WIRE_STATUS_RESET : ND_WIRE_STATUS_SET;
     if (sw != 0u) {
@@ -486,7 +486,10 @@ int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
     if (sg_xchg_run(instance, __builtin_bswap32(addr), &x) < 0) {
         return -1;
     }
-    (void)sg_copy_out(&x, buf, 0u);
+    if (x.len > len) {
+        return -1;
+    }
+    (void)sg_copy_out(&x, buf, len);
     return (int)off;
 }
 
@@ -606,12 +609,12 @@ uint8_t get_upreport_esam_rn_mac(void *instance, uint8_t *apdu,
 {
     int n = sg_cache_1(instance, 0x03011480u, apdu, apdu_len);
 
-    if (n >= 0) {
+    if (n >= (int)ESAM_REPORT_RN_LEN) {
         memcpy(dst, ((stategrid_context_t *)instance)->apdu_cache,
                ESAM_REPORT_RN_LEN);
     }
     nd_meter_status_esam_close_delay_set(instance, 15u);
-    return (uint8_t)((n < 0) ? -1 : 0);
+    return (uint8_t)((n < (int)ESAM_REPORT_RN_LEN) ? -1 : 0);
 }
 
 void esam_sec_pro(void *instance, void *pipeline)
@@ -793,6 +796,10 @@ int esam_pro_handle(void *instance, int fd, int request, void *param)
         out->data_len = (uint16_t)ret;
         out->MAC_len = (in->cmd_type == 2u) ? 0u : ESAM_MAC_LEN;
     } else if (request == esam_type_upreport_cmd) {
+        if (x.len < ESAM_REPORT_RN_LEN
+            || (out_cap != 0u && out_cap < ESAM_REPORT_RN_LEN)) {
+            return -1;
+        }
         out->data_len = ESAM_REPORT_RN_LEN;
         memcpy(out->data, x.buf, ESAM_REPORT_RN_LEN);
     }
@@ -1438,7 +1445,10 @@ static uint8_t sg_is_f100_bc(uint32_t oad)
 static int sg_plain_read_check(struct mbase_control_block_t *m,
                                uint8_t client_index, uint32_t oad)
 {
-    if ((m == NULL) || (0u == nd_mbase_AuthOn(m))
+    if (m == NULL) {
+        return -1;
+    }
+    if ((0u == nd_mbase_AuthOn(m))
         || (true == sg_current_connect_status(m, client_index))) {
         return 1;
     }
@@ -1593,8 +1603,8 @@ static int request_check(void *ctx, const nd_dl698_security_req_t *req)
     request.channel_is_ir = req->channel_is_ir;
     request.connected = sg_current_connect_status(m, req->client_index);
     request.auth_on = (uint8_t)nd_mbase_AuthOn(m);
-    request.term_auth_timeout = (uint8_t)nd_mbase_term_auth_timeout(m);
-    request.infrared_auth_timeout = (uint8_t)nd_mbase_infrared_auth_timeout(m);
+    request.term_auth_timeout = (uint8_t)(nd_mbase_term_auth_timeout(m) != 0u);
+    request.infrared_auth_timeout = (uint8_t)(nd_mbase_infrared_auth_timeout(m) != 0u);
     request.report_response = req->report_response;
     request.get_request = req->get_request;
 
@@ -1670,9 +1680,14 @@ static nd_dl698_connect_status_t connect_symmetry_consult(
 {
     nd_dl698_connect_ctx_t *connect = (nd_dl698_connect_ctx_t *)ctx;
 
+    uint16_t need = (req != NULL && req->from_terminal == 1u)
+                        ? (64u + ESAM_MAC_LEN)
+                        : (48u + ESAM_MAC_LEN);
+
     if ((connect == NULL) || (connect->instance == NULL) || (req == NULL)
         || (req->body == NULL) || (req->rn_out == NULL)
-        || (req->rn_capacity < req->body_len)) {
+        || (req->body_len < 37u) || (req->rn_capacity < req->body_len)
+        || (req->rn_capacity < need)) {
         return ND_DL698_CONNECT_NO_KEY;
     }
     memcpy(req->rn_out, req->body, req->body_len);
@@ -1688,11 +1703,12 @@ static nd_dl698_connect_status_t connect_esam_session_info(
     nd_dl698_connect_ctx_t *connect = (nd_dl698_connect_ctx_t *)ctx;
 
     if ((connect == NULL) || (connect->instance == NULL) || (req == NULL)
-        || (req->info == NULL) || (timeout_seconds == NULL)) {
+        || (req->info == NULL) || (req->info_capacity < 4u)
+        || (timeout_seconds == NULL)) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
     }
     if (read_esam_info(connect->instance, req->info, req->info_capacity,
-                       (uint8_t)(req->client_index ? 20u : 5u)) < 0) {
+                       (uint8_t)(req->client_index ? 20u : 5u)) < 4) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
     }
     *timeout_seconds = 60u * buf_to_uint32_msb(req->info);

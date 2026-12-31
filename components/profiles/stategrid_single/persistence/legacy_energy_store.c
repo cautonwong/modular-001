@@ -176,6 +176,7 @@ static int persist_snapshot(nd_pulse_store_t *store,
 {
     legacy_energy_record_t record;
 
+    memset(&record, 0, sizeof(record));
     legacy_energy_encode(snapshot, &record);
     legacy_energy_seal(&record);
     return nd_pulse_store_commit(store, (const uint8_t *)&record,

@@ -180,14 +180,6 @@ def build_dry_run_evidence(commit: str) -> dict[str, Any]:
     }
 
 
-BENCH_KEYS = {
-    "hardware_id": "non-empty bench hardware identifier",
-    "transport": "one of serial, rtt, probe",
-    "instruments": "list of attached bench instrument descriptions",
-    "hook_timeout_s": "optional per-hook timeout in seconds (default 600)",
-}
-
-
 def load_bench_config(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise SuiteError(f"hardware mode requires a bench config: {path}")

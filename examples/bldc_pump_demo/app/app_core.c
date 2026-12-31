@@ -72,6 +72,10 @@ int nd_bldc_pump_step(nd_bldc_pump_t *pump,
     if (state == NULL || input == NULL || output == NULL) {
         return -1;
     }
+    task = nd_rt_sched_next(state->sched, now_us, 40u);
+    if (task != 0) {
+        return task == ND_RT_SCHED_NONE ? 1 : -1;
+    }
     desc.seq = state->seq;
     desc.timestamp_us = now_us;
     desc.buffer_addr = 0x20000000u + ((state->seq & 1u) * 0x400u);
@@ -81,29 +85,34 @@ int nd_bldc_pump_step(nd_bldc_pump_t *pump,
     desc.flags = 0u;
     desc.reserved = 0u;
     (void)nd_sample_block_isr_submit(state->sample_ring, &desc);
-    task = nd_rt_sched_next(state->sched, now_us, 40u);
-    if (task != 0) {
-        return task == ND_RT_SCHED_NONE ? 1 : -1;
-    }
+#if defined(__arm__) || defined(__ARM_ARCH)
+    const uint32_t cpu_hz = 150000000u;
+#else
+    const uint32_t cpu_hz = 1000000u;
+#endif
     uint32_t start_cycles = nd_cycle_counter_read();
     nd_rt_crit_enter(&state->crit, start_cycles);
     int foc_result = nd_bldc_foc_step(state->foc, input, output);
     uint32_t end_cycles = nd_cycle_counter_read();
-    nd_rt_crit_exit(&state->crit, end_cycles, 1000000u, 5u);
-    nd_rt_cycle_record(&state->cycle, start_cycles, end_cycles, 1000000u,
-                       40u);
+    nd_rt_crit_exit(&state->crit, end_cycles, cpu_hz, 5u);
+    nd_rt_cycle_record(&state->cycle, start_cycles, end_cycles, cpu_hz, 40u);
     nd_rt_sched_finish(state->sched, task, now_us,
                        start_cycles == end_cycles ? 0u : 1u);
     if (foc_result != 0) {
         return -1;
     }
+    int pwm_rc = 0;
     if (output->fault_mask != 0u) {
-        (void)nd_pwm_adc_sync_trip_zero(state->pwm);
+        pwm_rc = nd_pwm_adc_sync_trip_zero(state->pwm);
     } else if (nd_pwm_adc_sync_start(state->pwm, output->duty_u,
                                       output->duty_v, output->duty_w) != NULL) {
-        if (nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL) == 0) {
-            (void)nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL);
+        pwm_rc = nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL);
+        if (pwm_rc == 0) {
+            pwm_rc = nd_pwm_adc_sync_step(state->pwm, NULL, NULL, NULL);
         }
+    }
+    if (pwm_rc < 0) {
+        return -1;
     }
     nd_evt_latest_publish(&state->fault_latest, output->fault_mask);
     nd_progress_wdog_heartbeat(&state->wdog, 0x1u);

@@ -98,6 +98,7 @@ static int iic_send_byte(uint8_t data)
     nd_iic_scl_set(1);
     IIC_DELAY();
 
+    i = 0u;
     while (nd_iic_sda_read() != 0)
     {
         if (++i >= 200u)

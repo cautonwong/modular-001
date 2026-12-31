@@ -83,7 +83,7 @@ static nd698_result_t map_deny(int result)
         return mapped;
     }
     m = 0u - (uint32_t)result;
-    if ((m - 1u) < 4u) {
+    if (m >= 1u && m <= 4u) {
         mapped.dar = deny_dar[m - 1u];
     }
     return mapped;

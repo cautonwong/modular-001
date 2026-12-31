@@ -40,10 +40,35 @@ static nd_timebase_source_t timebase_source(void)
     return nd_v85xxp_lptim_is_lse() ? ND_TIMEBASE_SOURCE_LSE : ND_TIMEBASE_SOURCE_RC;
 }
 
+static uint32_t app_irq_lock(void)
+{
+#if defined(__arm__) || defined(__ARM_ARCH)
+    uint32_t primask;
+    __asm volatile("mrs %0, primask
+	cpsid i" : "=r"(primask) :: "memory");
+    return primask;
+#else
+    return 0u;
+#endif
+}
+
+static void app_irq_unlock(uint32_t primask)
+{
+#if defined(__arm__) || defined(__ARM_ARCH)
+    if ((primask & 1u) == 0u) {
+        __asm volatile("cpsie i" ::: "memory");
+    }
+#else
+    (void)primask;
+#endif
+}
+
 static void refresh_timebase(const nd_app_core_t *core)
 {
     if (core != NULL && core->timebase != NULL) {
+        uint32_t key = app_irq_lock();
         (void)nd_timebase_update(core->timebase, nd_v85xxp_lptim_raw(), timebase_source());
+        app_irq_unlock(key);
     }
 }
 
@@ -129,8 +154,13 @@ void app_core_tick_from_isr(nd_app_core_t *core)
     if (core == NULL || core->events == NULL) {
         return;
     }
-    if (nd_timebase_update(core->timebase, nd_v85xxp_lptim_raw(), timebase_source()) != 0) {
-        (void)nd_rtc_post(core->events, EVT_CLOCK_FAULT, ND_WAKE_CLOCK_FAULT);
+    {
+        uint32_t key = app_irq_lock();
+        int tb_rc = nd_timebase_update(core->timebase, nd_v85xxp_lptim_raw(), timebase_source());
+        app_irq_unlock(key);
+        if (tb_rc != 0) {
+            (void)nd_rtc_post(core->events, EVT_CLOCK_FAULT, ND_WAKE_CLOCK_FAULT);
+        }
     }
     (void)nd_rtc_post(core->events, EVT_LPTIM_TICK, 0u);
 }
@@ -153,6 +183,7 @@ int app_core_sched_run(nd_app_core_t *core, uint32_t now_us, uint32_t slice_us)
     int ran = 0;
     uint32_t ran_mask = 0u;
     int urgent_event = 0;
+    uint32_t urgent_elapsed = 0u;
 
     if (core == NULL || core->sched == NULL) {
         return -1;
@@ -162,7 +193,14 @@ int app_core_sched_run(nd_app_core_t *core, uint32_t now_us, uint32_t slice_us)
      * watchdog the EVENTS_POLL heartbeat. The periodic task still records
      * its own admitted invocation below. */
     if (core->events != NULL && !nd_rtc_events_empty(core->events)) {
+        uint32_t urgent_start = app_core_now_us(core);
         (void)app_poll_once(core);
+        urgent_elapsed = app_core_now_us(core) - urgent_start;
+        if (urgent_elapsed >= slice_us) {
+            slice_us = 0u;
+        } else {
+            slice_us -= urgent_elapsed;
+        }
         nd_progress_wdog_heartbeat(&core->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_EVENTS_POLL));
         urgent_event = 1;
     }
@@ -182,7 +220,7 @@ int app_core_sched_run(nd_app_core_t *core, uint32_t now_us, uint32_t slice_us)
         }
         start = app_core_now_us(core);
         if (task == APP_CORE_TASK_EVENTS_POLL && urgent_event != 0) {
-            elapsed = 0u;
+            elapsed = urgent_elapsed;
         } else {
             (void)app_core_run_task(core, task, now_us);
             elapsed = app_core_now_us(core) - start;
@@ -227,7 +265,11 @@ int app_core_wdog_ready_and_reset(nd_app_core_t *core, uint32_t *stalled_mask)
 }
 
 #if defined(__GNUC__) || defined(__clang__)
+#if defined(__has_attribute) && __has_attribute(retain)
+__attribute__((used, retain))
+#else
 __attribute__((used))
+#endif
 #endif
 size_t app_core_diag_dump(nd_app_core_t *core, char *out, size_t cap)
 {

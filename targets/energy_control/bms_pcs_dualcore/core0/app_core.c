@@ -412,10 +412,14 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
                       || nd_power_fsm_state(app->power)
                              == ND_POWER_BROWNOUT_SAVING;
     if (urgent_brownout != 0) {
+        uint32_t urgent_start = app_now_us();
+        uint32_t urgent_elapsed;
         /* Brownout must preempt the cadence, never wait for a periodic poll.
          * brownout_step() owns latest-event publication so an LVD clear is
          * reported as LVD_CLEARED, not overwritten back to BROWNOUT. */
         brownout_step();
+        urgent_elapsed = app_now_us() - urgent_start;
+        remaining = urgent_elapsed >= remaining ? 0u : (remaining - urgent_elapsed);
         nd_progress_wdog_heartbeat(
             &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_POWER_BROWNOUT));
     }
@@ -445,10 +449,15 @@ int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
         nd_progress_wdog_heartbeat(&app->wdog, bit);
         ran_mask |= bit;
         ran++;
-        if (desc->declared_max_us <= remaining) {
-            remaining -= desc->declared_max_us;
-        } else {
-            remaining = 0u;
+        {
+            uint32_t charge = elapsed > desc->declared_max_us
+                                  ? elapsed
+                                  : desc->declared_max_us;
+            if (charge <= remaining) {
+                remaining -= charge;
+            } else {
+                remaining = 0u;
+            }
         }
     }
     return ran;

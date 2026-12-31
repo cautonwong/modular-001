@@ -76,6 +76,9 @@ __attribute__((always_inline))
 static inline int nd_v8500_spi_transfer_flash(const uint8_t *tx,
                                               uint8_t *rx, uint16_t len)
 {
+    if (tx != NULL && rx != NULL) {
+        return -1;
+    }
     if (tx != NULL) {
         while (len > 0) {
             nd_v8500_spi_send_byte_mode3(*tx);

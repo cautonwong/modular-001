@@ -225,7 +225,8 @@ static uint8_t table_script_actions(const nd_script_state_t *state,
     }
     if (state->ram_valid[table]) {
         const nd_script_slot_t *slot = &state->ram_scripts[table][index];
-        if (slot->action_count == 0 || slot->first_action >= ND_SCRIPT_RAM_ACTIONS) {
+        if (slot->action_count == 0 || slot->first_action >= ND_SCRIPT_RAM_ACTIONS
+            || slot->action_count > ND_SCRIPT_RAM_ACTIONS - slot->first_action) {
             *actions = NULL;
             return 0;
         }

@@ -176,6 +176,11 @@ def self_check(root: Path) -> list[str]:
         jitter["jitter_histogram"].update({
             "min_us": 50, "p50_us": 100, "p95_us": 140, "p99_us": 150,
             "max_us": 200, "verdict": "pass",
+            "bins": {
+                "<=10": 0, "<=25": 0, "<=50": 1, "<=100": 4,
+                "<=200": 5, "<=500": 0, "<=1000": 0, ">1000": 0,
+            },
+            "count": 10,
         })
         good_errors = schema_module.validate_evidence(good)
         if good_errors:

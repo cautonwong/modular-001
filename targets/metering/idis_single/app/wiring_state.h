@@ -50,7 +50,6 @@
 #include "components/storage/engine/pulse_store.h"
 #include "components/storage/queue/nd_store_queue.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
-#include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/metering/idis_single/board/board_eeprom.h"
 #include "targets/metering/idis_single/board/board_flash.h"
 #include "app_core.h"

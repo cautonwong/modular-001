@@ -100,15 +100,15 @@ def c86_toolkit_errors(root: Path) -> list[str]:
 def g5_status(root: Path) -> str:
     status_path = root / STATUS
     if not status_path.is_file():
-        return "pending_hil"
+        return "missing_status"
     try:
         data = json.loads(status_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return "pending_hil"
+        return "corrupt_status"
     for gate in data.get("gates", []):
         if isinstance(gate, dict) and gate.get("id") == "G5":
-            return str(gate.get("status", "pending_hil"))
-    return "pending_hil"
+            return str(gate.get("status", "missing_g5"))
+    return "missing_g5"
 
 
 def delivery_doc_errors(root: Path) -> list[str]:

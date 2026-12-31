@@ -71,6 +71,8 @@ def collect_branches(root: Path) -> list[dict]:
     now = time.time()
     branches = []
     for name in names:
+        if name.startswith("(") and "HEAD detached" in name:
+            continue
         entry = {"name": name}
         if name.startswith("rc/"):
             entry["rc_age_days"] = _rc_age_days(root, name, now)

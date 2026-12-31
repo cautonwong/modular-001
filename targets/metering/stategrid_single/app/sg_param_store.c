@@ -211,8 +211,9 @@ static __attribute__((noinline)) int16_t param_io(
     int16_t ok = is_p1 ? supply_parameter_1_info(ctx, id, &req.addr, &req.len, &req.offset)
                        : supply_parameter_info(ctx, id, &req.addr, &req.len, &req.offset);
     uint32_t limit = is_p1 ? 1024u : (15u * 1024u);
-    if (ok < 0 || (req.addr | req.offset) > limit || req.addr + req.offset > limit
-        || len > limit - req.addr - req.offset) {
+    if (ok < 0 || req.len < 2u || (req.addr | req.offset) > limit
+        || req.addr + req.offset > limit || len > limit - req.addr - req.offset
+        || req.offset > req.len - 2u || len > req.len - 2u - req.offset) {
         return -1;
     }
     req.addr += slot << 10;
@@ -582,6 +583,10 @@ static int16_t rollback_copy_sector(
         if (nd_storage_erase(instance, RES_DEV_FLASH, flag_addr) < 0) return -1;
         stage = 0u;
     }
+    if (stage == 2u || stage == 4u) {
+        uint32_t hi = (stage & 4u) ? addr_a : pub;
+        if (nd_storage_erase(instance, RES_DEV_FLASH, hi) < 0) return -1;
+    }
     for (; stage < 5u; stage++) {
         if (stage >= 1u) {
             uint32_t lo = (stage & 4u) ? pub : addr_a;
@@ -701,8 +706,7 @@ static __attribute__((noinline)) int16_t log_write_op(
         }
         m->w_ptr--;
     } else {
-        uint32_t count = pair.over_num != 0u ? pair.over_num : 1u;
-        if (unit_size == 0u || m->w_ptr >= count) return -1;
+        if (unit_size == 0u || pair.over_num == 0u || m->w_ptr >= pair.over_num) return -1;
     }
     if (off + unit_size > m->unit_size) return -1;
     uint32_t addr = pair.base1 + (uint32_t)m->w_ptr * m->unit_size + off;

@@ -46,11 +46,17 @@ int upgrade_file_handle(void *instance, uint8_t *data, uint16_t len, uint8_t *da
 {
     struct upgrade_info_t *info =
         &((stategrid_context_t *)instance)->upgrade_info;
+    if (len < 4u) {
+        return -1;
+    }
     uint32_t oad = 0;
     memcpy(&oad, data, 4);
     memcpy(data_tx, data, 4);
     uint8_t n = 4;
     if (oad == 0x304000ff) {
+        if (len < 16u) {
+            return -1;
+        }
         memset(info, 0, sizeof(*info));
         memcpy(&info->magic_num, data + 4, 12);
         data_tx[n] = 1;
@@ -62,6 +68,9 @@ int upgrade_file_handle(void *instance, uint8_t *data, uint16_t len, uint8_t *da
         }
         n++;
     } else if (oad == 0x304000ee) {
+        if (len < 8u) {
+            return -1;
+        }
         data_tx[n] = 1;
         if (info->magic_num == 0xef87) {
             uint16_t frm_no = 0, frm_size = 0;

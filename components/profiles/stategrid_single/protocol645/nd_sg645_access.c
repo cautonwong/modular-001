@@ -98,6 +98,7 @@ static unsigned long software_chk(void)
     const volatile unsigned char *flash =
         (const volatile unsigned char *)base;
     for (unsigned long i = 0; i < 0x1FFFF; i++) {
+        /* cppcheck-suppress nullPointer */
         sum += flash[i];
         mcu_clear_watchdog();
     }

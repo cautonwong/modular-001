@@ -396,12 +396,18 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
         }
     }
     if (len > 0) {
+        if (wr_flag && (uint16_t)len > capacity) {
+            return -1;
+        }
         if (!visible && wr_flag) {
             memset(out, 0xFF, (size_t)len);
         }
         return len;
     }
     if (wr_flag) {
+        if (capacity == 0u) {
+            return -1;
+        }
         out[0] = 0u;
     }
     return 1;
@@ -546,8 +552,8 @@ int nd_event_report_switch_cleared(void *ctx, uint16_t record_id)
 
     for (uint8_t i = 0u; i < 4u; i++) {
         state[i] &= ~bit;
-        report_stat_reset_from_698(ctx, bit);
     }
+    report_stat_reset_from_698(ctx, bit);
     return 0;
 }
 
@@ -628,7 +634,7 @@ int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload)
     for (uint8_t i = 0u; i < count; i++) {
         int ret = nd_event_capture_value(instance, record_id, capture[1u + i],
                                          mode, payload, p, remain);
-        if (ret < 0) {
+        if (ret < 0 || (uint16_t)ret > remain) {
             return -1;
         }
         p += ret;
@@ -702,6 +708,7 @@ static __attribute__((noinline)) int program_list_add(
 
     if (sg_param_read(instance, list->list_id, buf, sizeof(buf)) < 0) {
         (void)program_list_clear(instance, idx);
+        memset(buf, 0xFF, sizeof(buf));
         buf[0] = 0x01u;
         buf[1] = 0u;
     }
@@ -1419,7 +1426,7 @@ static void freeze_on_minute(void *instance, struct mbase_control_block_t *m,
     sg_tm_to_dt(time, &now);
     uint32_t total_min = nd_calendar_total_minutes(&now);
     uint8_t start = 0u;
-#if (UPGRADE_MODE == UPGRADE_MODE_LOCAL)
+#if defined(UPGRADE_MODE) && defined(UPGRADE_MODE_LOCAL) && (UPGRADE_MODE == UPGRADE_MODE_LOCAL)
     if (nd_mbase_frz_min_start_dlysec(m) != 0u) {
         start = 1u;
     }
@@ -1919,7 +1926,8 @@ static __attribute__((noinline)) int record_data_package(
         if (interval > 0u) {
             uint8_t *src = ctx->apdu_cache;
             uint32_t value = 0xFFFFFFFFu;
-            if (req->mode == 2u || req->mode == 3u) {
+            if ((req->mode == 2u && ci.unit_size >= 10u)
+                || (req->mode == 3u && ci.unit_size >= 15u)) {
                 uint8_t *tp = src + (req->mode == 2u ? 5u
                                                      : (src[11] == 0xFFu ? 6u : 10u));
                 if (*tp == 0x1Cu && req->interval_special == 0u) {
@@ -1940,7 +1948,8 @@ static __attribute__((noinline)) int record_data_package(
             }
         } else {
             uint8_t chk = 2u;
-            if (non_period && (req->mode == 2u || req->mode == 3u)) {
+            if (non_period && ((req->mode == 2u && ci.unit_size >= 10u)
+                               || (req->mode == 3u && ci.unit_size >= 15u))) {
                 uint32_t cur = buf_to_uint32_msb(
                     ctx->apdu_cache + (req->mode == 2u ? 6u : 11u));
                 chk = (req->selector == 1u && cur == req->start_mark

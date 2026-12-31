@@ -207,6 +207,25 @@ def validate_jitter_histogram(histogram: Any) -> list[str]:
                               "non-negative integer")
         if not errors and sum(bins.values()) != histogram["count"]:
             errors.append("jitter_histogram.bins do not sum to count")
+        if not errors and histogram["count"] > 0:
+            bounds = (
+                (0, 10), (11, 25), (26, 50), (51, 100),
+                (101, 200), (201, 500), (501, 1000), (1001, None),
+            )
+            nonzero = [
+                bounds[idx] for idx, label in enumerate(JITTER_BUCKET_LABELS)
+                if bins[label] > 0
+            ]
+            lo_min, lo_max = nonzero[0]
+            hi_min, hi_max = nonzero[-1]
+            if histogram["min_us"] < lo_min or (
+                    lo_max is not None and histogram["min_us"] > lo_max):
+                errors.append("jitter_histogram.min_us disagrees with lowest "
+                              "non-empty bin")
+            if histogram["max_us"] < hi_min or (
+                    hi_max is not None and histogram["max_us"] > hi_max):
+                errors.append("jitter_histogram.max_us disagrees with highest "
+                              "non-empty bin")
     if not errors:
         expected = "fail" if (
             histogram["max_us"] > histogram["budget_us"]
