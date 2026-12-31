@@ -112,7 +112,7 @@ static int16_t nd_pgain_from_err(int32_t err_q16)
     return (int16_t)(half - (half < 0));
 }
 
-static __attribute__((noinline)) int32_t nd_phase_angle(int32_t err_q16)
+static int32_t nd_phase_angle(int32_t err_q16)
 {
     int32_t x = -(int32_t)(((int64_t)err_q16 * 37838) >> 16);
     uint32_t ax;
@@ -411,7 +411,7 @@ static __attribute__((noinline)) uint16_t rn8209_read_adj_other(void *port, uint
     return nd_or_default(raw[1], Hfconst_default);
 }
 
-static __attribute__((noinline)) void rn8209_read_adj_set(void *port, struct Rn8209AdjSet_t *set)
+static void rn8209_read_adj_set(void *port, struct Rn8209AdjSet_t *set)
 {
     ee_read(port, (uint16_t)(ADJ_Pgain0), set, (uint16_t)sizeof(*set));
 }
@@ -900,6 +900,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
     return 0;
 }
 
+__attribute__((noinline))
 void Electrical_measurement(void *instance, void *pipeline)
 {
     struct mbase_control_block_t *mb = nd_mb_mbase(instance);

@@ -18,7 +18,7 @@ enum {
  * the raw CSD entries. A count the decoder refused (over the request limit
  * or the 0x50020200 zero-count rule) was echoed as a single zero byte. The
  * span comes from the decoder's cursor so ROAD entries echo whole. */
-static inline __attribute__((always_inline)) void echo_rcsd(nd_wire_w_t *w, const uint8_t *body, uint16_t body_len,
+static void echo_rcsd(nd_wire_w_t *w, const uint8_t *body, uint16_t body_len,
                       uint16_t rcsd_start, uint16_t rcsd_len)
 {
     if ((uint32_t)rcsd_start + rcsd_len > body_len) {
@@ -29,7 +29,7 @@ static inline __attribute__((always_inline)) void echo_rcsd(nd_wire_w_t *w, cons
 }
 /* Expanded default captures: count byte, then CSD 0 and the OAD big-endian
  * for every capture. */
-static inline __attribute__((always_inline)) void echo_expanded(nd_wire_w_t *w, const uint32_t *captures,
+static void echo_expanded(nd_wire_w_t *w, const uint32_t *captures,
                           uint8_t count)
 {
     uint8_t i;
@@ -41,7 +41,7 @@ static inline __attribute__((always_inline)) void echo_expanded(nd_wire_w_t *w, 
     }
 }
 
-static inline __attribute__((always_inline)) int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
+static int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
 {
     w->ptr[flag] = 0;
     nd_w_u8(w, dar);

@@ -439,7 +439,7 @@ static int stategrid_645_follow_report(void *ctx, nd_mut_span_t out)
 
 /* RS485-1 carries both 698 and 645. A 645 frame is 68 | 6-byte address | 68,
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
-static void dispatch_645_rs4851(stategrid_context_t * instance)
+static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * instance)
 {
     stategrid_645_link_t *server;
     stategrid_698_link_t *rs485;

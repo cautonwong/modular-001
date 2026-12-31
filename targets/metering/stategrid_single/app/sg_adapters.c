@@ -1,5 +1,5 @@
 /* Unified State Grid cardinality-1 adapters:
- *   - event data port (nd_event_*, sg_event_seq_*)
+ *   - shared persistence/datetime/capture helpers
  *   - freeze data port (sg_freeze_*, nd_freeze_data_port)
  *   - display data port (sg_display_*, nd_display_data_port)
  *   - display control (check_RtcBat_volt, backlight_pro)
@@ -19,8 +19,6 @@
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/app_config.h"
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
-#include "components/profiles/stategrid_single/include/dl698_report_port.h"
-#include "components/profiles/stategrid_single/include/event_data_port.h"
 #include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "components/profiles/stategrid_single/include/freeze_data_port.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
@@ -29,12 +27,10 @@
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
-#include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
-#include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "domains/power_control/load_control/load_control.h"
 #include "domains/telemetry/events/event_id.h"
@@ -44,15 +40,12 @@
 #include "targets/metering/stategrid_single/app/display_control_adapter.h"
 #include "targets/metering/stategrid_single/app/events/events_applications.h"
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
-#include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
 #include "targets/metering/stategrid_single/app/relay_control_adapter.h"
 #include "targets/metering/stategrid_single/app/relay_control_ui.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/board/board_io.h"
 #include "targets/metering/stategrid_single/board/board_state.h"
 #include "targets/metering/stategrid_single/board/relay_config.h"
-#include "targets/metering/stategrid_single/protocol698/event_oad_view.h"
-#include "targets/metering/stategrid_single/protocol698/record_capture_view.h"
 #include "targets/metering/stategrid_single/protocol698/resource_map.h"
 #include "targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h"
 
@@ -61,405 +54,36 @@
     ((uint16_t)((uint32_t)(offset) - nd_mbase_offset_persistent_section_start()))
 
 /* -------------------------------------------------------------------------
- * Shared helpers
+ * Shared helpers (reused by sg_record_engine.c)
  * ------------------------------------------------------------------------- */
 
-static __attribute__((noinline)) void sg_persist_io(
-    void *ctx, uint32_t off, uint8_t *buf, uint16_t len, uint8_t is_write)
+__attribute__((noinline))
+void sg_persist_io(void *ctx, uint32_t off, uint8_t *buf, uint16_t len,
+                   uint8_t is_write)
 {
     sg_ee_region_io(ctx, SG_EE_PERSIST, PERSISTENT_OFF(off), buf, len, is_write);
 }
 
-static __attribute__((noinline)) void sg_datetime_payload(
-    uint32_t oad, const struct tm *when, int round_minute, uint8_t *out)
+__attribute__((noinline))
+void sg_tm_to_wire7(const struct tm *when, int round_minute, uint8_t *out7)
 {
     uint8_t tmp[7];
 
-    uint32_to_buf_msb(oad, &out[0]);
-    out[4] = 8u;
-    out[5] = 0x1Cu;
     rtc_format_change_from_tm((struct tm *)(uintptr_t)when, tmp);
     if (round_minute) {
         tmp[0] = 0u;
     }
-    mem_swap_cpy(&out[6], &tmp[0], 7u);
-}
-
-/* -------------------------------------------------------------------------
- * Event data adapter (event_data_port.h)
- * ------------------------------------------------------------------------- */
-
-__attribute__((noinline))
-uint32_t sg_event_seq_read(void *instance, uint32_t sequence_index)
-{
-    struct mbase_control_block_t *m = MBASE_OF(instance);
-    uint16_t seq = (uint16_t)sequence_index;
-    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
-
-    if (slot <= 7u) {
-        return nd_mbase_minute_freeze_seq(m)[slot];
-    }
-    uint32_t sequence = 0u;
-    (void)sg_param_read(instance, seq, (uint8_t *)&sequence, sizeof(sequence));
-    return sequence;
+    mem_swap_cpy(out7, tmp, 7u);
 }
 
 __attribute__((noinline))
-void sg_event_seq_write(void *instance, uint32_t sequence_index,
-                        uint32_t sequence, int persist_minute)
+void sg_datetime_payload(uint32_t oad, const struct tm *when,
+                         int round_minute, uint8_t *out)
 {
-    struct mbase_control_block_t *m = MBASE_OF(instance);
-    uint16_t seq = (uint16_t)sequence_index;
-    uint32_t slot = (uint32_t)(seq - MinuteFreeze1_seq);
-
-    if (slot <= 7u) {
-        uint32_t *seq_ptr = &nd_mbase_minute_freeze_seq(m)[slot];
-        *seq_ptr = sequence;
-        if (persist_minute) {
-            sg_persist_io(instance,
-                          nd_mbase_offset_minute_freeze_seq() + slot * 4u,
-                          (uint8_t *)seq_ptr, 4u, 1u);
-        }
-    } else {
-        (void)sg_param_write(instance, seq, &sequence, sizeof(sequence));
-    }
-}
-
-static __attribute__((noinline)) void active_cmd_update(
-    struct mbase_control_block_t *m, uint16_t set, uint16_t clear)
-{
-    nd_mbase_active_report_CMDtype(m) =
-        (uint16_t)((nd_mbase_active_report_CMDtype(m) | set) & ~clear);
-}
-
-static uint8_t event_capture_kind(uint16_t record_id)
-{
-    if (record_id == MeterWrS) return 0x11u;
-    if (record_id == MeterWrR) return 0x32u;
-    if (record_id == SetTimeS || record_id == BroadcastTimeS) return 0x50u;
-    if (record_id == MeterWr645S) return 0x21u;
-    if (record_id == MeterWr645R) return 0x42u;
-    return 0x02u;
-}
-
-static int event_lookup_info(void *ctx, uint16_t record_id,
-                             nd_event_catalog_entry_t *entry,
-                             struct record_storage_id_info_t *info)
-{
-    if (!nd_event_catalog_lookup(record_id, entry)) {
-        return -1;
-    }
-    return get_record_id_info(ctx, entry->oad, info);
-}
-
-int nd_event_record_mode(void *ctx, uint16_t record_id, uint8_t *mode)
-{
-    nd_event_catalog_entry_t entry;
-
-    (void)ctx;
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
-        return -1;
-    }
-    *mode = entry.mode;
-    return 0;
-}
-
-int nd_event_record_slot(void *ctx, uint16_t record_id, uint32_t *save_index)
-{
-    nd_event_catalog_entry_t entry;
-    struct record_storage_id_info_t info;
-
-    if (event_lookup_info(ctx, record_id, &entry, &info) <= 0) {
-        return -1;
-    }
-    *save_index = info.save_index;
-    return 0;
-}
-
-/* Small-capacity callers get a scratch list because get_capture_list writes
- * up to 50 keys regardless of the destination. The record pass passes the
- * full work-area list, so LTO drops this cold branch and its 204 B frame from
- * the event-record path. */
-static __attribute__((noinline)) int capture_list_narrow(void *ctx,
-                                                         uint32_t oad,
-                                                         uint32_t *list,
-                                                         uint8_t capacity)
-{
-    uint32_t capture[50 + 1];
-    uint8_t count;
-
-    capture[0] = 0u;
-    (void)get_capture_list(ctx, oad, capture, 3u);
-    count = (uint8_t)capture[0];
-    if (count > (uint8_t)(capacity - 1u)) {
-        count = (uint8_t)(capacity - 1u);
-    }
-    list[0] = count;
-    memcpy(&list[1], &capture[1], (size_t)count * sizeof(uint32_t));
-    return 0;
-}
-
-int nd_event_capture_list(void *ctx, uint16_t record_id, uint32_t *list,
-                          uint8_t capacity)
-{
-    nd_event_catalog_entry_t entry;
-
-    if (capacity == 0u) {
-        return -1;
-    }
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
-        return -1;
-    }
-    if (capacity <= 50u) {
-        return capture_list_narrow(ctx, entry.oad, list, capacity);
-    }
-    list[0] = 0u;
-    (void)get_capture_list(ctx, entry.oad, list, 3u);
-    if (list[0] > (uint32_t)(capacity - 1u)) {
-        list[0] = (uint32_t)(capacity - 1u);
-    }
-    return 0;
-}
-
-int nd_event_capture_value(void *ctx, uint16_t record_id,
-                           uint32_t capture_key, uint8_t mode,
-                           const uint8_t *payload, uint8_t *out,
-                           uint16_t capacity)
-{
-    stategrid_context_t *sg = ctx;
-    int16_t single_len = 0;
-
-    if (sg == NULL) {
-        return -1;
-    }
-    uint8_t *tmpbuf = sg->work.work.record.capture_value;
-    if (capacity > STG_EVENT_CAPTURE_VALUE_MAX) {
-        capacity = STG_EVENT_CAPTURE_VALUE_MAX;
-    }
-    uint8_t km = event_capture_kind(record_id);
-    nd_record_capture_kind_t capture_kind =
-        (nd_record_capture_kind_t)(km & 0x0Fu);
-    nd_record_kind_t scheme_kind = (nd_record_kind_t)(km >> 4);
-    uint32_t obj = nd_record_capture_oad(
-        capture_kind, capture_key,
-        nd_mbase_MeterWr_SetTime_flag(MBASE_OF(ctx)) == 0x5Au);
-    uint8_t scheme_valid = nd_record_capture_visible(mode, obj, scheme_kind);
-    uint8_t wr_flag = (uint8_t)((mode != ND_EVENT_MODE_END) || scheme_valid);
-    uint8_t *des;
-    uint8_t *src;
-    enum format_conversion_mode fmt;
-
-    if (scheme_valid) {
-        if (payload != NULL
-            && obj == buf_to_uint32_msb((uint8_t *)(uintptr_t)&payload[0])) {
-            single_len = (int16_t)payload[4];
-            if (single_len > (int16_t)STG_EVENT_CAPTURE_VALUE_MAX) {
-                single_len = 0;
-            } else {
-                ndv_memcopy(tmpbuf, (uint8_t *)(uintptr_t)&payload[5],
-                            (uint32_t)single_len);
-            }
-        }
-        if (single_len == 0) {
-            single_len = (int16_t)nd_sg698_read_oad(ctx, obj, tmpbuf, capacity);
-        }
-        des = out;
-        src = tmpbuf;
-        fmt = RFC_WRITE;
-    } else {
-        single_len = nd_size(ctx, tmpbuf, obj);
-        des = tmpbuf;
-        src = out;
-        fmt = RFC_GET_STORE_LEN;
-    }
-    if (single_len > 0
-        && (!scheme_valid || single_len < (int16_t)STG_EVENT_CAPTURE_VALUE_MAX)) {
-        int ret = record_change_format(ctx, des, src, obj, 0u, fmt);
-        if (ret >= 0) {
-            single_len = (int16_t)ret;
-        } else if (scheme_valid) {
-            memcpy(out, tmpbuf, (size_t)single_len);
-        }
-    }
-    if (single_len > 0) {
-        if (!scheme_valid && wr_flag) {
-            memset(out, 0xFF, (size_t)single_len);
-        }
-        return single_len;
-    }
-    if (scheme_valid || wr_flag) {
-        out[0] = 0u;
-    }
-    return 1;
-}
-
-int nd_event_sequence_next(void *ctx, uint16_t record_id, uint8_t *out)
-{
-    nd_event_catalog_entry_t entry;
-    struct record_storage_id_info_t info;
-
-    if (event_lookup_info(ctx, record_id, &entry, &info) <= 0) {
-        return -1;
-    }
-    uint32_t sequence = sg_event_seq_read(ctx, info.sequence_index);
-    mem_swap_cpy(out, (uint8_t *)&sequence, 4u);
-    sg_event_seq_write(ctx, info.sequence_index, sequence + 1u, 0);
-    return 0;
-}
-
-int nd_event_report_committed(void *ctx, uint16_t record_id)
-{
-    struct mbase_control_block_t *m = MBASE_OF(ctx);
-    nd_event_catalog_entry_t entry;
-
-    if (!nd_event_catalog_lookup(record_id, &entry)) {
-        return -1;
-    }
-    uint32_t oad = entry.oad;
-    if (entry.mode == ND_EVENT_MODE_START) {
-        report_645state_judge(ctx, oad);
-        oad |= 1u << 13;
-    } else {
-        oad |= 4u << 13;
-    }
-    stategrid_report_3320_list_add(ctx, oad);
-    uint32_t off = nd_mbase_offset_power_on_sec_accum();
-    if (PowerOffS == record_id) {
-        if ((((stategrid_context_t *)ctx)->ac_power_status == ND_WIRE_POWER_ON)
-            && (nd_mbase_power_on_sec_accum(m)
-                >= nd_mbase_active_report_sec_limit(m))) {
-            active_cmd_update(m, ACTIVE_REPORT_3011_START,
-                              ACTIVE_REPORT_3011_END);
-            dl698_report_retry_clear(ctx, R_3011_START);
-            sg_persist_io(ctx, off,
-                          (uint8_t *)&nd_mbase_power_on_sec_accum(m), 4u, 1u);
-        }
-    } else if (PowerOffE == record_id) {
-        uint32_t last_poweron_time = 0u;
-        sg_persist_io(ctx, off, (uint8_t *)&last_poweron_time, 4u, 0u);
-        int expired = last_poweron_time >= nd_mbase_active_report_sec_limit(m);
-        active_cmd_update(m, expired ? ACTIVE_REPORT_3011_END : 0u,
-                          ACTIVE_REPORT_3011_START);
-        if (expired) {
-            dl698_report_retry_clear(ctx, R_3011_END);
-        }
-        last_poweron_time = 0u;
-        sg_persist_io(ctx, off, (uint8_t *)&last_poweron_time, 4u, 1u);
-    }
-    return 0;
-}
-
-int nd_event_report_commit_post(void *ctx, uint16_t record_id)
-{
-    stategrid_context_t *sg = ctx;
-
-    if (sg == NULL) {
-        return -1;
-    }
-    uint8_t *ht = &sg->work.commit_head;
-    uint8_t next = (uint8_t)((ht[0] + 1u) % STG_REPORT_COMMIT_QUEUE);
-    if (next == ht[1]) {
-        /* Overwrite oldest on full, matching the legacy event FIFO policy. */
-        ht[1] = (uint8_t)((ht[1] + 1u) % STG_REPORT_COMMIT_QUEUE);
-    }
-    sg->work.commit_id[ht[0]] = record_id;
-    ht[0] = next;
-    return 1;
-}
-
-/* Called once per main-loop pass; out of line so commit locals stay off the
- * loop frame. */
-int __attribute__((noinline)) nd_event_report_commit_step(void *ctx)
-{
-    stategrid_context_t *sg = ctx;
-
-    if (sg == NULL) {
-        return 0;
-    }
-    uint8_t *ht = &sg->work.commit_head;
-    if (ht[1] == ht[0]) {
-        return 0;
-    }
-    uint16_t record_id = sg->work.commit_id[ht[1]];
-    ht[1] = (uint8_t)((ht[1] + 1u) % STG_REPORT_COMMIT_QUEUE);
-    return nd_event_report_committed(ctx, record_id);
-}
-
-int nd_event_record_id_from_oad(void *ctx, uint32_t oad, uint16_t *record_id)
-{
-    nd_event_catalog_entry_t entry;
-
-    (void)ctx;
-    for (uint16_t id = 0u; id < RECORD_ID_END; id++) {
-        if (!nd_event_catalog_lookup(id, &entry)) {
-            continue;
-        }
-        if (((entry.oad ^ oad) & 0xFFFFE000u) != 0u) {
-            continue;
-        }
-        *record_id = id;
-        return 0;
-    }
-    return -1;
-}
-
-int nd_event_clear_info(void *ctx, uint16_t record_id,
-                        nd_event_clear_info_t *out)
-{
-    nd_event_catalog_entry_t entry;
-    struct record_storage_id_info_t info;
-
-    if (event_lookup_info(ctx, record_id, &entry, &info) < 0) {
-        return -1;
-    }
-    out->save_index = info.save_index;
-    out->sequence_index = info.sequence_index;
-    out->acc_time = info.acc_time;
-    out->event_class = (uint8_t)((entry.oad >> 28) == 3u);
-    return 0;
-}
-
-int nd_event_report_switch_cleared(void *ctx, uint16_t record_id)
-{
-    uint32_t bit = ((uint32_t)(record_id == SwitchOffS) + 1u) << 16;
-    uint32_t *state = nd_mbase_report_2015state(MBASE_OF(ctx));
-
-    for (uint8_t i = 0u; i < 4u; i++) {
-        state[i] &= ~bit;
-        report_stat_reset_from_698(ctx, bit);
-    }
-    return 0;
-}
-
-int nd_event_report_poll(void *ctx)
-{
-    stategrid_report_2015_state_judge(ctx);
-    return 0;
-}
-
-int nd_event_report_state_clear(void *ctx)
-{
-    report_645stat_clear(ctx);
-    stategrid_report_2015_state_clear(ctx);
-    return 0;
-}
-
-int nd_event_close_payload(void *ctx, const struct tm *when, uint8_t *out,
-                           uint16_t capacity)
-{
-    (void)ctx;
-    if (out == NULL || when == NULL || capacity < 13u) {
-        return -1;
-    }
-    sg_datetime_payload(0x20200200u, when, 0, out);
-    return 13;
-}
-
-int nd_event_active_report_clear(void *ctx)
-{
-    active_cmd_update(MBASE_OF(ctx), 0u,
-                      ACTIVE_REPORT_3011_END | ACTIVE_REPORT_3011_START);
-    return 0;
+    uint32_to_buf_msb(oad, out);
+    out[4] = 8u;
+    out[5] = 0x1Cu;
+    sg_tm_to_wire7(when, round_minute, &out[6]);
 }
 
 /* -------------------------------------------------------------------------
@@ -479,37 +103,35 @@ int sg_freeze_record_info(void *ctx, nd_freeze_key_t key,
 {
     struct record_storage_id_info_t info;
     uint8_t kind = key.kind;
-    uint8_t scheme = key.scheme;
 
     if (out == NULL || kind >= 6u) {
         return -1;
     }
     uint32_t oad = 0x50000200u | ((uint32_t)k_freeze_oad_hi[kind] << 16);
     if (kind == ND_FREEZE_MINUTE) {
-        oad += (uint32_t)(scheme & 0x07u) << 13;
+        oad += (uint32_t)(key.scheme & 0x07u) << 13;
     }
     if (get_record_id_info(ctx, oad, &info) < 0) {
         return -1;
     }
     uint8_t on_flash = (uint8_t)(kind <= ND_FREEZE_MONTH);
-    uint16_t record_id = (uint16_t)info.save_index;
     out->save_index = info.save_index;
     out->sequence_index = info.sequence_index;
     out->capture_index = info.capture_index;
     out->depth_index = info.depth_index;
     out->on_flash = on_flash;
+    out->default_depth = 0u;
     if (kind == ND_FREEZE_MINUTE) {
         out->area_bytes = (uint32_t)MinuteFreeze_SECTION_SIZE * 4096u;
-        out->default_depth = 0u;
         return 0;
     }
     uint32_t addr = 0u;
+    uint16_t rec_id = (uint16_t)info.save_index;
     out->area_bytes = 0u;
-    out->default_depth = 0u;
     int ret = on_flash
-        ? supply_event_flash_2_info(ctx, record_id, &addr, &out->area_bytes,
+        ? supply_event_flash_2_info(ctx, rec_id, &addr, &out->area_bytes,
                                     &out->default_depth)
-        : supply_event_info(ctx, record_id, &addr, &out->area_bytes,
+        : supply_event_info(ctx, rec_id, &addr, &out->area_bytes,
                             &out->default_depth);
     return ret < 0 ? -1 : 0;
 }
@@ -520,7 +142,7 @@ int sg_freeze_capture_bytes(void *ctx, uint8_t scheme, const uint8_t *capture,
     uint8_t *tmpbuf =
         ctx != NULL ? ((stategrid_context_t *)ctx)->work.work.record.capture_value
                     : NULL;
-    uint32_t offset = 5u + 5u;
+    uint32_t offset = 10u;
 
     if (capture == NULL || out == NULL) {
         return -1;
@@ -552,15 +174,14 @@ int sg_freeze_record_create(void *ctx, nd_freeze_key_t key,
 {
     uint8_t payload[20];
     uint8_t kind = key.kind;
-    uint8_t scheme = key.scheme;
     uint8_t *arg = NULL;
 
     if (kind >= 6u) {
         return -1;
     }
-    uint16_t record_id = kind == ND_FREEZE_MINUTE
-                             ? (uint16_t)(MinuteFreeze1 + (scheme & 0x07u))
-                             : k_freeze_record[kind];
+    uint16_t record_id = (uint16_t)(k_freeze_record[kind]
+                                    + (kind == ND_FREEZE_MINUTE
+                                           ? (key.scheme & 0x07u) : 0u));
     if (when != NULL) {
         sg_datetime_payload(0x20210200u, when, kind == ND_FREEZE_INSTANT,
                             payload);
@@ -574,17 +195,14 @@ int sg_freeze_last_sequence(void *ctx, uint8_t scheme, uint32_t *out)
 {
     uint8_t buf[20];
 
-    buf[2] = 0u;
-    buf[3] = 0u;
-    buf[4] = 0u;
-    buf[5] = 0u;
     if (out == NULL) {
         return -1;
     }
-    int ret = stategrid_dl698_read_record_data(
-        ctx, buf, 0x50020200u,
-        0x20230200u + ((uint32_t)(scheme & 0x07u) << 13), 1u, sizeof(buf));
-    if (ret <= 0) {
+    memset(&buf[2], 0, 4u);
+    if (stategrid_dl698_read_record_data(
+            ctx, buf, 0x50020200u,
+            0x20230200u + ((uint32_t)(scheme & 0x07u) << 13), 1u,
+            sizeof(buf)) <= 0) {
         return -1;
     }
     *out = buf_to_uint32_msb(buf + 1 + CIRCULAR_OFFSET_SEQUENCE);
@@ -682,16 +300,15 @@ void check_RtcBat_volt(stategrid_context_t *instance)
 {
     struct mbase_control_block_t *m = MBASE_OF(instance);
     stategrid_board_state_t *board = stategrid_board_root();
-    nd_rtc_battery_state_t battery_state = {
+    nd_rtc_battery_state_t s = {
         .undervoltage = nd_mbase_RtcBat_UnderV_state(m),
         .counter = board->app.rtc_battery_counter,
     };
 
     nd_rtc_battery_tick(nd_mbase_voltage_battery(m),
-                        RtcBat_Low_Level_Dwn, RtcBat_Low_Level_Up,
-                        &battery_state);
-    board->app.rtc_battery_counter = battery_state.counter;
-    nd_mbase_RtcBat_UnderV_state(m) = battery_state.undervoltage;
+                        RtcBat_Low_Level_Dwn, RtcBat_Low_Level_Up, &s);
+    board->app.rtc_battery_counter = s.counter;
+    nd_mbase_RtcBat_UnderV_state(m) = s.undervoltage;
 }
 
 __attribute__((noinline))
@@ -734,26 +351,33 @@ void save_relay_state(stategrid_context_t *instance)
                   (uint8_t *)&nd_mbase_cmd(m), len, 1u);
 }
 
+static void relay_switch_event(void *instance, uint16_t record_id, uint8_t *flag)
+{
+    send_event_mesg_pro(instance, NULL, record_id, NULL, 1);
+    *flag = 0x5Au;
+}
+
 __attribute__((noinline))
 void relay_control_second(void *instance)
 {
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
     struct mbase_control_block_t *m = ctx->mbase;
     load_control_state_t *state = ctx->relay_control;
-    nd_load_inputs_t inputs;
-    nd_load_actions_t actions;
 
     if (state == NULL) {
         return;
     }
 
-    inputs.current = nd_mbase_current_l(m);
-    inputs.voltage = nd_mbase_voltage_ac(m);
-    inputs.volt_low = nd_mbase_volt_78(m);
-    inputs.volt_high = nd_mbase_volt_120(m);
-    inputs.protection_current = nd_mbase_I_Prot(m);
-    inputs.protection_minutes = nd_mbase_Prot_time(m);
-    inputs.factory_mode = nd_mbase_factor_mode(m);
+    nd_load_inputs_t inputs = {
+        .current = nd_mbase_current_l(m),
+        .voltage = nd_mbase_voltage_ac(m),
+        .volt_low = nd_mbase_volt_78(m),
+        .volt_high = nd_mbase_volt_120(m),
+        .protection_current = nd_mbase_I_Prot(m),
+        .protection_minutes = nd_mbase_Prot_time(m),
+        .factory_mode = nd_mbase_factor_mode(m),
+    };
+    nd_load_actions_t actions;
     uint8_t command = nd_mbase_sta(m);
     uint8_t voltage_ok = (uint8_t)(inputs.factory_mode
                                    || (inputs.voltage >= inputs.volt_low
@@ -777,7 +401,8 @@ void relay_control_second(void *instance)
     nd_mbase_limitmin(m) = load_control_limit_minutes(state);
     nd_mbase_sta(m) = load_control_command(state);
 
-    if (actions.connect || actions.disconnect) {
+    uint8_t moved = (uint8_t)(actions.connect || actions.disconnect);
+    if (moved) {
         if (actions.connect) {
             Magnetic_hold_relay_connect();
         }
@@ -788,18 +413,15 @@ void relay_control_second(void *instance)
         sg_relay_on_chk = 0u;
     }
     if (actions.event_switch_on) {
-        send_event_mesg_pro(instance, NULL, SwitchOnS, NULL, 1);
-        nd_mbase_switch_on_succees(m) = 0x5Au;
+        relay_switch_event(instance, SwitchOnS, &nd_mbase_switch_on_succees(m));
     }
     if (actions.event_switch_off) {
-        send_event_mesg_pro(instance, NULL, SwitchOffS, NULL, 1);
-        nd_mbase_switch_off_succees(m) = 0x5Au;
+        relay_switch_event(instance, SwitchOffS, &nd_mbase_switch_off_succees(m));
     }
     if (actions.transition) {
         nd_mbase_relayerr_record(m) = 0x5Au;
         nd_mbase_relay_do(m) = 0u;
-    } else if (nd_mbase_relay_do(m) == 0x5Au
-               && (actions.connect || actions.disconnect)) {
+    } else if (moved && nd_mbase_relay_do(m) == 0x5Au) {
         nd_mbase_relay_do(m) = 0u;
     }
     if (voltage_ok) {
@@ -807,7 +429,8 @@ void relay_control_second(void *instance)
     }
 }
 
-static void report_switch_success(void *instance, uint8_t *flag, uint32_t code)
+static __attribute__((noinline)) void report_switch_success(
+    void *instance, uint8_t *flag, uint32_t code)
 {
     if (*flag == 0x5Au) {
         *flag = 0u;
@@ -822,8 +445,6 @@ void relay_control_led(void *instance)
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
     struct mbase_control_block_t *m = ctx->mbase;
     load_control_state_t *state = ctx->relay_control;
-    nd_load_feedback_inputs_t inputs;
-    nd_load_feedback_t feedback;
 
     if (nd_mbase_Page_ID(m) == 0xFFFFu) {
         nd_board_relay_led_set(1);
@@ -833,13 +454,16 @@ void relay_control_led(void *instance)
         return;
     }
 
-    inputs.active_power = nd_mbase_active_power(m);
-    inputs.current = nd_mbase_current_l(m);
-    inputs.relay_off_elapsed = sg_relay_off_chk;
-    inputs.relay_on_elapsed = sg_relay_on_chk;
-    inputs.feedback_threshold = Relay_Ck_Time;
-    inputs.min_current = MIN_CURRENT;
-    inputs.suppress_feedback = (uint8_t)(ctx->relay_ui.led_flash > 0u);
+    nd_load_feedback_inputs_t inputs = {
+        .active_power = nd_mbase_active_power(m),
+        .current = nd_mbase_current_l(m),
+        .relay_off_elapsed = sg_relay_off_chk,
+        .relay_on_elapsed = sg_relay_on_chk,
+        .feedback_threshold = Relay_Ck_Time,
+        .min_current = MIN_CURRENT,
+        .suppress_feedback = (uint8_t)(ctx->relay_ui.led_flash > 0u),
+    };
+    nd_load_feedback_t feedback;
 
     load_control_feedback(state, &inputs, &feedback);
 
@@ -917,24 +541,22 @@ static void mb_set8(void *instance, uint32_t off, int32_t value)
     }
 }
 
+static void mb_copy(void *instance, uint32_t off, uint8_t *buf, uint16_t len)
+{
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    if (m != NULL) {
+        memcpy(buf, (const uint8_t *)m + off, len);
+    }
+}
+
 uint32_t (*nd_mb_connect_timeout_ptr(void *instance))[2]
 {
     return nd_mbase_connect_timeout(nd_mb_mbase(instance));
 }
 
-uint32_t (*nd_mb_esam_connect_timeout_ptr(void *instance))[2]
-{
-    return nd_mbase_esam_connect_timeout(nd_mb_mbase(instance));
-}
-
 uint8_t (*nd_mb_connect_status_ptr(void *instance))[2]
 {
     return nd_mbase_connect_status(nd_mb_mbase(instance));
-}
-
-uint32_t (*nd_mb_connect_timeout_cnt_ptr(void *instance))[2]
-{
-    return nd_mbase_connect_timeout_cnt(nd_mb_mbase(instance));
 }
 
 int nd_mb_get_valid(void *instance)
@@ -1253,21 +875,13 @@ void nd_mb_set_active_report_retry_dly(void *instance, uint16_t type,
 
 void nd_mb_get_tsa(void *instance, uint8_t *buf, uint16_t length)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-
-    if (m != NULL) {
-        memcpy(buf, nd_mbase_tsa(m), length);
-    }
+    mb_copy(instance, nd_mbase_offset_tsa(), buf, length);
 }
 
 void nd_mb_get_report_random_data(void *instance, uint8_t *buf,
                                   uint16_t length)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-
-    if (m != NULL) {
-        memcpy(buf, nd_mbase_report_random_data(m), length);
-    }
+    mb_copy(instance, nd_mbase_offset_report_random_data(), buf, length);
 }
 
 void nd_mb_do_save_active_report_state(void *instance)

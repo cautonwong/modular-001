@@ -31,19 +31,19 @@
 #include "components/services/time_format/time_format.h"
 #include "domains/power_control/tariff/tariff.h"
 
-unsigned char ft_adj_meter(void *instance, uint8_t *p_rx) __attribute__((noinline));
-void report_mode_set_from_645(void *instance, uint8_t *report_mode) __attribute__((noinline));
-void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length) __attribute__((noinline));
-uint8_t read_mcu_rtc(uint8_t addr, struct tm *time) __attribute__((noinline));
-uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((noinline));
-uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((noinline));
-uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len) __attribute__((noinline));
-unsigned char GetWeek645(unsigned char *Addr) __attribute__((noinline));
+unsigned char ft_adj_meter(void *instance, uint8_t *p_rx);
+void report_mode_set_from_645(void *instance, uint8_t *report_mode);
+void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length);
+uint8_t read_mcu_rtc(uint8_t addr, struct tm *time);
+uint8_t write_mcu_rtc(uint8_t addr, uint8_t *buf, uint16_t len);
+uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len);
+uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len);
+unsigned char GetWeek645(unsigned char *Addr);
 uint8_t get_current_plc_baud(void *instance);
-unsigned char Date_645Format_Check(unsigned char *Addr) __attribute__((noinline));
-unsigned char Time_645Format_Check(unsigned char *Addr) __attribute__((noinline));
-unsigned char ChangeTime_Format_Check(unsigned char *Addr) __attribute__((noinline));
-unsigned char Comm485Baut_Check(unsigned char Baut) __attribute__((noinline));
+unsigned char Date_645Format_Check(unsigned char *Addr);
+unsigned char Time_645Format_Check(unsigned char *Addr);
+unsigned char ChangeTime_Format_Check(unsigned char *Addr);
+unsigned char Comm485Baut_Check(unsigned char Baut);
 
 #define FEE_TARIFF  (F_TOUChange + F_ChangeTmOn + F_DAYTABChange)
 
@@ -58,9 +58,21 @@ const display_645_entry_t k_display_645_tab[DISPLAY_645_TAB_COUNT] = {
     { 0x0400040Eu, 0xB006u, 1u }, { 0x04000409u, 0xB007u, 0u },
 };
 
-static void record_event_645(void *instance, uint8_t event)
+static __attribute__((noinline)) void record_event_645(void *instance,
+                                                       uint8_t event)
 {
     record_event_no_mesg_pro(instance, NULL, event, NULL, 1);
+}
+
+static __attribute__((noinline)) void backup_oad_645(void *instance,
+                                                     uint32_t oad,
+                                                     uint16_t dst_id,
+                                                     uint8_t *tmp, uint8_t len)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    memset(tmp, 0, len);
+    nd_sg698_read_oad(instance, oad, tmp, len);
+    sg_param_write(port, dst_id, tmp, len);
 }
 
 static void __attribute__((noinline))
@@ -242,12 +254,12 @@ static void chgtime_io(void *instance, uint32_t addr, uint8_t *buf, int write)
     sg_param_write(port, (uint16_t)(addr), (uint8_t *)&b, 7);
 }
 
-static uint8_t hex_bcd_storage_len(uint32_t addr, uint8_t length)
+static __attribute__((noinline)) uint8_t hex_bcd_storage_len(uint32_t addr, uint8_t length)
 {
-    static const uint32_t k_len4[] = {
+    static const uint16_t k_len4[5] = {
         ImaxProtectValue, Meter_CT, Meter_PT, IrAuthenTime, Meter_Const1
     };
-    for (uint8_t i = 0; i < sizeof(k_len4) / sizeof(k_len4[0]); i++)
+    for (uint8_t i = 0; i < 5u; i++)
         if (addr == k_len4[i]) return 4;
     if (addr == (SeasonDay_Para + 4)) return 1;
     return length;
@@ -303,41 +315,31 @@ static uint8_t baud_645_from_698(uint8_t baut)
 typedef struct {
     uint32_t di;
     uint16_t off;
-    uint8_t rw;     /* low nibble rkind, high nibble wkind (0xF read-only) */
-    uint8_t size_oidx; /* low nibble size, high nibble static offset index */
+    uint8_t rw;   /* low nibble rkind, high nibble wkind (0xF read-only) */
+    uint8_t size;
 } ram_rw_t;
 
-static const uint16_t k_static_offsets[] = {
-    (uint16_t)nd_mbase_offset_lcd_autodis_list_num(), (uint16_t)nd_mbase_offset_lcd_autodis_keep_sec(),
-    (uint16_t)nd_mbase_offset_energy_point(), (uint16_t)nd_mbase_offset_power_point(),
-    (uint16_t)nd_mbase_offset_lcd_keydis_list_num(), (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(),
-    (uint16_t)nd_mbase_offset_Baut_plc(), (uint16_t)nd_mbase_offset_Baut_rs485(),
-    (uint16_t)nd_mbase_offset_report_mode_645(), (uint16_t)nd_mbase_offset_OverCurrent_threshold(),
-    (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), (uint16_t)nd_mbase_offset_lcd_keydis_keep_sec(),
-    (uint16_t)nd_mbase_offset_active_report_sec_limit(), (uint16_t)nd_mbase_offset_no_filt(),
-};
-
 static const ram_rw_t k_ram_rw[] = {
-    { 0x04000301u, (uint16_t)nd_mbase_offset_lcd_autodis_list_num(), 0x01, 0x01 },
-    { 0x04000302u, (uint16_t)nd_mbase_offset_lcd_autodis_keep_sec(), 0x11, 0x12 },
-    { 0x04000303u, (uint16_t)nd_mbase_offset_energy_point(), 0x01, 0x21 },
-    { 0x04000304u, (uint16_t)nd_mbase_offset_power_point(), 0x01, 0x31 },
-    { 0x04000305u, (uint16_t)nd_mbase_offset_lcd_keydis_list_num(), 0x01, 0x41 },
-    { 0x04000308u, (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(), 0x01, 0x51 },
-    { 0x04000701u, 0, 0xFC, 0x01 },
-    { 0x04000703u, (uint16_t)nd_mbase_offset_Baut_rs485(), 0x46, 0x71 },
-    { 0x04000705u, (uint16_t)nd_mbase_offset_Baut_plc(), 0x37, 0x61 },
-    { 0x04001104u, (uint16_t)nd_mbase_offset_report_mode_645(), 0x53, 0x88 },
-    { 0x04090801u, (uint16_t)nd_mbase_offset_OverCurrent_threshold(), 0x64, 0x94 },
-    { 0x04090802u, (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), 0x01, 0xA1 },
-    { 0x04100901u, (uint16_t)nd_mbase_offset_lcd_keydis_keep_sec(), 0x11, 0xB2 },
-    { 0xA601100Fu, 0, 0xFB, 0x04 },
-    { 0xA8000100u, (uint16_t)nd_mbase_offset_factor_mode(), 0xF8, 0x01 },
-    { 0xA8F00002u, (uint16_t)nd_mbase_offset_blt_alarm(), 0x7A, 0x04 },
-    { 0xA8F00003u, (uint16_t)nd_mbase_offset_metertype(), 0x89, 0x02 },
-    { 0xA8F00051u, (uint16_t)nd_mbase_offset_active_report_sec_limit(), 0x23, 0xC2 },
-    { 0xA8F00052u, (uint16_t)nd_mbase_offset_no_filt(), 0x23, 0xD1 },
-    { 0xA8F00055u, (uint16_t)nd_mbase_offset_EC_SaveDiff(), 0x83, 0x02 },
+    { 0x04000301u, (uint16_t)nd_mbase_offset_lcd_autodis_list_num(), 0x01, 1 },
+    { 0x04000302u, (uint16_t)nd_mbase_offset_lcd_autodis_keep_sec(), 0x11, 2 },
+    { 0x04000303u, (uint16_t)nd_mbase_offset_energy_point(), 0x01, 1 },
+    { 0x04000304u, (uint16_t)nd_mbase_offset_power_point(), 0x01, 1 },
+    { 0x04000305u, (uint16_t)nd_mbase_offset_lcd_keydis_list_num(), 0x01, 1 },
+    { 0x04000308u, (uint16_t)nd_mbase_offset_lcd_poweron_all_dis_time(), 0x01, 1 },
+    { 0x04000701u, 0, 0xFC, 1 },
+    { 0x04000703u, (uint16_t)nd_mbase_offset_Baut_rs485(), 0x46, 1 },
+    { 0x04000705u, (uint16_t)nd_mbase_offset_Baut_plc(), 0x37, 1 },
+    { 0x04001104u, (uint16_t)nd_mbase_offset_report_mode_645(), 0x53, 8 },
+    { 0x04090801u, (uint16_t)nd_mbase_offset_OverCurrent_threshold(), 0x64, 4 },
+    { 0x04090802u, (uint16_t)nd_mbase_offset_OverCurrent_duration_para(), 0x01, 1 },
+    { 0x04100901u, (uint16_t)nd_mbase_offset_lcd_keydis_keep_sec(), 0x11, 2 },
+    { 0xA601100Fu, 0, 0xFB, 4 },
+    { 0xA8000100u, (uint16_t)nd_mbase_offset_factor_mode(), 0xF8, 1 },
+    { 0xA8F00002u, (uint16_t)nd_mbase_offset_blt_alarm(), 0x7A, 4 },
+    { 0xA8F00003u, (uint16_t)nd_mbase_offset_metertype(), 0x89, 2 },
+    { 0xA8F00051u, (uint16_t)nd_mbase_offset_active_report_sec_limit(), 0x23, 2 },
+    { 0xA8F00052u, (uint16_t)nd_mbase_offset_no_filt(), 0x23, 1 },
+    { 0xA8F00055u, (uint16_t)nd_mbase_offset_EC_SaveDiff(), 0x83, 2 },
 };
 
 static const ram_rw_t *ram_find(uint32_t id)
@@ -362,7 +364,7 @@ static bool ram_read(void *instance, uint32_t id, uint8_t *databuf)
     }
     const ram_rw_t *row = ram_find(id);
     if (row == NULL) return true;
-    uint8_t rkind = row->rw & 0x0Fu, size = row->size_oidx & 0x0Fu;
+    uint8_t rkind = row->rw & 0x0Fu, size = row->size;
     const uint8_t *src = (const uint8_t *)cb + row->off;
     switch (rkind) {
     case 1: *databuf = BYTE_BCD(src[0]); break;
@@ -403,13 +405,12 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     const ram_rw_t *row = ram_find(id);
-    uint8_t wkind, size, oidx;
+    uint8_t wkind, size;
 
     (void)length;
     if (row == NULL) return;
     wkind = (row->rw >> 4) & 0x0Fu;
-    size = row->size_oidx & 0x0Fu;
-    oidx = row->size_oidx >> 4;
+    size = row->size;
     if (wkind == 0x0Fu) return;
     uint8_t *field = (uint8_t *)m + row->off;
     switch (wkind) {
@@ -431,7 +432,7 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
     }
     case 5:
         memcpy(field, databuf, 8);
-        ee_static_write(port, k_static_offsets[oidx], field, 8);
+        ee_static_write(port, row->off, field, 8);
         report_mode_set_from_645(instance, databuf);
         return;
     case 7: case 8:
@@ -445,7 +446,7 @@ static void ram_write(void *instance, uint32_t id, uint8_t *databuf,
         return;
     default: memcpy(field, databuf, size); break;
     }
-    ee_static_write(port, k_static_offsets[oidx], field, size);
+    ee_static_write(port, row->off, field, size);
 }
 
 static void location_read(void *instance, uint8_t *pbuf)
@@ -547,9 +548,8 @@ int nd_sg645_format_io(void *instance, uint32_t id, uint32_t addr,
         return 0;
     case FORMAT_0A:
         if (write) {
-            uint8_t b2[2], buftmp[20] = { 0 };
-            nd_sg698_read_oad(instance, 0x41160200, buftmp, 20);
-            sg_param_write(port, (uint16_t)(BeforSet_Balance), buftmp, 20);
+            uint8_t b2[2], buftmp[20];
+            backup_oad_645(instance, 0x41160200u, BeforSet_Balance, buftmp, 20u);
             unbcd_rev(b2, &buf[1], 2);
             sg_param_write(port, (uint16_t)(addr), b2, 2);
             if (addr == Balance_Time && (b2[0] != buftmp[5] || b2[1] != buftmp[7])) {
@@ -579,9 +579,8 @@ int nd_sg645_format_io(void *instance, uint32_t id, uint32_t addr,
         {
             uint8_t word = swap_byte_bit(*buf);
             if (addr == Measure_Mode) {
-                uint8_t tmpbuf[3] = { 0 };
-                nd_sg698_read_oad(instance, 0x41120200, tmpbuf, 3);
-                sg_param_write(port, (uint16_t)(BeforSet_ActCom), tmpbuf, 3);
+                uint8_t tmpbuf[3];
+                backup_oad_645(instance, 0x41120200u, BeforSet_ActCom, tmpbuf, 3u);
                 m->active_energy_cal_word = word;
                 ee_static_write(port,
                         (uint16_t)(nd_mbase_offset_active_energy_cal_word()),
@@ -768,108 +767,81 @@ uint8_t nd_sg645_prepay_ok(void *instance, uint32_t id, uint8_t cmd)
     return true;
 }
 
-static uint8_t get_645displayid_info(void *instance, uint8_t *prx, uint32_t ID,
-                                     uint8_t *Addr, uint8_t *Format, uint8_t *Info)
-{
-    uint8_t idl0 = (uint8_t)ID, idl1 = (uint8_t)(ID >> 8);
-    uint16_t displayid = 0;
-    (void)instance;
-    if (idl0 == 0u || (idl1 != 0x01u && idl1 != 0x02u)) return RS_ERR_OTHERS;
-    uint32_t oad = buf_to_uint32_lsb(prx + 12);
-    const display_645_entry_t *e = k_display_645_tab;
-    for (; e < k_display_645_tab + DISPLAY_645_TAB_COUNT; e++) {
-        if (e->oad == oad && e->sequ == prx[16]) {
-            displayid = e->fsid;
-            break;
-        }
-    }
-    if (e == k_display_645_tab + DISPLAY_645_TAB_COUNT) {
-        static const uint16_t k_hi[3] = { 0xE000u, 0xC000u, 0xD000u };
-        uint32_t idh = oad >> 16;
-        uint8_t fl = (uint8_t)(oad >> 8);
-        uint16_t last = (uint16_t)((uint8_t)oad << 4);
-        if (idh > 2u || last > 12u || fl > 12u) return RS_ERR_OTHERS;
-        displayid = (uint16_t)(k_hi[idh] | fl | last);
-    }
-    uint32_t s_index = (idl1 == 0x01u ? AutoDisplayList : KeyDisplayList) + idl0 - 1u;
-    memcpy(Addr, &s_index, 4);
-    *Format = FORMAT_00;
-    s_index = SG645_INFO_R | SG645_INFO_W | SG645_INFO_E2PROM | 2u;
-    memcpy(Info, &s_index, 2);
-    mem_swap_cpy(prx + 12, (uint8_t *)&displayid, 2);
-    return 0;
-}
-
-static uint8_t get_645daytable_info(void *instance, uint8_t *prx, uint32_t ID,
-                                    uint8_t *Addr, uint8_t *Format, uint8_t *Info)
+static __attribute__((noinline)) int8_t get_comm_addr_info(
+    void *instance, uint8_t *prx, uint32_t ID,
+    uint32_t *Addr, uint8_t *Format, uint32_t *Info)
 {
     uint16_t idh = (uint16_t)(ID >> 16);
-    uint8_t idl0 = (uint8_t)ID;
-    uint32_t addr;
-    (void)instance; (void)prx;
-    if (idl0 > ND_TARIFF_MAX_DAY_TABLES) return RS_ERR_OTHERS;
-    if (idh == 0x0401u) addr = (idl0 == 0u) ? Season_Table0 : Day_Table00;
-    else if (idh == 0x0402u) addr = (idl0 == 0u) ? Season_Table1 : Day_Table10;
-    else return RS_ERR_OTHERS;
-    memcpy(Addr, &addr, 4);
-    *Format = FORMAT_0D;
-    addr = SG645_INFO_R | SG645_INFO_W | (SG645_INFO_E2PROM + 3u * ND_TARIFF_MAX_SEASONS);
-    memcpy(Info, &addr, 2);
-    return 0;
-}
-
-static uint8_t get_645holiday_info(void *instance, uint8_t *prx, uint32_t ID,
-                                   uint8_t *Addr, uint8_t *Format, uint8_t *Info)
-{
-    uint8_t idl0 = (uint8_t)ID, temp[6] = { 0 };
-    uint16_t year;
-    uint32_t addr;
+    uint8_t idl0 = (uint8_t)ID, idl1 = (uint8_t)(ID >> 8);
     (void)instance;
-    if (idl0 == 0u || idl0 > ND_TARIFF_MAX_HOLIDAYS) return RS_ERR_OTHERS;
-    temp[5] = BCD_BYTE(prx[12]);
-    temp[3] = BCD_BYTE(prx[13]);
-    temp[2] = BCD_BYTE(prx[14]);
-    temp[1] = BCD_BYTE(prx[15]);
-    temp[4] = GetWeek(&temp[3]);
-    year = (uint16_t)(temp[1] + 2000u);
-    temp[1] = (uint8_t)year;
-    temp[0] = (uint8_t)(year >> 8);
-    mem_swap_cpy(prx + 12, temp, 6);
-    addr = HoliDay_Table + idl0 - 1u;
-    memcpy(Addr, &addr, 4);
-    *Format = FORMAT_00;
-    addr = SG645_INFO_R | SG645_INFO_W | (SG645_INFO_E2PROM + 6u);
-    memcpy(Info, &addr, 2);
-    return 0;
-}
-
-static int8_t get_comm_addr_info(void *instance, uint8_t *p_rx, uint32_t ID,
-                                 uint8_t *Addr, uint8_t *Format, uint8_t *Info)
-{
-    switch ((uint16_t)(ID >> 16)) {
-    case 0x0404u: return (int8_t)get_645displayid_info(instance, p_rx, ID, Addr, Format, Info);
-    case 0x0401u:
-    case 0x0402u: return (int8_t)get_645daytable_info(instance, p_rx, ID, Addr, Format, Info);
-    case 0x0403u: return (int8_t)get_645holiday_info(instance, p_rx, ID, Addr, Format, Info);
-    default: return RS_ERR_OTHERS;
+    if (idh == 0x0404u) {
+        uint16_t displayid = 0;
+        if (idl0 == 0u || (idl1 != 0x01u && idl1 != 0x02u)) return RS_ERR_OTHERS;
+        uint32_t oad = buf_to_uint32_lsb(prx + 12);
+        const display_645_entry_t *e = k_display_645_tab;
+        for (; e < k_display_645_tab + DISPLAY_645_TAB_COUNT; e++) {
+            if (e->oad == oad && e->sequ == prx[16]) {
+                displayid = e->fsid;
+                break;
+            }
+        }
+        if (e == k_display_645_tab + DISPLAY_645_TAB_COUNT) {
+            static const uint16_t k_hi[3] = { 0xE000u, 0xC000u, 0xD000u };
+            uint32_t oh = oad >> 16;
+            uint8_t fl = (uint8_t)(oad >> 8);
+            uint16_t last = (uint16_t)((uint8_t)oad << 4);
+            if (oh > 2u || last > 12u || fl > 12u) return RS_ERR_OTHERS;
+            displayid = (uint16_t)(k_hi[oh] | fl | last);
+        }
+        *Addr = (idl1 == 0x01u ? AutoDisplayList : KeyDisplayList) + idl0 - 1u;
+        *Format = FORMAT_00;
+        *Info = SG645_INFO_R | SG645_INFO_W | SG645_INFO_E2PROM | 2u;
+        mem_swap_cpy(prx + 12, (uint8_t *)&displayid, 2);
+        return 0;
     }
+    if (idh == 0x0401u || idh == 0x0402u) {
+        if (idl0 > ND_TARIFF_MAX_DAY_TABLES) return RS_ERR_OTHERS;
+        *Addr = (idh == 0x0401u) ? (idl0 == 0u ? Season_Table0 : Day_Table00)
+                                 : (idl0 == 0u ? Season_Table1 : Day_Table10);
+        *Format = FORMAT_0D;
+        *Info = SG645_INFO_R | SG645_INFO_W | (SG645_INFO_E2PROM + 3u * ND_TARIFF_MAX_SEASONS);
+        return 0;
+    }
+    if (idh == 0x0403u) {
+        uint8_t temp[6] = { 0 };
+        if (idl0 == 0u || idl0 > ND_TARIFF_MAX_HOLIDAYS) return RS_ERR_OTHERS;
+        temp[5] = BCD_BYTE(prx[12]);
+        temp[3] = BCD_BYTE(prx[13]);
+        temp[2] = BCD_BYTE(prx[14]);
+        temp[1] = BCD_BYTE(prx[15]);
+        temp[4] = GetWeek(&temp[3]);
+        uint16_t year = (uint16_t)(temp[1] + 2000u);
+        temp[1] = (uint8_t)year;
+        temp[0] = (uint8_t)(year >> 8);
+        mem_swap_cpy(prx + 12, temp, 6);
+        *Addr = HoliDay_Table + idl0 - 1u;
+        *Format = FORMAT_00;
+        *Info = SG645_INFO_R | SG645_INFO_W | (SG645_INFO_E2PROM + 6u);
+        return 0;
+    }
+    return RS_ERR_OTHERS;
 }
 
-static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
-                                    uint8_t *Len)
+static __attribute__((noinline)) uint8_t comm_write_datacheck(
+    void *instance, uint32_t ID, uint8_t *p_rx, uint8_t *Len)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
     typedef struct {
-        uint16_t lo;
-        uint16_t hi;
+        uint16_t lo_span; /* bits 0..13: lo, bits 14..15: hi - lo (0..3) */
         uint8_t op_fee;
         uint8_t a;
         uint8_t b;
         uint8_t err;
     } write_rule_t;
+    _Static_assert(sizeof(write_rule_t) == 6u, "compact write_rule_t");
 #define WR_RULE(lo, hi, op, a, b, err, fee) \
-    { (lo), (hi), (uint8_t)((op) | ((fee) << 4)), (a), (b), (uint8_t)(err) }
+    { (uint16_t)((lo) | (((hi) - (lo)) << 14)), (uint8_t)((op) | ((fee) << 4)), (a), (b), (uint8_t)(err) }
     static const write_rule_t rules[] = {
         WR_RULE(0x0101u, 0x0101u, 4, 0, 0, 0, FEE_TARIFF),
         WR_RULE(0x0102u, 0x0102u, 5, 0, 0, 0, FEE_TARIFF),
@@ -903,7 +875,8 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
     if (idh1 == 0x04u && idh0 == 0x00u) {
         const write_rule_t *r = rules;
         for (; r < rules + sizeof(rules) / sizeof(rules[0]); r++) {
-            if (idlo < r->lo || idlo > r->hi) continue;
+            uint16_t lo = (uint16_t)(r->lo_span & 0x3FFFu);
+            if ((uint16_t)(idlo - lo) > (uint16_t)(r->lo_span >> 14)) continue;
             uint8_t op = r->op_fee & 0x0Fu;
             switch (op) {
             case 0: case 1: case 2: case 3: {
@@ -939,10 +912,9 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
             }
             case 11: err = Comm485Baut_Check(*p_rx); break;
             case 12: {
-                uint8_t tmp[2] = { 0 };
+                uint8_t tmp[2];
                 if (*p_rx == 0 || *p_rx > ND_TARIFF_MAX_DAY_TABLES) err = RS_ERR_OTHERS;
-                nd_sg698_read_oad(instance, 0x40130200, tmp, 2);
-                sg_param_write(port, (uint16_t)(BeforSet_WeekTab), tmp, 2);
+                backup_oad_645(instance, 0x40130200u, BeforSet_WeekTab, tmp, 2u);
                 record_event_645(instance, WeekTabWrS);
                 break;
             }
@@ -979,20 +951,21 @@ static uint8_t comm_write_datacheck(void *instance, uint32_t ID, uint8_t *p_rx,
 static unsigned char cmp_comm_data_len(unsigned long ID, unsigned char DataLen,
                                        unsigned char TableLen)
 {
-    uint8_t idh1 = (uint8_t)(ID >> 24), idh0 = (uint8_t)(ID >> 16);
-    uint8_t idl1 = (uint8_t)(ID >> 8), idl0 = (uint8_t)ID;
-    if (idh1 == 0x04 && (idh0 == 0x01 || idh0 == 0x02) && idl1 == 0) {
-        if (idl0 != 0 && idl0 > ND_TARIFF_MAX_DAY_TABLES) return 0;
-        if (DataLen % 3) return RS_ERR_LEN;
-        if (idl0 == 0)
-            return DataLen > 3 * ND_TARIFF_MAX_SEASONS ? RS_ERR_SEAOV : 0;
-        return DataLen > 3 * ND_TARIFF_MAX_PERIODS ? RS_ERR_TOUOV : 0;
+    uint8_t idh0 = (uint8_t)(ID >> 16), idl1 = (uint8_t)(ID >> 8), idl0 = (uint8_t)ID;
+    if ((uint8_t)(ID >> 24) == 0x04u) {
+        if ((idh0 == 0x01u || idh0 == 0x02u) && idl1 == 0u) {
+            if (idl0 > ND_TARIFF_MAX_DAY_TABLES) return 0;
+            if (DataLen % 3u) return RS_ERR_LEN;
+            return idl0 == 0u
+                       ? (DataLen > 3u * ND_TARIFF_MAX_SEASONS ? RS_ERR_SEAOV : 0)
+                       : (DataLen > 3u * ND_TARIFF_MAX_PERIODS ? RS_ERR_TOUOV : 0);
+        }
+        if (idh0 == 0x04u && (uint8_t)(idl1 - 1u) <= 1u)
+            return TableLen == 2u ? 0 : RS_ERR_LEN;
+        if (idh0 == 0x03u) return TableLen == 6u ? 0 : RS_ERR_LEN;
+        if (idh0 == 0x00u && idl1 == 0x02u && idl0 == 0x05u)
+            return DataLen == 2u ? 0 : RS_ERR_LEN;
     }
-    if (idh1 == 0x04 && idh0 == 0x04 && (uint8_t)(idl1 - 1u) <= 1u)
-        return TableLen == 2 ? 0 : RS_ERR_LEN;
-    if (idh1 == 0x04 && idh0 == 0x03) return TableLen == 6 ? 0 : RS_ERR_LEN;
-    if (idh1 == 0x04 && idh0 == 0x00 && idl1 == 0x02 && idl0 == 0x05)
-        return DataLen == 2 ? 0 : RS_ERR_LEN;
     return DataLen == TableLen ? 0 : RS_ERR_LEN;
 }
 
@@ -1023,8 +996,8 @@ int8_t nd_sg645_comm_write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         addr = (uint32_t)t_addr;
         format = (uint8_t)t_format;
     } else {
-        if (get_comm_addr_info(instance, p_rx, id, (uint8_t *)&addr, &format,
-                               (uint8_t *)&info) != 0) return RS_ERR_OTHERS;
+        if (get_comm_addr_info(instance, p_rx, id, &addr, &format, &info) != 0)
+            return RS_ERR_OTHERS;
     }
     if ((info & SG645_INFO_W) == 0
         || ((info & SG645_INFO_FACTORY) && m->factor_mode == false)) return RS_ERR_WR;

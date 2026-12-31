@@ -23,18 +23,14 @@ unsigned int GetTotalDay645(unsigned char *Addr)
 {
     uint8_t t[3];
     bcd_to_hex_array(t, Addr, 3);
-    unsigned int Year = t[2];
-    unsigned int Mon = t[1];
-    unsigned int Day = t[0];
-
-    Day = Day + DayTab[Mon] + Year * 365 + (Year >> 2) + 1;
-    if (((Year & 0x03) == 0) && (Mon <= 2)) Day--;
-    return Day;
+    return GetTotalDay(t);
 }
 
 unsigned char GetWeek645(unsigned char *Addr)
 {
-    return (unsigned char)((GetTotalDay645(Addr) + 5) % 7);
+    uint8_t t[3];
+    bcd_to_hex_array(t, Addr, 3);
+    return GetWeek(t);
 }
 
 unsigned char GetMonMaxDay645(unsigned char *Addr)

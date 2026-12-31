@@ -8,6 +8,7 @@
 #include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
+#include "targets/metering/stategrid_single/app/sg_adapters.h"
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/core/ports/pipeline_view.h"
 #include "components/core/utils/utils.h"
@@ -743,45 +744,6 @@ int16_t supply_event_flash_2_info(void *instance, uint16_t event_flag, uint32_t*
     return -1;
 }
 
-//快照记录头类型
-// 冻结记录头
-const uint32_t record_head_freez[] = {2, 0x20230200, 0x20210200 };
-
-// 标准事件记录头   事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态
-const uint32_t record_head_t0[] = {5, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200};
-
-// 分项事件记录头    事件记录序号、事件发生时间、事件结束时间、事件上报状态
-const uint32_t record_head_t1[] = {4, 0x20220200, 0x201E0200, 0x20200200, 0x33000200};
-// 其他事件记录头种类 待添加
-
-//
-//const uint32_t record_head_t2[] = {  };
-
-// 事件清零事件记录头   事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、事件清零列表
-const uint32_t record_head_t3[] = { 6, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0x330C0206 };
-
-// 编程记录事件记录头  事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、编程对象列表
-const uint32_t record_head_t4[] = { 6, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0x33020206 };
-
-// 时段表编程事件记录头  事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、编程时段表对象、编程前时段表
-const uint32_t record_head_t5[] = { 7, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0x33140206, 0x33140207 };
-
-// 节假日编程事件记录头  事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、编程节假日对象、编程前节假日内容
-const uint32_t record_head_t6[] = { 7, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0x33150206, 0x33150207 };
-
-// 异常插卡事件记录单元    事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、卡序列号	octet-string、插卡错误信息字	unsigned、插卡操作命令头	octet-string、插卡错误响应状态  long-unsigned
-const uint32_t record_head_t7[] = { 9, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200,    0x33100206, 0x33100207, 0x33100208, 0x33100209 };
-
-// 退费事件记录记录头  事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、退费金额
-const uint32_t record_head_t8[] = { 6, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0x33110206 };
-
-
-// 645编程记录事件记录头  事件记录序号、事件发生时间、事件结束时间、时间发生源、事件上报状态 、编程对象列表645、 操作者代码
-const uint32_t record_head_t9[] = { 7, 0x20220200, 0x201E0200, 0x20200200, 0x20240200, 0x33000200, 0xFFFE0000, 0xFFFE0001 };
-
-
-
-
 //远程OI
 const uint16_t fr698_remote_oi[] =
 {
@@ -956,16 +918,16 @@ struct rec_conv_row {
     uint32_t key;
     uint8_t orig;
     uint8_t store;
-    uint8_t dialects;
-    uint8_t op;
-    uint8_t arg;
-    uint8_t mask;
+    uint8_t op_dial;   /* bits 0..1: dialects (1=698, 2=645, 3=both), bits 2..7: op */
+    uint8_t arg_mask;  /* bits 0..1: mask, bits 2..7: arg */
 };
-_Static_assert(sizeof(struct rec_conv_row) == 12u, "compact conversion row");
+_Static_assert(sizeof(struct rec_conv_row) == 8u, "compact conversion row");
 #define REC_LEN_NONE 0xFFu
 #define REC_MASK_FULL 0u
 #define REC_MASK_CLASS 1u
 #define REC_MASK_ANY 2u
+#define REC_ROW(k, o, s, d, op, arg, m) \
+    { (k), (o), (s), (uint8_t)(((op) << 2) | (d)), (uint8_t)(((arg) << 2) | (m)) }
 static uint32_t rec_row_mask(uint8_t mask)
 {
     static const uint32_t k_masks[3] = {
@@ -995,7 +957,7 @@ static uint8_t rec_energy_sign(uint16_t oi)
     return (q == 0u) || ((uint8_t)(q - 3u) <= 1u);
 }
 
-static __attribute__((noinline)) int64_t rec_energy_value(const uint8_t *src, uint8_t sign_flag)
+static int64_t rec_energy_value(const uint8_t *src, uint8_t sign_flag)
 {
     uint32_t lo = ((uint32_t)src[1] << 24) | ((uint32_t)src[2] << 16)
                 | ((uint32_t)src[3] << 8) | src[4];
@@ -1031,18 +993,16 @@ static int rec_energy_convert(uint8_t dialect, void *instance,
         if (!is_e) return 0;
         uint8_t width = (attr == 4u) ? 5 : 4;
         uint8_t pad = (attr == 2u) ? 1 : 4;
-        if (index) {
-            src += pad;
-            ndv_memcopy(des, src, width);
-            return width;
-        }
+        uint8_t n = index ? 1u : block_num;
         uint8_t *p = des;
-        src += (uint16_t)(2u + pad);
-        for (uint8_t i = 0; i < block_num; i++) {
+        if (!index) src += 2u;
+        for (uint8_t i = 0; i < n; i++) {
+            src += pad;
             ndv_memcopy(p, src, width);
-            src += (uint8_t)(width + pad);
+            src += width;
             p += width;
         }
+        if (index) return width;
         memset(p, 0, (uint16_t)(13u - block_num) * width);
         return (int)(13u * width);
     }
@@ -1052,79 +1012,74 @@ static int rec_energy_convert(uint8_t dialect, void *instance,
     if (index && (uint8_t)oad_src == 0) src += (index - 1) * 5;
     uint8_t count = index ? 1 : block_num;
     uint8_t *p = des;
-    if (dialect == 1) {
-        uint8_t tag = (attr == 2u)
-            ? (sign_flag ? TYPE_double_long : TYPE_double_long_unsigned)
-            : (sign_flag ? TYPE_long64 : TYPE_long64_unsigned);
-        if (!index) {
-            *p++ = TYPE_array;
-            *p++ = block_num;
-        }
-        for (uint8_t i = 0; i < count; i++) {
-            int64_t v = rec_energy_value(src, sign_flag);
+    uint8_t tag = (attr == 2u)
+        ? (sign_flag ? TYPE_double_long : TYPE_double_long_unsigned)
+        : (sign_flag ? TYPE_long64 : TYPE_long64_unsigned);
+    if (dialect == 1 && !index) {
+        *p++ = TYPE_array;
+        *p++ = block_num;
+    }
+    for (uint8_t i = 0; i < count; i++, src += 5) {
+        int64_t v = rec_energy_value(src, sign_flag);
+        int64_t v100 = (attr == 2u) ? nd_div_s64_u32(v, 100u) : v;
+        if (dialect == 1) {
             *p++ = tag;
-            if (attr == 2u) {
-                (void)uint32_to_buf_msb((uint32_t)nd_div_s64_u32(v, 100u), p);
-                p += 4;
-            } else {
-                (void)uint32_to_buf_msb((uint32_t)((uint64_t)v >> 32), p);
-                (void)uint32_to_buf_msb((uint32_t)v, p + 4);
-                p += 8;
+            if (attr != 2u) {
+                p += uint32_to_buf_msb((uint32_t)((uint64_t)v100 >> 32), p);
             }
-            src += 5;
-        }
-    } else {
-        for (uint8_t i = 0; i < count; i++) {
-            int64_t v = nd_div_s64_u32(rec_energy_value(src, sign_flag), 100u);
-            if (sign_flag) HEX_BCD_Signed((int32_t)v, p, 4);
-            else HEX_BCD(p, (uint32_t)v);
+            p += uint32_to_buf_msb((uint32_t)v100, p);
+        } else {
+            if (sign_flag) HEX_BCD_Signed((int32_t)v100, p, 4);
+            else HEX_BCD(p, (uint32_t)v100);
             p += 4;
-            src += 5;
         }
     }
     return (int)(p - des);
 }
 
 static const struct rec_conv_row k_rec_conv[] = {
-    { 0x201E0200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
-    { 0x20200200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
-    { 0x20210200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
-    { 0x40000200u, 8, 5, 1, OP_DT, 0u, REC_MASK_FULL },
-    { 0x201E0200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
-    { 0x20200200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
-    { 0x20210200u, 5, 5, 2, OP_DT, 0u, REC_MASK_FULL },
-    { 0x40000200u, 6, 5, 2, OP_DT, 0u, REC_MASK_FULL },
-    { 0x20000200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_VOLT, REC_MASK_CLASS },
-    { 0x20010200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_CURR, REC_MASK_CLASS },
-    { 0x20040200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_POWER, REC_MASK_CLASS },
-    { 0x200A0200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_PF, REC_MASK_CLASS },
-    { 0x33020206u, 0, 52, 1, OP_AXDR, 0u, REC_MASK_FULL },
-    { 0x33140207u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_FULL },
-    { 0x40152200u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_ANY },
-    { 0x41162200u, REC_LEN_NONE, 20, 1, OP_AXDR, 1u, REC_MASK_ANY },
-    { 0x330C0206u, 4, 7, 2, OP_COPY_OFF, 0u, REC_MASK_FULL },
-    { 0xF2050201u, 1, 15, 2, OP_COPY_OFF, 0u, REC_MASK_FULL },
-    { 0x41160200u, 6, 20, 2, OP_BALANCE, 0u, REC_MASK_FULL },
-    { 0x41120200u, 1, 3, 2, OP_MODE, 0u, REC_MASK_FULL },
-    { 0x40130200u, 1, 2, 2, OP_WEEKDAY, 0u, REC_MASK_FULL },
-    { 0xFFFE0000u, 40, 52, 2, OP_PROGLIST, 0u, REC_MASK_FULL },
-    { 0x20310200u, 4, 5, 2, OP_MONTH, 0u, REC_MASK_FULL },
+    REC_ROW(0x201E0200u, 6, 5, 3, OP_DT, 0u, REC_MASK_FULL),
+    REC_ROW(0x20200200u, 6, 5, 3, OP_DT, 0u, REC_MASK_FULL),
+    REC_ROW(0x20210200u, 5, 5, 3, OP_DT, 0u, REC_MASK_FULL),
+    REC_ROW(0x40000200u, 6, 5, 3, OP_DT, 0u, REC_MASK_FULL),
+    REC_ROW(0x20000200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_VOLT, REC_MASK_CLASS),
+    REC_ROW(0x20010200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_CURR, REC_MASK_CLASS),
+    REC_ROW(0x20040200u, REC_LEN_NONE, 4, 3, OP_SCALAR, RC_POWER, REC_MASK_CLASS),
+    REC_ROW(0x200A0200u, REC_LEN_NONE, 2, 3, OP_SCALAR, RC_PF, REC_MASK_CLASS),
+    REC_ROW(0x33020206u, 0, 52, 1, OP_AXDR, 0u, REC_MASK_FULL),
+    REC_ROW(0x33140207u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_FULL),
+    REC_ROW(0x40152200u, REC_LEN_NONE, 114, 1, OP_AXDR, 1u, REC_MASK_ANY),
+    REC_ROW(0x41162200u, REC_LEN_NONE, 20, 1, OP_AXDR, 1u, REC_MASK_ANY),
+    REC_ROW(0x330C0206u, 4, 7, 2, OP_COPY_OFF, 0u, REC_MASK_FULL),
+    REC_ROW(0xF2050201u, 1, 15, 2, OP_COPY_OFF, 0u, REC_MASK_FULL),
+    REC_ROW(0x41160200u, 6, 20, 2, OP_BALANCE, 0u, REC_MASK_FULL),
+    REC_ROW(0x41120200u, 1, 3, 2, OP_MODE, 0u, REC_MASK_FULL),
+    REC_ROW(0x40130200u, 1, 2, 2, OP_WEEKDAY, 0u, REC_MASK_FULL),
+    REC_ROW(0xFFFE0000u, 40, 52, 2, OP_PROGLIST, 0u, REC_MASK_FULL),
+    REC_ROW(0x20310200u, 4, 5, 2, OP_MONTH, 0u, REC_MASK_FULL),
 };
 
-static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
-                              uint32_t oad_req, uint32_t oad_src,
-                              enum format_conversion_mode mode, uint8_t dialect)
+static __attribute__((noinline, noclone)) int rec_format_convert(
+    void *instance, uint8_t *des, uint8_t *src,
+    uint32_t oad_req, uint32_t oad_src,
+    enum format_conversion_mode mode, uint8_t dialect)
 {
     if (get_OAD_Class(oad_req) == 0) {
         return rec_energy_convert(dialect, instance, oad_req, oad_src, des, src, mode);
     }
     const struct rec_conv_row *row = k_rec_conv;
     for (uint8_t i = (uint8_t)eleof(k_rec_conv); i != 0; i--, row++) {
-        if ((row->dialects & dialect) == 0 ||
-            ((oad_req & rec_row_mask(row->mask)) != row->key)) continue;
-        if (mode == RFC_GET_ORIGINAL_LEN && row->orig != REC_LEN_NONE) return row->orig;
+        uint8_t op = row->op_dial >> 2;
+        if ((row->op_dial & dialect) == 0
+            || (oad_req & rec_row_mask(row->arg_mask & 3u)) != row->key) {
+            continue;
+        }
+        if (mode == RFC_GET_ORIGINAL_LEN && row->orig != REC_LEN_NONE) {
+            return (op == OP_DT && dialect == 1) ? 8 : row->orig;
+        }
         if (mode == RFC_GET_STORE_LEN && row->store != REC_LEN_NONE) return row->store;
-        switch (row->op) {
+        if (op >= OP_COPY_OFF && mode != RFC_READ) return 0;
+        switch (op) {
         case OP_DT: {
             if (dialect == 2) {
                 if (mode != RFC_READ) return 0;
@@ -1147,7 +1102,7 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
         }
         case OP_SCALAR: {
             uint8_t idx = (uint8_t)oad_req;
-            uint8_t kind = row->arg;
+            uint8_t kind = row->arg_mask >> 2;
             if (mode == RFC_GET_ORIGINAL_LEN) {
                 return k_scalar_len[((dialect == 2) ? 8u : 0u)
                                     | ((idx != 0) ? 4u : 0u)
@@ -1156,19 +1111,13 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
             if (dialect == 2) {
                 if (mode != RFC_READ) return 0;
                 if (kind == RC_VOLT) {
-                    uint16_to_buf_lsb(shorthex_to_bcd(buf_to_uint16_msb(src)), des);
+                    WORD_BCD2(des, buf_to_uint16_msb(src));
                     if (idx == 0) { memset(des + 2, 0xFF, 4); return 6; }
                     return 2;
                 }
-                int32_t v;
-                uint8_t slen;
-                if (kind == RC_PF) {
-                    v = (int16_t)buf_to_uint16_msb(src);
-                    slen = 2;
-                } else {
-                    v = (int32_t)buf_to_uint32_msb(src);
-                    slen = 3;
-                }
+                int32_t v = (kind == RC_PF) ? (int16_t)buf_to_uint16_msb(src)
+                                            : (int32_t)buf_to_uint32_msb(src);
+                uint8_t slen = (kind == RC_PF) ? 2u : 3u;
                 uint8_t *p = des;
                 HEX_BCD_Signed(v, p, slen);
                 p += slen;
@@ -1217,14 +1166,13 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
                 return row->store;
             }
             if (mode != RFC_READ) return 0;
-            uint16_t n = row->arg ? axdr_get_len(src, row->store)
-                                  : (uint16_t)(5 * src[1] + 2);
+            uint16_t n = (row->arg_mask >> 2) ? axdr_get_len(src, row->store)
+                                              : (uint16_t)(5 * src[1] + 2);
             if (n > row->store) n = 0;
             ndv_memcopy(des, src, n);
             return (int)n;
         }
         case OP_COPY_OFF:
-            if (mode != RFC_READ) return 0;
             if (row->orig == 4) {
                 mem_swap_cpy(des, src + 3, 4);
                 return 4;
@@ -1232,7 +1180,6 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
             des[0] = src[12];
             return 1;
         case OP_BALANCE: {
-            if (mode != RFC_READ) return 0;
             uint8_t *p = des;
             src += 2;
             for (uint8_t j = 0; j < 3; j++) {
@@ -1244,15 +1191,12 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
             return 6;
         }
         case OP_MODE:
-            if (mode != RFC_READ) return 0;
             des[0] = swap_byte_bit(src[2]);
             return 1;
         case OP_WEEKDAY:
-            if (mode != RFC_READ) return 0;
             des[0] = BYTE_BCD(src[1]);
             return 1;
         case OP_PROGLIST: {
-            if (mode != RFC_READ) return 0;
             uint8_t num = src[1];
             if (num == 0 || num > 10) return 0;
             uint8_t *p = des;
@@ -1265,13 +1209,9 @@ static int rec_format_convert(void *instance, uint8_t *des, uint8_t *src,
             }
             return 40;
         }
-        case OP_MONTH: {
-            if (mode != RFC_READ) return 0;
-            uint32_t v;
-            mem_swap_cpy((uint8_t *)&v, src + 1, 4);
-            HEX_BCD(des, v);
+        case OP_MONTH:
+            HEX_BCD(des, buf_to_uint32_msb(src + 1));
             return 4;
-        }
         default: return -1;
         }
     }
@@ -1662,57 +1602,17 @@ int freeze_record_size_sectors(void *instance, uint8_t *capture_ptr,
 int event_record_size_sectors(void *instance, uint8_t *capture_ptr,
                               uint32_t oad)
 {
-    uint8_t obj_num = capture_ptr[0];
-    uint8_t tmpbuf[220] = {0};
-    uint16_t k, recordID = 0;
-    int16_t single_len = 0;
-    uint32_t offset = 0, obj, addr_index = 0, sectorMax = 0, sector = 0;
-    uint32_t depth = 0;
-    struct record_storage_id_info_t record_id_info;
-    int ret;
+    nd_obj_record_addr_t addr;
+    uint32_t offset = 0u, addr_index = 0u, sector_max = 0u, depth = 0u;
 
-    ret = get_record_id_info(instance, oad, &record_id_info);
-    if (ret < 0)
-    {
+    if (!nd_mb_valid(instance) || nd_obj_record_resolve(oad, &addr) < 0
+        || supply_event_info(instance, (uint16_t)addr.save, &addr_index,
+                             &sector_max, &depth) < 0
+        || sg_freeze_capture_bytes(instance, 0u, capture_ptr, &offset) < 0) {
         return -1;
     }
-    recordID = (uint16_t)record_id_info.save_index;
-    ret = supply_event_info(instance, recordID, &addr_index, &sectorMax,
-                            &depth);
-    if (ret < 0)
-    {
-        return -1;
-    }
-
-    offset = 5 + 5;
-    for (k = 0; k < obj_num; k++)
-    {
-        obj = buf_to_uint32_msb(&capture_ptr[4 * k + 1]);
-        if (((obj >> 13) & 0x07) != 0)
-        {
-            continue;
-        }
-        single_len = nd_size(instance, tmpbuf, obj);
-        if (single_len > 0)
-        {
-            ret = record_change_format(instance, NULL, NULL, obj, 0,
-                                       RFC_GET_STORE_LEN);
-            if (ret >= 0)
-            {
-                single_len = (int16_t)ret;
-            }
-        }
-        else
-        {
-            single_len = 1;
-        }
-        offset += (uint32_t)single_len;
-    }
-    if (depth != 0)
-    {
-        sector = nd_freeze_scheme_units(0, offset, depth);
-    }
-    return (sector <= sectorMax) ? 1 : -1;
+    uint32_t sector = depth != 0u ? nd_freeze_scheme_units(0, offset, depth) : 0u;
+    return (sector <= sector_max) ? 1 : -1;
 }
 
 #define U32toBufMSB(x)  ((uint8_t)(x>>24)),((uint8_t)(x>>16)), ((uint8_t)(x>>8)), ((uint8_t)(x))
@@ -1780,171 +1680,45 @@ const uint8_t  init_ZeroLineErrS_oad[]  = { 0x02, U32toBufMSB(0x20012201), U32to
 
 
 
-// 获取事件参数配置表
-int get_event_para_pack(void *instance, uint32_t oad, struct event_para_pack_t *para_pack)
-{
-    static const struct evp_entry {
-        uint16_t oi;
-        uint16_t off;
-        uint8_t tag;
-        uint8_t len;
-    } entries[] = {
-        { 0x3005u, nd_mbase_offset_OverCurrent_threshold(), TYPE_double_long, 4 },
-        { 0x3005u, nd_mbase_offset_OverCurrent_duration_para(), TYPE_unsigned, 1 },
-        { 0x3011u, nd_mbase_offset_PowerOffS_duration_para(), TYPE_unsigned, 1 },
-        { 0x302Fu, nd_mbase_offset_EmuErrS_duration_para(), TYPE_unsigned, 1 },
-        { 0x3040u, nd_mbase_offset_ZeroLineErrS_Current_threshold(), TYPE_double_long, 4 },
-        { 0x3040u, nd_mbase_offset_ZeroLineErrS_rate_threshold(), TYPE_long_unsigned, 2 },
-        { 0x3040u, nd_mbase_offset_ZeroLineErrS_duration_para(), TYPE_unsigned, 1 },
-    };
-    uint16_t OI = (uint16_t)(oad >> 16);
-
-    if (!nd_mb_valid(instance)) {
-        return -1;
-    }
-    uint8_t *base = (uint8_t *)nd_mb_mbase(instance);
-    struct para_698_tag_t *ep = para_pack->event_para;
-    uint8_t n = 0;
-    for (uint8_t i = 0; i < eleof(entries); i++) {
-        const struct evp_entry *e = &entries[i];
-        if (e->oi != OI) {
-            continue;
-        }
-        ep[n].tag = e->tag;
-        ep[n].ctrlblock_para = base + e->off;
-        ep[n].datalen = e->len;
-        n++;
-    }
-    if (n == 0) {
-        return -1;
-    }
-    para_pack->para_num = n;
-    return 1;
-}
-
-//现存事件oad列表
-const uint32_t event_oad_list[] =
-{
-    0x30050700,   //A过流
-    0x30110200,   //电能表掉电事件
-    0x30120200,   //电能表编程事件
-    0x30130200,   //电能表清零事件       // 单独处理
-    0x30150200,   //电能表事件清零事件   // 单独处理
-    0x30160200,   //电能表校时事件
-    0x30170200,   //电能表时段表编程事件
-    0x30180200,   //电能表时区表编程事件
-    0x30190200,   //电能表周休日编程事件
-    0x301A0200,   //电能表结算日编程事件
-    0x301B0200,   //电能表开盖事件
-    0x301F0200,   //电能表跳闸事件
-    0x30200200,   //电能表合闸事件
-    0x30210200,   //电能表节假日编程事件
-    0x30220200,   //电能表有功组合方式编程事件
-    0x30260200,   //电能表密钥更新事件
-    0x302B0200,   //电能表负荷开关误动作事件
-    0x302C0200,   //电能表电源异常事件
-    0x302E0200,   //电能表时钟故障事件
-    0x302F0200,   //电能表计量芯片故障事件
-    0x303C0200,   //广播校时事件
-    0x30400200,   //零线电流异常事件
-    0xFF310000,   //电能表编程事件645
-};
-const uint8_t event_oad_num = sizeof(event_oad_list) / sizeof(event_oad_list[0]);
-
 uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t value = 0;
-    uint32_t AddrID;
+    nd_obj_record_addr_t addr;
+    uint8_t value = 0u;
 
-    if (!nd_mb_valid(instance)) return 0xFF;
-    struct record_storage_id_info_t *info =
-        (struct record_storage_id_info_t *)(void *)
-            ((stategrid_context_t *)instance)->work.verify;
-    if (get_record_id_info(instance, oad, info) <= 0) return 0xFF;
-    AddrID = (mode == 0) ? info->rpt_flag : info->rpt_mode;
-    if (AddrID == 0) return 0;
-    sg_param_read(port, (uint16_t)AddrID, &value, 1);
+    if (!nd_mb_valid(instance) || nd_obj_record_resolve(oad, &addr) < 0) {
+        return 0xFFu;
+    }
+    uint32_t id = mode ? addr.report_mode : addr.report_flag;
+    if (id != 0u) {
+        sg_param_read(stategrid_resource_port((stategrid_context_t *)instance),
+                      (uint16_t)id, &value, 1u);
+    }
     return value;
 }
 
 uint8_t get_event_oad_class(uint32_t oad)
 {
-    uint16_t OI;
-    OI = get_OAD_OI(oad);
-
-    if (((OI >= 0x3000) && (OI <= 0x3008)) || (OI == 0x300B))
-    {
-        return 24;
-    }
-    return 7;
+    uint16_t oi = get_OAD_OI(oad);
+    return ((uint16_t)(oi - 0x3000u) <= 8u || oi == 0x300Bu) ? 24u : 7u;
 }
 
 int check_record_item_support(void *instance, uint32_t oad)
 {
-    struct record_storage_id_info_t  record_id_info;
-    int ret;
-
-    ret = get_record_id_info(instance, oad, &record_id_info);
-    if (ret <= 0)
-    {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    return 1;
+    return (nd_mb_valid(instance) && nd_obj_record_find(oad) != NULL)
+               ? 1 : -DAR_OBJECT_NOT_EXIST;
 }
 
 int check_record_table_oad__support(void *instance, uint32_t oad)
 {
-    struct record_storage_id_info_t  record_id_info;
-    int ret;
-    uint16_t OI;
-    uint8_t index, attr, OadClass = 7, ndv_class, Schem = 0;
-
-    ret = get_record_id_info(instance, oad, &record_id_info);
-    if (ret <= 0)
-    {
+    if (!nd_mb_valid(instance) || nd_obj_record_find(oad) == NULL) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-
-    OI = get_OAD_OI(oad);
-    attr = get_OAD_Attribute(oad);
-    ndv_class = get_OAD_Class(oad);
-    index = get_OAD_Index(oad);
-    Schem = get_OAD_Schem(oad);
-
-    if (ndv_class == 5)
-    {
-        OadClass = 9;
-    }
-    else if(ndv_class == 3)
-    {
-        OadClass = 7;
-        if (((OI >= 0x3000) && (OI <= 0x3008)) || (OI == 0x300B))
-        {
-            OadClass = 24;
-        }
-    }
-
-    if((index != 0)||(Schem != 0))
-    {
+    uint8_t expected = (get_OAD_Class(oad) == 3u && get_event_oad_class(oad) == 24u)
+                           ? 7u : 2u;
+    if (get_OAD_Index(oad) != 0u || get_OAD_Schem(oad) != 0u
+        || get_OAD_Attribute(oad) != expected) {
         return -DAR_OTHERS_ERROR;
     }
-
-    if ((OadClass == 9) || (OadClass == 7))
-    {
-        if ((attr != 2))
-        {
-            return -DAR_OTHERS_ERROR;
-        }
-    }
-    else if(OadClass == 24)
-    {
-        if ((attr != 7))
-        {
-            return -DAR_OTHERS_ERROR;
-        }
-    }
-
     return 1;
 }
 
@@ -1952,76 +1726,63 @@ typedef struct
 {
     uint16_t    s_index;
     uint16_t    oad;
-    uint8_t     atr;
-    uint8_t     tag;
+    uint8_t     atr_tag; /* low 5 bits: tag (max 28), high 3 bits: atr (2..4) */
     uint8_t     len;
 } general_get4;
+_Static_assert(sizeof(general_get4) == 6u, "compact general_get4");
+
+#define GG4_ROW(idx, oad, atr, tag, len) \
+    { (idx), (oad), (uint8_t)(((atr) << 5) | (tag)), (len) }
 
 static const general_get4 general_get4_talble[] =
 {
-    { User_Number,               0x4003,     0x02,   TYPE_octet_string,      6 },
-    { SeasonTable_Changetime,    0x4008,     0x02,   TYPE_date_time_s,       7 },
-    { DayTable_Changetime,       0x4009,     0x02,   TYPE_date_time_s,       7 },
-    { Meter_Num,                 0x4010,     0x02,   TYPE_unsigned,          1 },
-    { Weekend,                   0x4012,     0x02,   TYPE_bit_string,        1 },
-    { WeekendFee,                0x4013,     0x02,   TYPE_unsigned,          1 },
-    { Meter_CT,                  0x401C,     0x02,   TYPE_double_long_unsigned,   4 },
-    { Meter_PT,                  0x401D,     0x02,   TYPE_double_long_unsigned,   4 },
-    { Pulse_Width,               0x4102,     0x02,   TYPE_unsigned,          1 },
-    { ASCII_AssetsMan,           0x4103,     0x02,   TYPE_visible_string,    32 },
-    { ASCII_Un,                  0x4104,     0x02,   TYPE_visible_string,    6 },
-    { ASCII_Ib,                  0x4105,     0x02,   TYPE_visible_string,    6 },
-    { ASCII_Imax,                0x4106,     0x02,   TYPE_visible_string,    6 },
-    { ASCII_Imin,                0x4106,     0x03,   TYPE_visible_string,    6 },
-    { ASCII_Itr,                 0x4106,     0x04,   TYPE_visible_string,    6 },
-    { ASCII_AccuracyClass1,      0x4107,     0x02,   TYPE_visible_string,    4 },
-    { Meter_Const1,              0x4109,     0x02,   TYPE_double_long_unsigned,   4 },
-    { ASCII_MeterType,           0x410B,     0x02,   TYPE_visible_string,    32 },
-    { SoftWareNo,                0x4111,     0x02,   TYPE_visible_string,    16 },
-    { Meter_Password,            0x4401,     0x02,   TYPE_visible_string,    8 },
+    GG4_ROW(User_Number,            0x4003, 0x02, TYPE_octet_string,         6),
+    GG4_ROW(SeasonTable_Changetime, 0x4008, 0x02, TYPE_date_time_s,          7),
+    GG4_ROW(DayTable_Changetime,    0x4009, 0x02, TYPE_date_time_s,          7),
+    GG4_ROW(Meter_Num,              0x4010, 0x02, TYPE_unsigned,             1),
+    GG4_ROW(Weekend,                0x4012, 0x02, TYPE_bit_string,           1),
+    GG4_ROW(WeekendFee,             0x4013, 0x02, TYPE_unsigned,             1),
+    GG4_ROW(Meter_CT,               0x401C, 0x02, TYPE_double_long_unsigned, 4),
+    GG4_ROW(Meter_PT,               0x401D, 0x02, TYPE_double_long_unsigned, 4),
+    GG4_ROW(Pulse_Width,            0x4102, 0x02, TYPE_unsigned,             1),
+    GG4_ROW(ASCII_AssetsMan,        0x4103, 0x02, TYPE_visible_string,      32),
+    GG4_ROW(ASCII_Un,               0x4104, 0x02, TYPE_visible_string,       6),
+    GG4_ROW(ASCII_Ib,               0x4105, 0x02, TYPE_visible_string,       6),
+    GG4_ROW(ASCII_Imax,             0x4106, 0x02, TYPE_visible_string,       6),
+    GG4_ROW(ASCII_Imin,             0x4106, 0x03, TYPE_visible_string,       6),
+    GG4_ROW(ASCII_Itr,              0x4106, 0x04, TYPE_visible_string,       6),
+    GG4_ROW(ASCII_AccuracyClass1,   0x4107, 0x02, TYPE_visible_string,       4),
+    GG4_ROW(Meter_Const1,           0x4109, 0x02, TYPE_double_long_unsigned, 4),
+    GG4_ROW(ASCII_MeterType,        0x410B, 0x02, TYPE_visible_string,      32),
+    GG4_ROW(SoftWareNo,             0x4111, 0x02, TYPE_visible_string,      16),
+    GG4_ROW(Meter_Password,         0x4401, 0x02, TYPE_visible_string,       8),
 };
 
 int general_get_4_para(void *ctx, uint32_t id, uint8_t *buf)
 {
-    void *port = ctx;
-    uint16_t oad,i;
-    uint8_t attribute;
-    uint8_t* p = buf;
-
-    switch(id)
-    {
-        case 0x40132200:
-            sg_param_read(port, BeforSet_WeekTab, p, 2);
-            p += 2;
-            return (p-buf);
-        case 0x41122200:
-            sg_param_read(port, BeforSet_ActCom, p, 3);
-            p += 3;
-            return (p-buf);
-        default:
-            break;
+    uint8_t *p = buf;
+    if (id == 0x40132200u || id == 0x41122200u) {
+        uint8_t n = (id == 0x40132200u) ? 2u : 3u;
+        sg_param_read(ctx, (uint16_t)(id == 0x40132200u ? BeforSet_WeekTab
+                                                        : BeforSet_ActCom),
+                      p, n);
+        return (int)n;
     }
-
-    oad = (uint16_t)((id & 0xFFFF0000) >> 16);
-    attribute = (uint8_t)((id & 0x0000FF00) >> 8);
-
-    for(i=0; i < sizeof(general_get4_talble)/sizeof(general_get4); i++)
-    {
-        if((oad == general_get4_talble[i].oad) && (attribute == general_get4_talble[i].atr))
-        {
-            if(0x4401 == oad)   return -DAR_RW_REJECT;
-            *p++ = general_get4_talble[i].tag;
-            if((general_get4_talble[i].tag == TYPE_octet_string) || (general_get4_talble[i].tag == TYPE_visible_string))
-            {
-                *p++ = general_get4_talble[i].len;
+    uint16_t oad = (uint16_t)(id >> 16);
+    uint8_t atr = (uint8_t)(id >> 8);
+    for (uint8_t i = 0u; i < sizeof(general_get4_talble) / sizeof(general_get4); i++) {
+        const general_get4 *g = &general_get4_talble[i];
+        if (oad == g->oad && atr == (uint8_t)(g->atr_tag >> 5)) {
+            if (0x4401u == oad) return -DAR_RW_REJECT;
+            uint8_t tag = (uint8_t)(g->atr_tag & 0x1Fu);
+            *p++ = tag;
+            if (tag == TYPE_octet_string || tag == TYPE_visible_string) {
+                *p++ = g->len;
+            } else if (tag == TYPE_bit_string) {
+                *p++ = (uint8_t)(g->len * 8u);
             }
-            else if(general_get4_talble[i].tag == TYPE_bit_string)
-            {
-                *p++ = general_get4_talble[i].len * 8;
-            }
-            sg_param_read(port, (uint16_t)general_get4_talble[i].s_index, p, general_get4_talble[i].len);
-            p = p + general_get4_talble[i].len;
-            return (p-buf);
+            sg_param_read(ctx, g->s_index, p, g->len);
+            return (int)(p + g->len - buf);
         }
     }
     return -1;

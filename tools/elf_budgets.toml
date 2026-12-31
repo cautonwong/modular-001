@@ -374,7 +374,14 @@ symbols = "stategrid_single-objects.tsv"
 # 135,668 B on both EWP and --product link orders (-1,459 B vs W1); ceiling
 # 135,540 + 128 B tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack
 # 25,424 B = 77.6%), indirect calls 55, recursion edges 0 bounded / 0 unbounded.
-rom_limit = 135540
+# P10-M0-3c-W3 (2026-12-31): retired resource_tool.c, event_engine.c,
+# freeze_engine.c and dl698_record_port.c into unified app/sg_param_store.c
+# and app/sg_record_engine.c, compacted 645/698 record/access/set-action/
+# object/protocol paths; measured ROM 132,050 B EWP / 132,035 B --product
+# (ceiling 132,050 B, -3,618 B vs W2); limit 131,922 + 128 B tolerance.
+# Static RAM 24,144 B, stack 1,256 B (RAM+stack 25,400 B = 77.5%), indirect
+# calls 55, recursion edges 0 bounded / 0 unbounded.
+rom_limit = 131922
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

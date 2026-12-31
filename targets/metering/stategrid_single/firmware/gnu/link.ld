@@ -66,8 +66,15 @@ ENTRY(Reset_Handler)
  * P10-M0-3c-W2 (2026-12-30): unified sg_esam_security.c, sg_report.c and
  * sg_adapters.c (19 legacy files deleted) plus devirtualization measure
  * 135,668 B on both EWP and --product link orders (-1,459 B vs W1); limit
- * 135,540 + 128 B tolerance, 55 indirect calls (down from 85), 0 recursion. */
-__w0_02_rom_budget = 135540;
+ * 135,540 + 128 B tolerance, 55 indirect calls (down from 85), 0 recursion.
+ * P10-M0-3c-W3 (2026-12-31): retired resource_tool.c, event_engine.c,
+ * freeze_engine.c and dl698_record_port.c into unified app/sg_param_store.c
+ * and app/sg_record_engine.c, compacted 645/698 record/access/set-action/
+ * object/protocol paths; measured 132,050 B EWP / 132,035 B --product
+ * (ceiling 132,050 B, -3,618 B vs W2); limit 131,922 + 128 B tolerance,
+ * static RAM 24,144 B, stack 1,256 B, RAM+stack 25,400 B = 77.5%, 55 indirect
+ * calls, 0 recursion. */
+__w0_02_rom_budget = 131922;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
@@ -113,6 +120,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 135540 B ceiling + 128 B LTO tolerance (135668 B)")
+       "ROM budget exceeded: 131922 B ceiling + 128 B LTO tolerance (132050 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

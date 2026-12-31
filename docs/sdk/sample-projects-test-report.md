@@ -45,7 +45,7 @@
 | `idis_single_baremetal_irq` | 92,072 | 91,944 + 128 = 92,072 | 41,316 | 3,584 | 44,900 | 68.5% | 66 |
 | `idis_single_freertos_poll` | 95,200 | 95,072 + 128 = 95,200 | 46,200 | 3,584 | 49,784 | 76.0% | 66 |
 | `idis_single_freertos_irq` | 97,048 | 96,920 + 128 = 97,048 | 48,752 | 3,584 | 52,336 | 79.9% | 66 |
-| `stategrid_gnu_linkcheck` | 135,668 | 135,540 + 128 = 135,668 | 24,176 | 1,248 | 25,424 | 77.6% | 55 |
+| `stategrid_gnu_linkcheck` | 132,050 | 131,922 + 128 = 132,050 | 24,144 | 1,256 | 25,400 | 77.5% | 55 |
 | `bms_pcs_dualcore_core0` | 10,424 | 10,424 + 0 = 10,424 | 3,572 | 544 | 4,116 | 3.1% | 3 |
 | `bms_pcs_dualcore_core0_rtthread` | 14,040 | 14,040 + 0 = 14,040 | 3,680 | 416 | 4,096 | 3.1% | 7 |
 | `bms_pcs_dualcore_core1` | 2,524 | 2,524 + 0 = 2,524 | 0 | 448 | 448 | 0.3% | 0 |
@@ -101,13 +101,13 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 | 树 | 文件数 | LOC |
 | --- | ---: | ---: |
-| stategrid target | 160 | 26,534 |
+| stategrid target | 157 | 25,844 |
 | IDIS target | 91 | 17,239 |
-| stategrid profile | 63 | 14,275 |
+| stategrid profile | 63 | 13,590 |
 | IDIS profile | 88 | 14,963 |
-| **合计** | **402** | **73,011** |
+| **合计** | **399** | **71,636** |
 
-- D2 冻结：**59 文件 / 9,487 逻辑行**；profiles **146 文件**。
+- D2 冻结：**55 文件 / 6,762 逻辑行**；profiles **146 文件**。
 - D5 受控复制：**60 shared / 14 intentional / 38 pins / board files 35/35**。
 
 ## 6. 状态门禁与诚实边界
@@ -122,7 +122,7 @@ D1 四树实扫（`.c/.h` 文件 / 物理 LOC）：
 
 非 pass 项（继承 `status.json`，不作升级）：
 
-- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 135,668 B exceeds the 100 KiB budget and protocol LOC 5,284 + profile object 3,632 = 8,916 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,248 B = 25,424 B = 77.6%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
+- G4 / `ADR-0008 State Grid dual-protocol floor`：`deferred`。State Grid ROM 132,050 B exceeds the 100 KiB budget and protocol LOC 5,284 + profile object 3,632 = 8,916 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,144 B + stack 1,256 B = 25,400 B = 77.5%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor
 - G5 / `brownout hold-up ms`：`pending_hil`。bench measurement of brownout_delta_t against BOARD_HOLDUP_MS
 - G5 / `sleep µA`：`pending_hil`。bench measurement of deep-sleep microamp current
 - G5 / `LSE/CSS clock failover`：`pending_hil`。bench measurement of oscillator failure and clock failover

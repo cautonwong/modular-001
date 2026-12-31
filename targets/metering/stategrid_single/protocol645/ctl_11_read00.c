@@ -34,9 +34,8 @@ int read_00( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
     uint8_t count = (IDL1 == 0xFF) ? data[1] : 1;
     if (count > 19u) return -1;
     for (uint8_t i = 0; i < count; i++) {
-        uint32_t temp;
         uint8_t *src = (IDL1 == 0xFF) ? data + 3 + 5 * i : data + 1;
-        mem_swap_cpy((uint8_t *)&temp, src, 4);
+        uint32_t temp = buf_to_uint32_msb(src);
         if (IDH == 0x0000) {
             HEX_BCD_Signed((int32_t)temp, p_tx + i * 4, 4);
         } else {

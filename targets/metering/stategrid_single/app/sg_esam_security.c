@@ -319,9 +319,7 @@ static __attribute__((noinline)) uint32_t sg_rn_sid_head(uint8_t is_sid,
     return 0x00001C81u | ((uint32_t)sid_h3[cmd - 1u] << 24);
 }
 
-static __attribute__((noinline)) int sg_stage_term_hdr(sg_xchg_t *x,
-                                                       uint8_t cmd,
-                                                       uint16_t data_len)
+static int sg_stage_term_hdr(sg_xchg_t *x, uint8_t cmd, uint16_t data_len)
 {
     uint16_t hlen = (cmd == 1u)
         ? (uint16_t)(data_len + 4u)
@@ -874,7 +872,7 @@ static int sg_store_rn(const nd_dl698_esam_verify_req_t *req,
 
 #ifndef SG_ESAM_TEST_EXTERNAL_CHIP
 
-static __attribute__((noinline)) int sg_verify_report_ack(
+static int sg_verify_report_ack(
     nd_dl698_esam_ctx_t *esam, const nd_dl698_esam_verify_req_t *req,
     nd_dl698_esam_verify_rsp_t *rsp)
 {
@@ -896,7 +894,7 @@ static __attribute__((noinline)) int sg_verify_report_ack(
     return 0;
 }
 
-static __attribute__((noinline)) int sg_verify_chip(
+static int sg_verify_chip(
     nd_dl698_esam_ctx_t *esam, const nd_dl698_esam_verify_req_t *req,
     nd_dl698_esam_verify_rsp_t *rsp)
 {

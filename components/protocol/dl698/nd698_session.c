@@ -65,7 +65,7 @@ static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
 
 /* The session's RN is authentication state; release, timeout and forced
  * disconnect must not leave it for a later session. */
-static inline __attribute__((always_inline)) void clear_session_rn(nd698_session_t *session)
+static void clear_session_rn(nd698_session_t *session)
 {
     nd_secure_wipe(session->rn, sizeof(session->rn));
     session->rn_len = 0;
@@ -103,30 +103,27 @@ static void consult(nd698_connect_t *connect, const uint8_t *p,
                                           factory_connect.connect_time);
 }
 
+static void put_u16_be(uint8_t *p, uint16_t v)
+{ p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void put_u32_be(uint8_t *p, uint32_t v)
+{ put_u16_be(p, (uint16_t)(v >> 16)); put_u16_be(p + 2, (uint16_t)v); }
+
 static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
                       uint16_t *len)
 {
     uint8_t *p = out.ptr;
-    uint32_t ctime = cfg->connect_time;
 
     if (out.cap < 69) {
         return -1;
     }
     memset(p, 0x30, 32);
-    p[32] = (uint8_t)(cfg->pro_ver >> 8);
-    p[33] = (uint8_t)cfg->pro_ver;
+    put_u16_be(p + 32, cfg->pro_ver);
     memcpy(p + 34, cfg->protocal_conformance, 24);
-    p[58] = (uint8_t)(cfg->send_frm_size >> 8);
-    p[59] = (uint8_t)cfg->send_frm_size;
-    p[60] = (uint8_t)(cfg->recv_frm_size >> 8);
-    p[61] = (uint8_t)cfg->recv_frm_size;
+    put_u16_be(p + 58, cfg->send_frm_size);
+    put_u16_be(p + 60, cfg->recv_frm_size);
     p[62] = cfg->client_win_size;
-    p[63] = (uint8_t)(cfg->client_apdu_size >> 8);
-    p[64] = (uint8_t)cfg->client_apdu_size;
-    p[65] = (uint8_t)(ctime >> 24);
-    p[66] = (uint8_t)(ctime >> 16);
-    p[67] = (uint8_t)(ctime >> 8);
-    p[68] = (uint8_t)ctime;
+    put_u16_be(p + 63, cfg->client_apdu_size);
+    put_u32_be(p + 65, cfg->connect_time);
     *len = 69;
     return 0;
 }
@@ -141,7 +138,7 @@ static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
     }
 }
 
-static inline __attribute__((always_inline)) uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
+static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
                                       uint8_t client)
 {
     if (bind->meter != NULL) {
@@ -151,7 +148,7 @@ static inline __attribute__((always_inline)) uint32_t meter_connect_timeout(cons
 }
 
 /* Visible-string password after the 38-byte body. */
-static inline __attribute__((always_inline)) int password_extract(nd_span_t request, const uint8_t **data,
+static int password_extract(nd_span_t request, const uint8_t **data,
                             uint16_t *data_len)
 {
     const uint8_t *p;
@@ -188,7 +185,7 @@ typedef struct {
     uint8_t channel;
 } session_start_args_t;
 
-static inline __attribute__((always_inline)) void session_start(const session_start_args_t *args,
+static void session_start(const session_start_args_t *args,
                           uint8_t invalidate_term, uint32_t current)
 {
     nd698_session_t *session = args->session;
@@ -222,10 +219,7 @@ static inline __attribute__((always_inline)) void session_start(const session_st
         timeout = current;
     }
     if (current > timeout) {
-        out.ptr[65] = (uint8_t)(timeout >> 24);
-        out.ptr[66] = (uint8_t)(timeout >> 16);
-        out.ptr[67] = (uint8_t)(timeout >> 8);
-        out.ptr[68] = (uint8_t)timeout;
+        put_u32_be(out.ptr + 65, timeout);
         connect_timeout = timeout;
     }
     push_effect(effects, ND698_EFFECT_CONNECT_DEADLINE, client, channel,
@@ -259,7 +253,7 @@ static int connect_refuse(nd698_session_t *session,
 
 /* Refused CONNECT after the body was consulted: answer and drop the trial
  * configuration so the next session starts from the saved one. */
-static inline __attribute__((always_inline)) int connect_reply(nd698_session_t *session,
+static int connect_reply(nd698_session_t *session,
                          const nd698_connect_t *saved, nd_mut_span_t out,
                          uint16_t *out_len, uint8_t result)
 {
