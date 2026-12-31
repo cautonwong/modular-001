@@ -50,16 +50,35 @@ ENTRY(Reset_Handler)
  * all-0xFF unconfigured-password rejection add 108 B of measured ROM for
  * the security fixes.
  * P10-M0-4 (2026-12-28): the bounded EEPROM deadline and single-commit
- * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, still
- * under the 140,527 B brownout/security cap. BUG-M0-4-1 fixup folds the
+ * power-off path measure 140,523 B; limit 140,395 + 128 B tolerance, at that
+ * time under the 140,527 B brownout/security note. BUG-M0-4-1 fixup folds the
  * verify-chunk cost into the deadline and compacts the mirror loop, keeping
  * 140,523 B. P10-M2-1 baseline re-link measures 140,511 B; limit 140,383 +
- * 128 B tolerance. */
-__w0_02_rom_budget = 140383;
+ * 128 B tolerance. P10-M0-5 (2026-12-28): PR22 F100 length-underflow and
+ * bounds safety checks add 100 B; fresh link-check measures 140,611 B; limit
+ * 140,483 + 128 B tolerance (supersedes that earlier soft note).
+ * P10-M0-3b-W2B + P10-M1-2b merge (2026-12-29): V8500 board dedup combined with
+ * W2B measures 140,493 B (+42 B LTO partition variance vs W2B 140,451 B,
+ * -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance. */
+/* P10-M0-3c-W1 (2026-12-30): direct sg_param ports, 4B GPIO ops, 0xA5 default
+ * RLE and protocol/profile compaction measure 137,127 B (max of EWP 137,096 B
+ * and --product 137,127 B); limit 136,999 + 128 B tolerance.
+ * P10-M0-3c-W2 (2026-12-30): unified sg_esam_security.c, sg_report.c and
+ * sg_adapters.c (19 legacy files deleted) plus devirtualization measure
+ * 135,668 B on both EWP and --product link orders (-1,459 B vs W1); limit
+ * 135,540 + 128 B tolerance, 55 indirect calls (down from 85), 0 recursion.
+ * P10-M0-3c-W3 (2026-12-31): retired resource_tool.c, event_engine.c,
+ * freeze_engine.c and dl698_record_port.c into unified app/sg_param_store.c
+ * and app/sg_record_engine.c, compacted 645/698 record/access/set-action/
+ * object/protocol paths; measured 132,050 B EWP / 132,035 B --product
+ * (ceiling 132,050 B, -3,618 B vs W2); limit 131,922 + 128 B tolerance,
+ * static RAM 24,144 B, stack 1,256 B, RAM+stack 25,400 B = 77.5%, 55 indirect
+ * calls, 0 recursion. */
+__w0_02_rom_budget = 132600;
 __w0_02_rom_tolerance = 128;
 /* Static RAM only: the 26,214 B ENDSTATE bound covers static RAM plus the
  * worst-case call-graph stack, which the linker cannot know. The measured
- * static ceiling is 24,176 B (stack 1,272 B, RAM+stack 25,448 B = 77.7%);
+ * static ceiling is 24,176 B (stack 1,248 B, RAM+stack 25,424 B = 77.6%);
  * tools/check_elf_budgets.py owns RAM+stack. */
 __w0_02_static_ram_budget = 24176;
 
@@ -101,6 +120,6 @@ SECTIONS
 
 ASSERT(_sidata + SIZEOF(.data) <=
            __w0_02_rom_budget + __w0_02_rom_tolerance,
-       "ROM budget exceeded: 140395 B ceiling + 128 B LTO tolerance (140523 B)")
+       "ROM budget exceeded: 132600 B ceiling + 128 B LTO tolerance (132728 B)")
 ASSERT(_ebss <= ORIGIN(RAM) + __w0_02_static_ram_budget,
        "static RAM budget exceeded: measured ceiling is 24176 B")

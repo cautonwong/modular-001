@@ -65,7 +65,7 @@ static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
 
 /* The session's RN is authentication state; release, timeout and forced
  * disconnect must not leave it for a later session. */
-static inline __attribute__((always_inline)) void clear_session_rn(nd698_session_t *session)
+static void clear_session_rn(nd698_session_t *session)
 {
     nd_secure_wipe(session->rn, sizeof(session->rn));
     session->rn_len = 0;
@@ -76,6 +76,7 @@ static __attribute__((noinline)) uint32_t consult_value(uint32_t value, uint32_t
     return ((value - 1u) < fallback) ? value : fallback;
 }
 
+__attribute__((noinline))
 static void consult(nd698_connect_t *connect, const uint8_t *p,
                     uint16_t factory_size)
 {
@@ -102,25 +103,29 @@ static void consult(nd698_connect_t *connect, const uint8_t *p,
                                           factory_connect.connect_time);
 }
 
+static void put_u16_be(uint8_t *p, uint16_t v)
+{ p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void put_u32_be(uint8_t *p, uint32_t v)
+{ put_u16_be(p, (uint16_t)(v >> 16)); put_u16_be(p + 2, (uint16_t)v); }
+
 static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
                       uint16_t *len)
 {
-    nd_wire_w_t w;
+    uint8_t *p = out.ptr;
+
     if (out.cap < 69) {
         return -1;
     }
-    nd_w_init(&w, out);
-    memset(w.ptr, 0x30, 32);
-    w.len = 32;
-    nd_w_u16_be(&w, cfg->pro_ver);
-    nd_w_bytes(&w, cfg->protocal_conformance, 24);
-    nd_w_u16_be(&w, cfg->send_frm_size);
-    nd_w_u16_be(&w, cfg->recv_frm_size);
-    nd_w_u8(&w, cfg->client_win_size);
-    nd_w_u16_be(&w, cfg->client_apdu_size);
-    nd_w_u32_be(&w, cfg->connect_time);
-    *len = w.len;
-    return (w.err != 0u) ? -1 : 0;
+    memset(p, 0x30, 32);
+    put_u16_be(p + 32, cfg->pro_ver);
+    memcpy(p + 34, cfg->protocal_conformance, 8); memcpy(p + 42, cfg->function_conformance, 16);
+    put_u16_be(p + 58, cfg->send_frm_size);
+    put_u16_be(p + 60, cfg->recv_frm_size);
+    p[62] = cfg->client_win_size;
+    put_u16_be(p + 63, cfg->client_apdu_size);
+    put_u32_be(p + 65, cfg->connect_time);
+    *len = 69;
+    return 0;
 }
 
 static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
@@ -133,7 +138,7 @@ static void write_result(nd_mut_span_t out, uint16_t *len, uint8_t result,
     }
 }
 
-static inline __attribute__((always_inline)) uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
+static uint32_t meter_connect_timeout(const nd698_engine_bind_t *bind,
                                       uint8_t client)
 {
     if (bind->meter != NULL) {
@@ -143,7 +148,7 @@ static inline __attribute__((always_inline)) uint32_t meter_connect_timeout(cons
 }
 
 /* Visible-string password after the 38-byte body. */
-static inline __attribute__((always_inline)) int password_extract(nd_span_t request, const uint8_t **data,
+static int password_extract(nd_span_t request, const uint8_t **data,
                             uint16_t *data_len)
 {
     const uint8_t *p;
@@ -180,7 +185,7 @@ typedef struct {
     uint8_t channel;
 } session_start_args_t;
 
-static inline __attribute__((always_inline)) void session_start(const session_start_args_t *args,
+static void session_start(const session_start_args_t *args,
                           uint8_t invalidate_term, uint32_t current)
 {
     nd698_session_t *session = args->session;
@@ -214,10 +219,7 @@ static inline __attribute__((always_inline)) void session_start(const session_st
         timeout = current;
     }
     if (current > timeout) {
-        out.ptr[65] = (uint8_t)(timeout >> 24);
-        out.ptr[66] = (uint8_t)(timeout >> 16);
-        out.ptr[67] = (uint8_t)(timeout >> 8);
-        out.ptr[68] = (uint8_t)timeout;
+        put_u32_be(out.ptr + 65, timeout);
         connect_timeout = timeout;
     }
     push_effect(effects, ND698_EFFECT_CONNECT_DEADLINE, client, channel,
@@ -251,7 +253,7 @@ static int connect_refuse(nd698_session_t *session,
 
 /* Refused CONNECT after the body was consulted: answer and drop the trial
  * configuration so the next session starts from the saved one. */
-static inline __attribute__((always_inline)) int connect_reply(nd698_session_t *session,
+static int connect_reply(nd698_session_t *session,
                          const nd698_connect_t *saved, nd_mut_span_t out,
                          uint16_t *out_len, uint8_t result)
 {
@@ -438,9 +440,9 @@ __attribute__((noinline)) int nd698_session_release(nd698_session_t *session,
     return 1;
 }
 
-void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
-                        nd698_effect_sink_t *effects)
+void nd698_session_tick(nd698_session_t *session, uint32_t now, nd698_effect_sink_t *effects)
 {
+    uint32_t now_seconds = now;
     if (session->phase == ND698_SESSION_NONE) {
         return;
     }
@@ -449,29 +451,21 @@ void nd698_session_tick(nd698_session_t *session, uint32_t now_seconds,
      * one second later. */
     if (((session->connect_deadline != 0)
          && ((int32_t)(now_seconds - session->connect_deadline) >= 0))
-        || ((session->esam_deadline != 0)
-            && ((int32_t)(now_seconds - session->esam_deadline) >= 0))) {
-        push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT,
-                    session->client_index, session->channel, 0);
-        push_effect(effects, ND698_EFFECT_CONNECT_CLEAR,
-                    session->client_index, session->channel, 0);
+        || ((session->esam_deadline != 0) && ((int32_t)(now_seconds - session->esam_deadline) >= 0))) {
+        push_effect(effects, ND698_EFFECT_SESSION_TIMEOUT, session->client_index, session->channel, 0);
+        push_effect(effects, ND698_EFFECT_CONNECT_CLEAR, session->client_index, session->channel, 0);
         session_stop(session);
     }
 }
 
-int nd698_session_disconnect(nd698_session_t *session,
-                             const nd698_engine_bind_t *bind,
-                             uint8_t client_index, uint8_t channel,
-                             nd698_effect_sink_t *effects)
+int nd698_session_disconnect(nd698_session_t *session, const nd698_engine_bind_t *bind,
+                             uint8_t client_index, uint8_t channel, nd698_effect_sink_t *effects)
 {
     if ((client_index > 1u) || (channel >= ND698_CHL_NUM)) {
         return -1;
     }
     clear_effects(bind, effects, client_index, channel);
-    if ((session->phase != ND698_SESSION_NONE)
-        && (session->client_index == client_index)
-        && (session->channel == channel)) {
-        session_stop(session);
-    }
+    if ((session->phase != ND698_SESSION_NONE) && (session->client_index == client_index)
+        && (session->channel == channel)) session_stop(session);
     return 0;
 }

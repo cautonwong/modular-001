@@ -1,16 +1,17 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: P10-M4-2a: new off-board driver folders use repo filename prefixes in their own directories
+# --allow-raise: P10-M0-3c-W3 retire resource_tool, event_engine, freeze_engine, dl698_record_port into app/sg_*
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
 components/core/rt_events/nd_* 2
 components/core/rt_sched/nd_* 2
-components/core/rt_timing/nd_* 3
+components/core/rt_timing/nd_* 5
 components/core/sample_block/nd_* 2
 components/mod_abi/nd_* 5
 components/profiles/drive_pump/nd_* 2
+components/profiles/env_modbus/nd_* 2
 components/profiles/idis_pack3/cosem/classes/nd_* 43
 components/profiles/idis_pack3/cosem/nd_* 40
 components/profiles/idis_pack3/mapper_idis/nd_* 4
@@ -63,6 +64,7 @@ domains/metering/run_* 2
 domains/power_control/load_control/load_* 2
 domains/power_control/load_control/relay_* 2
 domains/power_control/tariff/activity_* 2
+domains/sensor/env_* 2
 domains/telemetry/events/cover_* 2
 domains/telemetry/events/event_* 4
 domains/telemetry/events/mac_* 2
@@ -77,6 +79,7 @@ infra/drivers/drive/pwm_adc_sync/pwm_* 2
 infra/drivers/storage/block/block_* 2
 infra/soc/v85xxp/v8500/clock_* 2
 infra/soc/v85xxp/v8500/lib_* 3
+infra/soc/v85xxp/v8500/nd_* 10
 infra/soc/v85xxp/v8500/time_* 2
 infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc/lib_* 22
 infra/soc/v85xxp/v8500/vendor/Lib_Driver/src/lib_* 22
@@ -87,15 +90,11 @@ targets/metering/idis_single/app/entry_* 2
 targets/metering/idis_single/app/wiring_* 7
 targets/metering/stategrid_single/app/app_* 3
 targets/metering/stategrid_single/app/display/backlight_* 2
-targets/metering/stategrid_single/app/dl698_* 2
 targets/metering/stategrid_single/app/driver_* 2
-targets/metering/stategrid_single/app/meter_* 2
 targets/metering/stategrid_single/app/protocol/dl645_* 2
-targets/metering/stategrid_single/app/protocol/dl698_* 17
-targets/metering/stategrid_single/app/protocol/security_* 2
-targets/metering/stategrid_single/app/record_* 2
-targets/metering/stategrid_single/app/relay_* 5
+targets/metering/stategrid_single/app/protocol/dl698_* 11
+targets/metering/stategrid_single/app/relay_* 3
+targets/metering/stategrid_single/app/sg_* 7
 targets/metering/stategrid_single/app/stategrid_* 3
 targets/metering/stategrid_single/app/storage_* 2
-targets/metering/stategrid_single/app/uart_* 2
 targets/metering/stategrid_single/app/wiring/wiring_* 5

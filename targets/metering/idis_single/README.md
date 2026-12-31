@@ -114,16 +114,16 @@ python3 tools/checks/check_idis_audit.py build/ci-host/idis_host_runner
 
 | 镜像 | 实测 ROM (B) | Raw limit + tolerance (B) | 距 102,400 B 硬上限 (B) | 静态 RAM (B) | 最坏栈 (B) | RAM+stack (B) / % | 距 80% 上限 52,428 B (B) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `idis_single_baremetal_poll` | 91,472 | 91,344 + 128 = 91,472 | 10,928 | 37,916 | 4,656 | 42,572 / 65.0% | 9,856 |
-| `idis_single_baremetal_irq` | 93,000 | 92,872 + 128 = 93,000 | 9,400 | 39,460 | 4,656 | 44,116 / 67.3% | 8,312 |
-| `idis_single_freertos_poll` | 96,320 | 96,192 + 128 = 96,320 | 6,080 | 44,344 | 4,296 | 48,640 / 74.2% | 3,788 |
-| `idis_single_freertos_irq` | 98,120 | 97,992 + 128 = 98,120 | 4,280 | 46,896 | 4,296 | 51,192 / 78.1% | 1,236 |
+| `idis_single_baremetal_poll` | 90,480 | 90,352 + 128 = 90,480 | 11,920 | 39,772 | 3,584 | 43,356 / 66.2% | 9,072 |
+| `idis_single_baremetal_irq` | 92,072 | 91,944 + 128 = 92,072 | 10,328 | 41,316 | 3,584 | 44,900 / 68.5% | 7,528 |
+| `idis_single_freertos_poll` | 95,200 | 95,072 + 128 = 95,200 | 7,200 | 46,200 | 3,584 | 49,784 / 76.0% | 2,644 |
+| `idis_single_freertos_irq` | 97,048 | 96,920 + 128 = 97,048 | 5,352 | 48,752 | 3,584 | 52,336 / 79.9% | 92 |
 
 约束：
 
-- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 4,280 B。
+- **100 KiB 是硬上限。** `build/idis.ld` 中有 `ASSERT(_sidata + SIZEOF(.data) <= ORIGIN(ROM) + 100K, ...)`，`tools/checks/check_idis_firmware.py` 固定 `ROM_BYTES = 100 * 1024`（102,400 B）。当前最紧 FreeRTOS IRQ 镜像余量 5,352 B。
 - **预算上界是零增长线。** 四条镜像的有效 ROM 上界都等于当前实测值；`tools/check_elf_budgets.py` 与 `check:status-report-budgets` 不允许静默升高。任何增长必须先减重并重新测量，流程见 [排查并重钉 ROM/RAM/栈预算](../../../docs/guides/how-to-update-budgets-and-status.md)。
-- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 51,192 B（78.1%），距 ENDSTATE 80% 上限 52,428 B 只剩 1,236 B。
+- **RAM 目标为 80%。** 当前最紧 FreeRTOS IRQ 为 52,336 B（79.9%），距 ENDSTATE 80% 上限 52,428 B 只剩 92 B。
 - **静态分配。** FreeRTOS 任务栈/TCB、保存队列、二值信号量和 idle 存储都在 `entry_freertos.c` 静态声明；`unresolved_indirect_calls` 当前四条均为 66，保持不增。
 
 ## 5. 持久化布局
@@ -163,5 +163,5 @@ ctest --test-dir build/ci-host -R 'profile|order|schema|idis' --output-on-failur
 
 - `status.json` G2 记录 `idis_single acceptance 17/17`，G3 记录 4 条镜像低于 100 KiB；本文中的 ROM/RAM 数值来自 `tools/elf_budgets.toml` 与 `build/elf-budgets.json` 实测。
 - G5 为 `pending_hil`，硬件 HIL 未执行；休眠电流、EEPROM/Flash 真实写时间、保持窗和 ESAM 硅片时序都没有 HIL 结论。
-- G3 的 ESAM/DLMS 安全链路已接线：`board/board_esam.c` 通过非阻塞 ESAM 驱动提供 `nd_crypto_port_t`，`nd_idis_dlms` 走 AES-GCM 保护 APDU 并经 host ESAM 孪生验收 `idis.dlms-end-to-end`（含篡改与重放拒绝）；`check_board_esam_deferral.py` 已退役，G3 无 `deferred` 子项。
+- G3 的 ESAM/DLMS 安全链路已接线：`board/idis_board_esam.c` 通过非阻塞 ESAM 驱动提供 `nd_crypto_port_t`，`nd_idis_dlms` 走 AES-GCM 保护 APDU 并经 host ESAM 孪生验收 `idis.dlms-end-to-end`（含篡改与重放拒绝）；`check_board_esam_deferral.py` 已退役，G3 无 `deferred` 子项。
 - 完整门禁结果与未通过/未执行边界见 [样板工程测试报告](../../../docs/sdk/sample-projects-test-report.md)。

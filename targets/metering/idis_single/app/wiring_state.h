@@ -50,7 +50,6 @@
 #include "components/storage/engine/pulse_store.h"
 #include "components/storage/queue/nd_store_queue.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
-#include "infra/soc/v85xxp/v8500/time_link.h"
 #include "targets/metering/idis_single/board/board_eeprom.h"
 #include "targets/metering/idis_single/board/board_flash.h"
 #include "app_core.h"
@@ -203,6 +202,8 @@ void rtc_init(void);
 nd_datetime_t datetime_from_dlms(const nd_dlms_datetime_t *now);
 void profile_watchdog_feed(void *ctx);
 int energy_pulse_store_init(void);
+void idis_store_queue_cancel_all(void);
+void idis_store_queue_abort_active(void);
 int load_persisted(void);
 int save_energy_book(void *ctx);
 void set_product_identity(void);

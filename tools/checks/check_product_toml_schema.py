@@ -20,14 +20,6 @@ import config_solver
 import modules
 import product_manifest
 
-V2_TARGETS = {
-    "targets/energy_control/bms_pcs_dualcore/product.toml",
-    "targets/energy_control/rn8615_dualcore/product.toml",
-    "targets/edge_ai/arc_diag_node/product.toml",
-    "targets/edge_ai/rnc406_ref/product.toml",
-    "targets/metering/idis_single/product.toml",
-    "targets/metering/stategrid_single/product.toml",
-}
 VALID_PRODUCT = '''schema_version = 2
 name = "line_t"
 version = "0.1.0"

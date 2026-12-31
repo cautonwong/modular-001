@@ -19,11 +19,11 @@ static inline uint32_t param_addr(uint32_t id) {
 }
 
 static inline int param_get(void *instance, uint32_t id, void *buf, uint16_t len) {
-    return nd_get_index_port(res_port(instance), param_addr(id), buf, len);
+    return sg_param_read(res_port(instance), (uint16_t)id, buf, len);
 }
 
 static inline int param_set(void *instance, uint32_t id, const void *buf, uint16_t len) {
-    return nd_set_index_port(res_port(instance), param_addr(id), (uint8_t *)buf, len);
+    return sg_param_write(res_port(instance), (uint16_t)id, buf, len);
 }
 
 #endif

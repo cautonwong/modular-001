@@ -1,19 +1,16 @@
 #include <stddef.h>
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
-
 /* Fixed wire size per scalar tag, tag byte included; 0 means not fixed. */
 static const uint8_t k_axdr_fixed[32] = {
     1, 0, 0, 2, 0, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 2,
     3, 2, 3, 0, 9, 9, 2, 0, 0, 11, 6, 4, 8, 0, 0, 0
 };
-
 /* Tags 80..95: OI, OAD, ROAD, OMD, TI, TSA, MAC, RN, REGION, SCALER_UNIT,
  * RSD, CSD, MS, SID, SID_MAC, COMDCB. */
 static const uint8_t k_axdr_fixed_high[16] = {
     3, 5, 0, 5, 4, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 6
 };
-
 static uint8_t fixed_size(uint8_t tag)
 {
     if (tag < 32u) {
@@ -23,7 +20,6 @@ static uint8_t fixed_size(uint8_t tag)
                ? 0u
                : k_axdr_fixed_high[tag - ND698_TYPE_OI];
 }
-
 /* Bit string, octet/visible/utf8 string and the TSA/MAC/RN family carry a
  * length form after the tag. */
 static uint8_t varlen_tag(uint8_t tag)
@@ -32,13 +28,11 @@ static uint8_t varlen_tag(uint8_t tag)
                                 | (1u << ND698_TYPE_OCTET_STRING)
                                 | (1u << ND698_TYPE_VISIBLE_STRING)
                                 | (1u << ND698_TYPE_UTF8_STRING);
-
     if (tag < 16u) {
         return (uint8_t)((low >> tag) & 1u);
     }
     return (uint8_t)((tag >= ND698_TYPE_TSA) && (tag <= ND698_TYPE_RN));
 }
-
 /* Decode the A-XDR length form at buf, bounded by remaining. Returns the
  * number of form bytes, or 0 for an invalid or truncated form. */
 static uint8_t len_form(const uint8_t *buf, uint16_t remaining, uint16_t *len)
@@ -62,13 +56,25 @@ static uint8_t len_form(const uint8_t *buf, uint16_t remaining, uint16_t *len)
                : (uint16_t)(((uint16_t)buf[1] << 8) | buf[2]);
     return (uint8_t)(buf[0] - 0x7fu);
 }
-
+/* Length-prefixed value: prefix bytes then length form and payload. */
+static uint16_t varlen_len(const uint8_t *data, uint16_t remaining,
+                           uint16_t prefix)
+{
+    uint16_t payload = 0;
+    uint16_t form;
+    form = (uint16_t)len_form(data + prefix,
+                              (uint16_t)(remaining - prefix), &payload);
+    if ((form == 0u)
+        || (payload > (uint16_t)(remaining - prefix - form))) {
+        return 0;
+    }
+    return (uint16_t)(prefix + form + payload);
+}
 uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t remaining,
                     uint16_t *len)
 {
     uint16_t value = 0;
     uint8_t form;
-
     (void)type;
     form = (buf == NULL) ? 0u : len_form(buf, remaining, &value);
     if (form == 0u) {
@@ -79,7 +85,6 @@ uint8_t axdr_decode(uint8_t type, const uint8_t *buf, uint16_t remaining,
     }
     return form;
 }
-
 uint8_t axdr_len_encode(uint8_t *buf, uint16_t len)
 {
     if (len < 128u) {
@@ -102,16 +107,12 @@ uint8_t axdr_len_encode(uint8_t *buf, uint16_t len)
     }
     return 3;
 }
-
 #define AXDR_LEN_MAX_DEPTH 12u
-
 typedef struct {
-    uint16_t start;
+    uint16_t start; /* first byte after the tag, adjusted per type */
     uint16_t next;
     uint8_t left;
-    uint8_t adjust;
 } len_frame_t;
-
 /* Byte length of one A-XDR value with its tag, or 0 when it does not fit.
  * Containers walk with a bounded explicit stack, never recursion. */
 uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
@@ -123,7 +124,6 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
     uint16_t payload = 0;
     uint16_t form = 0;
     uint8_t depth = 0;
-
     if ((data == NULL) || (remaining == 0u)) {
         return 0;
     }
@@ -135,7 +135,6 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
         uint8_t push = 0;
         uint8_t type;
         uint8_t num;
-
         if (avail == 0u) {
             return 0;
         }
@@ -211,20 +210,17 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 if (avail < 6u) {
                     return 0;
                 }
-                form = len_form(data + off + 5, (uint16_t)(avail - 5u),
-                                &payload);
-                if ((form == 0u) || (payload > avail - 5u - form)) {
+                total = varlen_len(data + off, avail, 5u);
+                if (total == 0u) {
                     return 0;
                 }
-                total = (uint16_t)(5u + form + payload);
                 if (type == ND698_TYPE_SID_MAC) {
-                    form = len_form(data + off + total,
-                                    (uint16_t)(avail - total), &payload);
-                    if ((form == 0u)
-                        || (payload > (uint16_t)(avail - total - form))) {
+                    form = varlen_len(data + off + total,
+                                      (uint16_t)(avail - total), 0u);
+                    if (form == 0u) {
                         return 0;
                     }
-                    total = (uint16_t)(total + form + payload);
+                    total = (uint16_t)(total + form);
                 }
                 len = total;
                 break;
@@ -236,10 +232,11 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                     return 0;
                 }
                 num = data[off + 5];
-                if ((uint32_t)6u + (uint32_t)num * 4u > avail) {
+                total = (uint16_t)(6u + (uint16_t)num * 4u);
+                if (total > avail) {
                     return 0;
                 }
-                len = (uint16_t)(6u + (uint16_t)num * 4u);
+                len = total;
                 break;
             case ND698_TYPE_RCSD:
                 if (avail < 2u) {
@@ -254,16 +251,15 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                     type = data[off + len];
                     len = (uint16_t)(len + 5u);
                     if (type == 1u) {
-                        if (avail < (uint32_t)len + 1u) {
+                        if (len >= avail) {
                             return 0;
                         }
                         type = data[off + len];
-                        if ((uint32_t)len + 1u
-                            + (uint32_t)type * 4u > avail) {
+                        total = (uint16_t)(1u + (uint16_t)type * 4u);
+                        if (total > (uint16_t)(avail - len)) {
                             return 0;
                         }
-                        len = (uint16_t)(len + 1u
-                                         + (uint16_t)type * 4u);
+                        len = (uint16_t)(len + total);
                     }
                 }
                 break;
@@ -271,15 +267,21 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 if (varlen_tag(type) == 0u) {
                     return 0;
                 }
+                if (type != ND698_TYPE_BIT_STRING) {
+                    total = varlen_len(data + off, avail, 1u);
+                    if (total == 0u) {
+                        return 0;
+                    }
+                    len = total;
+                    break;
+                }
                 form = len_form(data + off + 1, (uint16_t)(avail - 1u),
                                 &payload);
                 if (form == 0u) {
                     return 0;
                 }
                 total = (uint16_t)(1u + form);
-                if (type == ND698_TYPE_BIT_STRING) {
-                    payload = (uint16_t)((payload + 7u) / 8u);
-                }
+                payload = (uint16_t)((payload + 7u) / 8u);
                 if (payload > (uint16_t)(avail - total)) {
                     return 0;
                 }
@@ -287,15 +289,13 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 break;
             }
         }
-
         if (push != 0u) {
             if (depth >= AXDR_LEN_MAX_DEPTH) {
                 return 0;
             }
-            stack[depth].start = off;
+            stack[depth].start = (uint16_t)(off + adjust);
             stack[depth].next = child;
             stack[depth].left = count;
-            stack[depth].adjust = adjust;
             depth++;
             off = child;
             continue;
@@ -320,7 +320,7 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 off = total;
                 break;
             }
-            len = (uint16_t)(total - frame->start - frame->adjust);
+            len = (uint16_t)(total - frame->start);
             off = frame->start;
             depth--;
         }

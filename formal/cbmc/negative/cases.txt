@@ -28,3 +28,7 @@ mod_abi_meta_magic_bypassed@mod_abi_bounds.c@components/mod_abi/nd_mod_header.c@
 mpu_slot_fault_active_bit_kept@mpu_slot_isolation.c@components/mod_abi/nd_mod_slot.c@input@@--unwind 5 --unwinding-assertions@s/table->active_mask &= ~bit;/table->active_mask |= bit;/
 block_transfer_last_block_stays_active@block_transfer.c@components/services/block_transfer/block_transfer.c@input@@--unwind 7 --unwinding-assertions@s/event->value < machine->total_blocks/1u < machine->total_blocks/
 store_queue_s0_busy_guard_removed@store_queue.c@components/storage/queue/nd_store_queue.c@include@@--unwind 9 --unwinding-assertions@s/if (request->tier == ND_STORE_TIER_S0) {/if (0) {/
+drive_foc_overcurrent_guard_dropped@drive_foc.c@domains/drive/bldc_foc.c@include@@--unwind 20 --unwinding-assertions@s/input->i_peak_ma > config->limit_ma/0/
+ota_slots_anti_rollback_bypassed@ota_slots.c@components/storage/ota_slots/nd_ota_slots.c@include@@--unwind 20 --unwinding-assertions@s/|| security_counter < ctx->confirmed_security_counter)/|| 0)/
+rt_sched_budget_admission_bypassed@rt_sched.c@components/core/rt_sched/nd_rt_sched.c@include@@--unwind 20 --unwinding-assertions@s/|| guard > remaining_budget_us - declared)/|| 0)/
+sample_block_drop_count_dropped@sample_block.c@components/core/sample_block/nd_sample_block.c@include@@--unwind 20 --unwinding-assertions@s/ring->dropped = sample_sat_add_u32(ring->dropped, 1u);//

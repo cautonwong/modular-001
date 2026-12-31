@@ -1,6 +1,7 @@
 #include "wiring_stategrid.h"
 
 #include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
+#include "targets/metering/stategrid_single/app/sg_param_store.h"
 
 /* Converted from the infra driver port; the engine port type stays
  * component-owned and the infra driver never includes it. */
@@ -35,14 +36,11 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
      * at 0x450D. */
     {
         uint32_t eeprom_used = 0;
-        uint32_t persistent_addr = 0;
+        uint32_t persistent_addr = SG_EE_OFF_PERSIST;
         nd_pulse_snapshot_config_t energy_config;
         stategrid_board_state_t *board = stategrid_board_root();
 
         if (!energy_region_free(instance, &eeprom_used)
-            || get_block_frist_addr(instance, RES_DEV_EEPROM,
-                                    mbase_block_persistent_eprom,
-                                    &persistent_addr) != 1
             || persistent_addr + 3u != STG_ENERGY_LEGACY_RECORD_OFFSET)
         {
             return -1;
@@ -89,17 +87,14 @@ int stategrid_wiring_storage_restore(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
     void *port = stategrid_resource_port(instance);
-    uint32_t addr = 0;
-    get_block_frist_addr(instance, RES_DEV_RAM, mbase_block_static, &addr);//RAM对应的地址
-    uint32_t res = get_res(RES_DEV_EEPROM, mbase_block_static_eprom);
-    nd_get_block(instance, res, (uint8_t*)addr, STG_RAM_MBASE_STATIC_SIZE); //将EPROM中的数据恢复到RAM;
+    sg_ee_region_io(port, SG_EE_STATIC, 0u, (uint8_t *)instance->mbase,
+                    (uint16_t)STG_RAM_MBASE_STATIC_SIZE, 0u);
 
     //复位次数
     uint32_t count = 0;
-    addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter << 16) + ResetCount);
-    nd_get_index_port(port, addr, (uint8_t*)&count, sizeof(count));
+    sg_param_read(port, ResetCount, (uint8_t *)&count, sizeof(count));
     count++;
-    nd_set_index_port(port, addr, (uint8_t*)&count, sizeof(count));
+    sg_param_write(port, ResetCount, (uint8_t *)&count, sizeof(count));
 
     /* Load the energy base before the loop starts: a clear or a 645 command
      * that arrives in the first second must see a restored book. A failed

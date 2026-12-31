@@ -1,8 +1,9 @@
 # targets/edge_ai/arc_diag_node: product-owned units (W6-02).
 
 hfp_module_unit(target.edge_ai.arc_diag_node product)
-hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/board/board.c)
+hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/board/arc_board.c)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/board/board.h)
+hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/board/board_resources.h)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core0/FreeRTOSConfig.h)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core0/app_core.c)
 hfp_module_source(target.edge_ai.arc_diag_node targets/edge_ai/arc_diag_node/core0/freertos_idle.c)

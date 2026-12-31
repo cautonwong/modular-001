@@ -29,11 +29,12 @@ int16_t nd_get_index_port(void *ctx, uint32_t index, uint8_t *buf,
     if (ec2_fail) {
         return -1;
     }
-    if (index == HARNESS_EC2_ENERGY_INDEX && size == EC2_ENERGY_BYTES) {
+    uint16_t id = (uint16_t)(index & 0xFFFFu);
+    if (id == HARNESS_EC2_ENERGY_INDEX && size == EC2_ENERGY_BYTES) {
         memcpy(buf, ec2_energy, size);
         return 0;
     }
-    if (index == HARNESS_EC2_MONTH_INDEX && size == EC2_MONTH_BYTES) {
+    if (id == HARNESS_EC2_MONTH_INDEX && size == EC2_MONTH_BYTES) {
         memcpy(buf, ec2_month, size);
         return 0;
     }

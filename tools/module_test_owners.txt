@@ -316,6 +316,7 @@ product-edge-arc-diag|tests/unit/test_core1_safety_arc.c
 nd-core|tests/unit/test_rt_sched_events.c
 nd-core|formal/cbmc/rt_sched.c
 nd-core|tests/unit/test_sample_block_dwt.c
+nd-core|tests/unit/test_jitter_hist.c
 nd-core|formal/cbmc/sample_block.c
 nd-core|tests/unit/test_pwm_adc_sync.c
 nd-core|tests/unit/test_bldc_pump_demo.c
@@ -326,3 +327,8 @@ nd-core|tests/unit/test_pca9555.c
 nd-core|tests/unit/test_can_transceiver.c
 nd-core|tests/unit/test_ssd1306.c
 nd-core|tests/unit/test_ads1115.c
+nd-core|tests/unit/test_target_bldc_pump.c
+nd-core|tests/unit/test_target_env_monitor.c
+nd-core|tests/unit/test_rv32_m2_async.c
+nd-profiles-idis|tests/unit/test_idis_app_async_sched.c
+product-energy-bms-pcs|tests/unit/test_mcxn947_m2_async.c

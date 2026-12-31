@@ -15,6 +15,7 @@ static inline __attribute__((always_inline)) uint8_t w_fit(nd_wire_w_t *w, uint1
     return 1;
 }
 
+__attribute__((noinline))
 void nd_w_init(nd_wire_w_t *w, nd_mut_span_t span)
 {
     w->ptr = span.ptr;
@@ -66,18 +67,6 @@ void nd_w_bytes(nd_wire_w_t *w, const uint8_t *src, uint16_t n)
         memcpy(w->ptr + len, src, n);
         w->len = (uint16_t)(len + n);
     }
-}
-
-static inline __attribute__((always_inline)) uint8_t r_fit(nd_wire_r_t *r, uint16_t n)
-{
-    if (r->err != 0u) {
-        return 0;
-    }
-    if ((uint32_t)r->pos + (uint32_t)n > r->len) {
-        r->err = 1;
-        return 0;
-    }
-    return 1;
 }
 
 void nd_r_init(nd_wire_r_t *r, const uint8_t *ptr, uint16_t len)
@@ -143,9 +132,6 @@ int nd698_decode_list(const uint8_t *body, uint16_t body_len,
     uint16_t n;
     uint8_t form;
 
-    if ((body == NULL) || (body_len == 0)) {
-        return 0;
-    }
     form = axdr_decode(ND698_TYPE_OCTET_STRING, body, body_len, &n);
     if (form == 0u) {
         return 0;
@@ -171,17 +157,18 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     access.cmd = cmd;
     access.security_choice = req->security_choice;
     access.verification_choice = req->verification_choice;
-    access.client_index = ND698_CA_IS_TERMINAL(req->header.ca) ? 1 : 0;
-    access.channel_is_ir = (bind->channel == ND698_CHL_IR) ? 1 : 0;
+    access.client_index = (uint8_t)ND698_CA_IS_TERMINAL(req->header.ca);
+    access.channel_is_ir = (uint8_t)(bind->channel == ND698_CHL_IR);
     access.scratch = bind->scratch.ptr;
     result = bind->security_port->mode_check(bind->security_ctx, &access);
     {
         static const uint8_t dar_map[4] = { DAR_RW_REJECT, DAR_SECURITY_AUTH_NOT_MATCH,
             DAR_SECURITY_AUTH_FAILED, DAR_UNAUTHORIZED };
-        uint32_t m = (uint32_t)-result;
+        uint32_t m;
         if (result >= 0) {
             return DAR_SUCCESS;
         }
-        return (m - 1u < 4u) ? dar_map[m - 1u] : (int)-result;
+        m = 0u - (uint32_t)result;
+        return (m - 1u < 4u) ? dar_map[m - 1u] : (int)m;
     }
 }

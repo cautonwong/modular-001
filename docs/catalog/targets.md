@@ -6,12 +6,14 @@
 
 | Target | schema_version | SoC | RTOS | Solved closure | ROM / RAM budget ceilings | Hand-written order |
 | --- | --- | --- | --- | --- | --- | --- |
-| `edge_ai/arc_diag_node` | 2 | `nxp/mcxn947` | freertos, baremetal | 12 | `arc_diag_node_core0`: ROM 15052 / RAM 131072; `arc_diag_node_core1`: ROM 3180 / RAM 131072 | no |
-| `edge_ai/rnc406_ref` | 2 | `renergy/rnc406` | baremetal, freertos, threadx | 2 | `rnc406_ref_core0_baremetal`: ROM 2440 / RAM 524288; `rnc406_ref_core0_freertos`: ROM 6032 / RAM 524288; `rnc406_ref_core0_threadx`: ROM 6600 / RAM 524288; `rnc406_ref_core1_baremetal`: ROM 2120 / RAM 507904 | no |
-| `energy_control/bms_pcs_dualcore` | 2 | `nxp/mcxn947` | freertos, baremetal, rtthread | 8 | `bms_pcs_dualcore_core0`: ROM 6896 / RAM 131072; `bms_pcs_dualcore_core0_rtthread`: ROM 10536 / RAM 131072; `bms_pcs_dualcore_core1`: ROM 2524 / RAM 131072 | no |
-| `energy_control/rn8615_dualcore` | 2 | `renergy/rn8615` | baremetal, freertos, threadx | 5 | `rn8615_dualcore_core0_baremetal`: ROM 6964 / RAM 81920; `rn8615_dualcore_core0_freertos`: ROM 10488 / RAM 81920; `rn8615_dualcore_core0_threadx`: ROM 10864 / RAM 81920; `rn8615_dualcore_core1`: ROM 7036 / RAM 81920 | no |
-| `metering/idis_single` | 2 | `v85xxp/v8500` | baremetal, freertos | 24 | `idis_single_baremetal_poll`: ROM 90516 / RAM 65536; `idis_single_baremetal_irq`: ROM 92100 / RAM 65536; `idis_single_freertos_poll`: ROM 95336 / RAM 65536; `idis_single_freertos_irq`: ROM 97168 / RAM 65536 | no |
-| `metering/stategrid_single` | 2 | `v85xxp/v8500` | baremetal | 40 | `stategrid_gnu_linkcheck`: ROM 140511 / RAM 32768 | no |
+| `drive/bldc_pump` | 2 | `nxp/mcxn947` | baremetal | 8 | `bldc_pump_baremetal`: ROM 6356 / RAM 32768 | no |
+| `edge_ai/arc_diag_node` | 2 | `nxp/mcxn947` | freertos, baremetal | 15 | `arc_diag_node_core0`: ROM 19008 / RAM 131072; `arc_diag_node_core1`: ROM 3180 / RAM 131072 | no |
+| `edge_ai/rnc406_ref` | 2 | `renergy/rnc406` | baremetal, freertos, threadx | 5 | `rnc406_ref_core0_baremetal`: ROM 7928 / RAM 524288; `rnc406_ref_core0_freertos`: ROM 11264 / RAM 524288; `rnc406_ref_core0_threadx`: ROM 12088 / RAM 524288; `rnc406_ref_core1_baremetal`: ROM 2120 / RAM 507904 | no |
+| `energy_control/bms_pcs_dualcore` | 2 | `nxp/mcxn947` | freertos, baremetal, rtthread | 11 | `bms_pcs_dualcore_core0`: ROM 10520 / RAM 131072; `bms_pcs_dualcore_core0_rtthread`: ROM 14112 / RAM 131072; `bms_pcs_dualcore_core1`: ROM 2524 / RAM 131072 | no |
+| `energy_control/rn8615_dualcore` | 2 | `renergy/rn8615` | baremetal, freertos, threadx | 8 | `rn8615_dualcore_core0_baremetal`: ROM 11340 / RAM 81920; `rn8615_dualcore_core0_freertos`: ROM 14880 / RAM 81920; `rn8615_dualcore_core0_threadx`: ROM 15248 / RAM 81920; `rn8615_dualcore_core1`: ROM 7036 / RAM 81920 | no |
+| `metering/idis_single` | 2 | `v85xxp/v8500` | baremetal, freertos | 26 | `idis_single_baremetal_poll`: ROM 90704 / RAM 65536; `idis_single_baremetal_irq`: ROM 92368 / RAM 65536; `idis_single_freertos_poll`: ROM 95420 / RAM 65536; `idis_single_freertos_irq`: ROM 97344 / RAM 65536 | no |
+| `metering/stategrid_single` | 2 | `v85xxp/v8500` | baremetal | 40 | `stategrid_gnu_linkcheck`: ROM 132728 / RAM 32768 | no |
+| `sensor/env_monitor` | 2 | `st/stm32u5` | baremetal | 9 | `env_monitor_baremetal`: ROM 7312 / RAM 32768 | no |
 
 ## Example profile
 

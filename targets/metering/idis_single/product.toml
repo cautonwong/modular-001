@@ -27,6 +27,8 @@ profiles = ["profiles.idis_pack3"]
 components = [
     "core.types",
     "core.fifo",
+    "core.rt_sched",
+    "core.rt_events",
     "soc.v85xxp_v8500",
     "third_party.arm_cmsis",
     "services.mbus",
@@ -44,36 +46,53 @@ components = [
     "driver.security_esam",
 ]
 
+# M2 async main-loop declaration: 10 ms hard loop, 50 us critical-section
+# ceiling and no registered direct bypass. Queue entries mirror the real
+# nd_rtc_events rings (P0/P1/P2 8+16+8 = 32 slots, drop-new on full, one event
+# per 100 us EVENTS_POLL step) and nd_store_queue (depth 8, coalesce, 200 us
+# STORAGE_STEP budget).
+[realtime]
+hard_loop_us = 10000
+critical_section_max_us = 50
+direct_bypass = []
+
 # Four images share this recipe. Ceilings match tools/elf_budgets.toml;
 # stack_bytes is the ENDSTATE 20% stack reserve of physical RAM; WCET is the
 # ENDSTATE single-step budget.
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 90516
+rom_bytes = 90704
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 92100
+rom_bytes = 92368
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 95336
+rom_bytes = 95420
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 97168
+rom_bytes = 97344
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [[queues]]
-name = "event_log"
+name = "rtc_events"
+tier = "soft_queue"
+depth = 32
+full_policy = "drop_new"
+step_budget_us = 100
+
+[[queues]]
+name = "store_queue"
 tier = "background"
 depth = 8
 full_policy = "coalesce"

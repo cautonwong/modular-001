@@ -159,6 +159,7 @@ rnc406_executable(core0_baremetal ${BOARD}/rnc406_core0.ld
     ${CORE0}/entry_baremetal.c
     ${CORE0}/app_core.c
     ${COMMON}/support.c)
+target_link_options(core0_baremetal PRIVATE -Wl,-u,app_core_diag_dump)
 
 set(RNC406_EXTRA_LIBS hfp_freertos)
 target_include_directories(hfp_freertos PUBLIC ${CORE0})
@@ -168,6 +169,7 @@ rnc406_executable(core0_freertos ${BOARD}/rnc406_core0.ld
     ${CORE0}/freertos_port.c
     ${CORE0}/app_core.c
     ${COMMON}/support.c)
+target_link_options(core0_freertos PRIVATE -Wl,-u,app_core_diag_dump)
 target_include_directories(core0_freertos PRIVATE
     ${FREERTOS_KERNEL_DIR}/include
     ${FREERTOS_PORT}
@@ -182,6 +184,7 @@ if(HFP_HAVE_THREADX)
         ${CORE0}/threadx_trap.S
         ${CORE0}/app_core.c
         ${COMMON}/support.c)
+    target_link_options(core0_threadx PRIVATE -Wl,-u,app_core_diag_dump)
     target_include_directories(core0_threadx PRIVATE
         ${THREADX_KERNEL_DIR}/common/inc
         ${THREADX_PORT}/inc)

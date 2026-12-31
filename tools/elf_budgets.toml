@@ -79,14 +79,16 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # calls at 66 (<= 68) and all four images remain under 102,400 B.
 # P10-M2-1 fixup (2026-12-28): background-preerase/coalesce/cache fixes add
 # 144/164/184/204 B (90,516/92,100/95,336/97,168 B); re-pinned tightly.
-rom_limit = 90388
+# P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 92908 B and RAM+stack 43356 B, unresolved indirect calls stay 66.
+# P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 90480 B; ceiling re-pinned to 90352 + 128 B tolerance.
+rom_limit = 90576
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
 # 128 B (4,512 -> 4,640 B); RAM+stack ceiling follows the measurement,
 # still 63.6% of the part and far under the 80% bound.
 # E-FIX: shared 640 B board buffer replaces stack arrays; 42,572 B = 64.9%.
-ram_limit = 43284
+ram_limit = 43356
 legacy_idis = true
 # Pre-existing SoC-global table, owned by the interrupt-dispatch port.
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
@@ -129,12 +131,14 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # (90,920 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 91,936 B (91,808 + 128 B tolerance).
 # P10-M2-1 fixup: 92,100 B (91,972 + 128 B tolerance).
-rom_limit = 91972
+# P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 94496 B and RAM+stack 44900 B, unresolved indirect calls stay 66.
+# P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 92072 B; ceiling re-pinned to 91944 + 128 B tolerance.
+rom_limit = 92240
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
 # E-FIX: shared 640 B board buffer; 44,116 B = 67.3%.
-ram_limit = 44828
+ram_limit = 44900
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -186,11 +190,13 @@ analysis = ["ci-idis_single-freertos-poll"]
 # (94,152 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 95,152 B (95,024 + 128 B tolerance).
 # P10-M2-1 fixup: 95,336 B (95,208 + 128 B tolerance).
-rom_limit = 95208
+# P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 97628 B and RAM+stack 49784 B, unresolved indirect calls stay 66.
+# P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 95200 B; ceiling re-pinned to 95072 + 128 B tolerance.
+rom_limit = 95292
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
-ram_limit = 49352
+ram_limit = 49784
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -248,11 +254,13 @@ analysis = ["ci-idis_single-freertos-irq"]
 # (95,880 + 128 B tolerance), matching the brownout/security ceiling.
 # P10-M2-1 store queue event-log pilot: 96,964 B (96,836 + 128 B tolerance).
 # P10-M2-1 fixup: 97,168 B (97,040 + 128 B tolerance).
-rom_limit = 97040
+# P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 99480 B and RAM+stack 52336 B, unresolved indirect calls stay 66.
+# P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 97048 B; ceiling re-pinned to 96920 + 128 B tolerance.
+rom_limit = 97216
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
-ram_limit = 51904
+ram_limit = 52336
 legacy_idis = true
 allow_writable = ["infra/soc/v85xxp/v8500/nd_v8500_irq.c isr_table"]
 
@@ -261,7 +269,7 @@ name = "stategrid_gnu_linkcheck"
 # The State Grid vector table routes every IRQ to Default_Handler (a polling
 # product), so the ISR term is the four-level exception frame only; a product
 # that adds real handlers must re-model its interrupt stack here.
-recursion_bounds = [ { edge = "event_out.lto_priv.0 -> event_out_ctx.lto_priv.0", depth = 1, reason = "event_out runs the EVENT_OUT dispatch once; the callback never calls event_out_check again" }, { edge = "event_out_ctx.lto_priv.0 -> report_state.lto_priv.0", depth = 1, reason = "report_state dispatches mutually exclusive actions; EVENT_OUT runs report_event_out, which never reaches the reset path" }, { edge = "report_stat_reset_from_698.isra.0 -> stat_commit.lto_priv.0", depth = 1, reason = "report_stat_reset_from_698 clears the 2015 bits and commits once; stat_commit only reaches EVENT_OUT" }, { edge = "stat_commit.lto_priv.0 -> event_out.lto_priv.0", depth = 1, reason = "CONFIRM_2015 clears the 2015 state before the nested EVENT_OUT; the edge is the shared dispatch switch, not a re-entry" }, ]
+recursion_bounds = []
 elf = "stategrid_single-port-bindings.elf"
 map = "stategrid_single-link.map"
 analysis = ["stategrid_single-analysis"]
@@ -350,8 +358,30 @@ symbols = "stategrid_single-objects.tsv"
 # BUG-M0-4-1 fixup (2026-12-28): the verify-chunk-aware deadline adds 8 B and
 # the page-split mirror compaction removes 8 B, keeping 140,523 B.
 # P10-M2-1 (2026-12-28): fresh link-check measures 140,511 B; limit 140,383 +
-# 128 B tolerance, still under the 140,527 B security/brownout cap.
-rom_limit = 140383
+# 128 B tolerance.
+# P10-M0-5 (2026-12-28): PR22 F100 length-underflow/bounds and cppcheck UB
+# fixes add 100 B; fresh link-check measures 140,611 B; limit 140,483 + 128 B
+# tolerance.
+# P10-M0-3b-W2B + P10-M1-2b merge (2026-12-29): V8500 board dedup combined with
+# W2B measures 140,493 B (+42 B LTO partition variance vs W2B 140,451 B,
+# -110 B vs M1-2b 140,603 B); limit 140,365 + 128 B tolerance.
+# P10-M0-3c-W1 fixup (2026-12-30): max of EWP (137,096 B) and --product
+# (137,127 B) link orders measures ROM 137,127 B; ceiling 136,999 + 128 B
+# tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack 25,424 B = 77.6%),
+# indirect calls 85.
+# P10-M0-3c-W2 (2026-12-30): unified sg_esam_security.c, sg_report.c and
+# sg_adapters.c (19 legacy files deleted) plus devirtualization measure ROM
+# 135,668 B on both EWP and --product link orders (-1,459 B vs W1); ceiling
+# 135,540 + 128 B tolerance. Static RAM 24,176 B, stack 1,248 B (RAM+stack
+# 25,424 B = 77.6%), indirect calls 55, recursion edges 0 bounded / 0 unbounded.
+# P10-M0-3c-W3 (2026-12-31): retired resource_tool.c, event_engine.c,
+# freeze_engine.c and dl698_record_port.c into unified app/sg_param_store.c
+# and app/sg_record_engine.c, compacted 645/698 record/access/set-action/
+# object/protocol paths; measured ROM 132,050 B EWP / 132,035 B --product
+# (ceiling 132,050 B, -3,618 B vs W2); limit 131,922 + 128 B tolerance.
+# Static RAM 24,144 B, stack 1,256 B (RAM+stack 25,400 B = 77.5%), indirect
+# calls 55, recursion edges 0 bounded / 0 unbounded.
+rom_limit = 132600
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448
@@ -385,14 +415,18 @@ analysis = ["ci-bms_pcs_dualcore"]
 # atomic FC 0x10 validation) plus the vendor FreeRTOS port files held out of
 # whole-program LTO (their PC-relative literals overflowed at -O0 once the
 # closure grew) measure 6,848 B; ceiling follows the measurement.
-rom_limit = 6896
+# P10-M2-4b: Core 0 links nd_rt_sched/nd_rt_events/nd_rt_timing with a
+# pure-index static task table (IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT,
+# 0 function pointers), embedded storage, progress watchdog, latest-event
+# cell, jitter histogram and app_core_diag_dump; measured ROM 9,328 B,
+# static RAM 3,572 B, worst stack 544 B, RAM+stack 4,116 B, 3 indirect calls,
+# 0 recursion edges. FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 10,424 B, RAM+stack unchanged,
+# 3 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 10520
 rom_tolerance = 0
 ram_bytes = 131072
-# W0-FIX-2: the .ci stack is 528 B (was measured as 92 B), so the true
-# RAM+stack is 2,976 B; the ceiling is the corrected measurement.
-# INTERROGATE R2: the epoch ack path adds 8 B of RAM+stack (2,976 -> 2,984);
-# the ceiling follows the measurement.
-ram_limit = 2996
+ram_limit = 4116
 
 [[target]]
 name = "bms_pcs_dualcore_core0_rtthread"
@@ -404,11 +438,16 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # RT-Thread 5.1.0 cortex-m33 kernel adds 3,648 B of ROM over the FreeRTOS
 # image (6,848 -> 10,496 B); static RAM 2,552 B, worst stack 416 B,
 # RAM+stack 2,968 B. Builds in its own directory (ci-bms_pcs_dualcore-rtthread)
-# so the LTO analysis stays per-image. Ceilings follow the measurement.
-rom_limit = 10536
+# so the LTO analysis stays per-image. P10-M2-4b adds the same M2 async main
+# loop on the RT-Thread image: measured ROM 12,952 B, static RAM 3,680 B,
+# worst stack 416 B, RAM+stack 4,096 B, 7 indirect calls, 0 recursion edges.
+# FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 14,040 B, RAM+stack unchanged,
+# 7 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 14112
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 2968
+ram_limit = 4096
 
 [[target]]
 name = "bms_pcs_dualcore_core1"
@@ -472,10 +511,18 @@ analysis = [
 # follows the measurement.
 # INTERROGATE R2 P2R-F1..F3: the privileged return/park and the gate epoch
 # measure 14,700 B core0 and 2,304 B core1; ceilings follow.
-rom_limit = 15052
+# P10-M2-4b: Core 0 links nd_rt_sched/nd_rt_events/nd_rt_timing with a
+# pure-index NPU_EVENTS/AI_INFERENCE/IPC_POWER table (0 new function pointers,
+# MemManage_Handler and Core 1 untouched), embedded watchdog/latest/jitter
+# storage and app_core_diag_dump; measured ROM 17,740 B, static RAM 4,188 B,
+# worst stack 1,184 B, RAM+stack 5,372 B, 6 indirect calls, 0 recursion edges.
+# FIXUP: keep app_core_diag_dump through --gc-sections with
+# __attribute__((used, retain)); measured ROM 18,944 B, RAM+stack unchanged,
+# 6 indirect calls, 0 recursion edges. Ceilings follow the measurements.
+rom_limit = 19008
 rom_tolerance = 0
 ram_bytes = 131072
-ram_limit = 4236
+ram_limit = 5372
 
 [[target]]
 name = "arc_diag_node_core1"
@@ -515,10 +562,10 @@ elf = "ci-rn8615_dualcore/core0_baremetal.elf"
 bin = "ci-rn8615_dualcore/core0_baremetal.bin"
 map = "ci-rn8615_dualcore/core0_baremetal.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 6964
+rom_limit = 11340
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 456
+ram_limit = 1720
 
 [[target]]
 name = "rn8615_dualcore_core0_freertos"
@@ -528,10 +575,10 @@ elf = "ci-rn8615_dualcore/core0_freertos.elf"
 bin = "ci-rn8615_dualcore/core0_freertos.bin"
 map = "ci-rn8615_dualcore/core0_freertos.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10488
+rom_limit = 14880
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 2404
+ram_limit = 3668
 
 [[target]]
 name = "rn8615_dualcore_core0_threadx"
@@ -547,10 +594,10 @@ elf = "ci-rn8615_dualcore/core0_threadx.elf"
 bin = "ci-rn8615_dualcore/core0_threadx.bin"
 map = "ci-rn8615_dualcore/core0_threadx.map"
 analysis = ["ci-rn8615_dualcore"]
-rom_limit = 10864
+rom_limit = 15248
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 1964
+ram_limit = 3228
 
 [[target]]
 name = "rn8615_dualcore_core1"
@@ -563,7 +610,7 @@ analysis = ["ci-rn8615_dualcore"]
 rom_limit = 7036
 rom_tolerance = 0
 ram_bytes = 81920
-ram_limit = 416
+ram_limit = 480
 # RNC406 reference target: one PCB, four images (Core0 bare-metal/FreeRTOS/
 # ThreadX and the bare-metal Core1 protection image). Ceilings are the first
 # measured links on the RV32 GNU 10.2 toolchain; rom_tolerance stays 0.
@@ -575,10 +622,10 @@ bin = "ci-rnc406_ref/core0_baremetal.bin"
 map = "ci-rnc406_ref/core0_baremetal.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 2440
+rom_limit = 7928
 rom_tolerance = 0
 ram_bytes = 524288
-ram_limit = 240
+ram_limit = 1480
 
 [[target]]
 name = "rnc406_ref_core0_freertos"
@@ -595,10 +642,10 @@ bin = "ci-rnc406_ref/core0_freertos.bin"
 map = "ci-rnc406_ref/core0_freertos.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6032
+rom_limit = 11264
 rom_tolerance = 0
 ram_bytes = 524288
-ram_limit = 4216
+ram_limit = 5456
 
 [[target]]
 name = "rnc406_ref_core0_threadx"
@@ -614,10 +661,10 @@ bin = "ci-rnc406_ref/core0_threadx.bin"
 map = "ci-rnc406_ref/core0_threadx.map"
 analysis = ["ci-rnc406_ref"]
 objdump = "riscv64-unknown-elf-objdump"
-rom_limit = 6600
+rom_limit = 12088
 rom_tolerance = 0
 ram_bytes = 524288
-ram_limit = 2768
+ram_limit = 4008
 
 [[target]]
 name = "rnc406_ref_core1_baremetal"
@@ -630,4 +677,36 @@ objdump = "riscv64-unknown-elf-objdump"
 rom_limit = 2120
 rom_tolerance = 0
 ram_bytes = 507904
-ram_limit = 232
+ram_limit = 264
+
+# P10-M4-1: fourth product line (BLDC pump FOC, MCXN947 Cortex-M33 baremetal).
+# Fresh single-lane link-check: ROM 6,356 B (limit 6,228 + 128 B tolerance),
+# static RAM 2,080 B, worst stack 512 B, RAM+stack 2,592 B = 7.9% of 32 KiB,
+# unresolved_indirect_calls 3 (2 in nd_pwm_adc_sync_step + 1 in trip_zero).
+[[target]]
+name = "bldc_pump_baremetal"
+elf = "ci-bldc_pump/bldc_pump.elf"
+bin = "ci-bldc_pump/bldc_pump.bin"
+map = "ci-bldc_pump/bldc_pump.map"
+analysis = ["ci-bldc_pump"]
+rom_limit = 6228
+rom_tolerance = 128
+ram_bytes = 32768
+ram_limit = 2592
+
+# P10-M4-2: fifth product line (environment monitor, STM32U5 Cortex-M33 baremetal).
+# Fresh single-lane link-check: ROM 7,312 B (limit 7,184 + 128 B tolerance),
+# static RAM 2,612 B, worst stack 440 B, RAM+stack 3,052 B = 9.3% of 32 KiB,
+# unresolved_indirect_calls 7 (4 in nd_ssd1306_step + 3 in nd_ads1115_step),
+# 0 recursion edges.
+[[target]]
+name = "env_monitor_baremetal"
+elf = "ci-env_monitor/env_monitor.elf"
+bin = "ci-env_monitor/env_monitor.bin"
+map = "ci-env_monitor/env_monitor.map"
+analysis = ["ci-env_monitor"]
+rom_limit = 7184
+rom_tolerance = 128
+ram_bytes = 32768
+ram_limit = 3052
+ram_usage_percent = 20

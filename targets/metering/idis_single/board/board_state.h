@@ -45,7 +45,12 @@ struct nd_idis_board_state {
     uint8_t DEVICE_ERR;
     uint8_t error_streak;
     volatile uint8_t key_event;
-    uint8_t flash_sector[BOARD_FLASH_SECTOR];
+    /* Flash sector staging and ESAM crypto scratch are both synchronous and
+     * never live at the same time; share the 640 B to stay under the RAM cap. */
+    union {
+        uint8_t flash_sector[BOARD_FLASH_SECTOR];
+        uint8_t esam_crypto_buf[ND_ESAM_CRYPTO_BUFFER];
+    };
     struct fifo_t uart_rx_fifo[CHL_NUM];
     struct fifo_t uart_tx_fifo[CHL_NUM];
     uint8_t uart_rx_fifo_buffer[CHL_NUM][ND_IDIS_BOARD_UART_FIFO_BYTES];
@@ -60,7 +65,6 @@ struct nd_idis_board_state {
     nd_rn8209_t *rn8209;
     nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
-    uint8_t esam_crypto_buf[ND_ESAM_CRYPTO_BUFFER];
     struct ndv_time_link time_link;
 };
 

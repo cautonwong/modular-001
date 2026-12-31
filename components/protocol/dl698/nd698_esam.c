@@ -9,7 +9,7 @@
 #include "domains/common/secure_wipe.h"
 #include "domains/common/security/security_mode.h"
 
-static inline __attribute__((always_inline)) int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
+static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
                       uint16_t *encoded_len)
 {
     uint16_t remaining;
@@ -32,7 +32,7 @@ static inline __attribute__((always_inline)) int take_octet(nd_span_t apdu, uint
     return 0;
 }
 
-static inline __attribute__((always_inline)) int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
+static int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
 {
     if ((uint32_t)*offset + 4u > apdu.len) {
         return -1;
@@ -85,7 +85,7 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
     }
 }
 
-static inline __attribute__((always_inline)) void fill_request(nd_dl698_esam_verify_req_t *req,
+static void fill_request(nd_dl698_esam_verify_req_t *req,
                          const nd698_esam_fields_t *fields)
 {
     req->choice = fields->choice;
@@ -206,19 +206,19 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
         }
         protected_len = (rsp.out_len > apdu.len) ? rsp.out_len : apdu.len;
         length = 7u;
-    } else {
-        protected_len = rsp.out_len;
-        length = 1u;
-    }
-    if ((uint32_t)protected_len + length > apdu.cap) {
-        return -1;
-    }
-    if (rsp.mac_len == 4u) {
+        if ((uint32_t)protected_len + length > apdu.cap) {
+            return -1;
+        }
         apdu.ptr[protected_len] = 0x01;
         apdu.ptr[protected_len + 1] = 0x00;
         apdu.ptr[protected_len + 2] = 0x04;
         memcpy(apdu.ptr + protected_len + 3, mac_out, 4);
     } else {
+        protected_len = rsp.out_len;
+        length = 1u;
+        if ((uint32_t)protected_len + length > apdu.cap) {
+            return -1;
+        }
         apdu.ptr[protected_len] = 0x00;
     }
     *data_len = protected_len;

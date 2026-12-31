@@ -48,7 +48,7 @@ extern const uint8_t  init_Factory_No[]; //厂家代码
 extern const uint8_t  init_Date_SoftWare[]; //软件版本日期
 extern const uint8_t  init_Extend_Info[]; //扩展信息
 extern const uint8_t  init_Produced_Date[]; //生产日期
-extern const uint8_t  init_Protocol_List[ND_PROTOCOL_LIST_BYTES]; //协议列表
+extern const uint8_t  init_Protocol_List[]; //协议列表
 extern const uint8_t  init_Report_channel[ND_REPORT_CHANNEL_BYTES]; //上报通道
 extern const uint8_t  init_ImaxProtectValue[]; //继电器拉闸电流门限值
 extern const uint8_t  init_ImaxProtectTime[]; //超电流门限保护延时时间

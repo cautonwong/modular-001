@@ -23,7 +23,6 @@ static int variable_set_mode(void *ctx, const nd_dl698_object_req_t *req)
 {
     struct mbase_control_block_t *m;
     void *port;
-    uint32_t offset;
 
     if ((req->data_len < 6) || (req->data[0] != TYPE_bit_string)
         || (req->data[1] != 32)) {
@@ -32,10 +31,8 @@ static int variable_set_mode(void *ctx, const nd_dl698_object_req_t *req)
     m = nd_mb_mbase(ctx);
     mem_swap_cpy(&nd_mbase_report_2015mode(m), (uint8_t *)req->data + 2, 4);
     port = stategrid_resource_port(ctx);
-    offset = get_res(DEV_EEPROM, mbase_block_static_eprom)
-             + nd_mb_offset_report_2015mode();
-    (void)nd_set_offset_port(port, offset,
-                             (uint8_t *)&nd_mbase_report_2015mode(m), 4);
+    (void)sg_ee_region_io(port, SG_EE_STATIC, (uint16_t)nd_mb_offset_report_2015mode(),
+                          (uint8_t *)&nd_mbase_report_2015mode(m), 4, 1);
     report_2015mode_set_from_698(ctx);
     stategrid_event_out_check(ctx);
     return 6;
@@ -59,7 +56,7 @@ static int variable_set_report_mode(void *ctx,
     if (value > 1) {
         return -DAR_OTHERS_ERROR;
     }
-    if (nd_set_index_port(port, addr.report_mode, &value, 1) <= 0) {
+    if (sg_param_write(port, (uint16_t)addr.report_mode, &value, 1) <= 0) {
         return -DAR_OTHERS_ERROR;
     }
     stategrid_event_out_check(ctx);

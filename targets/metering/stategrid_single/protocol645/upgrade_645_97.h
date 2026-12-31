@@ -147,9 +147,15 @@ extern uint8_t upgrade_mode_judge(const uint8_t mode);
 
 extern uint8_t set_image_state(void *instance, const uint8_t state, struct image_transfer_state_t *image_transfer_state);
 
-extern const struct pro_imange_transfer_id_t * find_image_transfer_process(const uint16_t id);
+extern uint8_t dlt645_image_read_dispatch(uint16_t id, void *instance,
+                                          uint8_t *p_rx, uint8_t *p_tx,
+                                          uint8_t *tx_len,
+                                          struct context_645_t *ctx);
 
-extern const struct image_read_id_t  *find_image_read_id_processor(uint16_t id);
+extern uint8_t dlt645_image_transfer_dispatch(uint16_t id, void *instance,
+                                              uint8_t *p_rx, uint8_t *p_tx,
+                                              uint8_t *tx_len,
+                                              struct context_645_t *ctx);
 
 
 

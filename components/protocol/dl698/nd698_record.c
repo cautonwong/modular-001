@@ -1,16 +1,12 @@
 #include "components/protocol/dl698/nd698_record.h"
-
 #include <string.h>
-
 #include "components/protocol/dl698/nd698_axdr.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
-
 enum {
     ND698_RECORD = 3,
     ND698_RECORD_LIST = 4
 };
-
 /* The legacy capacity reserves: three bytes for the response tail and the
  * ESAM re-encode margin when a security layer is present. */
 enum {
@@ -18,12 +14,11 @@ enum {
     ND698_RECORD_ESAM_RESERVE = 64,
     ND698_RECORD_ITEM_MIN_FREE = 8
 };
-
 /* The legacy decoder echoed the RCSD it had just read: the count byte then
  * the raw CSD entries. A count the decoder refused (over the request limit
  * or the 0x50020200 zero-count rule) was echoed as a single zero byte. The
  * span comes from the decoder's cursor so ROAD entries echo whole. */
-static inline __attribute__((always_inline)) void echo_rcsd(nd_wire_w_t *w, const uint8_t *body, uint16_t body_len,
+static void echo_rcsd(nd_wire_w_t *w, const uint8_t *body, uint16_t body_len,
                       uint16_t rcsd_start, uint16_t rcsd_len)
 {
     if ((uint32_t)rcsd_start + rcsd_len > body_len) {
@@ -32,10 +27,9 @@ static inline __attribute__((always_inline)) void echo_rcsd(nd_wire_w_t *w, cons
     }
     nd_w_bytes(w, body + rcsd_start, rcsd_len);
 }
-
 /* Expanded default captures: count byte, then CSD 0 and the OAD big-endian
  * for every capture. */
-static inline __attribute__((always_inline)) void echo_expanded(nd_wire_w_t *w, const uint32_t *captures,
+static void echo_expanded(nd_wire_w_t *w, const uint32_t *captures,
                           uint8_t count)
 {
     uint8_t i;
@@ -47,7 +41,7 @@ static inline __attribute__((always_inline)) void echo_expanded(nd_wire_w_t *w, 
     }
 }
 
-static inline __attribute__((always_inline)) int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
+static int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
 {
     w->ptr[flag] = 0;
     nd_w_u8(w, dar);
@@ -66,6 +60,7 @@ static void append_record_fail(nd_wire_w_t *w, const uint8_t *body,
 
 /* GET-Request-Record item.
  * Returns 0 handled, 1 stop the list, -1 malformed, -2 capacity. */
+__attribute__((noinline))
 static int record_item(const nd698_engine_bind_t *bind,
                        const nd698_request_t *req, nd_wire_w_t *w,
                        const uint8_t *body, uint16_t body_len,
@@ -116,26 +111,29 @@ static int record_item(const nd698_engine_bind_t *bind,
     rcsd_ret = nd698_rcsd_decode(&cur, oad, rcsd);
     count = (uint8_t)rcsd[0];
     *cursor = cur.offset;
-    if ((count == 0u) && (oad != 0x50020200u)) {
-        int captures = 0;
-
-        if ((bind->record_port != NULL)
-            && (bind->record_port->captures != NULL)) {
-            captures = bind->record_port->captures(
-                bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
-        }
-        if (captures < 0) {
-            captures = 0;
-        }
-        rcsd[0] = (uint32_t)captures;
-        count = (uint8_t)captures;
-        if (count > ND698_REQ_RCSD_MAX) {
+    if (count == 0u) {
+        if (oad == 0x50020200u) {
             nd_w_u8(w, 0);
         } else {
-            echo_expanded(w, &rcsd[1], count);
+            int captures = 0;
+
+            if ((bind->record_port != NULL)
+                && (bind->record_port->captures != NULL)) {
+                captures = bind->record_port->captures(
+                    bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
+            }
+            if (captures < 0) {
+                captures = 0;
+            }
+            rcsd[0] = (uint32_t)captures;
+            count = (uint8_t)captures;
+            if (count > ND698_REQ_RCSD_MAX) {
+                nd_w_u8(w, 0);
+            } else {
+                echo_expanded(w, &rcsd[1], count);
+            }
         }
-    } else if ((count > ND698_REQ_RCSD_MAX)
-               || ((count == 0u) && (oad == 0x50020200u))) {
+    } else if (count > ND698_REQ_RCSD_MAX) {
         nd_w_u8(w, 0);
     } else {
         echo_rcsd(w, body, body_len, rcsd_start,
@@ -148,13 +146,12 @@ static int record_item(const nd698_engine_bind_t *bind,
         return (w->err != 0u) ? -2 : 1;
     }
     if (rcsd_ret < 0) {
-        append_record_fail(w, body, body_len, &cur, -rcsd_ret);
-        return (w->err != 0u) ? -2 : 1;
+        dar = -rcsd_ret;
+        goto fail;
     }
     dar = nd698_access_check(bind, req, 0, oad);
     if (dar != DAR_SUCCESS) {
-        append_record_fail(w, body, body_len, &cur, dar);
-        return (w->err != 0u) ? -2 : 1;
+        goto fail;
     }
     flag = w->len;
     nd_w_u8(w, 1);
@@ -196,6 +193,9 @@ static int record_item(const nd698_engine_bind_t *bind,
     }
     w->len = (uint16_t)(w->len + port_rsp.length);
     return 0;
+fail:
+    append_record_fail(w, body, body_len, &cur, dar);
+    return (w->err != 0u) ? -2 : 1;
 }
 
 __attribute__((noinline)) nd698_result_t nd698_record_get(const nd698_engine_bind_t *bind,

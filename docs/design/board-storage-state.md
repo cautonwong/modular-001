@@ -5,12 +5,12 @@ board-owned 状态，共 20 个符号：
 
 - `app/board_ports.c`：`flash_sector`、`flash_store`、`uart_fifo`、
   `uart_fifo_buffer`、`key_event`
-- `board/board_eeprom.c`：`DEVICE_ERR`、`error_streak`、`eeprom_storage`、
+- `board/idis_board_eeprom.c`：`DEVICE_ERR`、`error_streak`、`eeprom_storage`、
   `eeprom`
-- `board/board_esam.c`：`esam_storage`、`esam`
-- `board/board_flash.c`：`flash_storage`、`flash`
-- `board/board_rn8209.c`：`storage`、`dev`（B3 残余）
-- `board/spi_driver.c`：`esam_dma`、`esam_dma_ready`、`esam_tx_stage`、
+- `board/idis_board_esam.c`：`esam_storage`、`esam`
+- `board/idis_board_flash.c`：`flash_storage`、`flash`
+- `board/idis_board_rn8209.c`：`storage`、`dev`（B3 残余）
+- `board/idis_board_spi.c`：`esam_dma`、`esam_dma_ready`、`esam_tx_stage`、
   `esam_rx_sink`、`esam_tx_used`
 
 审计没有发现此清单之外的 board-owned 可变状态：board 目录其余静态都是
@@ -30,10 +30,10 @@ B1/B2/B3 已把 transport SoC、`uart_dev` 和 `uart_ready` 放进
 | --- | --- | --- | --- | --- | --- |
 | `flash_sector[4096]` | 无 | `nd_sector_store_init` 把它作为扇区工作区（初始化 198-200）；sector store 的 read/write/erase 回调在任务里通过它读写 | 初始化时绑定一次，之后由 sector store 独占 | 否（容器） | 声明 62；使用 200 |
 | `flash_store` | 无 | `board_flash_port` 返回其 port（186）；`board_flash_init` 初始化（198） | 启动时初始化一次 | 否 | 声明 171；186、198 |
-| `uart_fifo[3]` | 读写：UART RX/TX ISR 通过 `uart_dev->rx_fifo/tx_fifo` 指针访问 | 初始化 230-232；`board_ir_read` 读红外 FIFO（242-245）；timer 回调经同一指针 | 缓冲地址在 `uart_chl_initialize` 前绑定；ISR 收到 descriptor 后只经指针访问 | fifo 的 `rd`/`wr` 字段 volatile，容器不是 | 声明 65；217-218、230-232、242-245；ISR 见 `uart_driver.c` 61/75/81 |
+| `uart_fifo[3]` | 读写：UART RX/TX ISR 通过 `uart_dev->rx_fifo/tx_fifo` 指针访问 | 初始化 230-232；`board_ir_read` 读红外 FIFO（242-245）；timer 回调经同一指针 | 缓冲地址在 `uart_chl_initialize` 前绑定；ISR 收到 descriptor 后只经指针访问 | fifo 的 `rd`/`wr` 字段 volatile，容器不是 | 声明 65；217-218、230-232、242-245；ISR 见 `idis_board_uart.c` 61/75/81 |
 | `uart_fifo_buffer[3][128]` | 同上，经 fifo 的 `buf_ptr` 间接访问 | `fifoBuf_init` 绑定（230-232） | 静态存储，地址不变 | 否 | 声明 66；230-232 |
 | `key_event` | 写：`board_pmu_isr` 251-258（PARA 当前为 NULL，注册 298-303） | 读/清：`board_key_event_take` 260-265；main 的按键处理 | PMU 中断注册后可能随时写；任务读取并清零 | **是** | 249、256、262-263 |
-| `DEVICE_ERR` | 无 | `note_result` 15/22；唯一读写文件是 board_eeprom.c，头文件只声明 extern | 第一次 EEPROM 访问后持续存在 | 否 | 8、15、22；board_eeprom.h:9 |
+| `DEVICE_ERR` | 无 | `note_result` 15/22；唯一读写文件是 idis_board_eeprom.c，头文件只声明 extern | 第一次 EEPROM 访问后持续存在 | 否 | 8、15、22；board_eeprom.h:9 |
 | `error_streak` | 无 | `note_result` 14、18-21 | 随每次总线结果增减；到阈值置 DEVICE_ERR | 否 | 9、14、18-21 |
 | `eeprom_storage` | 无 | `board_eeprom` 懒初始化（74-78） | 首次访问 EEPROM 时初始化一次 | 否 | 57、76 |
 | `eeprom` | 无 | 懒初始化指针（74-78） | 首次访问后非空 | 否 | 58、74-78 |
@@ -141,7 +141,7 @@ static struct {
 **S：ESAM（延后，未执行）**
 
 - 目标接口 `nd_esam_t *board_esam(nd_idis_board_state_t *state)`；当前无
-  调用者，且 `--gc-sections` 把 `board_esam.o` 整体剥掉：最终
+  调用者，且 `--gc-sections` 把 `idis_board_esam.o` 整体剥掉：最终
   `idis.elf`/`idis_freertos.elf` 里没有 `board_esam`、`esam`、
   `esam_storage` 符号（`arm-none-eabi-nm` 复核；只剩 SPI 批的
   `esam_dma*`）。
@@ -159,7 +159,7 @@ static struct {
 
 - `nd_board_spi_bind(state)` 已存在，改为初始化 state 里的
   `esam_dma.hw_ctx = state`（DMA 模式）；`esam_dma`/`esam_dma_ready`/
-  暂存区随首次 `esam_flush(state)` 懒初始化，`spi_driver.c` 不再有静态
+  暂存区随首次 `esam_flush(state)` 懒初始化，`idis_board_spi.c` 不再有静态
   对象。
 - API 增加 state 参数（NULL state：transfer 返回 -1，select/flush 为
   无害 no-op）：
@@ -171,8 +171,8 @@ static struct {
                             const uint8_t *tx, uint8_t *rx, uint16_t len);
   ```
   `nd_board_spi_init(bus)` 只初始化 FLASH，保持无 state。
-- 调用点：`board_flash.c` 的 `bus_select`/`bus_transfer` 把 bus ctx
-  （state）传入；`board_esam.c` 的 `bus_transfer`/`bus_cs`/`bus_power`/
+- 调用点：`idis_board_flash.c` 的 `bus_select`/`bus_transfer` 把 bus ctx
+  （state）传入；`idis_board_esam.c` 的 `bus_transfer`/`bus_cs`/`bus_power`/
   `bus_delay` 同样从 ctx 取 state；`tests/unit/test_idis_board_flash_state.c`
   的 stub 同步签名。state 只经参数传递，不落文件级 static。
 - `esam_dma`、`esam_tx_stage`/`esam_rx_sink`（两个 256 B 缓冲）在最终
@@ -245,11 +245,11 @@ static struct {
 
 | 批次 | 符号 | mutable 后 | 主要文件 | 验证 |
 | --- | --- | --- | --- | --- |
-| E：EEPROM | `DEVICE_ERR`、`error_streak`、`eeprom_storage`、`eeprom`；`board_store` 搬进 state；measurement init 加 state | 172 | board_eeprom.c/h、board_ports.c/h、board_state.h、main.c | host:strict（EEPROM 单测）、poll/IRQ 构建、验收 |
-| F：FLASH | `flash_storage`、`flash`、`flash_store` | 166 | board_flash.c/h、board_ports.c/h、board_state.h、main.c | 同上，加 sector store 相关单测 |
-| S：ESAM（延后） | `esam_storage`、`esam` | 延后；若执行 162 | board_esam.c/h、board_state.h | 不执行；最终 ELF 无 board_esam 符号（GC），移入 live root 实测 +72 B BSS |
-| SPI：ESAM 暂存 | `esam_dma`、`esam_dma_ready`、`esam_tx_stage`、`esam_rx_sink`、`esam_tx_used` | 156 | spi_driver.c/h、board_state.h、board_ports.c | host 的 board_transport/SPI 可测部分、IRQ lane、验收 |
-| RN：rn8209 与 measurement | `storage`、`dev`；measurement read 的 calibration+state ctx | 152 | board_rn8209.c/h、board_state.h、board_ports.c/h、main.c | 计量验收、poll/IRQ |
+| E：EEPROM | `DEVICE_ERR`、`error_streak`、`eeprom_storage`、`eeprom`；`board_store` 搬进 state；measurement init 加 state | 172 | idis_board_eeprom.c/board_eeprom.h、board_ports.c/h、board_state.h、main.c | host:strict（EEPROM 单测）、poll/IRQ 构建、验收 |
+| F：FLASH | `flash_storage`、`flash`、`flash_store` | 166 | idis_board_flash.c/board_flash.h、board_ports.c/h、board_state.h、main.c | 同上，加 sector store 相关单测 |
+| S：ESAM（延后） | `esam_storage`、`esam` | 延后；若执行 162 | idis_board_esam.c/board_esam.h、board_state.h | 不执行；最终 ELF 无 board_esam 符号（GC），移入 live root 实测 +72 B BSS |
+| SPI：ESAM 暂存 | `esam_dma`、`esam_dma_ready`、`esam_tx_stage`、`esam_rx_sink`、`esam_tx_used` | 156 | idis_board_spi.c/spi_driver.h、board_state.h、board_ports.c | host 的 board_transport/SPI 可测部分、IRQ lane、验收 |
+| RN：rn8209 与 measurement | `storage`、`dev`；measurement read 的 calibration+state ctx | 152 | idis_board_rn8209.c/board_rn8209.h、board_state.h、board_ports.c/h、main.c | 计量验收、poll/IRQ |
 | BP：board_ports | `key_event`，并把 3 个缓冲合并为 1 个聚合 | 146 | board_ports.c/h、board_state.h、main.c | host:strict、PMU/按键路径、验收、mutable |
 
 顺序 E → F → SPI → RN → BP：E/F 先把 store/flash 端口和主调用点改完；

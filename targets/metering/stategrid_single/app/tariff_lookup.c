@@ -23,11 +23,28 @@ uint8_t tariff_lookup_fee(nd_tariff_table_t *table, uint8_t *last_period,
     uint16_t now_key = (uint16_t)((now->hour << 8) | now->minute);
     uint8_t period = nd_tariff_select_period(table, day_table, now->hour,
                                              now->minute, &start);
+    uint8_t slot = day_table == 0 ? 1 : day_table;
+    uint8_t fee = 1;
 
     if (period_changed != NULL) {
         *period_changed = (uint8_t)(period != *last_period || now_key == start);
     }
     *last_period = period;
 
-    return nd_tariff_select_fee(table, day_table, now->hour, now->minute);
+    if (slot > ND_TARIFF_MAX_DAY_TABLES) {
+        slot = ND_TARIFF_MAX_DAY_TABLES;
+    }
+    slot--;
+    uint8_t periods = table->period_count[slot];
+    if (periods > ND_TARIFF_MAX_PERIODS) {
+        periods = ND_TARIFF_MAX_PERIODS;
+    }
+    if (periods != 0) {
+        uint8_t value = table->periods[slot][period].value;
+        if (value != 0 && value <= ND_TARIFF_MAX_FEES
+            && value <= table->fee_count) {
+            fee = value;
+        }
+    }
+    return fee;
 }

@@ -168,6 +168,27 @@ nd_eeprom_t *board_eeprom(stategrid_board_state_t *state)
     return sim_eeprom;
 }
 
+int nd_eeprom_storage_read(stategrid_context_t *instance, uint32_t addr,
+                           uint8_t *buf, uint16_t len)
+{
+    (void)instance;
+    return nd_store_read(file_store_port(&eeprom_store), addr, buf, len);
+}
+
+int nd_eeprom_storage_write(stategrid_context_t *instance, uint32_t addr,
+                            const uint8_t *buf, uint16_t len)
+{
+    (void)instance;
+    if (!sim_eeprom_write_allowed(addr, len)) {
+        return -1;
+    }
+    int result = nd_store_write(file_store_port(&eeprom_store), addr, buf, len);
+    if (result == 0) {
+        sim_eeprom_account_write(addr, len);
+    }
+    return result;
+}
+
 int nd_storage_read(stategrid_context_t *instance, uint8_t device_name,
                     uint32_t addr, uint8_t *buf, uint16_t len)
 {

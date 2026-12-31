@@ -4,7 +4,7 @@
 
 static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
     {
-        .ln = ND_OBIS_POWER_FAILURE_DURATION,
+        .ln = ND_OBIS_INIT(ND_OBIS_POWER_FAILURE_DURATION),
         .kind = PARAM_POWER_DURATION,
         .scaler = 0,
         .unit = 7u,
@@ -12,7 +12,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_POWER_FAILURE_THRESHOLD,
+        .ln = ND_OBIS_INIT(ND_OBIS_POWER_FAILURE_THRESHOLD),
         .kind = PARAM_POWER_THRESHOLD,
         .scaler = 0,
         .unit = 7u,
@@ -20,7 +20,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_MEASUREMENT_PERIOD_3,
+        .ln = ND_OBIS_INIT(ND_OBIS_MEASUREMENT_PERIOD_3),
         .kind = PARAM_MEASUREMENT_PERIOD,
         .scaler = 0,
         .unit = 7u,
@@ -28,7 +28,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_CLOCK_SHIFT_LIMIT,
+        .ln = ND_OBIS_INIT(ND_OBIS_CLOCK_SHIFT_LIMIT),
         .kind = PARAM_CLOCK_SHIFT,
         .scaler = 0,
         .unit = 7u,
@@ -36,7 +36,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 60u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_THRESHOLD,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_THRESHOLD),
         .kind = PARAM_PQ_SAG,
         .scaler = -1,
         .unit = 35u,
@@ -44,7 +44,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_THRESHOLD,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_THRESHOLD),
         .kind = PARAM_PQ_SWELL,
         .scaler = -1,
         .unit = 35u,
@@ -52,7 +52,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_CUT_THRESHOLD,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_CUT_THRESHOLD),
         .kind = PARAM_PQ_CUT,
         .scaler = -1,
         .unit = 35u,
@@ -60,7 +60,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SAG_TIME,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SAG_TIME),
         .kind = PARAM_PQ_SAG_TIME,
         .scaler = 0,
         .unit = 7u,
@@ -68,7 +68,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_SWELL_TIME,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_SWELL_TIME),
         .kind = PARAM_PQ_SWELL_TIME,
         .scaler = 0,
         .unit = 7u,
@@ -76,7 +76,7 @@ static const nd_reg_param_row_t nd_reg_param_rows[ND_IDIS_REG_PARAM_COUNT] = {
         .reset_val = 0u,
     },
     {
-        .ln = ND_OBIS_PQ_CUT_TIME,
+        .ln = ND_OBIS_INIT(ND_OBIS_PQ_CUT_TIME),
         .kind = PARAM_PQ_CUT_TIME,
         .scaler = 0,
         .unit = 7u,

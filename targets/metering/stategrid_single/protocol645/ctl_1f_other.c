@@ -14,7 +14,6 @@
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/protocol645/645id_table.h"
 
-#define STATIC_BASE ((uint32_t)(DEV_EEPROM << 24) + ((uint32_t)mbase_block_static_eprom << 16))
 
 signed char Comm_Other(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len)
 {
@@ -28,17 +27,20 @@ signed char Comm_Other(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *le
     (void)Check_para_Pro(instance);
     rx_len = *(p_rx - 1);
     switch (rx_len) {
-    case 0x03:
-        if (nd_mbase_CoverOpenS_status(m) != EVENT_SET && *(p_rx + 1) == 0x55
+    case 0x03: {
+        uint8_t v = *(p_rx + 1);
+        if (nd_mbase_CoverOpenS_status(m) != EVENT_SET && v == 0x55
             && nd_mbase_key_state(m) == false) return RS_ERR_PASS;
-        if (*(p_rx + 1) == 0x55) nd_mbase_factor_mode(m) = true;
-        else if (*(p_rx + 1) == 0xAA) nd_mbase_factor_mode(m) = false;
-        else err = RS_ERR_OTHERS;
-        if (err == 0) {
-            nd_set_offset_port(port, STATIC_BASE + nd_mb_offset_factor_mode(),
-                               &nd_mbase_factor_mode(m), 1);
+        if (v != 0x55 && v != 0xAA) {
+            err = RS_ERR_OTHERS;
+            break;
         }
+        nd_mbase_factor_mode(m) = (v == 0x55);
+        sg_ee_region_io(port, SG_EE_STATIC,
+                        (uint16_t)nd_mb_offset_factor_mode(),
+                        &nd_mbase_factor_mode(m), 1, 1);
         break;
+    }
     case 0x04:
         if (para_init(instance) < 0 || meter_clr(instance) == 0)
             err = RS_ERR_OTHERS;

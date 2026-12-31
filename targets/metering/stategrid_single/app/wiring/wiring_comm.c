@@ -2,29 +2,20 @@
 
 #include <string.h>
 
-static __attribute__((noinline)) void publish_event(stategrid_context_t *instance,
-                                                    nd_event_topic_t topic,
-                                                    uint8_t on, int power)
-{
-    nd_event_t event;
-
-    event.topic = topic;
-    event.timestamp_ms = instance->ms;
-    event.data.alarm.mask = 0;
-    if (power) {
-        event.data.power.on = on;
-    }
-    nd_bus_publish(stategrid_board_root()->app.bus, &event);
-}
-
+#include "targets/metering/stategrid_single/app/uart_timeout.h"
+#include "cpu_surport.h"
+#include "targets/metering/stategrid_single/app/pids.h"
+#include "targets/metering/stategrid_single/app/stategrid_context.h"
 void stategrid_comm_publish_event(stategrid_context_t *instance, nd_event_topic_t topic)
 {
-    publish_event(instance, topic, 0, 0);
+    (void)instance;
+    (void)topic;
 }
 
 void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t on)
 {
-    publish_event(instance, ND_EVENT_POWER_CHANGE, on, 1);
+    (void)instance;
+    (void)on;
 }
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
@@ -71,9 +62,10 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
         ctx->dl698_scratch = p[0];
         ctx->dl698_tx = p[1];
         ctx->dl698_work = (nd698_apdu_work_t *)p[2];
-        if ((p[0] == NULL) || (p[1] == NULL) || (p[2] == NULL))
-        {
-            return -1;
+        for (uint8_t i = 0; i < 3; i++) {
+            if (p[i] == NULL) {
+                return -1;
+            }
         }
     }
     memset(ctx->dl698_work, 0, sizeof(*ctx->dl698_work));
@@ -86,9 +78,10 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
     ctx->dl698_work->apdu_cap = bufs[0] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
     ctx->dl698_work->response = bufs[1];
     ctx->dl698_work->response_cap = bufs[1] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
-    if ((bufs[0] == NULL) || (bufs[1] == NULL))
-    {
-        return -1;
+    for (uint8_t i = 0; i < 2; i++) {
+        if (bufs[i] == NULL) {
+            return -1;
+        }
     }
     return 0;
 }
@@ -108,6 +101,31 @@ int stategrid_wiring_comm_bus(stategrid_context_t *ctx)
     if (board->app.bus == NULL)
     {
         return -1;
+    }
+    return 0;
+}
+
+int fr_uart_timeout(void *ctx, uint8_t pid)
+{
+    stategrid_context_t *context = ctx;
+    uint8_t index;
+
+    if (pid == STG_PID_RX_698) {
+        index = 0;
+    } else if (pid == STG_PID_PLC_RX_698) {
+        index = 1;
+    } else if (pid == STG_PID_IR_RX_698) {
+        index = 2;
+    } else {
+        return 1;
+    }
+
+    if (fifoBuf_getUsed(&context->pipe_uart[index]) > 0) {
+        uint8_t byte = (uint8_t)fifoBuf_getByte(&context->pipe_uart[index]);
+
+        if (IRQ_UART_RX_TM_OUT == byte) {
+            return 1;
+        }
     }
     return 0;
 }

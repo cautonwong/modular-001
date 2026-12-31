@@ -140,7 +140,7 @@ nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
 
 每个产品的 `targets/<line>/<product>/board/` 负责引脚配置、总线回调与驱动实例化。
 
-不要在 `board_*.c` 中新增文件级可变全局存储。请将 `nd_eeprom_storage_t` 与 `nd_eeprom_t *` 句柄放进产品组合根传入的 `board_state` 结构体中，以通过 `tools/checks/check_mutable_globals.py` 检查。下面节选自 `targets/metering/idis_single/board/board_eeprom.c` 的实际做法。
+不要在 `board_*.c` 中新增文件级可变全局存储。请将 `nd_eeprom_storage_t` 与 `nd_eeprom_t *` 句柄放进产品组合根传入的 `board_state` 结构体中，以通过 `tools/checks/check_mutable_globals.py` 检查。下面节选自 `targets/metering/idis_single/board/idis_board_eeprom.c` 的实际做法。
 
 ```c
 static const nd_eeprom_config_t eeprom_config = {
@@ -206,6 +206,6 @@ static int store_read(void *ctx, uint32_t offset, uint8_t *buffer,
 | `infra/boards/stategrid_single_phase/ndv_Norflash.c` | `infra/drivers/storage/mx25l3206e` |
 | `infra/boards/stategrid_single_phase/ndv_RN8209.c` | `infra/drivers/metering/rn8209` |
 | `infra/boards/stategrid_single_phase/esam698_v2.c` | `infra/drivers/security/esam` |
-| `infra/boards/stategrid_single_phase/relay.c` | `targets/<line>/<product>/board` |
+| `infra/boards/stategrid_single_phase/relay.c` | `targets/<line>/<product>/board`（现为 `sg_board_relay.c`） |
 | `infra/boards/stategrid_single_phase/{uart,iic,spi}_driver.c` | `infra/soc/v85xxp/v8500` 与各 target `board/` |
-| `*_pins.c/h`、`board_io.c/h` | `targets/<line>/<product>/board` |
+| `*_pins.c/h`、`board_io.c/h` | `targets/<line>/<product>/board`（现合并为 `board_pins.h`/`board_resources.h` 与 `<target>_board_pins.c`） |

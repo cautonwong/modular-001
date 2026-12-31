@@ -5,17 +5,11 @@
 #include "components/core/ports/resource_access.h"
 
 
-static uint32_t parameter_index(uint16_t id)
-{
-    return ((uint32_t)RES_DEV_EEPROM << 24)
-           + ((uint32_t)mbase_block_parameter << 16) + id;
-}
-
 static int eeprom_read(void *ctx, uint16_t id, uint8_t *buffer, size_t length)
 {
     void *port = ctx;
 
-    return nd_get_index_port(port, parameter_index(id), buffer,
+    return sg_param_read(port, id, buffer,
                              (uint16_t)length) < 0
                ? -1
                : 0;
@@ -25,7 +19,7 @@ static int eeprom_write(void *ctx, uint16_t id, const uint8_t *buffer, size_t le
 {
     void *port = ctx;
 
-    return nd_set_index_port(port, parameter_index(id), (uint8_t *)buffer,
+    return sg_param_write(port, id, buffer,
                              (uint16_t)length) < 0
                ? -1
                : 0;

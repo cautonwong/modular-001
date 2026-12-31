@@ -40,10 +40,16 @@ find_riscv_cc() {
     return 1
 }
 
+STRICT=0
+if [ "${1:-}" = "--strict" ]; then
+    STRICT=1
+fi
+
 ARM_QEMU="$(command -v qemu-system-arm || true)"
 RISCV_QEMU="$(command -v qemu-system-riscv32 || true)"
 if [ -z "$ARM_QEMU" ] && [ -z "$RISCV_QEMU" ]; then
     echo "SKIP (tool missing: qemu-system-arm/qemu-system-riscv32)"
+    [ "$STRICT" -eq 1 ] && exit 1
     exit 0
 fi
 

@@ -80,7 +80,7 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
     req.rcsd_n = 1;
     req.out = buf;
     req.capacity = capacity;
-    if (ctx->dl698_record_port->read(ctx->dl698_record_ctx, &req, &rsp) < 0) {
+    if (dl698_record_port_read_one(ctx->dl698_record_ctx, &req, &rsp) < 0) {
         return 0;
     }
     return (rsp.length <= 1u) ? 0 : rsp.length;

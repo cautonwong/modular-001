@@ -185,41 +185,56 @@ static int sg698_key_index(const uint8_t *stream, const uint16_t *offs,
                            const uint32_t *first, uint16_t blocks,
                            uint16_t count, uint32_t key)
 {
-    uint16_t b = 0;
-    while ((uint16_t)(b + 1u) < blocks && first[b + 1u] <= key) b++;
-    uint32_t val = first[b];
-    if (val == key) return (int)(b * 32u);
-    const uint8_t *p = stream + offs[b];
-    uint16_t start = (uint16_t)(b * 32u);
-    uint16_t end = (uint16_t)(start + 32u < count ? start + 32u : count);
-    for (uint16_t i = (uint16_t)(start + 1u); i < end; i++) {
+    uint32_t b = 0;
+    uint32_t val, start, end, i;
+    const uint8_t *p;
+
+    while (b + 1u < (uint32_t)blocks && first[b + 1u] <= key) {
+        b++;
+    }
+    val = first[b];
+    start = b * 32u;
+    if (val == key) {
+        return (int)start;
+    }
+    end = start + 32u;
+    if (end > (uint32_t)count) {
+        end = (uint32_t)count;
+    }
+    p = stream + offs[b];
+    for (i = start + 1u; i < end; i++) {
         uint32_t delta;
         uint8_t c = *p++;
         if (c == 0x80u && *p == 0u) {
             uint8_t n = p[1];
             p += 2;
-            if ((uint32_t)val + n >= key) {
+            if (val + n >= key) {
                 return (key > val) ? (int)(i + (key - val - 1u)) : -1;
             }
             val += n;
-            i = (uint16_t)(i + n - 1u);
+            i = i + n - 1u;
             continue;
         }
         if (c == 0u) {
             delta = 256u;
         } else if (c & 0x80u) {
-            uint8_t shift = 7u;
+            unsigned int shift = 7u;
             delta = (uint32_t)(c & 0x7Fu);
             do {
                 c = *p++;
                 delta |= (uint32_t)(c & 0x7Fu) << shift;
-                shift = (uint8_t)(shift + 7u);
-            } while (c & 0x80u);
+                shift += 7u;
+            } while ((c & 0x80u) && shift < 32u);
+            if ((c & 0x80u) != 0u) {
+                return -1;
+            }
         } else {
             delta = c;
         }
         val += delta;
-        if (val >= key) return (val == key) ? (int)i : -1;
+        if (val >= key) {
+            return (val == key) ? (int)i : -1;
+        }
     }
     return -1;
 }
@@ -265,8 +280,7 @@ static int sg698_call(void *ctx, const nd_obj_meta_t *meta,
     row.format = meta->wire_type;
     row.access = req->access;
     row.dar = (uint8_t)(meta->arg_or_fn >> 8);
-    if (meta->kind >= ND_OBJ_KIND_COUNT
-        || k_sg698_get_handlers[meta->kind] == NULL) {
+    if (meta->kind >= ND_OBJ_KIND_COUNT) {
         return -(int)row.dar;
     }
     return k_sg698_get_handlers[meta->kind](ctx, &row, req, rsp);
@@ -331,19 +345,20 @@ static uint8_t sg698_rle_at(const uint8_t *p, uint16_t idx)
 
 static uint16_t sg698_dict_at(const uint8_t *s, uint16_t idx)
 {
-    uint16_t v = (uint16_t)(s[0] | ((uint16_t)s[1] << 8));
+    uint32_t v = (uint32_t)s[0] | ((uint32_t)s[1] << 8);
     s += 2;
     while (idx-- != 0u) {
-        uint16_t d = 0;
-        uint8_t sh = 0, c;
+        uint32_t d = 0;
+        unsigned int sh = 0;
+        uint8_t c;
         do {
             c = *s++;
-            d |= (uint16_t)(c & 0x7Fu) << sh;
-            sh = (uint8_t)(sh + 7u);
+            d |= (uint32_t)(c & 0x7Fu) << sh;
+            sh += 7u;
         } while (c & 0x80u);
         v = (uint16_t)(v + d);
     }
-    return v;
+    return (uint16_t)v;
 }
 
 static void sg698_meta_at(uint16_t index, nd_obj_meta_t *meta)
@@ -476,15 +491,15 @@ int nd_sg698_dispatch(void *ctx, const nd_dl698_object_req_t *req,
     if (hit >= 0) {
         matched = 1;
     }
-    if (!matched) {
+    if (!matched && cls <= 7u && attr <= 31u) {
+        uint32_t match = (uint32_t)access | ((uint32_t)cls << 2)
+                         | ((uint32_t)attr << 5);
         uint16_t slot;
         uint16_t count = (uint16_t)(sizeof(k_sg698_fb_arg)
                                    / sizeof(k_sg698_fb_arg[0]));
         for (slot = 0; slot < count; slot++) {
             uint32_t info = k_sg698_fb_info[slot];
-            if ((info & 3u) == access
-                    && ((info >> 2) & 7u) == cls
-                    && ((info >> 5) & 31u) == attr) {
+            if (((info ^ match) & 0x3FFu) == 0u) {
                 uint32_t bits = info >> 10;
                 nd_obj_meta_t meta;
                 meta.arg_or_fn = k_sg698_fb_arg[slot];

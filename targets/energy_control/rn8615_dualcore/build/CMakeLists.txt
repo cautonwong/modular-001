@@ -79,6 +79,9 @@ foreach(component ${PRODUCT_COMPONENT_ORDER})
     if(component MATCHES "^domain\\.")
         set(library "hfp_domains_${flat}")
         set(view domains)
+    elseif(component MATCHES "^core\\.")
+        set(library "hfp_comp_${flat}")
+        set(view domains components)
     elseif(component MATCHES "^protocol\\." OR component MATCHES "^services\\."
             OR component MATCHES "^ipc\\.")
         set(library "hfp_comp_${flat}")
@@ -180,6 +183,7 @@ target_link_libraries(core0_baremetal PRIVATE
     hfp_board_core0 hfp_soc_core0 hfp_freestanding ${HFP_COMPONENT_LIBS} gcc)
 target_link_options(core0_baremetal PRIVATE
     -nostdlib -T ${BOARD}/rn8615_core0.ld
+    -Wl,-u,app_core_diag_dump
     -Wl,--gc-sections -Wl,--sort-section=alignment
     -Wl,-Map=${CMAKE_BINARY_DIR}/core0_baremetal.map
     -Wl,--start-group -lgcc -Wl,--end-group)
@@ -204,6 +208,7 @@ target_link_libraries(core0_freertos PRIVATE
     ${HFP_COMPONENT_LIBS} gcc)
 target_link_options(core0_freertos PRIVATE
     -nostdlib -T ${BOARD}/rn8615_core0.ld
+    -Wl,-u,app_core_diag_dump
     -Wl,--gc-sections -Wl,--sort-section=alignment
     -Wl,-Map=${CMAKE_BINARY_DIR}/core0_freertos.map
     -Wl,--start-group -lgcc -Wl,--end-group)
@@ -231,6 +236,7 @@ if(HFP_HAVE_THREADX)
         ${HFP_COMPONENT_LIBS} gcc)
     target_link_options(core0_threadx PRIVATE
         -nostdlib -T ${BOARD}/rn8615_core0.ld
+        -Wl,-u,app_core_diag_dump
         -Wl,--gc-sections -Wl,--sort-section=alignment
         -Wl,-Map=${CMAKE_BINARY_DIR}/core0_threadx.map
         -Wl,--start-group -lgcc -Wl,--end-group)

@@ -93,7 +93,7 @@ add_library(blade_npu STATIC
 target_include_directories(blade_npu PUBLIC ${BLADE_ROOT})
 
 add_library(blade_board_transport STATIC
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_transport.c
 )
 target_include_directories(blade_board_transport PUBLIC
     ${BLADE_ROOT}
@@ -319,15 +319,15 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/utils/utils.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/components/profiles/stategrid_single/object/generated/meta)
-        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
         target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
     if(name STREQUAL "test_meter_base_port")
         target_sources(${name} PRIVATE
-            ${BLADE_ROOT}/targets/metering/stategrid_single/app/meter_base_adapter.c)
+            ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app)
-        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
         target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
     if(name STREQUAL "test_nd_bus")
@@ -354,11 +354,85 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
     endif()
+    if(name STREQUAL "test_idis_app_core"
+       OR name STREQUAL "test_idis_wiring_power"
+       OR name STREQUAL "test_idis_app_async_sched")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_idis_app_async_sched")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c)
+    endif()
     if(name STREQUAL "test_sample_block_dwt")
         target_sources(${name} PRIVATE
             ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_jitter_hist")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_rv32_m2_async")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/components/ipc/amp/dualcore.c
+            ${BLADE_ROOT}/domains/common/power_fsm.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+        add_library(test_rv32_rn8615_app OBJECT
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/core0/app_core.c)
+        target_include_directories(test_rv32_rn8615_app PRIVATE
+            ${BLADE_ROOT}
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/core0
+            ${BLADE_ROOT}/targets/energy_control/rn8615_dualcore/board
+            ${BLADE_ROOT}/infra/soc/renergy/rn8615)
+        target_compile_definitions(test_rv32_rn8615_app PRIVATE
+            app_core_instance=rn8615_app_core_instance
+            app_init=rn8615_app_init
+            app_tick=rn8615_app_tick
+            app_poll_once=rn8615_app_poll_once
+            app_core_active_mask=rn8615_app_core_active_mask
+            app_core_rings_empty=rn8615_app_core_rings_empty
+            app_core_sched_run=rn8615_app_core_sched_run
+            app_core_power_state=rn8615_app_core_power_state
+            app_core_latest_take=rn8615_app_core_latest_take
+            app_core_jitter=rn8615_app_core_jitter
+            app_core_timing=rn8615_app_core_timing
+            app_core_wdog_ready_and_reset=rn8615_app_core_wdog_ready_and_reset
+            app_core_diag_dump=rn8615_app_core_diag_dump)
+        add_library(test_rv32_rnc406_app OBJECT
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref/core0/app_core.c)
+        target_include_directories(test_rv32_rnc406_app PRIVATE
+            ${BLADE_ROOT}
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref
+            ${BLADE_ROOT}/targets/edge_ai/rnc406_ref/core0
+            ${BLADE_ROOT}/infra/soc/renergy/rnc406)
+        target_compile_definitions(test_rv32_rnc406_app PRIVATE
+            app_core_instance=rnc406_app_core_instance
+            app_init=rnc406_app_init
+            app_tick=rnc406_app_tick
+            app_poll_once=rnc406_app_poll_once
+            app_received=rnc406_app_received
+            app_ready=rnc406_app_ready
+            app_core_active_mask=rnc406_app_core_active_mask
+            app_core_rings_empty=rnc406_app_core_rings_empty
+            app_core_sched_run=rnc406_app_core_sched_run
+            app_core_latest_take=rnc406_app_core_latest_take
+            app_core_jitter=rnc406_app_core_jitter
+            app_core_timing=rnc406_app_core_timing
+            app_core_wdog_ready_and_reset=rnc406_app_core_wdog_ready_and_reset
+            app_core_diag_dump=rnc406_app_core_diag_dump
+            nd_port_ipc_doorbell_ring=rnc406_port_ipc_doorbell_ring)
+        target_sources(${name} PRIVATE
+            $<TARGET_OBJECTS:test_rv32_rn8615_app>
+            $<TARGET_OBJECTS:test_rv32_rnc406_app>)
     endif()
     if(name STREQUAL "test_pwm_adc_sync")
         target_sources(${name} PRIVATE
@@ -398,6 +472,68 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
             ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
         target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_target_bldc_pump")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/drive/bldc_pump/app/app_core.c
+            ${BLADE_ROOT}/targets/drive/bldc_pump/board/bldc_board.c
+            ${BLADE_ROOT}/domains/drive/bldc_foc.c
+            ${BLADE_ROOT}/infra/drivers/drive/pwm_adc_sync/pwm_adc_sync.c
+            ${BLADE_ROOT}/components/profiles/drive_pump/nd_drive_modbus_table.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_target_env_monitor")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/targets/sensor/env_monitor/app/app_core.c
+            ${BLADE_ROOT}/targets/sensor/env_monitor/board/env_board.c
+            ${BLADE_ROOT}/domains/sensor/env_monitor.c
+            ${BLADE_ROOT}/components/profiles/env_modbus/nd_env_modbus_table.c
+            ${BLADE_ROOT}/infra/drivers/metering/ads1115/ads1115.c
+            ${BLADE_ROOT}/infra/drivers/display/ssd1306/ssd1306.c
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/components/core/sample_block/nd_sample_block.c)
+        target_include_directories(${name} PRIVATE ${BLADE_ROOT})
+    endif()
+    if(name STREQUAL "test_mcxn947_m2_async")
+        target_sources(${name} PRIVATE
+            ${BLADE_ROOT}/components/core/rt_sched/nd_rt_sched.c
+            ${BLADE_ROOT}/components/core/rt_events/nd_rt_events.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_rt_timing.c
+            ${BLADE_ROOT}/components/core/rt_timing/nd_jitter_hist.c
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/app_core.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/app_core.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/module_slots.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/wiring_ai.c
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/model_asset.c)
+        set_source_files_properties(
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0/app_core.c
+            PROPERTIES COMPILE_DEFINITIONS
+            "app_core_instance=bms_app_core_instance;app_init=bms_app_init;app_tick=bms_app_tick;app_poll_once=bms_app_poll_once;app_core_active_mask=bms_app_core_active_mask;app_core_rings_empty=bms_app_core_rings_empty;app_core_sched_run=bms_app_core_sched_run;app_core_now_us=bms_app_core_now_us;app_core_wdog_ready_and_reset=bms_app_core_wdog_ready_and_reset;app_core_diag_dump=bms_app_core_diag_dump;app_core_sched=bms_app_core_sched;app_core_jitter=bms_app_core_jitter;app_core_cycles=bms_app_core_cycles;app_core_latest=bms_app_core_latest;app_core_power=bms_app_core_power")
+        set_source_files_properties(
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0/app_core.c
+            PROPERTIES COMPILE_DEFINITIONS
+            "app_core_instance=arc_app_core_instance;app_init=arc_app_init;app_tick=arc_app_tick;app_poll_once=arc_app_poll_once;app_core_active_mask=arc_app_core_active_mask;app_core_rings_empty=arc_app_core_rings_empty;app_core_sched_run=arc_app_core_sched_run;app_core_now_us=arc_app_core_now_us;app_core_wdog_ready_and_reset=arc_app_core_wdog_ready_and_reset;app_core_diag_dump=arc_app_core_diag_dump;app_core_sched=arc_app_core_sched;app_core_jitter=arc_app_core_jitter;app_core_cycles=arc_app_core_cycles;app_core_latest=arc_app_core_latest;app_core_power=arc_app_core_power;app_core_post_event=arc_app_core_post_event;app_core_npu_powered=arc_app_core_npu_powered;app_core_ai_state=arc_app_core_ai_state;app_core_delta=arc_app_core_delta")
+        target_compile_definitions(${name} PRIVATE
+            ND_MOD_MAX_MODULES=4
+            ND_MOD_SLOT_FLASH_BASE=0x00040000
+            ND_MOD_SLOT_FLASH_BYTES=65536
+            ND_MOD_SLOT_RAM_BASE=0x20018000
+            ND_MOD_SLOT_RAM_BYTES=8192
+            ND_MOD_MPU_ALIGN_BYTES=32)
+        target_include_directories(${name} PRIVATE
+            ${BLADE_ROOT}/targets/energy_control/bms_pcs_dualcore/core0
+            ${BLADE_ROOT}/targets/edge_ai/arc_diag_node/core0
+            ${BLADE_ROOT}/infra/soc/nxp/mcxn947)
+        target_link_libraries(${name} PRIVATE
+            blade_ipc blade_ai blade_npu blade_modbus blade_components
+            blade_mod_abi blade_ed25519 blade_ota blade_domain)
     endif()
     if(name STREQUAL "test_store_queue")
         find_package(Threads REQUIRED)
@@ -459,23 +595,35 @@ target_sources(test_program_list PRIVATE
 )
 
 target_sources(test_security_mode PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_options(test_security_mode PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_security_mode PRIVATE -Wl,--gc-sections)
 
 target_sources(test_ota_verify PRIVATE
     ${BLADE_ROOT}/components/services/ota_verify/ota_verify.c
 )
 
 target_sources(test_report_policy PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_policy.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_policy PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_report_policy PRIVATE -Wl,--gc-sections)
 target_sources(test_report_retry PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_report_retry.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
+target_compile_options(test_report_retry PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_report_retry PRIVATE -Wl,--gc-sections)
 
 target_sources(test_security_mode_map PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/security_mode_map.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_options(test_security_mode_map PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_security_mode_map PRIVATE -Wl,--gc-sections)
 
 target_sources(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/protocol645/ctl_14_check.c
@@ -487,7 +635,7 @@ target_include_directories(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single
 )
 target_compile_options(test_tariff_check_645 PRIVATE
-    -ffunction-sections -fdata-sections
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>
 )
 target_link_options(test_tariff_check_645 PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
@@ -533,16 +681,35 @@ target_sources(test_dl645_object_port_root PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl645_object_port.c
 )
 target_sources(test_display_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/display_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
 )
+target_compile_options(test_display_data_port PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_display_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_freeze_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/freeze_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
+target_compile_options(test_freeze_data_port PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_freeze_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_event_data_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/event_data_adapter.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_record_engine.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
+target_include_directories(test_event_data_port PRIVATE
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
+target_include_directories(test_event_data_port SYSTEM PRIVATE
+    ${BLADE_ROOT}/infra/third_party/arm/cmsis
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
+)
+target_compile_options(test_event_data_port PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_event_data_port PRIVATE -Wl,--gc-sections -Wl,--allow-multiple-definition)
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
 )
@@ -561,8 +728,13 @@ target_sources(test_nd698_axdr PRIVATE
 target_sources(test_nd698_session PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_session.c
     ${BLADE_ROOT}/components/core/utils/utils.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/app/protocol/dl698_connect_security_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_definitions(test_nd698_session PRIVATE
+    SG_ESAM_TEST_EXTERNAL_CHIP=1)
+target_compile_options(test_nd698_session PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_nd698_session PRIVATE -Wl,--gc-sections)
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
     ${BLADE_ROOT}/domains/common/security/security_request.c
@@ -573,19 +745,22 @@ target_sources(test_nd698_esam PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
 )
 target_sources(test_dl698_esam_port PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
+target_compile_definitions(test_dl698_esam_port PRIVATE
+    SG_ESAM_TEST_EXTERNAL_CHIP=1)
+target_compile_options(test_dl698_esam_port PRIVATE
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_dl698_esam_port PRIVATE -Wl,--gc-sections)
 target_sources(test_esam_port_bounds PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/dl698_esam_port.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/fr_698_esam.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/security/esam_pro.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_esam.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
 )
 target_compile_options(test_esam_port_bounds PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_esam_port_bounds PRIVATE -Wl,--gc-sections)
 target_include_directories(test_esam_port_bounds PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/security
@@ -659,16 +834,16 @@ target_sources(test_multi_link_interleaved PRIVATE
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_sources(test_idis_board_transport_context PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_transport.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_transport.c
 )
 target_sources(test_idis_uart_descriptor PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/uart_driver.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_uart.c
 )
 target_include_directories(test_idis_uart_descriptor PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
 )
 target_sources(test_idis_board_eeprom_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
 )
 target_include_directories(test_idis_board_eeprom_state PRIVATE
@@ -676,7 +851,7 @@ target_include_directories(test_idis_board_eeprom_state PRIVATE
 )
 target_sources(test_idis_board_flash_state PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/app/board_ports.c
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_flash.c
 )
 target_sources(test_idis_app_core PRIVATE
     ${BLADE_ROOT}/targets/metering/idis_single/app/app_core.c
@@ -707,8 +882,8 @@ target_compile_options(test_idis_board_flash_state PRIVATE
 )
 target_sources(test_stategrid_storage_state PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/storage_device.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_eeprom.c
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_flash.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_eeprom.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_flash.c
     ${BLADE_ROOT}/infra/drivers/storage/eeprom/eeprom.c
     ${BLADE_ROOT}/infra/drivers/storage/mx25l3206e/mx25l3206e.c
 )
@@ -723,7 +898,7 @@ target_compile_options(test_stategrid_storage_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_esam.c
 )
 target_include_directories(test_stategrid_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -736,7 +911,7 @@ target_compile_options(test_stategrid_esam_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_stategrid_rn8209_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/board/board_rn8209.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board/sg_board_rn8209.c
 )
 target_include_directories(test_stategrid_rn8209_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -749,7 +924,7 @@ target_compile_options(test_stategrid_rn8209_state PRIVATE
     -include "${CMAKE_CURRENT_SOURCE_DIR}/sim/include/sim_compat.h"
 )
 target_sources(test_idis_board_esam_state PRIVATE
-    ${BLADE_ROOT}/targets/metering/idis_single/board/board_esam.c
+    ${BLADE_ROOT}/targets/metering/idis_single/board/idis_board_esam.c
 )
 target_include_directories(test_idis_board_esam_state PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/include
@@ -765,15 +940,17 @@ target_compile_options(test_idis_board_esam_state PRIVATE
 # It is vendor-style code with implicit declarations and unused helpers, so it
 # keeps its own -w; the test file itself stays under the shared warning flags.
 target_sources(test_mbase_search_counts PRIVATE
-    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_param_store.c
     ${BLADE_ROOT}/components/core/utils/utils.c
     ${BLADE_ROOT}/components/core/utils/list.c
 )
 target_compile_definitions(test_mbase_search_counts PRIVATE ND_RESOURCE_TOOL_TEST=1)
+target_compile_options(test_mbase_search_counts PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
+target_link_options(test_mbase_search_counts PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
-    ${BLADE_ROOT}/targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_param_store.c
     ${BLADE_ROOT}/components/core/utils/utils.c
-    PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration"
+    PROPERTIES COMPILE_OPTIONS "-w;-Wno-error=implicit-function-declaration;-ffunction-sections;-fdata-sections"
 )
 
 # ---------------------------------------------------------------------------

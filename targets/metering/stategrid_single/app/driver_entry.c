@@ -47,28 +47,37 @@ const UART_InitType  Uart_InitType_ir =
 };
 
 typedef struct {
-    volatile uint32_t *reg;
-    uint32_t and_mask;
-    uint32_t or_mask;
-} gpio_reg_op_t;
+    uint16_t bits;
+    uint8_t target;
+    uint8_t set;
+} gpio_op_t;
 
-static void gpio_apply_ops(const gpio_reg_op_t *ops, uint8_t n)
+static volatile uint32_t *gpio_op_reg(uint8_t target)
+{
+    uint8_t port = (uint8_t)(target >> 2), reg = (uint8_t)(target & 3u);
+    uintptr_t base = port == 0u ? (uintptr_t)GPIOA_BASE
+                  : (uintptr_t)GPIOB_BASE + (uintptr_t)(port - 1u) * 0x20u;
+    return (volatile uint32_t *)(base + (uintptr_t)reg * 4u);
+}
+
+static void gpio_apply_ops(const gpio_op_t *ops, uint8_t n)
 {
     for (uint8_t i = 0; i < n; i++) {
-        volatile uint32_t *r = ops[i].reg;
-        *r = (*r & ops[i].and_mask) | ops[i].or_mask;
+        volatile uint32_t *r = gpio_op_reg(ops[i].target);
+        if (ops[i].set) *r |= ops[i].bits;
+        else *r &= ~(uint32_t)ops[i].bits;
     }
 }
 
-static const gpio_reg_op_t k_eeprom_on_ops[] = {
-    { &GPIOC->OEN, ~(BIT4 | BIT5 | BIT6), 0 },
-    { &GPIOC->IE, ~(BIT4 | BIT5 | BIT6), 0 },
-    { &GPIOC->DAT, ~0u, BIT6 },
+static const gpio_op_t k_eeprom_on_ops[] = {
+    { (BIT4 | BIT5 | BIT6), 8, 0 },
+    { (BIT4 | BIT5 | BIT6), 9, 0 },
+    { BIT6, 10, 1 },
 };
 
-static const gpio_reg_op_t k_forbid_bc_ops[] = {
-    { &GPIOB->OEN, ~0u, GPIO_Pin_All }, { &GPIOB->IE, ~GPIO_Pin_All, 0 },
-    { &GPIOC->OEN, ~0u, GPIO_Pin_All }, { &GPIOC->IE, ~GPIO_Pin_All, 0 },
+static const gpio_op_t k_forbid_bc_ops[] = {
+    { GPIO_Pin_All, 4, 1 }, { GPIO_Pin_All, 5, 0 },
+    { GPIO_Pin_All, 8, 1 }, { GPIO_Pin_All, 9, 0 },
 };
 
 
@@ -133,9 +142,9 @@ void IO_Interrupt(void *para)
 
 static void pulse_pin_write(uint8_t dat)
 {
-    static const gpio_reg_op_t ops[] = {
-        { &GPIOF->OEN, ~BIT1, 0 }, { &GPIOF->IE, ~BIT1, 0 },
-        { &GPIOF->ATT, ~BIT1, 0 },
+    static const gpio_op_t ops[] = {
+        { BIT1, 20, 0 }, { BIT1, 21, 0 },
+        { BIT1, 23, 0 },
     };
     gpio_apply_ops(ops, 3);
     IO_DAT(GPIOF_DAT, 1) = dat;
@@ -225,19 +234,14 @@ static void irq_fifo_push(void *instance, uint8_t irq)
     }
 }
 
-void rs485_receive_timeout(void *CallBackPara)
+void sg_uart_rx_timeout(uint8_t chl_type, void *para)
 {
-    irq_fifo_push(CallBackPara, IRQ_RS485_RX_TM_OUT);
-}
-
-void plc_receive_timeout(void *CallBackPara)
-{
-    irq_fifo_push(CallBackPara, IRQ_PLC_RX_TM_OUT);
-}
-
-void ir_receive_timeout(void *CallBackPara)
-{
-    irq_fifo_push(CallBackPara, IRQ_IR_RX_TM_OUT);
+    static const uint8_t irqs[3] = {
+        IRQ_RS485_RX_TM_OUT, IRQ_PLC_RX_TM_OUT, IRQ_IR_RX_TM_OUT,
+    };
+    if (chl_type < 3u) {
+        irq_fifo_push(para, irqs[chl_type]);
+    }
 }
 
 const uint32_t baud_table[11]={300,600,1200,2400,4800,7200,9600,19200,38400,57600,115200};
@@ -267,37 +271,34 @@ void baud_update(void *CallBackSendPara)
     nd_mbase_baud_chg(m) = 0;
 }
 
-void rs485_send_timeout(void *CallBackSendPara)
+void sg_uart_tx_done(uint8_t chl_type, void *para)
 {
-    nd_uart_rs485_receiver_enable();
-    //这里是发送结束最后一个字节后调用的函数，可以在这里判断是否有波特率修改，并调用修改波特率函数，注意该函数是在中断调用，因此要简洁
-    baud_update(CallBackSendPara);
+    if (chl_type == UART_RS4851_CHL) {
+        nd_uart_rs485_receiver_enable();
+    }
+    baud_update(para);
 }
-
-
 
 typedef struct {
     const void *uart_cfg;
     uint8_t uart_index;
-    void (*rx)(void *);
-    void (*tx)(void *);
 } chl_cfg_t;
 
 static const chl_cfg_t chl_cfg[3] = {
-    { &Uart_InitType_485, ND_UART_RS4851, rs485_receive_timeout, rs485_send_timeout },
-    { &Uart_InitType_module, ND_UART_MODULE, plc_receive_timeout, baud_update },
-    { &Uart_InitType_ir, ND_UART_IR, ir_receive_timeout, baud_update },
+    { &Uart_InitType_485, ND_UART_RS4851 },
+    { &Uart_InitType_module, ND_UART_MODULE },
+    { &Uart_InitType_ir, ND_UART_IR },
 };
 
 void communication_chlx_init(struct fifo_t* txfifo , struct fifo_t* rxfifo , uint8_t chl_type , stategrid_context_t * p_instance)
 {
     struct uart_chl_init_t chl_init;
 
+    chl_init.CallBackReceiveTimeOut = NULL;
+    chl_init.CallBackSendTimeOut = NULL;
     if (chl_type < 3u) {
         chl_init.uart_cfg = chl_cfg[chl_type].uart_cfg;
         chl_init.mcu_uart_index = chl_cfg[chl_type].uart_index;
-        chl_init.CallBackReceiveTimeOut = chl_cfg[chl_type].rx;
-        chl_init.CallBackSendTimeOut = chl_cfg[chl_type].tx;
     }
     chl_init.CallBackPara = p_instance;
     chl_init.tx_fifo = txfifo;
@@ -427,8 +428,8 @@ void report_port_open(stategrid_context_t * instance)
     CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE);
     CLK_APBPeriphralCmd(CLK_APBPERIPHRAL_UART4, ENABLE);
 
-    static const gpio_reg_op_t ops[] = {
-        { &GPIOB->ATT, ~0u, BIT0 | BIT6 },
+    static const gpio_op_t ops[] = {
+        { BIT0 | BIT6, 7, 1 },
     };
     gpio_apply_ops(ops, 1);
     cm0_systick_init(1);
@@ -458,10 +459,8 @@ static __attribute__((noinline)) void board_tick_io_off(void)
 
 static __attribute__((noinline)) void lcd_blank_off(void)
  {
-    static const gpio_reg_op_t ops[] = {
-        { &LCD->CTRL, ~0u, LCD_CTRL_EN }, { &MISC2->HCLKEN, ~0u, BIT6 },
-    };
-    gpio_apply_ops(ops, 2);
+    LCD->CTRL |= LCD_CTRL_EN;
+    MISC2->HCLKEN |= BIT6;
     memset((uint8_t *)(&LCD->FB[0]), 0,
            sizeof(((LCD_TypeDef *)0)->FB));
     lcd_init(AC_POWER_OFF);
@@ -469,9 +468,9 @@ static __attribute__((noinline)) void lcd_blank_off(void)
 
 static void wakeup_pin_init(void)
  {
-    static const gpio_reg_op_t ops[] = {
-        { &GPIOA->OEN, ~0u, BIT14 }, { &GPIOA->IE, ~0u, BIT14 },
-        { &GPIOA->DAT, ~0u, BIT2 },
+    static const gpio_op_t ops[] = {
+        { BIT14, 0, 1 }, { BIT14, 1, 1 },
+        { BIT2, 2, 1 },
     };
     gpio_apply_ops(ops, 3);
     wakeup_pin2_enable();
@@ -488,13 +487,13 @@ static void wakeup_pin_init(void)
 
 void device_power_close(stategrid_context_t * instance)
  {
-    static const gpio_reg_op_t ops[] = {
-        { &GPIOB->OEN, ~0u, GPIO_Pin_All }, { &GPIOB->IE, ~GPIO_Pin_All, 0 },
-        { &GPIOD->OEN, ~0u, GPIO_Pin_All }, { &GPIOD->IE, ~GPIO_Pin_All, 0 },
-        { &GPIOE->OEN, ~0u, GPIO_Pin_All }, { &GPIOE->IE, ~GPIO_Pin_All, 0 },
-        { &GPIOF->OEN, ~0u, GPIO_Pin_All & ~GPIO_Pin_2 },
-        { &GPIOF->IE, ~(GPIO_Pin_All & ~GPIO_Pin_2), 0 },
-        { &GPIOA->OEN, ~0u, 0xFFFF }, { &GPIOA->IE, ~0xFFFB, 0 },
+    static const gpio_op_t ops[] = {
+        { GPIO_Pin_All, 4, 1 }, { GPIO_Pin_All, 5, 0 },
+        { GPIO_Pin_All, 12, 1 }, { GPIO_Pin_All, 13, 0 },
+        { GPIO_Pin_All, 16, 1 }, { GPIO_Pin_All, 17, 0 },
+        { GPIO_Pin_All & ~GPIO_Pin_2, 20, 1 },
+        { (GPIO_Pin_All & ~GPIO_Pin_2), 21, 0 },
+        { 0xFFFF, 0, 1 }, { 0xFFFB, 1, 0 },
     };
     wakeup_pin8_disable();
     board_tick_io_off();
@@ -582,19 +581,19 @@ void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
           MISC2_HCLKEN_DMA | MISC2_HCLKEN_GPIO | MISC2_HCLKEN_CRYPT,
           PMU_APB_ALL },
     };
-    static const gpio_reg_op_t k_mid_ops[] = {
-        { &GPIOD->OEN, ~0u, GPIO_Pin_All }, { &GPIOD->IE, ~GPIO_Pin_All, 0 },
-        { &GPIOE->OEN, ~0u, GPIO_Pin_All }, { &GPIOE->IE, ~GPIO_Pin_All, 0 },
-        { &GPIOF->OEN, ~0u, GPIO_Pin_All & ~GPIO_Pin_2 },
-        { &GPIOF->IE, ~(GPIO_Pin_All & ~GPIO_Pin_2), 0 },
-        { &GPIOA->OEN, ~0u, 0xFFFF }, { &GPIOA->IE, ~0xFFFB, 0 },
+    static const gpio_op_t k_mid_ops[] = {
+        { GPIO_Pin_All, 12, 1 }, { GPIO_Pin_All, 13, 0 },
+        { GPIO_Pin_All, 16, 1 }, { GPIO_Pin_All, 17, 0 },
+        { GPIO_Pin_All & ~GPIO_Pin_2, 20, 1 },
+        { (GPIO_Pin_All & ~GPIO_Pin_2), 21, 0 },
+        { 0xFFFF, 0, 1 }, { 0xFFFB, 1, 0 },
     };
-    static const gpio_reg_op_t k_tail_ops[] = {
-        { &GPIOA->OEN, ~BIT13, 0 }, { &GPIOA->IE, ~BIT13, 0 }, { &GPIOA->DAT, ~BIT13, 0 },
-        { &GPIOB->OEN, ~BIT3, 0 }, { &GPIOB->IE, ~BIT3, 0 }, { &GPIOB->DAT, ~BIT3, 0 },
-        { &GPIOF->OEN, ~BIT0, 0 }, { &GPIOF->IE, ~BIT0, 0 }, { &GPIOF->DAT, ~BIT0, 0 },
-        { &GPIOE->OEN, ~(BIT4 | BIT8), 0 }, { &GPIOE->IE, ~(BIT4 | BIT8), 0 },
-        { &GPIOE->DAT, ~(BIT4 | BIT8), 0 },
+    static const gpio_op_t k_tail_ops[] = {
+        { BIT13, 0, 0 }, { BIT13, 1, 0 }, { BIT13, 2, 0 },
+        { BIT3, 4, 0 }, { BIT3, 5, 0 }, { BIT3, 6, 0 },
+        { BIT0, 20, 0 }, { BIT0, 21, 0 }, { BIT0, 22, 0 },
+        { (BIT4 | BIT8), 16, 0 }, { (BIT4 | BIT8), 17, 0 },
+        { (BIT4 | BIT8), 18, 0 },
     };
     stategrid_context_t *ctx = instance;
     struct mbase_control_block_t* mbase_cb = ctx->mbase;
@@ -623,19 +622,19 @@ void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
 
 void gpio_configuration_AC(void)
 {
-    static const gpio_reg_op_t ops[] = {
-        { &GPIOC->OEN, ~BIT6, 0 }, { &GPIOC->IE, ~BIT6, 0 },
-        { &GPIOC->ATT, ~BIT6, 0 }, { &GPIOC->DAT, ~0u, BIT6 },
-        { &GPIOB->OEN, ~BIT8, 0 }, { &GPIOB->IE, ~BIT8, 0 },
-        { &GPIOB->ATT, ~BIT8, 0 }, { &GPIOB->DAT, ~BIT8, 0 },
-        { &GPIOA->OEN, ~0u, BIT15 | BIT14 }, { &GPIOA->IE, ~0u, BIT15 | BIT14 },
-        { &GPIOC->OEN, ~BIT9, 0 }, { &GPIOC->IE, ~BIT9, 0 },
-        { &GPIOC->ATT, ~0u, BIT9 | BIT10 }, { &GPIOC->DAT, ~0u, BIT9 },
-        { &GPIOC->OEN, ~0u, BIT10 }, { &GPIOC->IE, ~0u, BIT10 },
-        { &GPIOF->OEN, ~0u, BIT1 }, { &GPIOF->IE, ~0u, BIT1 },
-        { &GPIOF->ATT, ~0u, BIT1 },
-        { &GPIOB->ATT, ~0u, BIT0 | BIT6 | BIT9 | BIT10 | BIT11 | BIT12 },
-        { &GPIOA->OEN, ~0u, BIT2 }, { &GPIOA->IE, ~0u, BIT2 },
+    static const gpio_op_t ops[] = {
+        { BIT6, 8, 0 }, { BIT6, 9, 0 },
+        { BIT6, 11, 0 }, { BIT6, 10, 1 },
+        { BIT8, 4, 0 }, { BIT8, 5, 0 },
+        { BIT8, 7, 0 }, { BIT8, 6, 0 },
+        { BIT15 | BIT14, 0, 1 }, { BIT15 | BIT14, 1, 1 },
+        { BIT9, 8, 0 }, { BIT9, 9, 0 },
+        { BIT9 | BIT10, 11, 1 }, { BIT9, 10, 1 },
+        { BIT10, 8, 1 }, { BIT10, 9, 1 },
+        { BIT1, 20, 1 }, { BIT1, 21, 1 },
+        { BIT1, 23, 1 },
+        { BIT0 | BIT6 | BIT9 | BIT10 | BIT11 | BIT12, 7, 1 },
+        { BIT2, 0, 1 }, { BIT2, 1, 1 },
     };
     gpio_apply_ops(ops, sizeof(ops) / sizeof(ops[0]));
     wakeup_pin2_enable();
@@ -705,11 +704,11 @@ void IOStateCheck(stategrid_context_t * instance, void * pipeline)
         uint8_t tick = nd_mbase_power_abnormal_tick(mbase_control_block);
         if(tick <= 5)
         {
-            static const gpio_reg_op_t ops[] = {
-                { &GPIOC->OEN, ~(BIT4 | BIT5 | BIT6), 0 },
-                { &GPIOC->IE, ~(BIT4 | BIT5 | BIT6), 0 },
-                { &GPIOC->DAT, ~0u, BIT6 },
-                { &GPIOC->OEN, ~0u, BIT8 }, { &GPIOC->IE, ~0u, BIT8 },
+            static const gpio_op_t ops[] = {
+                { (BIT4 | BIT5 | BIT6), 8, 0 },
+                { (BIT4 | BIT5 | BIT6), 9, 0 },
+                { BIT6, 10, 1 },
+                { BIT8, 8, 1 }, { BIT8, 9, 1 },
             };
             tick++;
             nd_mbase_power_abnormal_tick(mbase_control_block) = tick;

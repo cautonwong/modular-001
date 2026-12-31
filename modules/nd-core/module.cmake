@@ -44,6 +44,8 @@ hfp_module_source(core.rt_sched components/core/rt_sched/nd_rt_sched.h)
 
 hfp_module_unit(core.rt_timing core)
 hfp_module_source(core.rt_timing components/core/rt_timing/nd_cycle_counter.h)
+hfp_module_source(core.rt_timing components/core/rt_timing/nd_jitter_hist.c)
+hfp_module_source(core.rt_timing components/core/rt_timing/nd_jitter_hist.h)
 hfp_module_source(core.rt_timing components/core/rt_timing/nd_rt_timing.c)
 hfp_module_source(core.rt_timing components/core/rt_timing/nd_rt_timing.h)
 

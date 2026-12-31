@@ -79,16 +79,15 @@ void nd_sim_storage_layout(uint32_t used, uint32_t region);
  * static assert keeps the count and the table equal. */
 typedef struct
 {
-    uint8_t index;
     uint8_t id;
     uint8_t uart;
     uint8_t channel;
 } stategrid_698_channel_t;
 
 static const stategrid_698_channel_t stategrid_698_channels[] = {
-    { 0u, STG_PID_RX_698, UART_RS4851_CHL, ND698_CHL_RS485_1 },
-    { 1u, STG_PID_PLC_RX_698, UART_MODULE_CHL, ND698_CHL_PLC },
-    { 2u, STG_PID_IR_RX_698, UART_IR_CHL, ND698_CHL_IR },
+    { STG_PID_RX_698, UART_RS4851_CHL, ND698_CHL_RS485_1 },
+    { STG_PID_PLC_RX_698, UART_MODULE_CHL, ND698_CHL_PLC },
+    { STG_PID_IR_RX_698, UART_IR_CHL, ND698_CHL_IR },
 };
 
 _Static_assert(STG_698_LINK_COUNT
@@ -121,9 +120,9 @@ static void stategrid_698_frame_to_out(stategrid_context_t *instance,
 }
 
 static int stategrid_698_apply_effect(stategrid_context_t *instance,
+                                      struct mbase_control_block_t *m,
                                       const nd698_effect_t *effect)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     uint16_t channel = effect->channel;
     uint16_t client = effect->client;
 
@@ -165,10 +164,11 @@ static int stategrid_698_apply_effects(stategrid_context_t *instance,
                                        stategrid_698_link_t *link)
 {
     nd698_effect_t effect;
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
     int status = 0;
 
     while (nd698_engine_take_effects(link->engine, &effect, 1) > 0) {
-        if (stategrid_698_apply_effect(instance, &effect) != 0) {
+        if (stategrid_698_apply_effect(instance, m, &effect) != 0) {
             status = -1;
         }
     }
@@ -236,16 +236,17 @@ int stategrid_dl698_disconnect(void *instance, uint8_t client,
     if (ctx == NULL) {
         return -1;
     }
+    static const uint8_t link_of_channel[ND698_CHL_PLC + 1] = {
+        [ND698_CHL_IR] = 2u,
+        [ND698_CHL_RS485_1] = 0u,
+        [ND698_CHL_PLC] = 1u,
+    };
     stategrid_698_link_t *link;
-    switch (channel) {
-    case ND698_CHL_IR: link = &ctx->dl698_links[2]; break;
-    case ND698_CHL_RS485_1: link = &ctx->dl698_links[0]; break;
-    case ND698_CHL_PLC: link = &ctx->dl698_links[1]; break;
-    default: link = NULL; break;
-    }
-    if (link == NULL) {
+
+    if (channel > ND698_CHL_PLC) {
         return -1;
     }
+    link = &ctx->dl698_links[link_of_channel[channel]];
     if (nd698_engine_disconnect(link->engine, client, channel) != 0) {
         return -1;
     }
@@ -258,14 +259,12 @@ int stategrid_dl698_disconnect(void *instance, uint8_t client,
 int stategrid_dl698_disconnect_all_channel(void *instance, uint8_t client)
 {
     uint8_t channel;
-    int result = 1;
 
     for (channel = 0; channel < ND698_CHL_NUM; channel++) {
-        if (stategrid_dl698_disconnect(instance, client, channel) != 1) {
-            result = -1;
-        }
+        (void)stategrid_dl698_disconnect(instance, client, channel);
     }
-    return result;
+    /* Channel ND698_CHL_RS485_2 is not wired, so the loop always fails. */
+    return -1;
 }
 
 /* One active-report pass. The engine owns scheduling/retry; the target only
@@ -361,9 +360,10 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         fifo = link->out;
         out_buf = alloc_p[3];
         rx_buf = alloc_p[4];
-        if ((link->in == NULL) || (buffer == NULL) || (link->out == NULL)
-            || (out_buf == NULL) || (rx_buf == NULL)) {
-            return false;
+        for (uint8_t i = 0; i < 5; i++) {
+            if (alloc_p[i] == NULL) {
+                return false;
+            }
         }
     }
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
@@ -409,10 +409,9 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
     return true;
 }
 
-static void stategrid_645_apply_effect(stategrid_context_t *instance,
+static void stategrid_645_apply_effect(struct mbase_control_block_t *m,
                                        const nd645_effect_t *effect)
 {
-    struct mbase_control_block_t *m = ((stategrid_context_t *)instance)->mbase;
     switch (effect->kind) {
     case ND645_EFFECT_COMM_DISPLAY:
         if ((effect->channel == ND645_CHL_IR)
@@ -426,7 +425,7 @@ static void stategrid_645_apply_effect(stategrid_context_t *instance,
         nd_mbase_BackLightTmr(m) = (uint16_t)effect->value;
         break;
     case ND645_EFFECT_HANDLER_STORE:
-        memcpy(nd_mbase_handler_code(instance->mbase), effect->bytes, 4);
+        memcpy(nd_mbase_handler_code(m), effect->bytes, 4);
         break;
     default:
         break;
@@ -440,7 +439,7 @@ static int stategrid_645_follow_report(void *ctx, nd_mut_span_t out)
 
 /* RS485-1 carries both 698 and 645. A 645 frame is 68 | 6-byte address | 68,
  * so byte 7 separates it from a 698 frame, whose length bytes occupy 1..3. */
-static void dispatch_645_rs4851(stategrid_context_t * instance)
+static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * instance)
 {
     stategrid_645_link_t *server;
     stategrid_698_link_t *rs485;
@@ -490,9 +489,10 @@ static void dispatch_645_rs4851(stategrid_context_t * instance)
                               (uint16_t)length);
     }
     {
+        struct mbase_control_block_t *m = nd_mb_mbase(instance);
         nd645_effect_t effect;
         while (nd645_engine_take_effects(server->engine, &effect, 1) > 0) {
-            stategrid_645_apply_effect(instance, &effect);
+            stategrid_645_apply_effect(m, &effect);
         }
     }
 }
@@ -575,8 +575,7 @@ static void power_tick(stategrid_context_t *instance)
         on = 0;
     } else if (ac_power_on_monitor()) {
         power_dispatch(instance, ND_POWER_EVENT_AC_RESTORED);
-        addr = ((RES_DEV_EEPROM << 24) + (mbase_block_parameter_1 << 16) + ND_METER_TYPE_PARAM_ID);
-        ret = nd_get_index_port(port, addr, (uint8_t*)&metertype, 2);
+        ret = sg_param1_io(port, ND_METER_TYPE_PARAM_ID, &metertype, 2, 0);
         if(ret < 0)
         {
             metertype = (uint16_t)(init_Meter_Type[0] |
@@ -789,8 +788,7 @@ stategrid_wiring_all(stategrid_context_t *instance)
 
     for (unsigned i = 0; i < STG_698_LINK_COUNT; i++)
     {
-        stategrid_698_link_t *link =
-            &ctx->dl698_links[stategrid_698_channels[i].index];
+        stategrid_698_link_t *link = &ctx->dl698_links[i];
         link->id = stategrid_698_channels[i].id;
         if (!communication_channel_init(instance, link,
                                         stategrid_698_channels[i].uart,

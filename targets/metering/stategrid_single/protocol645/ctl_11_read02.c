@@ -40,16 +40,6 @@ static const uint16_t read02_off[] = {
     R02_OFF(auth_timeout_645), R02_OFF(infrared_auth_timeout),
 };
 
-static void encode_signed_word(uint8_t *p, int32_t value, uint8_t sign_at)
-{
-    if (value < 0) {
-        WORD_BCD2(p, (uint32_t)(~value + 1));
-        p[sign_at] |= 0x80;
-    } else {
-        WORD_BCD2(p, (uint32_t)value);
-    }
-}
-
 int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -87,9 +77,7 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
             return (int)len;
         }
         if (kind == R02_BATTT) {
-            uint32_t addr = (DEV_EEPROM << 24) + (mbase_block_parameter << 16)
-                            + Bat_UseTime;
-            nd_get_index_port(port, addr, (uint8_t *)&temp, 4);
+            sg_param_read(port, Bat_UseTime, (uint8_t *)&temp, 4);
             HEX_BCD(p_tx, temp / 60);
             len = 4;
         } else if (kind == R02_ZERO) {
@@ -97,13 +85,12 @@ int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
         } else if (kind == R02_AUTH) {
             temp = ((uint32_t)v + 59) / 60;
             if (temp > 9999) temp = 9999;
-            temp = shorthex_to_bcd((uint16_t)temp);
-            p_tx[0] = (uint8_t)temp; p_tx[1] = (uint8_t)(temp >> 8);
+            WORD_BCD2(p_tx, (uint16_t)temp);
             len = 2;
         } else {
             temp = ((uint32_t)v + 59) / 60;
             if (temp > 99) temp = 99;
-            p_tx[0] = bytehex_to_bcd((uint8_t)temp);
+            p_tx[0] = BYTE_BCD((uint8_t)temp);
             len = 1;
         }
         return (int)len;

@@ -56,7 +56,7 @@ enum {
 };
 
 /* Read the item OAD from the request body and echo it on the wire. */
-static inline __attribute__((always_inline)) int item_oad(nd698_walk_t *walk, uint32_t *oad)
+static int item_oad(nd698_walk_t *walk, uint32_t *oad)
 {
     if ((walk->cursor > walk->body_len)
         || ((uint16_t)(walk->body_len - walk->cursor) < 4)) {
@@ -216,7 +216,8 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
     int err_rc = (next != 0u) ? -2 : -1;
     int ret;
     room = (uint16_t)(w->cap - w->len);
-    if ((next == 0u) ? (room <= ND698_GET_ITEM_MIN_FREE) : (room < 4u)) {
+    if (room < (uint16_t)((next != 0u) ? 4u
+                                      : (ND698_GET_ITEM_MIN_FREE + 1))) {
         return (next != 0u) ? -2 : 0;
     }
     if (item_oad(walk, &oad) != 0) {
@@ -285,24 +286,20 @@ static int get_item(nd698_walk_t *walk, uint8_t next)
             w->ptr[flag] = 0;
         }
         nd_w_u8(w, call.dar);
-        ret = 0;
-    } else if (next == 0u) {
-        if (r > 0) {
+    } else if (r > 0) {
+        if (next == 0u) {
             nd_w_bytes(w, bind->scratch.ptr, (uint16_t)r);
-        }
-        ret = 0;
-    } else {
-        if (r > 0) {
+        } else {
             w->len = (uint16_t)(w->len + (uint16_t)r);
         }
-        ret = 0;
     }
+    ret = 0;
 done:
     return (w->err != 0u) ? err_rc : ret;
 }
 
 /* Encode one SET/ACTION item result: DAR, plus the ACTION result byte. */
-static inline __attribute__((always_inline)) void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
+static void put_set_result(nd_wire_w_t *w, uint8_t dar, uint8_t is_action)
 {
     nd_w_u8(w, dar);
     if (is_action != 0u) {
@@ -325,6 +322,7 @@ static inline __attribute__((always_inline)) uint8_t broadcast_action_allowed(ui
 
 /* SET/ACTION item plus its optional then-GET.
  * Returns 0 continue, 1 stop the list, -1 malformed, -2 capacity. */
+__attribute__((noinline))
 static int set_action_item(nd698_walk_t *walk, uint8_t access,
                            uint8_t choice, uint8_t *no_reply)
 {
@@ -341,7 +339,6 @@ static int set_action_item(nd698_walk_t *walk, uint8_t access,
     uint8_t is_action;
     int status;
     int r;
-    int ret;
     is_action = (uint8_t)((access == ND_DL698_ACCESS_ACTION) ? 1 : 0);
     if ((uint16_t)(w->cap - w->len) < 4u) {
         return -2;
@@ -393,8 +390,7 @@ static int set_action_item(nd698_walk_t *walk, uint8_t access,
     if (choice == ND698_SET_THEN_GET_LIST) {
         return get_item(walk, 1);
     }
-    ret = 0;
-    return (w->err != 0u) ? -2 : ret;
+    return (w->err != 0u) ? -2 : 0;
 }
 
 static __attribute__((noinline))
@@ -434,23 +430,16 @@ nd698_result_t object_walk(const nd698_engine_bind_t *bind,
     walk.cursor = 0;
     walk.deny_offset = 0;
     walk.zero_service = zero_service;
-    if (is_get != 0u) {
-        if (req->choice == 1u) {
-            ok = 1;
-        } else if (req->choice == 2u) {
-            ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
-                                            &walk.cursor, &count);
-        } else if (req->choice == 5u) {
-            ok = 1;
-            count = 0;
-        }
-    } else {
-        if (req->choice == 1u) {
-            ok = 1;
-        } else if ((req->choice == 2u) || (req->choice == 3u)) {
-            ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
-                                            &walk.cursor, &count);
-        }
+    if (req->choice == 1u) {
+        ok = 1;
+    } else if ((is_get != 0u) && (req->choice == 5u)) {
+        ok = 1;
+        count = 0;
+    } else if (is_get != 0u ? (req->choice == 2u)
+                            : ((req->choice == 2u)
+                               || (req->choice == 3u))) {
+        ok = (uint8_t)nd698_decode_list(walk.body, walk.body_len,
+                                        &walk.cursor, &count);
     }
     while ((ok != 0u) && (count-- > 0u)) {
         if (is_get != 0u) {

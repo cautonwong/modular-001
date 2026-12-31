@@ -1,10 +1,11 @@
 {
-  "elf_budgets_sha256": "8339cd5cd093148a25801ec2c0c50af523da0376918013675d2a64f85c472ce3",
+  "elf_budgets_sha256": "43d5b8c960045665b3c0535c602e160cfe0c35cd525a27c4bee69315d6774648",
   "endstate": "v0.8",
   "gates": [
     {
       "evidence": [
-        "tools/ci_matrix.py fixed gates: check:modules, check:units, check:layers, check:build-visibility, check:ci-registry, check:status-report",
+        "tools/ci_matrix.py fixed gates: check:modules, check:units, check:layers, check:build-visibility, check:ci-registry, check:delivery-kpi, check:status-report",
+        "tools/checks/check_delivery_kpi.py: 5 product lines / 8 products auto-discovered, C86 toolkit complete, docs/delivery-kpi.md honest 3-tier record with G5 pending_hil",
         "native C11 static const tables: ctest locks sorted/unique keys, IDIS profile flash intervals and OBIS coverage, the 172 B EEPROM golden, and pure C second-order order overlays (test_schema_generated, test_idis_profile_table, test_modbus, test_ipc_amp, test_mod_abi, test_idis_order_overlay, test_sg698_order_overlay)",
         "tools/checks/check_legacy_compat.py compares the native legacy_energy golden with legacy_energy.bin byte for byte"
       ],
@@ -19,6 +20,7 @@
         "tools/ci_matrix.py host:sim-san (firmware_sim and idis_host_runner)",
         "stategrid_single acceptance 143/143",
         "idis_single acceptance 17/17",
+        "drive_bldc_pump target acceptance 1/1",
         "tools/checks/check_legacy_compat.py"
       ],
       "id": "G2",
@@ -28,13 +30,19 @@
     },
     {
       "evidence": [
-        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,516 / 92,100 / 95,336 / 97,168 B load span)",
+        "tools/ci_matrix.py: 4 IDIS firmware images < 100 KiB ROM (90,576 / 92,240 / 95,292 / 97,216 B load span)",
+        "P10-M2-4a: IDIS main loop links nd_rt_sched (EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), nd_progress_wdog_t and async nd_store_queue_step with 66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)",
+        "P10-M2-4b: bms_pcs_dualcore and arc_diag_node Core 0 main loops link nd_rt_sched (IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT and NPU_EVENTS/AI_INFERENCE/IPC_POWER pure-index static switch, 0 new function pointers), nd_progress_wdog_t, nd_evt_latest_t, nd_jitter_hist_t and app_core_diag_dump with urgent brownout/event preemption; 0 recursion edges and unresolved indirect calls unchanged at 3/7/6",
+        "P10-M2-4c: rn8615_dualcore core0 (IPC_MAILBOX/CONSOLE_POLL/POWER_BROWNOUT with zero-latency LVD) and rnc406_ref core0 (IPC_MAILBOX/HEARTBEAT_TX) link nd_rt_sched, nd_progress_wdog_t, nd_evt_latest_t and nd_jitter_hist_t with retained app_core_diag_dump and 0 unresolved indirect calls / 0 recursion edges",
+        "P10-M1-2c: MCXN947 board/*.c duplicates up-collected to nd_mcxn947_board.h with product-named bms_board.c/arc_board.c (0 duplicate board/*.c repo-wide); idis_single declares [realtime] and rtc_events/store_queue budgets, reaching 8 [realtime] declarations across manifests",
         "tools/generators/build_soc_matrix.py: 7 platform images (baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, Zephyr) build live with identical shared sources",
-        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 15,052 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked",
-        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 6,896 B, core0_rtthread 10,536 B and core1 2,524 B within budget",
-        "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 6,964 / 10,488 / 10,864 / 7,036 B load span within budget",
-        "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 2,440 / 6,032 / 6,600 / 2,120 B load span within budget",
-        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 18 measured images (10 ARM + 8 RV32)",
+        "tools/check_elf_budgets.py: targets/edge_ai/arc_diag_node core0 19,008 B / core1 3,180 B with the Profile M slot table and ARMv8-M MPU linked",
+        "tools/check_elf_budgets.py: targets/energy_control/bms_pcs_dualcore core0 10,520 B, core0_rtthread 14,112 B and core1 2,524 B within budget",
+        "tools/check_elf_budgets.py: targets/energy_control/rn8615_dualcore RV32 11,340 / 14,880 / 15,248 / 7,036 B load span within budget",
+        "tools/check_elf_budgets.py: targets/edge_ai/rnc406_ref RV32 7,928 / 11,264 / 12,088 / 2,120 B load span within budget",
+        "tools/check_elf_budgets.py: targets/drive/bldc_pump bldc_pump_baremetal 6,356 B load span (2,080 B static RAM, 512 B stack, 3 indirect calls)",
+        "tools/check_elf_budgets.py: targets/sensor/env_monitor env_monitor_baremetal 7,312 B load span (2,612 B static RAM, 440 B stack, 7 indirect calls)",
+        "tools/ci_matrix.py check:elf-budgets --json binds this manifest to all 20 measured images (12 ARM + 8 RV32)",
         "IDIS tests/host/idis_host_main.c --dlms-check drives AARQ/AARE, association, APDU AES-GCM sealing through the host ESAM twin and rejects tampered and replayed frames (idis.dlms-end-to-end)",
         "tools/checks/check_profile_s.sh: Partition A/B fixed-address link and A SHA-256 stable after B relink"
       ],
@@ -46,7 +54,7 @@
     {
       "evidence": [
         "tools/check_formal.sh --strict: CBMC 18 verification items (17 harnesses)",
-        "tools/check_formal_negatives.sh --strict: 19/19 mutation negatives fail as expected",
+        "tools/check_formal_negatives.sh --strict: 23/23 mutation negatives fail as expected",
         "formal/tla: 6 models and 6 trace replays",
         "tools/checks/check_fuzz.sh --strict --runs 10000: 13 libFuzzer targets"
       ],
@@ -55,7 +63,7 @@
       "sub_items": [
         {
           "item": "ADR-0008 State Grid dual-protocol floor",
-          "reason": "State Grid ROM 140,511 B exceeds the 100 KiB budget and protocol LOC 5,494 + profile object 3,740 = 9,234 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,176 B + stack 1,272 B = 25,448 B = 77.7%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
+          "reason": "State Grid ROM 132,203 B exceeds the 100 KiB budget and protocol LOC 5,284 + profile object 3,632 = 8,916 total (3 generated files verified) sits above the <3,000 SoA floor; the RAM closure is complete (static 24,144 B + stack 1,256 B = 25,400 B = 77.5%, ram_target_deferred retired) and the ROM tier follows Path 1 pending the W5-02 operator decision. ADR-0008 records the accepted floor",
           "status": "deferred"
         }
       ],

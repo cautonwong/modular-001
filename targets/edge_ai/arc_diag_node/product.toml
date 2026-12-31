@@ -23,6 +23,9 @@ domains = [
 ]
 components = [
     "ai.runner",
+    "core.rt_events",
+    "core.rt_sched",
+    "core.rt_timing",
     "driver.npu_virtual_npu",
     "ipc.amp",
     "mod_abi",
@@ -30,6 +33,34 @@ components = [
     "services.ota_verify",
     "soc.nxp_mcxn947",
 ]
+
+# M2 async main loop: 10 ms hard loop, 20 us critical-section ceiling, no
+# direct-bypass exceptions. AMP rings and the event ring stay static/bounded.
+[realtime]
+hard_loop_us = 10000
+critical_section_max_us = 20
+direct_bypass = []
+
+[[queues]]
+name = "core0_to_core1"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 100
+
+[[queues]]
+name = "core1_to_core0"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 100
+
+[[queues]]
+name = "npu_events"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 100
 
 # Profile M static module reservation: four MPU-aligned slots, 64 KiB flash and
 # 8 KiB RAM each, no heap. The target links the slot table and its RBAR/RLAR
@@ -52,7 +83,7 @@ mpu_align_bytes = 32
 # the gate release-pending guard, the exception-frame rewrite, the NPU done
 # call and the warm-reset ring validation measure 14,636 B.
 [budgets.arc_diag_node_core0]
-rom_bytes = 15052
+rom_bytes = 19008
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000

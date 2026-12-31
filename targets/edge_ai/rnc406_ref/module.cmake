@@ -3,6 +3,7 @@
 hfp_module_unit(target.edge_ai.rnc406_ref product)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/board/board.c)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/board/board.h)
+hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/board/board_resources.h)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/common/freestanding/stdlib.h)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/common/freestanding/string.h)
 hfp_module_source(target.edge_ai.rnc406_ref targets/edge_ai/rnc406_ref/common/shared_ipc.h)

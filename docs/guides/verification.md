@@ -179,7 +179,7 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
 | 工具 | 方法 | 当前覆盖 |
 | --- | --- | --- |
 | CBMC | 有界模型检验，按 harness 声明的路径和展开深度枚举 | A-XDR、脉冲 header、profile slot、两个 store、SPSC 环、双核 AMP 邮箱/环、掉电 delta、OTA 头、模型头与 arena 切片、模块 ABI 指针区间与元数据门禁、GET block transfer 状态机 |
-| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（19 条，见 `formal/cbmc/negative/cases.txt`） |
+| CBMC 变异负例 | 对生产源注入一个具体故障，control 必过、mutant 必失败 | 每个 CBMC harness 至少一条（23 条，见 `formal/cbmc/negative/cases.txt`） |
 | TLA+ | 显式状态模型检验 | block transfer、脉冲 journal、profile GET、power sleep、双 slot 快照、双核 AMP 邮箱 |
 | Trace replay | TLC 导出边界 trace，逐步驱动真实生产 C 并比较投影状态 | 六个模型全部回放（power sleep、双 slot 快照、能量脉冲 journal、双核 AMP 邮箱、block transfer、profile GET）；每模型注入一个 C bug 必失败 |
 
@@ -205,6 +205,18 @@ store harness 与 CBMC 的 store 证明重叠，Lean 的算术模型没有细化
   越界区间，接受区间的偏移加法不溢出；`nd_mod_verify_image` 的空端口和短镜像在
   进入 SHA-256 之前被拒绝（整镜像哈希由 `ota_header.c` 覆盖）。删除 metadata
   magic 检查的变异会被 negative 断言报出。
+- `formal/cbmc/drive_foc.c`：直接编译 `bldc_foc.c`，配置、角度、目标占空比与
+  物理采样全部符号化，证明电流/温度/堵转硬保护、单步清零、未清除期间锁存、
+  不安全清除被拒绝，以及安全清除后恢复。
+- `formal/cbmc/ota_slots.c`：直接编译 `nd_ota_slots.c`，证明 A/B OTA 槽状态机
+  对较低 security_counter 的候选拒绝且不改状态，合法最大启动次数后未确认测试槽
+  回退为 REVERTED。
+- `formal/cbmc/rt_sched.c`：证明任务 id 始终落在有效区间或 NONE、预算准入拒绝
+  超限任务、低优先级到期任务先于饥饿被选中、完成代际不匹配被拒绝并推进
+  stale_count，以及进度看门狗在必需域位缺失时拒绝。
+- `formal/cbmc/sample_block.c`：直接编译 `nd_rt_timing.c` 与
+  `nd_sample_block.c`。CBMC 证明环形缓冲索引不越界、当前值与高水位不超过容量、
+  满环时 dropped 与 deadline_miss_count 可见递增，且 32 位周期回绕减法无溢出。
 - `formal/cbmc/mpu_slot_isolation.c`：直接包含
   `targets/edge_ai/arc_diag_node/core0/module_slots.c`（product.toml
   `[modules]` 值）并编译 `nd_mod_slot.c`。CBMC 证明四个槽的 RBAR/RLAR 对

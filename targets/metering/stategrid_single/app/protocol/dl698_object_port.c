@@ -12,6 +12,11 @@
 /* The retired resource-map entry ran these checks before its per-class switch.
  * Every port method repeats them so a class keeps the old order: meter type
  * first, then the ACTION time tag, then the parameter check for SET/ACTION. */
+#include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "port.h"
+#include "components/core/ports/resource_access.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
+#include "components/protocol/dl698/parameter_port.h"
 static int object_begin(void *ctx, const nd_dl698_object_req_t *req,
                         nd_dl698_object_rsp_t *rsp)
 {
@@ -155,4 +160,32 @@ int nd_sg698_resource(void *instance, uint32_t id, uint8_t *buf,
     rsp.dar = DAR_SUCCESS;
     r = nd_sg698_dispatch(instance, &req, &rsp);
     return r;
+}
+
+static int parameter_index(dl698_parameter_t parameter, uint16_t *id)
+{
+    static const uint16_t ids[DL698_PARAM_COUNT] = {
+        SecurityMode_EXData, SecurityMode_En, FollowReport_en,
+        Report_channel, ActiveReport_en, Report3320_OADList1,
+        Report3320_OADList2, Report3320_OADList3,
+        Report3320_OADList4, Meter_Password,
+    };
+
+    if ((unsigned int)parameter >= (unsigned int)DL698_PARAM_COUNT) {
+        return -1;
+    }
+    *id = ids[parameter];
+    return 0;
+}
+
+int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
+                         uint8_t *buffer, size_t length)
+{
+    uint16_t id;
+
+    if ((ctx == NULL) || (parameter_index(parameter, &id) != 0)) {
+        return -1;
+    }
+    return sg_param_read(ctx, id, buffer, (uint16_t)length) < 0
+           ? -1 : 0;
 }

@@ -9,132 +9,15 @@
 #include "components/profiles/stategrid_single/object/nd_obj_record.h"
 #include "components/profiles/stategrid_single/include/context_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
-/* Freeze family, GET side: legacy GET_5_Frozen. Attribute 1 answers the logic
- * name for a supported record OI, attribute 2 rejects, attribute 3 reads the
- * capture list plus the period/depth tables through the resource port and
- * builds the associated-object array. The capture OAD's scheme bits select
- * the period/depth slot for the minute freeze (OI 0x5002); every other OI
- * uses slot 0. The period/depth tables come back in the same shape get_frozen
- * used, including the count byte the legacy read for non-minute freeze depth. */
-#define FROZEN_CAPTURE_MAX 200
-#define FROZEN_PERIOD_LEN (1 + 3 * 8)
-#define FROZEN_DEPTH_LEN (1 + 2 * 15)
-#define FROZEN_ENTRY_LEN 11
+
+#define FROZEN_CAPTURE_MAX 200u
+#define FROZEN_DEPTH_LEN (1u + 2u * 15u)
+#define FROZEN_ENTRY_LEN 11u
 #define FROZEN_MODE_SET 0u
 #define FROZEN_MODE_ADD_ONE 1u
 #define FROZEN_MODE_ADD_MULTI 2u
-static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
-                        uint16_t len, uint8_t mode);
-static inline __attribute__((always_inline)) int frozen_objects(void *ctx, uint32_t oad,
-                          nd_dl698_object_rsp_t *rsp)
-{
-    void *port =
-        stategrid_resource_port((stategrid_context_t *)ctx);
-    const nd_obj_record_t *record = nd_obj_record_find(oad);
-    nd_obj_record_addr_t addr;
-    uint8_t capture[FROZEN_CAPTURE_MAX];
-    uint8_t period[FROZEN_PERIOD_LEN];
-    uint8_t depth[FROZEN_DEPTH_LEN];
-    uint8_t *p = rsp->data;
-    uint8_t num;
-    uint8_t maxnum;
-    uint8_t scheme;
-    uint8_t is_minute = (uint8_t)((uint16_t)(oad >> 16) == 0x5002);
-    int i;
-    if (record == NULL || nd_obj_record_resolve(oad, &addr) < 0) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    maxnum = (uint8_t)((record->capture_len - 1u) >> 2);
-    nd_get_index_port(port, addr.capture, capture, sizeof(capture));
-    nd_get_index_port(port, addr.period, period, sizeof(period));
-    nd_get_index_port(port, addr.depth, depth, sizeof(depth));
-    num = capture[0];
-    if (rsp->capacity < (uint16_t)(2 + num * FROZEN_ENTRY_LEN)) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
-    *p++ = TYPE_array;
-    if (num > maxnum) {
-        return -DAR_OTHERS_ERROR;
-    }
-    *p++ = num;
-    for (i = 0; i < num; i++) {
-        const uint8_t *cap = &capture[1 + i * 4];
-        scheme = is_minute ? (uint8_t)((cap[2] >> 5) & 0x07) : 0;
-        *p++ = TYPE_structure;
-        *p++ = 3;
-        *p++ = TYPE_long_unsigned;
-        *p++ = period[scheme * 3 + 1];
-        *p++ = period[scheme * 3 + 2];
-        *p++ = TYPE_OAD;
-        p[0] = cap[0];
-        p[1] = cap[1];
-        p[2] = cap[2];
-        p[3] = cap[3];
-        p += 4;
-        *p++ = TYPE_long_unsigned;
-        *p++ = depth[scheme * 2];
-        *p++ = depth[scheme * 2 + 1];
-    }
-    return (int)(p - rsp->data);
-}
-int nd_obj_get_frozen(void *ctx, const nd_obj_row_t *row,
-                      const nd_dl698_object_req_t *req,
-                      nd_dl698_object_rsp_t *rsp)
-{
-    if (!nd_mb_valid(ctx)) {
-        return -DAR_OTHERS_ERROR;
-    }
-    switch (row->attr) {
-    case 0x01:
-    case 0x02:
-        if (nd_obj_record_find(req->oad) == NULL) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (row->attr == 0x02) {
-            return -DAR_RW_REJECT;
-        }
-        if (rsp->capacity < 4) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        return stategrid_698_logic_name(rsp->data, req->oid);
-    case 0x03:
-        return frozen_objects(ctx, req->oad, rsp);
-    default:
-        return -row->dar;
-    }
-}
 
-/* SET side: legacy SET_5_Frozen. Attribute 3 rewrites the associated-object
- * list; each entry is structure 3 {long_unsigned period, OAD, long_unsigned
- * depth}. The per-OI period bounds, the duplicate-period/duplicate-OAD
- * checks and the depth rules are the legacy ones. Record sizes and addresses
- * come from nd_obj_record; the capture OAD pass/fail is the capture table. */
-
-int nd_obj_set_frozen(void *ctx, const nd_obj_row_t *row,
-                      const nd_dl698_object_req_t *req,
-                      nd_dl698_object_rsp_t *rsp)
-{
-    (void)rsp;
-    if ((req->oad & 0xFF) != 0) {
-        return -DAR_RW_REJECT;
-    }
-    if (!nd_mb_valid(ctx)) {
-        return -DAR_OTHERS_ERROR;
-    }
-    if (row->attr != 0x03) {
-        return -DAR_RW_REJECT;
-    }
-    return frozen_apply(ctx, req->oad, req->data, req->data_len,
-                        FROZEN_MODE_SET);
-}
-
-/* ACTION side: legacy ACTION_5_Frozen. Method 3 arms the instant-freeze
- * delay, method 4 appends one capture, method 5 removes one OAD, method 7
- * appends a batch, method 8 clears the list. The list/period/depth bytes and
- * the error precedence are the legacy ones; capture OAD pass/fail comes from
- * the capture table and record sizes/addresses from nd_obj_record. */
-
-typedef struct frozen_tables {
+typedef struct {
     const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
     uint8_t capture[FROZEN_CAPTURE_MAX];
@@ -142,128 +25,97 @@ typedef struct frozen_tables {
     uint8_t depth[FROZEN_DEPTH_LEN];
 } frozen_tables_t;
 
-static int frozen_load(void *ctx, uint32_t oad, frozen_tables_t *t, int load)
-{
-    void *port;
-
-    t->record = nd_obj_record_find(oad);
-    if (t->record == NULL || nd_obj_record_resolve(oad, &t->addr) < 0) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    memset(t->capture, 0, sizeof(t->capture) + sizeof(t->period)
-                         + sizeof(t->depth));
-    if (load) {
-        port = stategrid_resource_port((stategrid_context_t *)ctx);
-        nd_get_index_port(port, t->addr.capture, t->capture,
-                          t->record->capture_len);
-        nd_get_index_port(port, t->addr.period, t->period,
-                          t->record->period_len);
-        nd_get_index_port(port, t->addr.depth, t->depth, t->record->depth_len);
-    }
-    return 0;
-}
-
-static int frozen_store_common(void *ctx, uint32_t oad, frozen_tables_t *t,
-                               int store_depth)
-{
-    void *port =
-        stategrid_resource_port((stategrid_context_t *)ctx);
-
-    nd_set_index_port(port, t->addr.period, t->period, t->record->period_len);
-    nd_set_index_port(port, t->addr.capture, t->capture,
-                      t->record->capture_len);
-    if (store_depth) {
-        nd_set_index_port(port, t->addr.depth, t->depth, t->record->depth_len);
-    }
-    return modify_capture_clr_pro(ctx, oad);
-}
-
-static inline __attribute__((always_inline)) int frozen_store(void *ctx, uint32_t oad, frozen_tables_t *t)
-{
-    return frozen_store_common(ctx, oad, t, 1);
-}
-
-/* check_oad from the mapper: OI classes 8..E are rejected. */
-static inline __attribute__((always_inline)) int frozen_oad_class_ok(uint32_t oad)
-{
-    uint16_t val = (uint16_t)(0xF000 & (oad >> 16));
-
-    return (val >= 0x8000 && val != 0xF000) ? 0 : 1;
-}
-
-static inline __attribute__((always_inline)) uint8_t frozen_maxnum(const nd_obj_record_t *record)
+static uint8_t frozen_maxnum(const nd_obj_record_t *record)
 {
     return (uint8_t)((record->capture_len - 1u) >> 2);
 }
 
-static inline __attribute__((always_inline)) int frozen_delete_one(void *ctx, uint32_t oad, const uint8_t *data,
-                             uint16_t len)
+static int frozen_load(void *ctx, uint32_t oad, frozen_tables_t *t, int load)
 {
-    frozen_tables_t t;
-    uint16_t oi = (uint16_t)(oad >> 16);
-    uint32_t capture_oad;
-    uint8_t scheme;
-    uint8_t index;
-    uint8_t num;
-    uint8_t maxnum;
-
-    if (frozen_load(ctx, oad, &t, 1) < 0) {
+    memset(t, 0, sizeof(*t));
+    t->record = nd_obj_record_find(oad);
+    if (t->record == NULL || nd_obj_record_resolve(oad, &t->addr) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    if (len < 5 || data[0] != TYPE_OAD) {
-        return -DAR_OTHERS_ERROR;
+    if (load) {
+        void *port = stategrid_resource_port((stategrid_context_t *)ctx);
+        sg_param_read(port, (uint16_t)t->addr.capture, t->capture,
+                      t->record->capture_len);
+        sg_param_read(port, (uint16_t)t->addr.period, t->period,
+                      t->record->period_len);
+        sg_param_read(port, (uint16_t)t->addr.depth, t->depth,
+                      t->record->depth_len);
     }
-    capture_oad = buf_to_uint32_msb((uint8_t *)data + 1);
-    num = t.capture[0];
-    maxnum = frozen_maxnum(t.record);
-    if (num >= maxnum || num == 0) {
-        return -DAR_OTHERS_ERROR;
-    }
-    scheme = (uint8_t)((capture_oad >> 13) & 0x07);
-    if (oi != 0x5002 && scheme != 0) {
-        return -DAR_OTHERS_ERROR;
-    }
-    for (index = 0; index < num; index++) {
-        if (buf_to_uint32_msb(t.capture + 1 + index * 4) == capture_oad) {
-            break;
-        }
-    }
-    if (index >= num) {
-        return -DAR_OTHERS_ERROR;
-    }
-    t.period[scheme * 3]--;
-    {
-        size_t off = (size_t)(1 + index * 4);
-        size_t move_len = (size_t)t.record->capture_len - off;
-        if (move_len > 4u) {
-            memmove(t.capture + off, t.capture + off + 4, move_len - 4u);
-        }
-        memset(t.capture + t.record->capture_len - 4, 0, 4);
-    }
-    t.capture[0]--;
-    if (frozen_store_common(ctx, oad, &t, 0) < 0) {
-        return -DAR_OTHERS_ERROR;
-    }
-    return 5;
+    return 0;
 }
 
-static inline __attribute__((always_inline)) int frozen_delete_all(void *ctx, uint32_t oad, const uint8_t *data,
-                             uint16_t len)
+static int frozen_store(void *ctx, uint32_t oad, frozen_tables_t *t,
+                        int store_depth)
 {
-    frozen_tables_t t;
+    void *port = stategrid_resource_port((stategrid_context_t *)ctx);
+    sg_param_write(port, (uint16_t)t->addr.period, t->period,
+                   t->record->period_len);
+    sg_param_write(port, (uint16_t)t->addr.capture, t->capture,
+                   t->record->capture_len);
+    if (store_depth) {
+        sg_param_write(port, (uint16_t)t->addr.depth, t->depth,
+                       t->record->depth_len);
+    }
+    return modify_capture_clr_pro(ctx, oad);
+}
 
-    if (len < 1 || data[0] != TYPE_null) {
-        return -DAR_TYPE_NOT_MATCH;
-    }
-    if (frozen_load(ctx, oad, &t, 1) < 0) {
-        return -DAR_OBJECT_NOT_EXIST;
-    }
-    memset(t.capture, 0, sizeof(t.capture) + sizeof(t.period)
-                         + sizeof(t.depth));
-    if (frozen_store(ctx, oad, &t) < 0) {
+int nd_obj_get_frozen(void *ctx, const nd_obj_row_t *row,
+                      const nd_dl698_object_req_t *req,
+                      nd_dl698_object_rsp_t *rsp)
+{
+    if (!nd_mb_valid(ctx)) {
         return -DAR_OTHERS_ERROR;
     }
-    return 1;
+    if (row->attr == 0x03u) {
+        frozen_tables_t t;
+        uint8_t *p = rsp->data;
+        uint8_t is_minute = (uint8_t)((uint16_t)(req->oad >> 16) == 0x5002u);
+
+        if (frozen_load(ctx, req->oad, &t, 1) < 0) {
+            return -DAR_OBJECT_NOT_EXIST;
+        }
+        uint8_t num = t.capture[0];
+        if (rsp->capacity < (uint16_t)(2u + num * FROZEN_ENTRY_LEN)) {
+            return -DAR_BUFFER_OVERFLOW;
+        }
+        *p++ = TYPE_array;
+        if (num > frozen_maxnum(t.record)) {
+            return -DAR_OTHERS_ERROR;
+        }
+        *p++ = num;
+        const uint8_t *cap = t.capture + 1;
+        for (uint8_t i = 0u; i < num; i++, cap += 4) {
+            uint8_t scheme = is_minute ? (uint8_t)((cap[2] >> 5) & 0x07u) : 0u;
+            *p++ = TYPE_structure;
+            *p++ = 3u;
+            *p++ = TYPE_long_unsigned;
+            *p++ = t.period[scheme * 3u + 1u];
+            *p++ = t.period[scheme * 3u + 2u];
+            *p++ = TYPE_OAD;
+            memcpy(p, cap, 4u);
+            p += 4;
+            *p++ = TYPE_long_unsigned;
+            *p++ = t.depth[scheme * 2u];
+            *p++ = t.depth[scheme * 2u + 1u];
+        }
+        return (int)(p - rsp->data);
+    }
+    if (row->attr == 0x01u || row->attr == 0x02u) {
+        if (nd_obj_record_find(req->oad) == NULL) {
+            return -DAR_OBJECT_NOT_EXIST;
+        }
+        if (row->attr == 0x02u) {
+            return -DAR_RW_REJECT;
+        }
+        return rsp->capacity < 4u ? -DAR_BUFFER_OVERFLOW
+                                  : (int)stategrid_698_logic_name(rsp->data, req->oid);
+    }
+    return -row->dar;
 }
 
 static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
@@ -272,28 +124,23 @@ static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
     frozen_tables_t t;
     const uint8_t *p = data;
     uint16_t oi = (uint16_t)(oad >> 16);
-    uint8_t num;
-    uint8_t maxnum;
-    uint8_t i;
-    uint8_t scheme;
-    uint8_t base;
-    uint16_t period_value;
-    uint16_t depth_value;
-    uint32_t capture_oad;
     uint8_t is_set = (uint8_t)(mode == FROZEN_MODE_SET);
     uint8_t is_one = (uint8_t)(mode == FROZEN_MODE_ADD_ONE);
     uint8_t is_multi = (uint8_t)(mode == FROZEN_MODE_ADD_MULTI);
+    uint8_t num = 1u;
+    uint16_t rem = len;
 
     if (frozen_load(ctx, oad, &t, !is_set) < 0) {
         return -DAR_OBJECT_NOT_EXIST;
     }
-    maxnum = frozen_maxnum(t.record);
+    uint8_t maxnum = frozen_maxnum(t.record);
     if (!is_one) {
-        if (len < 2 || p[0] != TYPE_array) {
+        if (len < 2u || p[0] != TYPE_array) {
             return -DAR_OTHERS_ERROR;
         }
         num = p[1];
         p += 2;
+        rem = (uint16_t)(len - 2u);
         if (is_set) {
             if (num > maxnum) {
                 return -DAR_OTHERS_ERROR;
@@ -301,74 +148,76 @@ static int frozen_apply(void *ctx, uint32_t oad, const uint8_t *data,
         } else if (num > maxnum || t.capture[0] > maxnum - num) {
             return -DAR_BUFFER_OVERFLOW;
         }
-        base = 2;
-    } else {
-        num = 1;
-        base = 0;
     }
-    for (i = 0; i < num; i++) {
-        uint8_t poff;
-        uint8_t doff;
-
-        if (len < (uint16_t)(base + (i + 1) * 13)
-                || p[0] != TYPE_structure || p[1] != 3
-                || p[2] != TYPE_long_unsigned || p[5] != TYPE_OAD
-                || p[10] != TYPE_long_unsigned) {
+    for (uint8_t i = 0u; i < num; i++, p += 13) {
+        if (rem < 13u || p[0] != TYPE_structure || p[1] != 3u
+            || p[2] != TYPE_long_unsigned || p[5] != TYPE_OAD
+            || p[10] != TYPE_long_unsigned) {
             return is_set ? -DAR_TYPE_NOT_MATCH : -DAR_OTHERS_ERROR;
         }
-        period_value = buf_to_uint16_msb((uint8_t *)p + 3);
-        capture_oad = buf_to_uint32_msb((uint8_t *)p + 6);
-        depth_value = buf_to_uint16_msb((uint8_t *)p + 11);
-        p += 13;
-        scheme = (uint8_t)((capture_oad >> 13) & 0x07);
-        poff = (uint8_t)(scheme * 3);
-        doff = (oi == 0x5002) ? (uint8_t)(scheme * 2) : 0;
-        if (!is_multi) {
-            if (nd_obj_oi_meter_type_valid(ctx,
-                                           (uint16_t)(capture_oad >> 16)) < 0
-                || !nd_sg698_oad_supported(ctx, capture_oad)
-                || (is_one && !frozen_oad_class_ok(capture_oad))) {
-                return -DAR_RW_REJECT;
-            }
-            if (is_one && t.capture[0] >= maxnum) {
-                return -DAR_OTHERS_ERROR;
-            }
-        } else if (!nd_sg698_oad_supported(ctx, capture_oad)) {
+        rem = (uint16_t)(rem - 13u);
+        uint16_t period_value = buf_to_uint16_msb((uint8_t *)(uintptr_t)p + 3);
+        uint32_t capture_oad = buf_to_uint32_msb((uint8_t *)(uintptr_t)p + 6);
+        uint16_t depth_value = buf_to_uint16_msb((uint8_t *)(uintptr_t)p + 11);
+        uint8_t scheme = (uint8_t)((capture_oad >> 13) & 0x07u);
+        uint8_t poff = (uint8_t)(scheme * 3u);
+        uint8_t doff = (oi == 0x5002u) ? (uint8_t)(scheme * 2u) : 0u;
+
+        if ((!is_multi
+             && nd_obj_oi_meter_type_valid(ctx, (uint16_t)(capture_oad >> 16)) < 0)
+            || !nd_sg698_oad_supported(ctx, capture_oad)) {
             return -DAR_RW_REJECT;
         }
+        if (is_one) {
+            uint16_t cls = (uint16_t)(0xF000u & (capture_oad >> 16));
+            if (cls >= 0x8000u && cls != 0xF000u) {
+                return -DAR_RW_REJECT;
+            }
+            if (t.capture[0] >= maxnum) {
+                return -DAR_OTHERS_ERROR;
+            }
+        }
         if (period_check1(oi, &period_value) != 1
-                || !period_check2(scheme, period_value, t.period)) {
+            || !period_check2(scheme, period_value, t.period)) {
             return -DAR_OTHERS_ERROR;
         }
         if (!capture_check(capture_oad, t.capture)) {
             return is_multi ? -DAR_OTHERS_ERROR : -DAR_RW_REJECT;
         }
-        uint16_to_buf_msb(period_value, t.period + poff + 1);
+        uint16_to_buf_msb(period_value, t.period + poff + 1u);
         t.period[poff]++;
-        uint32_to_buf_msb(capture_oad, t.capture + t.capture[0] * 4 + 1);
+        uint32_to_buf_msb(capture_oad, t.capture + t.capture[0] * 4u + 1u);
         t.capture[0]++;
-        if (oi != 0x5002 && scheme != 0) {
-            return -DAR_OTHERS_ERROR;
-        }
-        if ((!is_set || i != 0)
-            && t.period[poff] > 1
-            && depth_value != (uint16_t)(((uint16_t)t.depth[doff] << 8) | t.depth[doff + 1])) {
+        if ((oi != 0x5002u && scheme != 0u)
+            || ((!is_set || i != 0u) && t.period[poff] > 1u
+                && depth_value != buf_to_uint16_msb(t.depth + doff))) {
             return -DAR_OTHERS_ERROR;
         }
         uint16_to_buf_msb(depth_value, t.depth + doff);
     }
-    {
-        nd_freeze_key_t key;
-        if (nd_obj_freeze_key(oad, &key) < 0
-                || nd_freeze_record_size_sectors(ctx, key, t.capture,
-                                                t.depth) <= 0) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
+    nd_freeze_key_t key;
+    if (nd_obj_freeze_key(oad, &key) < 0
+        || nd_freeze_record_size_sectors(ctx, key, t.capture, t.depth) <= 0) {
+        return -DAR_BUFFER_OVERFLOW;
     }
-    if (frozen_store(ctx, oad, &t) < 0 && !is_set) {
+    if (frozen_store(ctx, oad, &t, 1) < 0 && !is_set) {
         return -DAR_OTHERS_ERROR;
     }
-    return is_one ? 13 : (int)(2 + num * 13);
+    return is_one ? 13 : (int)(2u + num * 13u);
+}
+
+int nd_obj_set_frozen(void *ctx, const nd_obj_row_t *row,
+                      const nd_dl698_object_req_t *req,
+                      nd_dl698_object_rsp_t *rsp)
+{
+    (void)rsp;
+    if ((req->oad & 0xFFu) != 0u || row->attr != 0x03u) {
+        return -DAR_RW_REJECT;
+    }
+    if (!nd_mb_valid(ctx)) {
+        return -DAR_OTHERS_ERROR;
+    }
+    return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_SET);
 }
 
 int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
@@ -381,25 +230,60 @@ int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
     }
     switch (row->attr) {
     case 3:
-        if ((uint16_t)(req->oad >> 16) != 0x5000) {
+        if ((uint16_t)(req->oad >> 16) != 0x5000u) {
             return -DAR_OBJECT_UNDEF;
         }
-        if (req->data_len < 3 || req->data[0] != TYPE_long_unsigned) {
+        if (req->data_len < 3u || req->data[0] != TYPE_long_unsigned) {
             return -DAR_TYPE_NOT_MATCH;
         }
         nd_mbase_trigger_insfreeze_delay_sec(nd_mb_mbase(ctx)) =
-            buf_to_uint16_msb((uint8_t *)req->data + 1);
+            buf_to_uint16_msb((uint8_t *)(uintptr_t)req->data + 1);
         return 1;
     case 4:
-        return frozen_apply(ctx, req->oad, req->data, req->data_len,
-                        FROZEN_MODE_ADD_ONE);
+        return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_ONE);
     case 5:
-        return frozen_delete_one(ctx, req->oad, req->data, req->data_len);
+    case 8: {
+        frozen_tables_t t;
+        int is_del_all = (row->attr == 8);
+        if (is_del_all && (req->data_len < 1u || req->data[0] != TYPE_null)) {
+            return -DAR_TYPE_NOT_MATCH;
+        }
+        if (frozen_load(ctx, req->oad, &t, !is_del_all) < 0) {
+            return -DAR_OBJECT_NOT_EXIST;
+        }
+        if (!is_del_all) {
+            if (req->data_len < 5u || req->data[0] != TYPE_OAD) {
+                return -DAR_OTHERS_ERROR;
+            }
+            uint32_t cap_oad = buf_to_uint32_msb((uint8_t *)(uintptr_t)req->data + 1);
+            uint8_t num = t.capture[0];
+            uint8_t scheme = (uint8_t)((cap_oad >> 13) & 0x07u);
+            if (num >= frozen_maxnum(t.record) || num == 0u
+                || ((uint16_t)(req->oad >> 16) != 0x5002u && scheme != 0u)) {
+                return -DAR_OTHERS_ERROR;
+            }
+            uint8_t idx = 0u;
+            while (idx < num
+                   && buf_to_uint32_msb(t.capture + 1u + idx * 4u) != cap_oad) {
+                idx++;
+            }
+            if (idx >= num) {
+                return -DAR_OTHERS_ERROR;
+            }
+            t.period[scheme * 3u]--;
+            size_t off = (size_t)(1u + idx * 4u);
+            size_t mv = (size_t)t.record->capture_len - off;
+            if (mv > 4u) {
+                memmove(t.capture + off, t.capture + off + 4u, mv - 4u);
+            }
+            memset(t.capture + t.record->capture_len - 4u, 0, 4u);
+            t.capture[0]--;
+        }
+        return frozen_store(ctx, req->oad, &t, is_del_all) < 0
+                   ? -DAR_OTHERS_ERROR : (is_del_all ? 1 : 5);
+    }
     case 7:
-        return frozen_apply(ctx, req->oad, req->data, req->data_len,
-                        FROZEN_MODE_ADD_MULTI);
-    case 8:
-        return frozen_delete_all(ctx, req->oad, req->data, req->data_len);
+        return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_MULTI);
     default:
         return -row->dar;
     }

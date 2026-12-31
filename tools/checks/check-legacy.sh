@@ -28,22 +28,17 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w
 
 files=(
     components/core/utils/utils.c
-    targets/metering/stategrid_single/app/uart_timeout_adapter.c
     components/core/utils/rtc.c
-    targets/metering/stategrid_single/app/events/event_engine.c
-    targets/metering/stategrid_single/app/freeze/freeze_engine.c
+    targets/metering/stategrid_single/app/sg_record_engine.c
     targets/metering/stategrid_single/app/metering/energy_engine.c
     targets/metering/stategrid_single/app/tariff/tariff_engine.c
     targets/metering/stategrid_single/app/metering/runstatus.c
-    targets/metering/stategrid_single/app/metering/static_checksum.c
-    targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
+    targets/metering/stategrid_single/app/sg_param_store.c
     targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
     targets/metering/stategrid_single/app/metering_energy_adapter.c
     components/profiles/stategrid_single/persistence/legacy_energy_codec.c
     components/profiles/stategrid_single/persistence/legacy_energy_store.c
-    targets/metering/stategrid_single/app/relay_control_adapter.c
-    targets/metering/stategrid_single/app/record_storage_adapter.c
-    targets/metering/stategrid_single/app/display_control_adapter.c
+    targets/metering/stategrid_single/app/sg_adapters.c
     targets/metering/stategrid_single/app/stategrid_meter_entry.c
     targets/metering/stategrid_single/app/stategrid_context.c
     targets/metering/stategrid_single/app/tariff_lookup.c

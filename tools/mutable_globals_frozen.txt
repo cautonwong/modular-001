@@ -44,13 +44,13 @@ infra/boot/HD/hd_callback.c	g_stCallbackReg	1
 infra/soc/v85xxp/v8500/nd_v8500_irq.c	isr_table	1
 infra/soc/v85xxp/v8500/v8500_for_single.c	poweroff_test	1
 infra/soc/v85xxp/v8500/v8500_for_single.c	test	2
-targets/edge_ai/arc_diag_node/board/board.c	board_shared_ipc	1
+targets/edge_ai/arc_diag_node/board/arc_board.c	board_shared_ipc	1
 targets/edge_ai/arc_diag_node/core0/app_core.c	core	1
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_stack	1
 targets/edge_ai/arc_diag_node/core0/freertos_idle.c	idle_tcb	1
 targets/edge_ai/arc_diag_node/core0/main.c	freertos_storage	1
 targets/edge_ai/arc_diag_node/core0/wiring_ai.c	s_npu_tensor_arena	1
-targets/energy_control/bms_pcs_dualcore/board/board.c	board_shared_ipc	1
+targets/energy_control/bms_pcs_dualcore/board/bms_board.c	board_shared_ipc	1
 targets/energy_control/bms_pcs_dualcore/core0/app_core.c	core	1
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_stack	1
 targets/energy_control/bms_pcs_dualcore/core0/freertos_idle.c	idle_tcb	1

@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = {
     "eeprom_h": "infra/drivers/storage/eeprom/eeprom.h",
     "eeprom_c": "infra/drivers/storage/eeprom/eeprom.c",
-    "idis_board": "targets/metering/idis_single/board/board_eeprom.c",
-    "stg_board": "targets/metering/stategrid_single/board/board_eeprom.c",
+    "idis_board": "targets/metering/idis_single/board/idis_board_eeprom.c",
+    "stg_board": "targets/metering/stategrid_single/board/sg_board_eeprom.c",
     "idis_cfg": "targets/metering/idis_single/board/meter_config.h",
     "stg_cfg": "targets/metering/stategrid_single/board/meter_config.h",
     "stg_entry": "targets/metering/stategrid_single/app/stategrid_meter_entry.c",
@@ -185,8 +185,8 @@ def check_fixture(files: dict[str, str]) -> list[str]:
                           "mcu_clear_watchdog calls")
         if "Energy_Meter_PowerOFF" not in poweroff:
             errors.append("PowerOff_Save_data: Energy_Meter_PowerOFF missing")
-        if "persist_mbase_block" not in poweroff:
-            errors.append("PowerOff_Save_data: persist_mbase_block missing")
+        if "nd_storage_persist_block" not in poweroff:
+            errors.append("PowerOff_Save_data: nd_storage_persist_block missing")
         if poweroff.count("metering_energy_commit") != 1:
             errors.append("PowerOff_Save_data: expected exactly one "
                           "metering_energy_commit call")
@@ -249,7 +249,7 @@ def fixture() -> dict[str, str]:
         "    mcu_clear_watchdog();\n"
         "    Energy_Meter_PowerOFF(instance, pipeline); mcu_clear_watchdog();\n"
         "    (void)metering_energy_commit(instance); mcu_clear_watchdog();\n"
-        "    (void)persist_mbase_block(instance); mcu_clear_watchdog();\n"
+        "    (void)nd_storage_persist_block(instance); mcu_clear_watchdog();\n"
         "    nd_mbase_frz_replenish_end(m) = 0; mcu_clear_watchdog();\n"
         "    return 1;\n}\n")
     engine = (

@@ -1,27 +1,4 @@
 {
   "schema": "board-duplicate-sources-v1",
-  "socs": {
-    "nxp/mcxn947": [
-      "board.c"
-    ],
-    "v85xxp/v8500": [
-      "board_eeprom.c",
-      "board_esam.c",
-      "board_flash.c",
-      "board_io.c",
-      "board_rn8209.c",
-      "board_transport.c",
-      "board_transport_soc.c",
-      "esam_pins.c",
-      "iic_driver.c",
-      "iic_pins.c",
-      "relay.c",
-      "relay_pins.c",
-      "rn8209_pins.c",
-      "spi_driver.c",
-      "spi_pins.c",
-      "uart_driver.c",
-      "uart_pins.c"
-    ]
-  }
+  "socs": {}
 }

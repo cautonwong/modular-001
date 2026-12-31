@@ -20,11 +20,35 @@ domains = [
     "domain.telemetry.events",
 ]
 components = [
+    "core.rt_events",
+    "core.rt_sched",
+    "core.rt_timing",
     "ipc.amp",
     "protocol.modbus",
     "services.mbus",
     "soc.nxp_mcxn947",
 ]
+
+# M2 async main loop: 10 ms hard loop, 20 us critical-section ceiling, no
+# direct-bypass exceptions. The two AMP mailbox rings are bounded static rings.
+[realtime]
+hard_loop_us = 10000
+critical_section_max_us = 20
+direct_bypass = []
+
+[[queues]]
+name = "core0_to_core1"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 100
+
+[[queues]]
+name = "core1_to_core0"
+tier = "soft_queue"
+depth = 8
+full_policy = "drop_new"
+step_budget_us = 100
 
 # Ceilings are the measured W3-02 values plus the W4-04 Modbus delta
 # (ROM 5,264 -> 6,432 B); tools/elf_budgets.toml is the gate.
@@ -32,13 +56,13 @@ components = [
 # idempotent gate request, the release-pending guard and the warm-reset ring
 # validation measure 6,704 B; the ceiling follows the measurement.
 [budgets.bms_pcs_dualcore_core0]
-rom_bytes = 6896
+rom_bytes = 10520
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000
 
 [budgets.bms_pcs_dualcore_core0_rtthread]
-rom_bytes = 10536
+rom_bytes = 14112
 ram_bytes = 131072
 stack_bytes = 8192
 wcet_us = 2000

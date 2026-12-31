@@ -1,0 +1,53 @@
+# Fifth product line: environment monitor on ST STM32U5 Cortex-M33 baremetal.
+name = "sensor_env_monitor"
+version = "0.1.0"
+schema_version = 2
+line = "sensor"
+target = "env_monitor"
+
+[platform]
+soc = "st/stm32u5"
+runtimes = ["baremetal"]
+
+[selection]
+domains = ["domain.sensor"]
+profiles = ["profiles.env_modbus"]
+components = [
+    "driver.metering_ads1115",
+    "driver.display_ssd1306",
+    "core.rt_sched",
+    "core.rt_events",
+    "core.rt_timing",
+    "core.sample_block",
+    "soc.st_stm32u5",
+]
+
+[safety]
+tier = "L1"
+market = "global"
+
+[realtime]
+hard_loop_us = 10000
+critical_section_max_us = 10
+direct_bypass = []
+
+[[queues]]
+name = "sample_blocks"
+tier = "hard_direct"
+depth = 8
+full_policy = "drop_old"
+step_budget_us = 100
+
+[[storage_wear]]
+region = "alarm_log"
+device = "eeprom"
+writes_per_day = 24
+endurance_cycles = 100000
+sectors = 2
+design_life_years = 10
+
+[budgets.env_monitor_baremetal]
+rom_bytes = 7312
+ram_bytes = 32768
+stack_bytes = 2048
+wcet_us = 1000

@@ -26,32 +26,36 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 90516},
-    "idis_single_baremetal_irq": {"rom_span": 92100},
-    "idis_single_freertos_poll": {"rom_span": 95336},
-    "idis_single_freertos_irq": {"rom_span": 97168},
-    "arc_diag_node_core0": {"rom_span": 15052},
+    "idis_single_baremetal_poll": {"rom_span": 90704},
+    "idis_single_baremetal_irq": {"rom_span": 92368},
+    "idis_single_freertos_poll": {"rom_span": 95420},
+    "idis_single_freertos_irq": {"rom_span": 97344},
+    "arc_diag_node_core0": {"rom_span": 19008},
     "arc_diag_node_core1": {"rom_span": 3180},
-    "bms_pcs_dualcore_core0": {"rom_span": 6896},
+    "bms_pcs_dualcore_core0": {"rom_span": 10520},
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
-    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 10536},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 14112},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 140511,
-        "static_ram": 24176,
-        "worst_stack": 1272,
-        "total_ram": 25448,
-        "ram_percent": 77.7,
+        "rom_span": 132728,
+        "static_ram": 24144,
+        "worst_stack": 1256,
+        "total_ram": 25400,
+        "ram_percent": 77.5,
     },
     # RN8615 RV32 images.
-    "rn8615_dualcore_core0_baremetal": {"rom_span": 6964},
-    "rn8615_dualcore_core0_freertos": {"rom_span": 10488},
-    "rn8615_dualcore_core0_threadx": {"rom_span": 10864},
+    "rn8615_dualcore_core0_baremetal": {"rom_span": 11340},
+    "rn8615_dualcore_core0_freertos": {"rom_span": 14880},
+    "rn8615_dualcore_core0_threadx": {"rom_span": 15248},
     "rn8615_dualcore_core1": {"rom_span": 7036},
     # RNC406 RV32 images.
-    "rnc406_ref_core0_baremetal": {"rom_span": 2440},
-    "rnc406_ref_core0_freertos": {"rom_span": 6032},
-    "rnc406_ref_core0_threadx": {"rom_span": 6600},
+    "rnc406_ref_core0_baremetal": {"rom_span": 7928},
+    "rnc406_ref_core0_freertos": {"rom_span": 11264},
+    "rnc406_ref_core0_threadx": {"rom_span": 12088},
     "rnc406_ref_core1_baremetal": {"rom_span": 2120},
+    # Fourth product line: BLDC pump FOC on MCXN947 Cortex-M33 baremetal.
+    "bldc_pump_baremetal": {"rom_span": 6356},
+    # Fifth product line: environment monitor on STM32U5 Cortex-M33 baremetal.
+    "env_monitor_baremetal": {"rom_span": 7312},
 }
 
 
@@ -95,8 +99,11 @@ def document(elf_budgets: dict | None = None,
                 "evidence": [
                     "tools/ci_matrix.py fixed gates: check:modules, check:units, "
                     "check:layers, check:build-visibility, "
-                    "check:ci-registry, "
+                    "check:ci-registry, check:delivery-kpi, "
                     "check:status-report",
+                    "tools/checks/check_delivery_kpi.py: 5 product lines / "
+                    "8 products auto-discovered, C86 toolkit complete, "
+                    "docs/delivery-kpi.md honest 3-tier record with G5 pending_hil",
                     "native C11 static const tables: ctest locks sorted/unique "
                     "keys, IDIS profile flash intervals and OBIS coverage, "
                     "the 172 B EEPROM golden, and pure C second-order order "
@@ -119,6 +126,7 @@ def document(elf_budgets: dict | None = None,
                     "idis_host_runner)",
                     "stategrid_single acceptance 143/143",
                     "idis_single acceptance 17/17",
+                    "drive_bldc_pump target acceptance 1/1",
                     "tools/checks/check_legacy_compat.py",
                 ],
                 "sub_items": [],
@@ -133,6 +141,17 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('idis_single_baremetal_irq'))} / "
                     f"{fmt(rom('idis_single_freertos_poll'))} / "
                     f"{fmt(rom('idis_single_freertos_irq'))} B load span)",
+                    "P10-M2-4a: IDIS main loop links nd_rt_sched "
+                    "(EVENTS_POLL/STORAGE_STEP/METER_PERIODIC), "
+                    "nd_progress_wdog_t and async nd_store_queue_step with "
+                    "66 unresolved indirect calls; app/ non-test .c physical 1,887 lines / logical 1,378 lines (comments and brace-only lines excluded)",
+                    "P10-M2-4b: bms_pcs_dualcore and arc_diag_node Core 0 main loops link nd_rt_sched "
+                    "(IPC_MAILBOX/MODBUS_POLL/POWER_BROWNOUT and NPU_EVENTS/AI_INFERENCE/IPC_POWER "
+                    "pure-index static switch, 0 new function pointers), nd_progress_wdog_t, "
+                    "nd_evt_latest_t, nd_jitter_hist_t and app_core_diag_dump with urgent brownout/event "
+                    "preemption; 0 recursion edges and unresolved indirect calls unchanged at 3/7/6",
+                    "P10-M2-4c: rn8615_dualcore core0 (IPC_MAILBOX/CONSOLE_POLL/POWER_BROWNOUT with zero-latency LVD) and rnc406_ref core0 (IPC_MAILBOX/HEARTBEAT_TX) link nd_rt_sched, nd_progress_wdog_t, nd_evt_latest_t and nd_jitter_hist_t with retained app_core_diag_dump and 0 unresolved indirect calls / 0 recursion edges",
+                    "P10-M1-2c: MCXN947 board/*.c duplicates up-collected to nd_mcxn947_board.h with product-named bms_board.c/arc_board.c (0 duplicate board/*.c repo-wide); idis_single declares [realtime] and rtc_events/store_queue budgets, reaching 8 [realtime] declarations across manifests",
                     "tools/generators/build_soc_matrix.py: 7 platform images "
                     "(baremetal, FreeRTOS, ThreadX, uC/OS-III, RT-Thread, "
                     "Zephyr) build live with identical shared sources",
@@ -153,8 +172,16 @@ def document(elf_budgets: dict | None = None,
                     f"{fmt(rom('rnc406_ref_core0_freertos'))} / "
                     f"{fmt(rom('rnc406_ref_core0_threadx'))} / "
                     f"{fmt(rom('rnc406_ref_core1_baremetal'))} B load span within budget",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/drive/bldc_pump bldc_pump_baremetal "
+                    f"{fmt(rom('bldc_pump_baremetal'))} B load span "
+                    "(2,080 B static RAM, 512 B stack, 3 indirect calls)",
+                    "tools/check_elf_budgets.py: "
+                    f"targets/sensor/env_monitor env_monitor_baremetal "
+                    f"{fmt(rom('env_monitor_baremetal'))} B load span "
+                    "(2,612 B static RAM, 440 B stack, 7 indirect calls)",
                     "tools/ci_matrix.py check:elf-budgets --json binds this "
-                    "manifest to all 18 measured images (10 ARM + 8 RV32)",
+                    "manifest to all 20 measured images (12 ARM + 8 RV32)",
                     "IDIS tests/host/idis_host_main.c --dlms-check drives "
                     "AARQ/AARE, association, APDU AES-GCM sealing through "
                     "the host ESAM twin and rejects tampered and replayed frames "
@@ -171,7 +198,7 @@ def document(elf_budgets: dict | None = None,
                 "evidence": [
                     "tools/check_formal.sh --strict: CBMC 18 verification "
                     "items (17 harnesses)",
-                    "tools/check_formal_negatives.sh --strict: 19/19 "
+                    "tools/check_formal_negatives.sh --strict: 23/23 "
                     "mutation negatives fail as expected",
                     "formal/tla: 6 models and 6 trace replays",
                     "tools/checks/check_fuzz.sh --strict --runs 10000: "
@@ -183,8 +210,8 @@ def document(elf_budgets: dict | None = None,
                         "status": "deferred",
                         "reason": f"State Grid ROM {fmt(sg['rom_span'])} B "
                                   "exceeds the 100 KiB budget and protocol "
-                                  "LOC 5,494 + profile object 3,740 = "
-                                  "9,234 total (3 generated files verified) "
+                                  "LOC 5,284 + profile object 3,632 = "
+                                  "8,916 total (3 generated files verified) "
                                   "sits above the <3,000 SoA "
                                   "floor; the RAM closure is complete "
                                   f"(static {fmt(sg['static_ram'])} B + "

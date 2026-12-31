@@ -3,6 +3,10 @@
 #include <string.h>
 
 #include "components/ai/runner/ai.h"
+#include "components/core/rt_events/nd_rt_events.h"
+#include "components/core/rt_sched/nd_rt_sched.h"
+#include "components/core/rt_timing/nd_jitter_hist.h"
+#include "components/core/rt_timing/nd_rt_timing.h"
 #include "components/ipc/amp/dualcore.h"
 #include "components/mod_abi/nd_mod_slot.h"
 #include "domains/common/brownout_delta.h"
@@ -19,6 +23,44 @@
 #define MAX_EVENTS_PER_POLL 8u
 #define MODEL_ROLLBACK_COUNTER 3u
 
+#define APP_CORE_CPU_HZ 16000000u
+#define APP_CORE_HARD_LOOP_US 10000u
+#define APP_CORE_SLICE_US 2000u
+#define APP_CORE_SCHED_GUARD_US 0u
+
+enum {
+    APP_CORE_TASK_NPU_EVENTS = 0,
+    APP_CORE_TASK_AI_INFERENCE,
+    APP_CORE_TASK_IPC_POWER
+};
+
+static const nd_rt_task_desc_t app_core_tasks[APP_CORE_TASK_COUNT] = {
+    {
+        .name = "NPU_EVENTS",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 100u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+    {
+        .name = "AI_INFERENCE",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 300u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+    {
+        .name = "IPC_POWER",
+        .period_us = APP_CORE_HARD_LOOP_US,
+        .deadline_us = 2u * APP_CORE_HARD_LOOP_US,
+        .declared_max_us = 100u,
+        .base_priority = 0u,
+        .overbudget_policy = ND_RT_OVERBUDGET_POLICY_WARN,
+    },
+};
+
 struct nd_app_core {
     nd_power_fsm_storage_t power_storage;
     nd_power_fsm_t *power;
@@ -32,6 +74,12 @@ struct nd_app_core {
     nd_ai_diag_log_t *diag;
     nd_brownout_delta_t delta;
     nd_amp_ipc_t *ipc;
+    nd_rt_sched_storage_t sched_storage;
+    nd_rt_sched_t *sched;
+    nd_progress_wdog_t wdog;
+    nd_evt_latest_t latest;
+    nd_jitter_hist_t jitter;
+    nd_rt_cycle_stats_t cycles;
     nd_mod_slot_table_t modules;
     nd_ai_npu_port_t npu_port;
     nd_ai_power_port_t power_port;
@@ -194,6 +242,7 @@ static void drain_events(void)
 
     while ((count < MAX_EVENTS_PER_POLL)
            && (nd_rtc_fetch(core.events, &event) == 1)) {
+        nd_evt_latest_publish(&core.latest, (uint32_t)event.type);
         switch (event.type) {
         case EVT_NPU_DONE:
             /* The NPU irq posts the event; the runner still needs the done
@@ -212,6 +261,223 @@ static void drain_events(void)
         }
         count++;
     }
+}
+
+static uint32_t app_now_us(void)
+{
+    uint64_t ticks = board_monotonic_ticks();
+
+    return (uint32_t)((ticks * 1000000u) / (uint64_t)BOARD_TICK_HZ);
+}
+
+uint32_t app_core_now_us(const nd_app_core_t *app)
+{
+    (void)app;
+    return app_now_us();
+}
+
+static int app_core_run_task(nd_app_core_t *app, int task,
+                             uint32_t now_us, int urgent_brownout)
+{
+    switch (task) {
+    case APP_CORE_TASK_NPU_EVENTS:
+        (void)now_us;
+        drain_events();
+        return 0;
+    case APP_CORE_TASK_AI_INFERENCE:
+        (void)now_us;
+        if (app->ai != NULL) {
+            (void)nd_ai_step(app->ai, board_monotonic_ticks());
+        }
+        start_inference();
+        return 0;
+    case APP_CORE_TASK_IPC_POWER:
+        (void)now_us;
+        handle_ipc();
+        if (urgent_brownout == 0) {
+            brownout_step();
+        }
+        power_step();
+        return 0;
+    default:
+        return -1;
+    }
+}
+
+int app_core_sched_run(nd_app_core_t *app, uint32_t now_us,
+                       uint32_t slice_us)
+{
+    uint32_t remaining = slice_us;
+    uint32_t ran_mask = 0u;
+    int ran = 0;
+    int urgent_brownout;
+    int urgent_events;
+
+    if (app == NULL || app->sched == NULL) {
+        return -1;
+    }
+    urgent_brownout = board_lvd_active()
+                      || nd_power_fsm_state(app->power)
+                             == ND_POWER_BROWNOUT_SAVING;
+    uint32_t urgent_events_elapsed = 0u;
+    if (urgent_brownout != 0) {
+        uint32_t urgent_start = app_now_us();
+        uint32_t urgent_elapsed;
+        /* Brownout preempts the cadence; brownout_step keeps the NPU
+         * power-off before delta-seal commit ordering. Publish EVT_BROWNOUT
+         * only while LVD is active so an LVD-clear exit does not overwrite
+         * the latest event back to BROWNOUT. */
+        brownout_step();
+        if (board_lvd_active()) {
+            nd_evt_latest_publish(&app->latest, (uint32_t)EVT_BROWNOUT);
+        }
+        urgent_elapsed = app_now_us() - urgent_start;
+        remaining = urgent_elapsed >= remaining ? 0u : (remaining - urgent_elapsed);
+        nd_progress_wdog_heartbeat(
+            &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_IPC_POWER));
+    }
+    urgent_events = (app->events != NULL)
+                    && (nd_rtc_events_pending(app->events) != 0u);
+    if (urgent_events != 0) {
+        uint32_t urgent_start = app_now_us();
+        drain_events();
+        urgent_events_elapsed = app_now_us() - urgent_start;
+        remaining = urgent_events_elapsed >= remaining ? 0u : (remaining - urgent_events_elapsed);
+        nd_progress_wdog_heartbeat(
+            &app->wdog, APP_CORE_TASK_BIT(APP_CORE_TASK_NPU_EVENTS));
+    }
+    while ((uint32_t)ran < APP_CORE_TASK_COUNT) {
+        int task = nd_rt_sched_next(app->sched, now_us, remaining);
+        uint32_t bit;
+        uint32_t start_us;
+        uint32_t elapsed;
+        const nd_rt_task_desc_t *desc;
+
+        if (task == ND_RT_SCHED_NONE) {
+            break;
+        }
+        bit = APP_CORE_TASK_BIT(task);
+        if ((ran_mask & bit) != 0u) {
+            nd_rt_sched_finish(app->sched, task, now_us, 0u);
+            break;
+        }
+        desc = nd_rt_sched_task_desc(app->sched, (uint32_t)task);
+        if (desc == NULL) {
+            break;
+        }
+        start_us = app_now_us();
+        if (task == APP_CORE_TASK_NPU_EVENTS && urgent_events != 0) {
+            /* Already drained at the top of the loop; report measured drain time. */
+            elapsed = urgent_events_elapsed;
+        } else {
+            (void)app_core_run_task(app, task, now_us, urgent_brownout);
+            elapsed = app_now_us() - start_us;
+        }
+        nd_rt_sched_finish(app->sched, task, now_us + elapsed, elapsed);
+        nd_progress_wdog_heartbeat(&app->wdog, bit);
+        ran_mask |= bit;
+        ran++;
+        {
+            uint32_t charge = elapsed > desc->declared_max_us
+                                  ? elapsed
+                                  : desc->declared_max_us;
+            if (charge <= remaining) {
+                remaining -= charge;
+            } else {
+                remaining = 0u;
+            }
+        }
+    }
+    return ran;
+}
+
+int app_core_wdog_ready_and_reset(nd_app_core_t *app, uint32_t *stalled_mask)
+{
+    if (app == NULL) {
+        if (stalled_mask != NULL) {
+            *stalled_mask = 0u;
+        }
+        return 0;
+    }
+    return nd_progress_wdog_ready_and_reset(&app->wdog, stalled_mask);
+}
+
+nd_rt_sched_t *app_core_sched(nd_app_core_t *app)
+{
+    return app != NULL ? app->sched : NULL;
+}
+
+const nd_jitter_hist_t *app_core_jitter(const nd_app_core_t *app)
+{
+    return app != NULL ? &app->jitter : NULL;
+}
+
+const nd_rt_cycle_stats_t *app_core_cycles(const nd_app_core_t *app)
+{
+    return app != NULL ? &app->cycles : NULL;
+}
+
+nd_evt_latest_t *app_core_latest(nd_app_core_t *app)
+{
+    return app != NULL ? &app->latest : NULL;
+}
+
+nd_power_fsm_t *app_core_power(nd_app_core_t *app)
+{
+    return app != NULL ? app->power : NULL;
+}
+
+int app_core_post_event(nd_app_core_t *app, int type, uint32_t data)
+{
+    if (app == NULL || app->events == NULL) {
+        return -1;
+    }
+    return nd_rtc_post(app->events, (nd_rtc_event_type_t)type, data);
+}
+
+int app_core_npu_powered(const nd_app_core_t *app)
+{
+    return app != NULL ? nd_npu_virtual_powered(app->npu) : 0;
+}
+
+int app_core_ai_state(const nd_app_core_t *app)
+{
+    return app != NULL ? (int)nd_ai_state(app->ai) : 0;
+}
+
+const nd_brownout_delta_t *app_core_delta(const nd_app_core_t *app)
+{
+    return app != NULL ? &app->delta : NULL;
+}
+
+__attribute__((used, retain))
+size_t app_core_diag_dump(nd_app_core_t *app, char *out, size_t cap)
+{
+    nd_rt_queue_diag_t queues[2];
+    size_t count = 0u;
+
+    if (app == NULL) {
+        return 0u;
+    }
+    memset(queues, 0, sizeof(queues));
+    if (app->ipc != NULL) {
+        uint32_t current = nd_amp_core1_to_core0_count(app->ipc);
+        uint32_t pending = nd_amp_core0_to_core1_count(app->ipc);
+
+        queues[count].depth = ND_AMP_IPC_RING_CAPACITY;
+        queues[count].current = current;
+        queues[count].high_watermark = current > pending ? current : pending;
+        queues[count].rx = app->trips;
+        count++;
+    }
+    if (app->events != NULL) {
+        queues[count].depth = ND_RTC_P0_CAPACITY;
+        queues[count].current = nd_rtc_events_pending(app->events);
+        queues[count].high_watermark = queues[count].current;
+        queues[count].rx = queues[count].current;
+        count++;
+    }
+    return nd_rt_diag_dump(out, cap, queues, count, app->sched);
 }
 
 void app_init(void)
@@ -280,6 +546,14 @@ void app_init(void)
         message.value = (int32_t)BOARD_DEFAULT_TRIP_MA;
         (void)nd_amp_core0_send(core.ipc, &message);
     }
+    nd_cycle_counter_init();
+    core.sched = nd_rt_sched_init(&core.sched_storage, app_core_tasks,
+                                  APP_CORE_TASK_COUNT,
+                                  APP_CORE_SCHED_GUARD_US);
+    nd_progress_wdog_init(&core.wdog, APP_CORE_TASK_REQUIRED_MASK);
+    nd_evt_latest_init(&core.latest);
+    nd_jitter_hist_init(&core.jitter);
+    nd_rt_cycle_stats_init(&core.cycles);
 }
 
 void app_tick(void)
@@ -289,21 +563,28 @@ void app_tick(void)
 
 int app_poll_once(nd_app_core_t *app)
 {
+    uint32_t start_cycles;
+    uint32_t end_cycles;
+    uint32_t elapsed_us;
+    uint32_t stalled = 0u;
+    int ran;
+
     if (app == NULL) {
         return 0;
     }
+    start_cycles = nd_cycle_counter_read();
     if (core.npu != NULL) {
         (void)nd_npu_virtual_step(core.npu);
     }
-    drain_events();
-    if (core.ai != NULL) {
-        (void)nd_ai_step(core.ai, board_monotonic_ticks());
-    }
-    start_inference();
-    handle_ipc();
-    brownout_step();
-    power_step();
-    return 1;
+    ran = app_core_sched_run(app, app_now_us(), APP_CORE_SLICE_US);
+    end_cycles = nd_cycle_counter_read();
+    nd_rt_cycle_record(&app->cycles, start_cycles, end_cycles,
+                       APP_CORE_CPU_HZ, APP_CORE_HARD_LOOP_US);
+    elapsed_us = nd_rt_cycles_to_us(end_cycles - start_cycles,
+                                    APP_CORE_CPU_HZ);
+    nd_jitter_hist_record(&app->jitter, elapsed_us, APP_CORE_HARD_LOOP_US);
+    (void)app_core_wdog_ready_and_reset(app, &stalled);
+    return ran >= 0 ? 1 : 0;
 }
 
 /* ARMv8-M MemManage: isolate every module that was active, drop all module

@@ -2218,6 +2218,15 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\nd_v8500_irq.c</name>
             </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\nd_v8500_io.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\nd_v8500_iic.c</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\..\..\..\..\infra\soc\v85xxp\v8500\nd_v8500_transport.c</name>
+            </file>
         </group>
         <group>
             <name>dl645</name>
@@ -2236,19 +2245,10 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\protocol\dl645\nd645_request.c</name>
             </file>
-            <file>
-                <name>$PROJ_DIR$\..\app\adapters\fr_645_report.c</name>
-            </file>
         </group>
         <group>
             <name>dl698</name>
             <file>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\security\fr_698_esam.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\security\dl698_esam_port.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\protocol\dl698\nd698_axdr_codec.c</name>
@@ -2320,19 +2320,16 @@
                 <name>$PROJ_DIR$\..\..\..\..\infra\drivers\storage\mx25l3206e\mx25l3206e.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_eeprom.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_eeprom.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_flash.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_flash.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\infra\drivers\security\esam\esam.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_esam.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\iic_driver.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_esam.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\infra\drivers\metering\rn8209\rn8209.c</name>
@@ -2341,53 +2338,35 @@
                 <name>$PROJ_DIR$\..\..\..\..\infra\drivers\metering\rn8209\rn8209.h</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_rn8209.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_rn8209.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\board\board_rn8209.h</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\relay.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_relay.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\board_io.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_io.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\iic_pins.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_pins.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\spi_pins.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_transport.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\uart_pins.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_transport_soc.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\rn8209_pins.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_spi.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\board\esam_pins.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\relay_pins.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\board_transport.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\board_transport_soc.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\spi_driver.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\board\uart_driver.c</name>
+                <name>$PROJ_DIR$\..\board\sg_board_uart.c</name>
             </file>
         </group>
         <group>
             <name>esam</name>
-            <file>
-                <name>$PROJ_DIR$\..\security\esam_pro.c</name>
-            </file>
         </group>
         <group>
             <name>kernel</name>
@@ -2399,9 +2378,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\core\utils\list.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\tools\app_resource_tool\resource_tool.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\components\core\utils\rtc.c</name>
@@ -2417,15 +2393,6 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol698\factory_cfg.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_3_Event.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_4_Parameter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol698\map_698_get\get_f_Other.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol698\nd698_core.c</name>
@@ -2497,9 +2464,6 @@
         <group>
             <name>map_645</name>
             <file>
-                <name>$PROJ_DIR$\..\protocol645\645id_table.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_01_.c</name>
             </file>
             <file>
@@ -2509,16 +2473,10 @@
                 <name>$PROJ_DIR$\..\protocol645\ctl_04_.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\protocol645\dl645_read.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read00.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_11_read02.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\protocol645\ctl_11_read05.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\protocol645\ctl_14_check.c</name>
@@ -2551,22 +2509,13 @@
                 <name>$PROJ_DIR$\..\app\metering\electrical_measurement.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\freeze\freeze_engine.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\energy_engine.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\tariff\tariff_engine.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\event_engine.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\demand_adapter.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\display_control_adapter.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\common\calendar.c</name>
@@ -2657,12 +2606,6 @@
                 <name>$PROJ_DIR$\..\..\..\..\domains\telemetry\events\power_event.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\protocol698\event_oad_view.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\protocol698\record_capture_view.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\domains\telemetry\events\neutral_current.c</name>
             </file>
             <file>
@@ -2683,9 +2626,6 @@
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\runstatus.c</name>
             </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\static_checksum.c</name>
-            </file>
         </group>
         <group>
             <name>upgrade</name>
@@ -2702,9 +2642,6 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\driver_entry.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\uart_timeout_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\storage_device.c</name>
@@ -2734,83 +2671,16 @@
         <name>$PROJ_DIR$\..\app\metering_energy_adapter.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\relay_control_adapter.c</name>
         <name>$PROJ_DIR$\..\app\relay_control_ui.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\record_storage_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\dl698_parameter_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\protocol\dl698_object_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_record_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_connect_security_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\dl698_report_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_report_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_security_port.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\security_mode_map.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_report_list_state.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_report_policy.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_report_retry.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\protocol\dl645_object_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\display_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\freeze_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\event_data_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\meter_base_adapter.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\meter_status_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\esam_status_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\backlight_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\timer_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\record_message_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\relay_status_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\metering_input_adapter.c</name>
-    </file>
-    <file>
-        <name>$PROJ_DIR$\..\app\platform_adapter.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\tariff_lookup.c</name>
@@ -2820,6 +2690,21 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_context.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_adapters.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_esam_security.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_param_store.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_record_engine.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_report.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\stategrid_meter_entry.c</name>
