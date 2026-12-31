@@ -211,9 +211,8 @@ static __attribute__((noinline)) int16_t param_io(
     int16_t ok = is_p1 ? supply_parameter_1_info(ctx, id, &req.addr, &req.len, &req.offset)
                        : supply_parameter_info(ctx, id, &req.addr, &req.len, &req.offset);
     uint32_t limit = is_p1 ? 1024u : (15u * 1024u);
-    if (ok < 0 || req.len < 2u || (req.addr | req.offset) > limit
-        || req.addr + req.offset > limit || len > limit - req.addr - req.offset
-        || req.offset > req.len || len > req.len - req.offset) {
+    if (ok < 0 || req.len < 2u || req.addr > limit || req.len > limit - req.addr
+        || req.offset > req.len) {
         return -1;
     }
     req.addr += slot << 10;

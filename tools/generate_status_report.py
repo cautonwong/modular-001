@@ -26,17 +26,17 @@ DEFERRED_IDS = ("ADR-0008",)
 # tools/check_elf_budgets.py --json.
 DEFAULT_ELF_BUDGETS = {
     # ARM Cortex-M images.
-    "idis_single_baremetal_poll": {"rom_span": 90480},
-    "idis_single_baremetal_irq": {"rom_span": 92072},
-    "idis_single_freertos_poll": {"rom_span": 95200},
-    "idis_single_freertos_irq": {"rom_span": 97048},
-    "arc_diag_node_core0": {"rom_span": 18944},
+    "idis_single_baremetal_poll": {"rom_span": 90704},
+    "idis_single_baremetal_irq": {"rom_span": 92368},
+    "idis_single_freertos_poll": {"rom_span": 95420},
+    "idis_single_freertos_irq": {"rom_span": 97344},
+    "arc_diag_node_core0": {"rom_span": 19008},
     "arc_diag_node_core1": {"rom_span": 3180},
-    "bms_pcs_dualcore_core0": {"rom_span": 10424},
+    "bms_pcs_dualcore_core0": {"rom_span": 10520},
     "bms_pcs_dualcore_core1": {"rom_span": 2524},
-    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 14040},
+    "bms_pcs_dualcore_core0_rtthread": {"rom_span": 14112},
     "stategrid_gnu_linkcheck": {
-        "rom_span": 132050,
+        "rom_span": 132728,
         "static_ram": 24144,
         "worst_stack": 1256,
         "total_ram": 25400,

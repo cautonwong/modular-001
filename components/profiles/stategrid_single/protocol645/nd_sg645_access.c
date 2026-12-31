@@ -94,11 +94,8 @@ static void unbcd_rev(uint8_t *dst, const uint8_t *src, uint8_t n)
 static unsigned long software_chk(void)
 {
     unsigned long sum = 0;
-    volatile uintptr_t base = (uintptr_t)&sum;
-    const volatile unsigned char *flash =
-        (const volatile unsigned char *)(base - (uintptr_t)&sum);
     for (unsigned long i = 0; i < 0x1FFFF; i++) {
-        sum += flash[i];
+        sum += *((const volatile unsigned char *)(uintptr_t)i);
         mcu_clear_watchdog();
     }
     return sum;

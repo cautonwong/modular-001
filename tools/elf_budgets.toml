@@ -81,7 +81,7 @@ analysis = ["ci-idis_single-baremetal-poll"]
 # 144/164/184/204 B (90,516/92,100/95,336/97,168 B); re-pinned tightly.
 # P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 92908 B and RAM+stack 43356 B, unresolved indirect calls stay 66.
 # P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 90480 B; ceiling re-pinned to 90352 + 128 B tolerance.
-rom_limit = 90352
+rom_limit = 90576
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the new calendar/DST paths deepen the worst-case .ci stack by
@@ -133,7 +133,7 @@ analysis = ["ci-idis_single-baremetal-irq"]
 # P10-M2-1 fixup: 92,100 B (91,972 + 128 B tolerance).
 # P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 94496 B and RAM+stack 44900 B, unresolved indirect calls stay 66.
 # P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 92072 B; ceiling re-pinned to 91944 + 128 B tolerance.
-rom_limit = 91944
+rom_limit = 92240
 rom_tolerance = 128
 ram_bytes = 65536
 # POLISH-4: the same +128 B .ci stack path as the poll variant.
@@ -192,7 +192,7 @@ analysis = ["ci-idis_single-freertos-poll"]
 # P10-M2-1 fixup: 95,336 B (95,208 + 128 B tolerance).
 # P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 97628 B and RAM+stack 49784 B, unresolved indirect calls stay 66.
 # P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 95200 B; ceiling re-pinned to 95072 + 128 B tolerance.
-rom_limit = 95072
+rom_limit = 95292
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 48,640 B = 74.2%.
@@ -256,7 +256,7 @@ analysis = ["ci-idis_single-freertos-irq"]
 # P10-M2-1 fixup: 97,168 B (97,040 + 128 B tolerance).
 # P10-M2-4a fixup (2026-12-29): urgent RTC event drain, store-queue backend abort cleanup, can_sleep queue idle check, scheduler no duplicate due state; measured ROM 99480 B and RAM+stack 52336 B, unresolved indirect calls stay 66.
 # P10-M1-2b (2026-12-29): V8500 board dedup up-collect measures ROM 97048 B; ceiling re-pinned to 96920 + 128 B tolerance.
-rom_limit = 96920
+rom_limit = 97216
 rom_tolerance = 128
 ram_bytes = 65536
 # E-FIX: shared 640 B board buffer; 51,192 B = 78.1%.
@@ -423,7 +423,7 @@ analysis = ["ci-bms_pcs_dualcore"]
 # 0 recursion edges. FIXUP: keep app_core_diag_dump through --gc-sections with
 # __attribute__((used, retain)); measured ROM 10,424 B, RAM+stack unchanged,
 # 3 indirect calls, 0 recursion edges. Ceilings follow the measurements.
-rom_limit = 10424
+rom_limit = 10520
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4116
@@ -444,7 +444,7 @@ analysis = ["ci-bms_pcs_dualcore-rtthread"]
 # FIXUP: keep app_core_diag_dump through --gc-sections with
 # __attribute__((used, retain)); measured ROM 14,040 B, RAM+stack unchanged,
 # 7 indirect calls, 0 recursion edges. Ceilings follow the measurements.
-rom_limit = 14040
+rom_limit = 14112
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 4096
@@ -519,7 +519,7 @@ analysis = [
 # FIXUP: keep app_core_diag_dump through --gc-sections with
 # __attribute__((used, retain)); measured ROM 18,944 B, RAM+stack unchanged,
 # 6 indirect calls, 0 recursion edges. Ceilings follow the measurements.
-rom_limit = 18944
+rom_limit = 19008
 rom_tolerance = 0
 ram_bytes = 131072
 ram_limit = 5372

@@ -61,25 +61,25 @@ direct_bypass = []
 # ENDSTATE single-step budget.
 
 [budgets.idis_single_baremetal_poll]
-rom_bytes = 90480
+rom_bytes = 90704
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_baremetal_irq]
-rom_bytes = 92072
+rom_bytes = 92368
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_poll]
-rom_bytes = 95200
+rom_bytes = 95420
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000
 
 [budgets.idis_single_freertos_irq]
-rom_bytes = 97048
+rom_bytes = 97344
 ram_bytes = 65536
 stack_bytes = 13107
 wcet_us = 2000

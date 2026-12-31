@@ -701,6 +701,8 @@ target_sources(test_event_data_port PRIVATE
 target_include_directories(test_event_data_port PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/board
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+)
+target_include_directories(test_event_data_port SYSTEM PRIVATE
     ${BLADE_ROOT}/infra/third_party/arm/cmsis
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
