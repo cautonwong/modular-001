@@ -497,28 +497,34 @@ struct mbase_control_block_t *nd_mb_mbase(void *instance)
     return ((stategrid_context_t *)instance)->mbase;
 }
 
+#ifdef __arm__
+#define MB_NONNULL(m) (1)
+#else
+#define MB_NONNULL(m) ((m) != NULL)
+#endif
+
 static int32_t mb_get32(void *instance, uint32_t off)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    return m != NULL ? (int32_t)*(const uint32_t *)(const void *)((const uint8_t *)m + off) : 0;
+    return MB_NONNULL(m) ? (int32_t)*(const uint32_t *)(const void *)((const uint8_t *)m + off) : 0;
 }
 
 static int32_t mb_get16(void *instance, uint32_t off)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    return m != NULL ? (int32_t)*(const uint16_t *)(const void *)((const uint8_t *)m + off) : 0;
+    return MB_NONNULL(m) ? (int32_t)*(const uint16_t *)(const void *)((const uint8_t *)m + off) : 0;
 }
 
 static int32_t mb_get8(void *instance, uint32_t off)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    return m != NULL ? (int32_t)*((const uint8_t *)m + off) : 0;
+    return MB_NONNULL(m) ? (int32_t)*((const uint8_t *)m + off) : 0;
 }
 
 static void mb_set32(void *instance, uint32_t off, int32_t value)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if (m != NULL) {
+    if (MB_NONNULL(m)) {
         *(uint32_t *)(void *)((uint8_t *)m + off) = (uint32_t)value;
     }
 }
@@ -526,7 +532,7 @@ static void mb_set32(void *instance, uint32_t off, int32_t value)
 static void mb_set16(void *instance, uint32_t off, int32_t value)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if (m != NULL) {
+    if (MB_NONNULL(m)) {
         *(uint16_t *)(void *)((uint8_t *)m + off) = (uint16_t)value;
     }
 }
@@ -534,7 +540,7 @@ static void mb_set16(void *instance, uint32_t off, int32_t value)
 static void mb_set8(void *instance, uint32_t off, int32_t value)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if (m != NULL) {
+    if (MB_NONNULL(m)) {
         *((uint8_t *)m + off) = (uint8_t)value;
     }
 }
@@ -542,7 +548,7 @@ static void mb_set8(void *instance, uint32_t off, int32_t value)
 static void mb_copy(void *instance, uint32_t off, uint8_t *buf, uint16_t len)
 {
     struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    if (m != NULL) {
+    if (MB_NONNULL(m)) {
         memcpy(buf, (const uint8_t *)m + off, len);
     }
 }
@@ -559,12 +565,22 @@ uint8_t (*nd_mb_connect_status_ptr(void *instance))[2]
 
 int nd_mb_get_valid(void *instance)
 {
+#ifdef __arm__
+    (void)instance;
+    return 1;
+#else
     return (instance != NULL) && (((stategrid_context_t *)instance)->mbase != NULL);
+#endif
 }
 
 int nd_mb_valid(void *instance)
 {
+#ifdef __arm__
+    (void)instance;
+    return 1;
+#else
     return (instance != NULL) && (((stategrid_context_t *)instance)->mbase != NULL);
+#endif
 }
 
 void nd_mb_save_report_2015_state(void *instance)
