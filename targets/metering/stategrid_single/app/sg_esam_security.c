@@ -1727,6 +1727,37 @@ const nd_dl698_connect_security_port_t *dl698_connect_security_port(void)
 }
 
 /* Link-time seams for zero-vtable security/esam/connect dispatch. */
+#ifdef __arm__
+int nd698_link_security_request_check(void *ctx, const nd_dl698_security_req_t *req)
+{ nd_dl698_security_ctx_t s = { ctx, ctx }; return request_check(&s, req); }
+
+int nd698_link_security_mode_check(void *ctx, const nd_dl698_security_access_t *access)
+{ nd_dl698_security_ctx_t s = { ctx, ctx }; return mode_check(&s, access); }
+
+int nd698_link_esam_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
+                           nd_dl698_esam_verify_rsp_t *rsp)
+{ nd_dl698_esam_ctx_t e = { ctx }; return esam_verify(&e, req, rsp); }
+
+int nd698_link_esam_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
+                           nd_dl698_esam_encode_rsp_t *rsp)
+{ nd_dl698_esam_ctx_t e = { ctx }; return esam_encode(&e, req, rsp); }
+
+int nd698_link_esam_report_sign(void *ctx, const nd_dl698_esam_sign_req_t *req,
+                                nd_dl698_esam_sign_rsp_t *rsp)
+{ nd_dl698_esam_ctx_t e = { ctx }; return esam_report_sign(&e, req, rsp); }
+
+nd_dl698_connect_status_t nd698_link_connect_password_check(
+    void *ctx, const nd_dl698_connect_password_t *req)
+{ nd_dl698_connect_ctx_t c = { ctx, ctx }; return connect_password_check(&c, req); }
+
+nd_dl698_connect_status_t nd698_link_connect_symmetry_consult(
+    void *ctx, const nd_dl698_connect_symmetry_t *req)
+{ nd_dl698_connect_ctx_t c = { ctx, ctx }; return connect_symmetry_consult(&c, req); }
+
+nd_dl698_connect_status_t nd698_link_connect_esam_session_info(
+    void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds)
+{ nd_dl698_connect_ctx_t c = { ctx, ctx }; return connect_esam_session_info(&c, req, timeout_seconds); }
+#else
 int nd698_link_security_request_check(void *ctx, const nd_dl698_security_req_t *req)
 { return request_check(ctx, req); }
 
@@ -1756,3 +1787,4 @@ nd_dl698_connect_status_t nd698_link_connect_symmetry_consult(
 nd_dl698_connect_status_t nd698_link_connect_esam_session_info(
     void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds)
 { return connect_esam_session_info(ctx, req, timeout_seconds); }
+#endif

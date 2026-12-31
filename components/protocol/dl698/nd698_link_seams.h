@@ -5,8 +5,10 @@
 #include "components/protocol/dl698/nd_dl698_connect_security_port.h"
 #include "components/protocol/dl698/nd_dl698_esam_port.h"
 #include "components/protocol/dl698/nd_dl698_record_port.h"
+#include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "components/protocol/dl698/nd_dl698_security_port.h"
 
+int nd698_link_object_call(void *ctx, const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp);
 int nd698_link_security_request_check(void *ctx, const nd_dl698_security_req_t *req);
 int nd698_link_security_mode_check(void *ctx, const nd_dl698_security_access_t *access);
 int nd698_link_esam_verify(void *ctx, const nd_dl698_esam_verify_req_t *req, nd_dl698_esam_verify_rsp_t *rsp);

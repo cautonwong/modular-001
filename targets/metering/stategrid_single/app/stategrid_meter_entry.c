@@ -316,32 +316,32 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
     /* Engine storage is a user allocation from the 698 resource block. */
     size_t engine_size = nd698_engine_size();
     link->engine = nd_malloc(p_instance, control_block_698_name, engine_size);
-    if (link->engine == NULL) {
-        return false;
-    }
-
+#ifndef __arm__
+    if (link->engine == NULL) { return false; }
+#endif
     link->record_ctx.instance = ctx;
+    link->record_ctx.apdu_cache = ctx->apdu_cache;
+    link->record_ctx.channel = channel;
+    link->report_ctx.instance = ctx;
+#ifndef __arm__
     link->record_ctx.record_storage = ctx;
     link->record_ctx.resource = ctx;
     link->record_ctx.platform = ctx;
-    link->record_ctx.apdu_cache = ctx->apdu_cache;
-    link->record_ctx.channel = channel;
     link->record_ctx.object_size = nd_size;
-
-    link->report_ctx.instance = ctx;
-    link->report_ctx.platform = ctx;
-    link->report_ctx.resource = ctx;
+    link->report_ctx.platform = ctx; link->report_ctx.resource = ctx;
     link->report_ctx.rtc_cnt = &ctx->fr698_report.rtc_cnt;
     link->report_ctx.ac_power_off_sec_cnt = &ctx->ac_power_off_sec_cnt;
     link->report_ctx.reset_flag = &ctx->reset_flag;
     link->report_ctx.report_flag = &ctx->fr698_report.report_flag;
+#endif
 
+#ifndef __arm__
     link->security_ctx.instance = ctx;
     link->security_ctx.parameter = ctx;
-
     link->esam_ctx.instance = ctx;
     link->connect_ctx.instance = ctx;
     link->connect_ctx.parameter = ctx;
+#endif
     link->channel = channel;
 
     {
@@ -360,19 +360,19 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         fifo = link->out;
         out_buf = alloc_p[3];
         rx_buf = alloc_p[4];
+#ifndef __arm__
         for (uint8_t i = 0; i < 5; i++) {
-            if (alloc_p[i] == NULL) {
-                return false;
-            }
+            if (alloc_p[i] == NULL) { return false; }
         }
+#endif
     }
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
     fifoBuf_init(fifo, out_buf, STG_698_TX_SIZE);
 
     uint8_t *buf = nd_malloc(p_instance, control_block_cache, 8);
-    if (buf == NULL) {
-        return false;
-    }
+#ifndef __arm__
+    if (buf == NULL) { return false; }
+#endif
     fifoBuf_init(&ctx->pipe_uart[uart_chl], buf, 8);
 
     link->meter = ctx;
@@ -380,18 +380,18 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         .scratch = { ctx->dl698_scratch, STG_698_SCRATCH_SIZE, 0 },
         .work = ctx->dl698_work,
         .rx = { rx_buf, STG_698_RX_RING_SIZE, 0 },
+#ifndef __arm__
         .object_port = dl698_object_port(),
         .object_ctx = ctx,
-#ifndef __arm__
         .record_port = NULL, .report_port = NULL,
         .security_port = NULL, .esam_port = NULL,
         .connect_port = NULL,
-#endif
-        .record_ctx = &link->record_ctx,
-        .report_ctx = &link->report_ctx,
         .security_ctx = &link->security_ctx,
         .esam_ctx = &link->esam_ctx,
         .connect_ctx = &link->connect_ctx,
+#endif
+        .record_ctx = &link->record_ctx,
+        .report_ctx = &link->report_ctx,
         .meter = ctx,
         .tsa = nd_mbase_tsa(ctx->mbase),
         .channel = channel,

@@ -61,9 +61,11 @@ typedef struct {
     struct fifo_t *out;
     nd_dl698_record_ctx_t record_ctx;
     nd_dl698_report_ctx_t report_ctx;
+#ifndef __arm__
     nd_dl698_security_ctx_t security_ctx;
     nd_dl698_esam_ctx_t esam_ctx;
     nd_dl698_connect_ctx_t connect_ctx;
+#endif
     nd698_rx_frame_t shadow;
     nd_mut_span_t rx;
 } stategrid_698_link_t;

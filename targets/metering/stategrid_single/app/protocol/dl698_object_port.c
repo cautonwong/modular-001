@@ -125,6 +125,12 @@ const nd_dl698_object_port_t *dl698_object_port(void)
     return &dl698_object_table;
 }
 
+int nd698_link_object_call(void *ctx, const nd_dl698_object_req_t *req,
+                           nd_dl698_object_rsp_t *rsp)
+{
+    return schema_method(ctx, req, rsp);
+}
+
 /* The product's resource-map entry: reads and writes decoded 698 values for
  * the display, event and 645 adapters. `ctx` is NULL on every current call.
  * This replaces the retired generic map lookup. */

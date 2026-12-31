@@ -112,6 +112,16 @@ int16_t nd_size(void *instance, uint8_t *buf, uint32_t id)
 
 void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
+#ifdef __arm__
+    uint32_t i = (block_name == control_block_cache) ? 0u
+               : (block_name == control_block_698_name) ? 1u : 2u;
+    uint32_t bytes = (size + 3u) & ~3u;
+    uint32_t used = instance->resource_used[i];
+    instance->resource_used[i] = (uint16_t)(used + bytes);
+    uint8_t *p = (uint8_t *)instance + k_ram_off[i] + used;
+    memset(p, 0, bytes);
+    return p;
+#else
     if (instance == NULL || sim_alloc_check() < 0) return NULL;
     for (uint32_t i = 0u; i < 3u; i++) {
         if (k_ram_id[i] != block_name) continue;
@@ -126,6 +136,7 @@ void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
         return p;
     }
     return NULL;
+#endif
 }
 
 int get_device_used(stategrid_context_t *instance, uint8_t device_name,

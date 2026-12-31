@@ -223,7 +223,7 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
         return 0;
     }
 #if defined(__arm__)
-    total = nd698_esam_encode(NULL, engine->bind.esam_ctx,
+    total = nd698_esam_encode(NULL, engine->bind.meter,
 #else
     total = nd698_esam_encode(engine->bind.esam_port, engine->bind.esam_ctx,
 #endif
@@ -429,7 +429,7 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     channel_is_ir = (uint8_t)(request->channel == ND698_CHL_IR);
     checked = nd698_security_request_check(
 #if defined(__arm__)
-        NULL, engine->bind.security_ctx, &wire,
+        NULL, engine->bind.meter, &wire,
 #else
         engine->bind.security_port, engine->bind.security_ctx, &wire,
 #endif
@@ -453,7 +453,7 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     }
     verified = nd698_esam_verify(
 #if defined(__arm__)
-        NULL, engine->bind.esam_ctx, &engine->esam_fields,
+        NULL, engine->bind.meter, &engine->esam_fields,
 #else
         engine->bind.esam_port, engine->bind.esam_ctx, &engine->esam_fields,
 #endif

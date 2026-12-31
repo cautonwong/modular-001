@@ -40,18 +40,24 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         nd_pulse_snapshot_config_t energy_config;
         stategrid_board_state_t *board = stategrid_board_root();
 
+#ifndef __arm__
         if (!energy_region_free(instance, &eeprom_used)
             || persistent_addr + 3u != STG_ENERGY_LEGACY_RECORD_OFFSET)
         {
             return -1;
         }
+#else
+        (void)eeprom_used;
+#endif
         nd_eeprom_block_init(&ctx->energy_block, board_eeprom(board),
                              BOARD_EEPROM_SIZE);
         nd_driver_block_ops_t *eeprom = nd_eeprom_block_port(&ctx->energy_block);
+#ifndef __arm__
         if (eeprom == NULL)
         {
             return -1;
         }
+#endif
         memcpy(&board->app.eeprom_ops, eeprom,
                sizeof(board->app.eeprom_ops));
         energy_config.block = &board->app.eeprom_ops;

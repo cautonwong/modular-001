@@ -279,6 +279,22 @@ static inline struct mbase_control_block_t *sg_mb(void *instance)
     return ((stategrid_context_t *)instance)->mbase;
 }
 
+#ifdef __arm__
+#define REP_PLAT(c)      ((c)->instance)
+#define REP_RES(c)       ((c)->instance)
+#define REP_RTC_CNT(c)   (&((stategrid_context_t *)(c)->instance)->fr698_report.rtc_cnt)
+#define REP_PWROFF(c)    (&((stategrid_context_t *)(c)->instance)->ac_power_off_sec_cnt)
+#define REP_RESET(c)     (&((stategrid_context_t *)(c)->instance)->reset_flag)
+#define REP_FLAG(c)      (&((stategrid_context_t *)(c)->instance)->fr698_report.report_flag)
+#else
+#define REP_PLAT(c)      ((c)->platform)
+#define REP_RES(c)       ((c)->resource)
+#define REP_RTC_CNT(c)   ((c)->rtc_cnt)
+#define REP_PWROFF(c)    ((c)->ac_power_off_sec_cnt)
+#define REP_RESET(c)     ((c)->reset_flag)
+#define REP_FLAG(c)      ((c)->report_flag)
+#endif
+
 static __attribute__((noinline)) nd_dl698_report_ctx_t *report_ctx_ready(
     void *instance)
 {
@@ -393,13 +409,13 @@ static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
                           uint16_t channel, uint8_t *buffer, uint16_t length)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    if ((ctx == NULL) || (ctx->resource == NULL) || (channel >= 4u)) {
+    if ((ctx == NULL) || (REP_RES(ctx) == NULL) || (channel >= 4u)) {
         return -1;
     }
     uint16_t id = (uint16_t)(Report3320_OADList1 + channel);
     int rc = (action == ND_DL698_REPORT_STORAGE_READ)
-                 ? sg_param_read(ctx->resource, id, buffer, length)
-                 : sg_param_write(ctx->resource, id, buffer, length);
+                 ? sg_param_read(REP_RES(ctx), id, buffer, length)
+                 : sg_param_write(REP_RES(ctx), id, buffer, length);
     return (rc < 0) ? -1 : 0;
 }
 
@@ -407,8 +423,8 @@ static __attribute__((noinline)) int report_channel_enabled_ctx(
     nd_dl698_report_ctx_t *ctx, uint16_t channel)
 {
     uint8_t buf[13];
-    if ((ctx == NULL) || (ctx->resource == NULL)
-        || (sg_param_read(ctx->resource, Report_channel, buf, sizeof(buf)) < 0)) {
+    if ((ctx == NULL) || (REP_RES(ctx) == NULL)
+        || (sg_param_read(REP_RES(ctx), Report_channel, buf, sizeof(buf)) < 0)) {
         return 0;
     }
     return nd_report_channel_enabled(channel, buf, sizeof(buf));
@@ -417,7 +433,7 @@ static __attribute__((noinline)) int report_channel_enabled_ctx(
 static int follow_report_enabled_ctx(nd_dl698_report_ctx_t *ctx)
 {
     return (ctx != NULL)
-           && (report_param_u8(ctx->resource, FollowReport_en, 0u) == 1u);
+           && (report_param_u8(REP_RES(ctx), FollowReport_en, 0u) == 1u);
 }
 
 static __attribute__((noinline)) int follow_latest_ctx(
@@ -457,7 +473,7 @@ static __attribute__((noinline)) void report_event_out(
         ctx->piid_pending = 0u;
         nd_mbase_report_piid(sg_mb(ctx->instance))++;
     }
-    if (ctx->platform == NULL) {
+    if (REP_PLAT(ctx) == NULL) {
         return;
     }
     bool active = false;
@@ -469,7 +485,7 @@ static __attribute__((noinline)) void report_event_out(
             follow_2015_mask_ctx(ctx, ND_DL698_REPORT_CHANNEL_PLC);
         active = (latest != 0u) || (mask2015 != 0u);
     }
-    nd_platform_event_output_set(ctx->platform, active);
+    nd_platform_event_output_set(REP_PLAT(ctx), active);
 }
 
 static __attribute__((noinline)) void report_state_update(
@@ -545,20 +561,20 @@ static void report_poll_state(nd_dl698_report_ctx_t *ctx, uint32_t mask,
 static __attribute__((noinline)) int report_poll(void *ctxp)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
-    if (ctx->rtc_cnt == NULL) {
+    if (REP_RTC_CNT(ctx) == NULL) {
         return 0;
     }
     struct mbase_control_block_t *m = sg_mb(ctx->instance);
     uint16_t battery = nd_mbase_voltage_battery(m);
     int bat = -1;
     if (battery < 300u) {
-        if (*ctx->rtc_cnt > 2u) {
+        if (*REP_RTC_CNT(ctx) > 2u) {
             bat = 1;
         } else {
-            (*ctx->rtc_cnt)++;
+            (*REP_RTC_CNT(ctx))++;
         }
     } else if (battery > 305u) {
-        *ctx->rtc_cnt = 0u;
+        *REP_RTC_CNT(ctx) = 0u;
         bat = 0;
     }
     if (bat >= 0) {
@@ -567,10 +583,10 @@ static __attribute__((noinline)) int report_poll(void *ctxp)
     int esam = nd_wire_status_to_semantic(nd_mbase_esam_chip_abnormal(m))
                == ND_STATUS_SET;
     report_poll_state(ctx, RPT_2015_ESAM_ERR, esam);
-    int memerr = nd_platform_device_error(ctx->platform);
+    int memerr = nd_platform_device_error(REP_PLAT(ctx));
     report_poll_state(ctx, RPT_2015_MEMORIZER_ERR, memerr);
     if (memerr) {
-        nd_platform_device_error_reported(ctx->platform);
+        nd_platform_device_error_reported(REP_PLAT(ctx));
     }
     return 0;
 }
@@ -587,9 +603,9 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
     struct mbase_control_block_t *m = sg_mb(ctx->instance);
     nd_report_retry_input_t input = {
         .power_on = (uint8_t)power_state_on(ctx->instance),
-        .reset_flag = (ctx->reset_flag != NULL) ? *ctx->reset_flag : 0u,
-        .ac_power_off_sec = (ctx->ac_power_off_sec_cnt != NULL)
-                                ? (uint8_t)*ctx->ac_power_off_sec_cnt : 0u,
+        .reset_flag = (REP_RESET(ctx) != NULL) ? *REP_RESET(ctx) : 0u,
+        .ac_power_off_sec = (REP_PWROFF(ctx) != NULL)
+                                ? (uint8_t)*REP_PWROFF(ctx) : 0u,
         .power_on_sec = nd_mbase_power_on_sec_accum(m),
         .power_on_sec_limit = nd_mbase_active_report_sec_limit(m),
         .power_on_report_delay = nd_mbase_poweron_active_report_dly(m),
@@ -626,7 +642,7 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
     src->item_count = 0;
     src->rcsd_n = 0;
     src->mask_2015 = 0;
-    if ((report_param_u8(ctx->resource, ActiveReport_en, 0u) == 0u)
+    if ((report_param_u8(REP_RES(ctx), ActiveReport_en, 0u) == 0u)
         || !report_channel_enabled_ctx(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
         return 0;
     }
@@ -714,8 +730,8 @@ static int report_commit(void *ctxp, const nd_dl698_report_job_t *job,
         nd_report_retry_3011_start_off_sent(&retry, query->get_data, delivered);
         if ((delivered != 0) && (query->get_data != 0u)) {
             report_port_open((stategrid_context_t *)ctx->instance);
-            if (ctx->report_flag != NULL) {
-                *ctx->report_flag = 0xa55au;
+            if (REP_FLAG(ctx) != NULL) {
+                *REP_FLAG(ctx) = 0xa55au;
             }
         }
     } else if ((job->kind == ND_DL698_REPORT_3011_START)
@@ -1546,7 +1562,7 @@ static __attribute__((noinline)) int sg_report_build_job(
                 nd_dl698_esam_sign_req_t req = { apdu.ptr + inner, (uint16_t)(total - inner), mac, sizeof(mac) };
                 nd_dl698_esam_sign_rsp_t rsp = { 0, 0 };
 #ifdef __arm__
-                (void)nd698_link_esam_report_sign(bind->esam_ctx, &req, &rsp);
+                (void)nd698_link_esam_report_sign(bind->meter, &req, &rsp);
 #else
                 if ((bind->esam_port != NULL) && (bind->esam_port->report_sign != NULL)) {
                     (void)bind->esam_port->report_sign(bind->esam_ctx, &req, &rsp);

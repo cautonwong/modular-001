@@ -20,69 +20,45 @@ void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t o
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
-    uint8_t* buf = nd_malloc(instance, control_block_cache, 4);
-    if (buf == NULL)
-    {
-        return -1;
-    }
+    uint8_t *buf;
+    buf = nd_malloc(ctx, control_block_cache, 4);
+#ifndef __arm__
+    if (buf == NULL) return -1;
+#endif
     fifoBuf_init(&ctx->pipe_rtc, buf, 4);
-
-    buf = nd_malloc(instance, control_block_cache, 8);
-    if (buf == NULL)
-    {
-        return -1;
-    }
+    buf = nd_malloc(ctx, control_block_cache, 8);
+#ifndef __arm__
+    if (buf == NULL) return -1;
+#endif
     fifoBuf_init(&ctx->pipe_key, buf, 8);
-
-    ctx->apdu_cache = nd_malloc(instance, control_block_cache, STG_698_APDU_CACHE_SIZE);
-    if (ctx->apdu_cache == NULL)
-    {
-        return -1;
-    }
+    ctx->apdu_cache = nd_malloc(ctx, control_block_cache, STG_698_APDU_CACHE_SIZE);
+#ifndef __arm__
+    if (ctx->apdu_cache == NULL) return -1;
+#endif
     return 0;
 }
 
 int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    /* One scratch, one frame buffer and one APDU work area serve all 698
-     * links; the poll call is serial and the work-area owner serializes any
-     * transaction that outlives one poll pass. */
-    {
-        static const uint16_t sizes[3] = {
-            STG_698_SCRATCH_SIZE, STG_698_TX_SIZE,
-            sizeof(nd698_apdu_work_t),
-        };
-        uint8_t *p[3];
-        for (uint8_t i = 0; i < 3; i++) {
-            p[i] = nd_malloc(instance, control_block_698_name, sizes[i]);
-        }
-        ctx->dl698_scratch = p[0];
-        ctx->dl698_tx = p[1];
-        ctx->dl698_work = (nd698_apdu_work_t *)p[2];
-        for (uint8_t i = 0; i < 3; i++) {
-            if (p[i] == NULL) {
-                return -1;
-            }
-        }
+    static const uint16_t sizes[5] = {
+        STG_698_SCRATCH_SIZE, STG_698_TX_SIZE,
+        sizeof(nd698_apdu_work_t),
+        STG_698_WORK_BUFFER_SIZE, STG_698_WORK_BUFFER_SIZE,
+    };
+    uint8_t *p[5];
+    for (uint8_t i = 0; i < 5; i++) {
+        p[i] = nd_malloc(ctx, control_block_698_name, sizes[i]);
+#ifndef __arm__
+        if (p[i] == NULL) return -1;
+#endif
     }
-    memset(ctx->dl698_work, 0, sizeof(*ctx->dl698_work));
-    uint8_t *bufs[2];
-    for (uint8_t i = 0; i < 2; i++) {
-        bufs[i] = nd_malloc(instance, control_block_698_name,
-                            STG_698_WORK_BUFFER_SIZE);
-    }
-    ctx->dl698_work->apdu = bufs[0];
-    ctx->dl698_work->apdu_cap = bufs[0] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
-    ctx->dl698_work->response = bufs[1];
-    ctx->dl698_work->response_cap = bufs[1] == NULL ? 0 : STG_698_WORK_BUFFER_SIZE;
-    for (uint8_t i = 0; i < 2; i++) {
-        if (bufs[i] == NULL) {
-            return -1;
-        }
-    }
+    ctx->dl698_scratch = p[0];
+    ctx->dl698_tx = p[1];
+    ctx->dl698_work = (nd698_apdu_work_t *)p[2];
+    ctx->dl698_work->apdu = p[3];
+    ctx->dl698_work->apdu_cap = STG_698_WORK_BUFFER_SIZE;
+    ctx->dl698_work->response = p[4];
+    ctx->dl698_work->response_cap = STG_698_WORK_BUFFER_SIZE;
     return 0;
 }
 

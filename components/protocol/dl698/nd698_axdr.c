@@ -20,25 +20,32 @@ static uint16_t cursor_remaining(const nd698_axdr_cursor_t *cur)
 static int cursor_has(const nd698_axdr_cursor_t *cur, uint32_t need)
 { return ((uint32_t)cur->offset + need) <= cur->len; }
 
+static uint16_t axdr_n_len(const uint8_t *p, uint16_t rem, uint8_t count)
+{
+    uint16_t at = 0;
+    while (count--) {
+        if (at >= rem) return 0;
+        uint16_t part = axdr_get_len(p + at, (uint16_t)(rem - at));
+        if (part == 0u) return 0;
+        at = (uint16_t)(at + part);
+    }
+    return at;
+}
+
 uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
                                    uint16_t *rsd_len, uint16_t *rcsd_len)
 {
     uint16_t pos, total;
-    uint8_t count;
     if (remaining == 0u) return 0;
     if (data[0] == 0u) total = 1u;
     else if (data[0] == 9u) { if (remaining < 2u) return 0; total = 2u; }
     else if (data[0] != 1u && data[0] != 2u) return 0;
     else {
-        count = data[0] == 1u ? 1u : 3u;
-        pos = 5u;
-        while (count--) {
-            if (pos >= remaining) return 0;
-            uint16_t part = axdr_get_len(data + pos, (uint16_t)(remaining - pos));
-            if (part == 0u) return 0;
-            pos = (uint16_t)(pos + part);
-        }
-        total = pos;
+        if (remaining <= 5u) return 0;
+        pos = axdr_n_len(data + 5u, (uint16_t)(remaining - 5u),
+                         data[0] == 1u ? 1u : 3u);
+        if (pos == 0u) return 0;
+        total = (uint16_t)(5u + pos);
     }
     if (rsd_len != NULL) *rsd_len = total;
     remaining = (uint16_t)(remaining - total);
@@ -118,21 +125,8 @@ static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
  * consecutive length-prefixed values for selector 2. 0 means malformed. */
 static uint16_t rsd_payload_len(nd698_axdr_cursor_t *cur, uint8_t selector)
 {
-    uint16_t remaining = cursor_remaining(cur);
-    uint16_t at = 0;
-
-    if (selector == 1u) {
-        return axdr_get_len(cur->data + cur->offset, remaining);
-    }
-    for (uint8_t i = 0; i < 3u; i++) {
-        uint16_t item = axdr_get_len(cur->data + cur->offset + at, remaining);
-        if (item == 0u) {
-            return 0;
-        }
-        at = (uint16_t)(at + item);
-        remaining = (uint16_t)(remaining - item);
-    }
-    return at;
+    return axdr_n_len(cur->data + cur->offset, cursor_remaining(cur),
+                      selector == 1u ? 1u : 3u);
 }
 
 /* Protocol search ranges are half-open; the table driver reads them closed. */

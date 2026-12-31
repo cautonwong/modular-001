@@ -222,7 +222,7 @@ static void session_start(const session_start_args_t *args,
     info_req.info = info;
     info_req.info_capacity = (uint16_t)sizeof(info);
 #ifdef __arm__
-    status = nd698_link_connect_esam_session_info(bind->connect_ctx, &info_req, &timeout);
+    status = nd698_link_connect_esam_session_info(bind->meter, &info_req, &timeout);
 #else
     status = ((bind->connect_port != NULL)
               && (bind->connect_port->esam_session_info != NULL))
@@ -343,7 +343,7 @@ __attribute__((noinline)) int nd698_session_connect(nd698_session_t *session,
             req.client_index = client_index;
             req.channel = channel;
 #ifdef __arm__
-            status = nd698_link_connect_password_check(bind->connect_ctx, &req);
+            status = nd698_link_connect_password_check(bind->meter, &req);
 #else
             status = (bind->connect_port != NULL
                       && bind->connect_port->password_check != NULL)
@@ -379,7 +379,7 @@ __attribute__((noinline)) int nd698_session_connect(nd698_session_t *session,
 #ifdef __arm__
         status = (bind->scratch.ptr != NULL
                   && bind->scratch.cap >= (uint16_t)(fixed_rn + 4))
-                 ? nd698_link_connect_symmetry_consult(bind->connect_ctx, &req)
+                 ? nd698_link_connect_symmetry_consult(bind->meter, &req)
                  : ND_DL698_CONNECT_NO_KEY;
 #else
         status = (bind->scratch.ptr != NULL

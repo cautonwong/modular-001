@@ -158,7 +158,7 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     access.channel_is_ir = (uint8_t)(bind->channel == ND698_CHL_IR);
     access.scratch = bind->scratch.ptr;
 #ifdef __arm__
-    result = nd698_link_security_mode_check(bind->security_ctx, &access);
+    result = nd698_link_security_mode_check(bind->meter, &access);
 #else
     result = ((bind->security_port != NULL)
               && (bind->security_port->mode_check != NULL))

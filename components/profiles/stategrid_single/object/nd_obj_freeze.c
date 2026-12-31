@@ -220,6 +220,48 @@ int nd_obj_set_frozen(void *ctx, const nd_obj_row_t *row,
     return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_SET);
 }
 
+static __attribute__((noinline)) int frozen_delete(
+    void *ctx, const nd_dl698_object_req_t *req, int is_del_all)
+{
+    frozen_tables_t t;
+    if (is_del_all && (req->data_len < 1u || req->data[0] != TYPE_null)) {
+        return -DAR_TYPE_NOT_MATCH;
+    }
+    if (frozen_load(ctx, req->oad, &t, !is_del_all) < 0) {
+        return -DAR_OBJECT_NOT_EXIST;
+    }
+    if (!is_del_all) {
+        if (req->data_len < 5u || req->data[0] != TYPE_OAD) {
+            return -DAR_OTHERS_ERROR;
+        }
+        uint32_t cap_oad = buf_to_uint32_msb((uint8_t *)(uintptr_t)req->data + 1);
+        uint8_t num = t.capture[0];
+        uint8_t scheme = (uint8_t)((cap_oad >> 13) & 0x07u);
+        if (num >= frozen_maxnum(t.record) || num == 0u
+            || ((uint16_t)(req->oad >> 16) != 0x5002u && scheme != 0u)) {
+            return -DAR_OTHERS_ERROR;
+        }
+        uint8_t idx = 0u;
+        while (idx < num
+               && buf_to_uint32_msb(t.capture + 1u + idx * 4u) != cap_oad) {
+            idx++;
+        }
+        if (idx >= num) {
+            return -DAR_OTHERS_ERROR;
+        }
+        t.period[scheme * 3u]--;
+        size_t off = (size_t)(1u + idx * 4u);
+        size_t mv = (size_t)t.record->capture_len - off;
+        if (mv > 4u) {
+            memmove(t.capture + off, t.capture + off + 4u, mv - 4u);
+        }
+        memset(t.capture + t.record->capture_len - 4u, 0, 4u);
+        t.capture[0]--;
+    }
+    return frozen_store(ctx, req->oad, &t, is_del_all) < 0
+               ? -DAR_OTHERS_ERROR : (is_del_all ? 1 : 5);
+}
+
 int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
                          const nd_dl698_object_req_t *req,
                          nd_dl698_object_rsp_t *rsp)
@@ -242,46 +284,8 @@ int nd_obj_action_frozen(void *ctx, const nd_obj_row_t *row,
     case 4:
         return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_ONE);
     case 5:
-    case 8: {
-        frozen_tables_t t;
-        int is_del_all = (row->attr == 8);
-        if (is_del_all && (req->data_len < 1u || req->data[0] != TYPE_null)) {
-            return -DAR_TYPE_NOT_MATCH;
-        }
-        if (frozen_load(ctx, req->oad, &t, !is_del_all) < 0) {
-            return -DAR_OBJECT_NOT_EXIST;
-        }
-        if (!is_del_all) {
-            if (req->data_len < 5u || req->data[0] != TYPE_OAD) {
-                return -DAR_OTHERS_ERROR;
-            }
-            uint32_t cap_oad = buf_to_uint32_msb((uint8_t *)(uintptr_t)req->data + 1);
-            uint8_t num = t.capture[0];
-            uint8_t scheme = (uint8_t)((cap_oad >> 13) & 0x07u);
-            if (num >= frozen_maxnum(t.record) || num == 0u
-                || ((uint16_t)(req->oad >> 16) != 0x5002u && scheme != 0u)) {
-                return -DAR_OTHERS_ERROR;
-            }
-            uint8_t idx = 0u;
-            while (idx < num
-                   && buf_to_uint32_msb(t.capture + 1u + idx * 4u) != cap_oad) {
-                idx++;
-            }
-            if (idx >= num) {
-                return -DAR_OTHERS_ERROR;
-            }
-            t.period[scheme * 3u]--;
-            size_t off = (size_t)(1u + idx * 4u);
-            size_t mv = (size_t)t.record->capture_len - off;
-            if (mv > 4u) {
-                memmove(t.capture + off, t.capture + off + 4u, mv - 4u);
-            }
-            memset(t.capture + t.record->capture_len - 4u, 0, 4u);
-            t.capture[0]--;
-        }
-        return frozen_store(ctx, req->oad, &t, is_del_all) < 0
-                   ? -DAR_OTHERS_ERROR : (is_del_all ? 1 : 5);
-    }
+    case 8:
+        return frozen_delete(ctx, req, row->attr == 8);
     case 7:
         return frozen_apply(ctx, req->oad, req->data, req->data_len, FROZEN_MODE_ADD_MULTI);
     default:

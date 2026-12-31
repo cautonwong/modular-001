@@ -61,20 +61,20 @@ typedef struct {
     nd_mut_span_t scratch;      /* caller-owned protocol scratch */
     nd698_apdu_work_t *work;    /* caller-owned shared APDU work area */
     nd_mut_span_t rx;           /* caller-owned per-link request ring */
+#ifndef __arm__
     const nd_dl698_object_port_t *object_port;
     void *object_ctx;
-#ifndef __arm__
     const nd_dl698_record_port_t *record_port;
     const nd_dl698_report_port_t *report_port;
     const nd_dl698_security_port_t *security_port;
     const nd_dl698_esam_port_t *esam_port;
     const nd_dl698_connect_security_port_t *connect_port;
-#endif
-    void *record_ctx;
-    void *report_ctx;
     void *security_ctx;
     void *esam_ctx;
     void *connect_ctx;
+#endif
+    void *record_ctx;
+    void *report_ctx;
     void *meter;                /* opaque product context */
     const uint8_t *tsa;         /* 6-byte meter address */
     uint8_t channel;

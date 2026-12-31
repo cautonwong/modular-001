@@ -700,8 +700,8 @@ static __attribute__((noinline)) int program_list_clear(void *instance,
                           buf, sizeof(buf));
 }
 
-static __attribute__((noinline)) int program_list_add(
-    void *instance, uint8_t idx, uint32_t oad, uint8_t tag)
+static __attribute__((noinline)) int program_list_update(
+    void *instance, uint8_t idx, uint32_t oad, uint8_t tag, uint8_t *out_cnt)
 {
     const program_list_t *list = &k_program_lists[idx];
     uint8_t buf[52];
@@ -730,8 +730,17 @@ static __attribute__((noinline)) int program_list_add(
         nd_mbase_MeterWr_SetTime_flag(MBASE_OF(instance)) =
             sets_time ? 0x5Au : 0u;
     }
-    record_event_no_mesg_pro(instance, NULL, list->record_id, NULL,
-                             cnt == 0u ? 1 : -1);
+    *out_cnt = cnt;
+    return ret;
+}
+
+static __attribute__((noinline)) int program_list_add(
+    void *instance, uint8_t idx, uint32_t oad, uint8_t tag)
+{
+    uint8_t cnt = 0u;
+    int ret = program_list_update(instance, idx, oad, tag, &cnt);
+    record_event_no_mesg_pro(instance, NULL, k_program_lists[idx].record_id,
+                             NULL, cnt == 0u ? 1 : -1);
     return ret < 0 ? ret : 1;
 }
 
@@ -1827,6 +1836,16 @@ static int record_empty_result(uint8_t *buf, uint8_t d645)
 }
 
 /* caplen != NULL selects the 645 wire dialect; NULL selects 698 A-XDR. */
+#ifdef __arm__
+#define REC_STORAGE(c) ((c)->instance)
+#define REC_RES(c)     ((c)->instance)
+#define REC_PLAT(c)    ((c)->instance)
+#else
+#define REC_STORAGE(c) ((c)->record_storage)
+#define REC_RES(c)     ((c)->resource)
+#define REC_PLAT(c)    ((c)->platform)
+#endif
+
 static __attribute__((noinline)) int record_data_package(
     nd_dl698_record_ctx_t *ctx, const nd_dl698_record_req_t *req,
     const uint16_t *caplen)
@@ -1864,7 +1883,7 @@ static __attribute__((noinline)) int record_data_package(
         }
     }
     uint32_t oad_schem = req->oad | ((uint32_t)schem << 13);
-    if (nd_record_storage_save_index(ctx->record_storage, oad_schem,
+    if (nd_record_storage_save_index(REC_STORAGE(ctx), oad_schem,
                                      &save_idx) < 0) {
         return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
     }
@@ -1881,7 +1900,7 @@ static __attribute__((noinline)) int record_data_package(
             interval = 0u;
             ci.mode = 0u;
         }
-        (void)nd_log_output_port(ctx->resource, save_idx, ctx->apdu_cache,
+        (void)nd_log_output_port(REC_RES(ctx), save_idx, ctx->apdu_cache,
                                  1u, &ci);
         if (req->selector != 9u) {
             ci.mode = req->mode;
@@ -1917,8 +1936,8 @@ static __attribute__((noinline)) int record_data_package(
     };
     uint16_t read_num = ci.valid_num;
     for (uint16_t i = ci.curr_num; i < read_num; i++) {
-        nd_platform_watchdog_kick(ctx->platform);
-        if (nd_log_output_port(ctx->resource, save_idx, ctx->apdu_cache,
+        nd_platform_watchdog_kick(REC_PLAT(ctx));
+        if (nd_log_output_port(REC_RES(ctx), save_idx, ctx->apdu_cache,
                                ci.unit_size, &ci) < 0) {
             return -ND_DL698_RECORD_DAR_OTHERS_ERROR;
         }
@@ -2001,7 +2020,13 @@ int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
         return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
     }
     nd_dl698_record_ctx_t ctx = {
-        instance, instance, instance, instance, scratch, 0u, NULL
+        .instance = instance,
+        .apdu_cache = scratch,
+#ifndef __arm__
+        .record_storage = instance,
+        .resource = instance,
+        .platform = instance,
+#endif
     };
     nd_dl698_record_req_t req = {
         oad, 9u, 0u, last_no, 0u, 0xFFFFFFFFu, 0u, 0u, columns, rcsd_n, out,

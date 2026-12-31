@@ -4,7 +4,12 @@
 #include <string.h>
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 #include "components/protocol/dl698/nd698_wire.h"
+
+__attribute__((weak)) int nd698_link_object_call(
+    void *ctx, const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
+{ (void)ctx; (void)req; if (rsp != NULL) rsp->dar = DAR_OTHERS_ERROR; return -1; }
 
 /* Wire choices for GET and SET/ACTION. */
 enum {
@@ -34,7 +39,9 @@ typedef struct {
     uint16_t capacity;
     uint8_t dar;
     uint8_t no_reply;
+#ifndef __arm__
     nd_dl698_object_fn method;
+#endif
 } nd698_obj_call_t;
 
 typedef struct {
@@ -68,6 +75,7 @@ static int item_oad(nd698_walk_t *walk, uint32_t *oad)
     return 0;
 }
 
+#ifndef __arm__
 /* Object OI class to port method; GET alone may read energy and demand. */
 static nd_dl698_object_fn object_method(const nd_dl698_object_port_t *port,
                                         uint8_t access, uint8_t oia1)
@@ -99,6 +107,7 @@ static nd_dl698_object_fn object_method(const nd_dl698_object_port_t *port,
     return *(const nd_dl698_object_fn *)(const void *)((const uint8_t *)port
                                                        + off);
 }
+#endif
 
 static inline __attribute__((always_inline)) void fill_object_request(nd_dl698_object_req_t *dst,
                                 const nd698_request_t *req, uint8_t channel,
@@ -150,6 +159,17 @@ static int object_prepare(const nd698_engine_bind_t *bind,
         call->dar = DAR_TIME_TAG_INVALID;
         return ND698_CALL_FAIL;
     }
+#ifdef __arm__
+    {
+        uint8_t oia1 = ND698_OAD_OIA1(call->oad);
+        if ((oia1 >= 16u) || (((0xC1FFu >> oia1) & 1u) == 0u)
+            || ((oia1 < 2u) && (call->access != ND_DL698_ACCESS_GET))) {
+            call->dar = (call->access == ND_DL698_ACCESS_GET)
+                            ? DAR_OBJECT_NOT_EXIST : DAR_RW_REJECT;
+            return ND698_CALL_FAIL;
+        }
+    }
+#else
     call->method = object_method(bind->object_port, call->access,
                                  ND698_OAD_OIA1(call->oad));
     if (call->method == NULL) {
@@ -157,6 +177,7 @@ static int object_prepare(const nd698_engine_bind_t *bind,
                         ? DAR_OBJECT_NOT_EXIST : DAR_RW_REJECT;
         return ND698_CALL_FAIL;
     }
+#endif
     return 0;
 }
 
@@ -177,7 +198,11 @@ static int object_run(const nd698_engine_bind_t *bind,
     port_rsp.length = 0;
     port_rsp.dar = DAR_SUCCESS;
     port_rsp.no_reply = 0;
+#ifdef __arm__
+    r = nd698_link_object_call(bind->meter, &port_req, &port_rsp);
+#else
     r = call->method(bind->object_ctx, &port_req, &port_rsp);
+#endif
     if (r < 0) {
         call->dar = (uint8_t)((port_rsp.dar > 0) ? port_rsp.dar
                                                  : DAR_OTHERS_ERROR);
@@ -324,7 +349,7 @@ static inline __attribute__((always_inline)) uint8_t broadcast_action_allowed(ui
  * Returns 0 continue, 1 stop the list, -1 malformed, -2 capacity. */
 __attribute__((noinline))
 static int set_action_item(nd698_walk_t *walk, uint8_t access,
-                           uint8_t choice, uint8_t *no_reply)
+                           uint8_t *no_reply)
 {
     const nd698_engine_bind_t *bind = walk->bind;
     const nd698_request_t *req = walk->req;
@@ -387,9 +412,6 @@ static int set_action_item(nd698_walk_t *walk, uint8_t access,
             *no_reply = 1;
         }
     }
-    if (choice == ND698_SET_THEN_GET_LIST) {
-        return get_item(walk, 1);
-    }
     return (w->err != 0u) ? -2 : 0;
 }
 
@@ -445,7 +467,10 @@ nd698_result_t object_walk(const nd698_engine_bind_t *bind,
         if (is_get != 0u) {
             ok = (uint8_t)(get_item(&walk, 0) >= 0);
         } else {
-            int r = set_action_item(&walk, access, req->choice, no_reply);
+            int r = set_action_item(&walk, access, no_reply);
+            if ((r == 0) && (req->choice == ND698_SET_THEN_GET_LIST)) {
+                r = get_item(&walk, 1);
+            }
             if (r < 0) {
                 result.dar = (r == -2) ? DAR_BUFFER_OVERFLOW
                                        : DAR_OTHERS_ERROR;
