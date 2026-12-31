@@ -388,35 +388,85 @@ int nd_esam_transceive(nd_esam_t *dev, const uint8_t head[4],
                        const uint8_t *tx, uint16_t tx_len,
                        uint8_t *rx, uint16_t rx_capacity, uint16_t *rx_len)
 {
-    nd_esam_async_storage_t storage;
-    nd_esam_async_t *op;
-    uint32_t now = 0u;
-    uint32_t guard = 0u;
-    uint32_t wait;
-    int result;
+    uint8_t hdr[4];
+    uint8_t lrc, byte, busy = 0u, err = 1u;
+    uint16_t i, count;
+    int r;
 
-    op = nd_esam_transceive_start(dev, &storage, head, tx, tx_len, rx,
-                                  rx_capacity, rx_len, now);
-    if (op == NULL) {
+    if (dev == NULL || head == NULL || rx == NULL || rx_len == NULL
+        || (tx == NULL && tx_len != 0u)) {
         return 0;
     }
-    for (;;) {
-        result = nd_esam_transceive_step(dev, op, now);
-        if (result != 0) {
-            return result > 0 ? nd_esam_async_result(op) : 0;
+    lrc = (uint8_t)(head[0] ^ head[1] ^ head[2] ^ head[3]
+                    ^ (uint8_t)(tx_len >> 8) ^ (uint8_t)tx_len);
+    for (i = 0u; i < tx_len; i++) {
+        lrc ^= tx[i];
+    }
+    lrc = (uint8_t)~lrc;
+
+    chip_select(dev, 0);
+    bus_delay(dev, ND_ESAM_CS_SETTLE_US);
+    if (send_byte(dev, 0x55u) != 0) return 0;
+    for (i = 0u; i < 4u; i++) {
+        if (send_byte(dev, head[i]) != 0) return 0;
+    }
+    if (send_byte(dev, (uint8_t)(tx_len >> 8)) != 0
+        || send_byte(dev, (uint8_t)tx_len) != 0) {
+        return 0;
+    }
+    for (i = 0u; i < tx_len; i++) {
+        if (send_byte(dev, tx[i]) != 0) return 0;
+    }
+    if (send_byte(dev, lrc) != 0) return 0;
+    bus_delay(dev, ND_ESAM_TX_HOLD_US);
+    chip_select(dev, 1);
+    bus_delay(dev, ND_ESAM_CS_HOLD_US);
+
+    for (uint8_t attempt = 0u; attempt < ND_ESAM_ATTEMPTS; attempt++) {
+        busy = 0u;
+        chip_select(dev, 0);
+        bus_delay(dev, ND_ESAM_CS_SETTLE_US);
+        if (busy != 0x55u) {
+            for (uint32_t polls = 0u; polls < ND_ESAM_TIMEOUT_POLLS; polls++) {
+                r = receive_byte(dev, &byte);
+                if (r != 0) return 0;
+                if (byte == 0x55u) {
+                    busy = 0x55u;
+                    break;
+                }
+            }
         }
-        wait = nd_esam_async_wait_us(op);
-        if (wait != 0u) {
-            bus_delay(dev, wait);
-            now += wait;
-        } else {
-            now++;
+        if (busy == 0x55u) {
+            for (i = 0u; i < 4u; i++) {
+                if (receive_byte(dev, &hdr[i]) != 0) return 0;
+            }
+            if (hdr[0] == ND_ESAM_REPLY_HEADER
+                && hdr[1] == ND_ESAM_REPLY_HEADER_LOW) {
+                lrc = (uint8_t)(hdr[0] ^ hdr[1] ^ hdr[2] ^ hdr[3]);
+                count = (uint16_t)(((uint16_t)hdr[2] << 8) | hdr[3]);
+                if (count <= ND_ESAM_MAX_APDU && count <= rx_capacity) {
+                    *rx_len = count;
+                    for (i = 0u; i < count; i++) {
+                        if (receive_byte(dev, &rx[i]) != 0) return 0;
+                        lrc ^= rx[i];
+                    }
+                    if (receive_byte(dev, &byte) != 0) return 0;
+                    err = (uint8_t)((uint8_t)~lrc != byte);
+                } else {
+                    err = 1u;
+                }
+            } else {
+                err = 1u;
+            }
         }
-        if (++guard > 100000u) {
-            nd_esam_async_abort(op);
-            return 0;
+        chip_select(dev, 1);
+        bus_delay(dev, ND_ESAM_RETRY_GAP_US);
+        dev->link_ok = (uint8_t)(attempt + 1u < ND_ESAM_ATTEMPTS);
+        if (err == 0u) {
+            return (int)(((uint16_t)hdr[0] << 8) | hdr[1]);
         }
     }
+    return 0;
 }
 
 int nd_esam_link_ok(const nd_esam_t *dev)
