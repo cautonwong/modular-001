@@ -152,49 +152,18 @@ struct resource_table_t;
 
 typedef struct stategrid_context_t
 {
-#ifdef ND_RESOURCE_TOOL_TEST
-    const struct resource_table_t *resource_table;
-#endif
-    uint16_t resource_used[4];
-    uint8_t *apdu_cache;
-    /* 698 engine scratch and one shared frame/TX buffer; both are allocated
-     * from the 698 resource block once in the composition root. */
+    /* Hot pointers and scalar flags kept in the first 124 bytes so Cortex-M0
+     * Thumb-1 2-byte ldr/str [rX, #imm] reaches them without literal offsets. */
+    struct mbase_control_block_t *mbase;
     uint8_t *dl698_scratch;
     uint8_t *dl698_tx;
-    /* One APDU work area serves every 698 link; its owner serializes use. */
+    uint8_t *apdu_cache;
     nd698_apdu_work_t *dl698_work;
-    struct tm time;
-    struct upgrade_info_t upgrade_info;
-    struct fifo_t pipe_rtc;
-    struct fifo_t pipe_key;
-    struct fifo_t pipe_uart[4];
-    uint8_t ac_power_status;
-    uint8_t reset_flag;
-    uint8_t need_data_recovery;
-    uint32_t ac_power_off_sec_cnt;
-    uint32_t ms;
-    struct mbase_control_block_t *mbase;
-    nd_demand_adapter_storage_t demand_storage;
+    stategrid_board_state_t *board;
     struct nd_demand_adapter *demand;
-    /* Energy snapshot: the block adapter and the store storage live in the
-     * instance, not in file-scope globals. legacy_energy_offset is the
-     * measured 172-byte power-off record; the flag and EC2 indices are the
-     * other sources the first-boot adoption mirrors from Check_EC_recover. */
-    nd_eeprom_block_t energy_block;
-    nd_pulse_snapshot_storage_t energy_store_storage;
     nd_pulse_store_t *energy_store;
-    metering_storage_t energy_storage;
     metering_state_t *energy;
-    struct nd_energy_ledger ledger;
-    stategrid_698_link_t dl698_links[STG_698_LINK_COUNT];
-    stategrid_645_link_t dl645_link;
-    uint32_t legacy_energy_offset;
-    uint32_t legacy_energy_flag_offset;
-    uint32_t legacy_energy_ec2_energy_index;
-    uint32_t legacy_energy_ec2_month_index;
-    uint8_t storage_fault;
-    /* MAC-error suspension state; the event engine owns it per instance. */
-    nd_mac_suspend_state_storage_t mac_suspend;
+    struct load_control_state *relay_control;
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
     struct fifo_t *records;
@@ -203,13 +172,37 @@ typedef struct stategrid_context_t
     void *dl698_record_ctx;
     const nd_display_data_port_t *display_data;
     const nd_freeze_data_port_t *freeze_data;
+    uint32_t ms;
+    uint32_t ac_power_off_sec_cnt;
+    uint16_t resource_used[4];
+    uint8_t ac_power_status;
+    uint8_t reset_flag;
+    uint8_t need_data_recovery;
+    uint8_t storage_fault;
     struct nd_fr698_report_state fr698_report;
+#ifdef ND_RESOURCE_TOOL_TEST
+    const struct resource_table_t *resource_table;
+#endif
+    struct tm time;
+    struct upgrade_info_t upgrade_info;
+    struct fifo_t pipe_rtc;
+    struct fifo_t pipe_key;
+    struct fifo_t pipe_uart[4];
+    nd_demand_adapter_storage_t demand_storage;
+    nd_eeprom_block_t energy_block;
+    nd_pulse_snapshot_storage_t energy_store_storage;
+    metering_storage_t energy_storage;
+    struct nd_energy_ledger ledger;
+    stategrid_698_link_t dl698_links[STG_698_LINK_COUNT];
+    stategrid_645_link_t dl645_link;
+    uint32_t legacy_energy_offset;
+    uint32_t legacy_energy_flag_offset;
+    uint32_t legacy_energy_ec2_energy_index;
+    uint32_t legacy_energy_ec2_month_index;
+    nd_mac_suspend_state_storage_t mac_suspend;
     relay_control_ui_state_t relay_ui;
-    /* Relay load control owns instance storage like demand. */
     load_control_storage_t relay_control_storage;
-    struct load_control_state *relay_control;
     stg698_connect_t cfg_connect;
-    stategrid_board_state_t *board;
     nd_app_core_t core;
     stg_work_area_t work;
 } stategrid_context_t;
