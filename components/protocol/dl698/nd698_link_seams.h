@@ -19,5 +19,8 @@ nd_dl698_connect_status_t nd698_link_connect_symmetry_consult(void *ctx, const n
 nd_dl698_connect_status_t nd698_link_connect_esam_session_info(void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds);
 int nd698_link_record_read(void *ctx, const nd_dl698_record_req_t *req, nd_dl698_record_rsp_t *rsp);
 int nd698_link_record_captures(void *ctx, uint32_t oad, uint32_t *list, uint8_t capacity);
+#ifdef __arm__
+int nd698_link_apply_effect(void *meter, uint8_t kind, uint8_t client, uint8_t channel, uint32_t value);
+#endif
 
 #endif

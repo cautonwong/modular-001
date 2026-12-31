@@ -32,16 +32,20 @@ int stategrid_wiring_metering_apps(stategrid_context_t *ctx)
     /* Demand and relay load control use instance storage; no heap. */
     ctx->demand = nd_demand_adapter_init(
         &ctx->demand_storage, &nd_mbase_active_power(ctx->mbase));
+#ifndef __arm__
     if (ctx->demand == NULL)
     {
         return -1;
     }
+#endif
 
     ctx->relay_control = load_control_init(&ctx->relay_control_storage);
+#ifndef __arm__
     if (ctx->relay_control == NULL)
     {
         return -1;
     }
+#endif
     return 0;
 }
 

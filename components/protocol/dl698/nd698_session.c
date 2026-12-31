@@ -19,6 +19,11 @@ __attribute__((weak)) nd_dl698_connect_status_t nd698_link_connect_symmetry_cons
 __attribute__((weak)) nd_dl698_connect_status_t nd698_link_connect_esam_session_info(
     void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds)
 { (void)ctx; (void)req; (void)timeout_seconds; return ND_DL698_CONNECT_ESAM_INFO_ERROR; }
+#ifdef __arm__
+__attribute__((weak)) int nd698_link_apply_effect(
+    void *meter, uint8_t kind, uint8_t client, uint8_t channel, uint32_t value)
+{ (void)meter; (void)kind; (void)client; (void)channel; (void)value; return 0; }
+#endif
 
 #include "domains/common/secure_wipe.h"
 /* CONNECT mechanism modes on the wire. */
@@ -66,6 +71,11 @@ void nd698_session_init(nd698_session_t *session)
 static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
                         uint8_t client, uint8_t channel, uint32_t value)
 {
+#ifdef __arm__
+    if (nd698_link_apply_effect(sink->meter, (uint8_t)kind, client, channel, value) != 0) {
+        sink->status = -1;
+    }
+#else
     if (sink->count < sink->capacity) {
         sink->items[sink->count].kind = kind;
         sink->items[sink->count].client = client;
@@ -75,6 +85,7 @@ static void push_effect(nd698_effect_sink_t *sink, nd698_effect_kind_t kind,
     } else if (sink->dropped != NULL) {
         (*sink->dropped)++;
     }
+#endif
 }
 
 /* The session's RN is authentication state; release, timeout and forced

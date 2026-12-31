@@ -39,10 +39,15 @@ typedef struct {
 /* Effect sink shared by the engine queue and the session. A full sink drops
  * the newest entry and counts it, so the target keeps the order it saw. */
 typedef struct {
+#ifdef __arm__
+    void *meter;
+    int status;
+#else
     nd698_effect_t *items;
     uint8_t capacity;
     uint8_t count;
     uint32_t *dropped;
+#endif
 } nd698_effect_sink_t;
 
 /* Request/response work area shared by every 698 link on one product. The

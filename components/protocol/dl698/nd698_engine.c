@@ -42,20 +42,26 @@ typedef struct {
     nd698_lease_t lease;
     uint8_t response_ctrl;
     uint8_t tx_phase;
+#ifndef __arm__
     uint8_t effect_count;
+#endif
     uint8_t rx_frame_ok;
     uint8_t last_ca;
     nd698_engine_bind_t bind;
     uint32_t work_since;
     uint32_t now;
+#ifndef __arm__
     uint32_t dropped;
+#endif
     uint8_t *apdu;
     nd698_rx_frame_t rx;
     nd698_segment_rx_t segment;
     nd698_session_t session;
     nd698_request_t request;
     nd698_esam_fields_t esam_fields;
+#ifndef __arm__
     nd698_effect_t effects[8];
+#endif
 } nd698_engine_t;
 
 _Static_assert(sizeof(nd698_engine_t) <= ND698_ENGINE_STORAGE_MAX,
@@ -98,10 +104,15 @@ static int lease_has_response(const nd698_engine_t *engine)
 
 static void sink_begin(nd698_engine_t *engine, nd698_effect_sink_t *sink)
 {
+#ifdef __arm__
+    sink->meter = engine->bind.meter;
+    sink->status = 0;
+#else
     sink->items = engine->effects;
     sink->capacity = 8;
     sink->count = engine->effect_count;
     sink->dropped = &engine->dropped;
+#endif
 }
 
 size_t nd698_engine_size(void)
@@ -334,7 +345,11 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
             fail_dar = DAR_OTHERS_ERROR;
             goto fail;
         }
-        engine->effect_count = sink.count;
+#ifndef __arm__
+    #ifndef __arm__
+    engine->effect_count = sink.count;
+#endif
+#endif
         resp[0] = (uint8_t)(service | 0x80u);
         resp[1] = request->piid;
         engine->response_len = (uint16_t)(2 + body_len);
@@ -658,7 +673,9 @@ void nd698_engine_tick(void *storage, uint32_t now_seconds)
     }
     sink_begin(engine, &sink);
     nd698_session_tick(&engine->session, now_seconds, &sink);
+#ifndef __arm__
     engine->effect_count = sink.count;
+#endif
 }
 
 __attribute__((noinline))
@@ -758,13 +775,25 @@ int nd698_engine_disconnect(void *storage, uint8_t client, uint8_t channel)
     sink_begin(engine, &sink);
     nd698_session_disconnect(&engine->session, &engine->bind, client, channel,
                              &sink);
+#ifdef __arm__
+    return sink.status;
+#else
+#ifndef __arm__
     engine->effect_count = sink.count;
+#endif
     return 0;
+#endif
 }
 
 uint8_t nd698_engine_take_effects(void *storage, nd698_effect_t *effects,
                                   uint8_t capacity)
 {
+#ifdef __arm__
+    (void)storage;
+    (void)effects;
+    (void)capacity;
+    return 0;
+#else
     nd698_engine_t *engine = storage;
     uint8_t count;
     if ((engine == NULL) || (effects == NULL) || (capacity == 0u)) {
@@ -779,10 +808,16 @@ uint8_t nd698_engine_take_effects(void *storage, nd698_effect_t *effects,
     }
     engine->effect_count = (uint8_t)(engine->effect_count - count);
     return count;
+#endif
 }
 
 uint32_t nd698_engine_effects_dropped(void *storage)
 {
+#ifdef __arm__
+    (void)storage;
+    return 0;
+#else
     const nd698_engine_t *engine = storage;
     return (engine == NULL) ? 0 : engine->dropped;
+#endif
 }

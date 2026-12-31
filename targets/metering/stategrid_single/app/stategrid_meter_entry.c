@@ -5,6 +5,7 @@
 #include "components/profiles/stategrid_single/include/port.h"
 #include "targets/metering/stategrid_single/board/board_io.h"
 #include "components/protocol/dl698/nd698_engine.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 #include "components/protocol/dl698/nd698_frame.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_report_port.h"
@@ -119,6 +120,48 @@ static void stategrid_698_frame_to_out(stategrid_context_t *instance,
     (void)fifoBuf_putData(link->out, instance->dl698_tx, tx.length);
 }
 
+#ifdef __arm__
+__attribute__((noinline))
+int nd698_link_apply_effect(void *meter, uint8_t kind, uint8_t client,
+                            uint8_t channel, uint32_t value)
+{
+    stategrid_context_t *instance = (stategrid_context_t *)meter;
+    struct mbase_control_block_t *m = sg_mbase(instance);
+
+    switch (kind) {
+    case ND698_EFFECT_CONNECT_SET:
+        nd_mbase_connect_status(m)[channel][client] = 1;
+        nd_mbase_current_connect_channel(m)[client] = channel;
+        nd_mbase_connect_timeout_cnt(m)[channel][client] = 0;
+        break;
+    case ND698_EFFECT_CONNECT_CLEAR:
+    case ND698_EFFECT_SESSION_TIMEOUT:
+        nd_mbase_esam_connect_timeout(m)[channel][client] = 0;
+        /* fall through */
+    case ND698_EFFECT_CONNECT_REJECT:
+        nd_mbase_connect_status(m)[channel][client] = 0;
+        nd_mbase_connect_timeout(m)[channel][client] = 0;
+        break;
+    case ND698_EFFECT_CONNECT_DEADLINE:
+        nd_mbase_connect_timeout(m)[channel][client] = value;
+        break;
+    case ND698_EFFECT_ESAM_DEADLINE:
+        nd_mbase_esam_connect_timeout(m)[channel][client] = value;
+        break;
+    case ND698_EFFECT_PROGRAM_LIST_CLEAR:
+        return nd_record_storage_clear_program_list(instance, NULL, NULL);
+    case ND698_EFFECT_TERM_AUTH_CLEAR:
+        nd_mbase_term_auth_timeout(m) = 0;
+        break;
+    case ND698_EFFECT_CLIENT_ADDR_SET:
+        nd_mbase_clientaddr(m)[channel] = (uint8_t)value;
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+#else
 static int stategrid_698_apply_effect(stategrid_context_t *instance,
                                       struct mbase_control_block_t *m,
                                       const nd698_effect_t *effect)
@@ -174,6 +217,7 @@ static int stategrid_698_apply_effects(stategrid_context_t *instance,
     }
     return status;
 }
+#endif
 
 static void stategrid_698_poll(stategrid_698_link_t *link,
                                stategrid_context_t *instance)
@@ -220,7 +264,9 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
     }
 
     nd698_engine_tick(link->engine, rtc_mktime(&instance->time));
+#ifndef __arm__
     (void)stategrid_698_apply_effects(instance, link);
+#endif
 }
 
 int stategrid_dl698_disconnect(void *instance, uint8_t client,
@@ -244,9 +290,11 @@ int stategrid_dl698_disconnect(void *instance, uint8_t client,
     if (nd698_engine_disconnect(link->engine, client, channel) != 0) {
         return -1;
     }
+#ifndef __arm__
     if (stategrid_698_apply_effects(ctx, link) != 0) {
         return -1;
     }
+#endif
     return 1;
 }
 
@@ -402,6 +450,20 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
     return true;
 }
 
+#ifdef __arm__
+void nd645_link_on_frame(void *meter, uint8_t channel)
+{
+    struct mbase_control_block_t *m = sg_mbase((stategrid_context_t *)meter);
+    (void)channel;
+    nd_mbase_commdisp_ir485(m) = 2;
+}
+
+void nd645_link_on_handler(void *meter, const uint8_t handler[4])
+{
+    struct mbase_control_block_t *m = sg_mbase((stategrid_context_t *)meter);
+    memcpy(nd_mbase_handler_code(m), handler, 4);
+}
+#else
 static void stategrid_645_apply_effect(struct mbase_control_block_t *m,
                                        const nd645_effect_t *effect)
 {
@@ -424,6 +486,7 @@ static void stategrid_645_apply_effect(struct mbase_control_block_t *m,
         break;
     }
 }
+#endif
 
 int nd645_link_follow_report(void *ctx, nd_mut_span_t out)
 {
@@ -481,6 +544,7 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
         (void)fifoBuf_putData(rs485->out, instance->dl698_tx,
                               (uint16_t)length);
     }
+#ifndef __arm__
     {
         struct mbase_control_block_t *m = sg_mbase(instance);
         nd645_effect_t effect;
@@ -488,6 +552,7 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
             stategrid_645_apply_effect(m, &effect);
         }
     }
+#endif
 }
 
 __no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
@@ -805,20 +870,26 @@ stategrid_wiring_all(stategrid_context_t *instance)
 
         server->engine = nd_malloc(instance, control_block_645,
                                    nd645_engine_size());
+#ifndef __arm__
         if (server->engine == NULL)
         {
             return -1;
         }
+#endif
         server->meter = instance;
         bind.scratch = (nd_mut_span_t){ product->dl698_scratch,
                                         STG_698_SCRATCH_SIZE, 0 };
+#ifdef __arm__
+        bind.object_port = NULL;
+        bind.follow_report = NULL;
+#else
         bind.object_port = dl645_object_port();
+        bind.follow_report = nd645_link_follow_report;
+#endif
         bind.object_ctx = product;
         bind.meter = server->meter;
         bind.tsa = (nd_mbase_tsa(product->mbase));
-        (void)sg_mbase(instance);
         bind.channel = ND645_CHL_RS485_1;
-        bind.follow_report = nd645_link_follow_report;
         bind.follow_ctx = instance;
         nd645_engine_init(server->engine, nd645_engine_size(), &bind);
     }

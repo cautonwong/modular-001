@@ -9,6 +9,18 @@ __attribute__((weak)) int nd645_link_follow_report(void *ctx, nd_mut_span_t out)
     (void)out;
     return 0;
 }
+#ifdef __arm__
+__attribute__((weak)) void nd645_link_on_frame(void *meter, uint8_t channel)
+{
+    (void)meter;
+    (void)channel;
+}
+__attribute__((weak)) void nd645_link_on_handler(void *meter, const uint8_t handler[4])
+{
+    (void)meter;
+    (void)handler;
+}
+#endif
 
 #include "components/protocol/dl645/nd645_command.h"
 #include "components/protocol/dl645/nd645_frame.h"
@@ -23,15 +35,19 @@ typedef struct {
     uint8_t response_ctrl;
     uint8_t append_segment;
     uint8_t segment_no;
+#ifndef __arm__
     uint8_t effect_count;
     uint32_t dropped;
+#endif
     nd_span_t response;
     nd645_engine_bind_t bind;
     nd645_frame_t frame;
     nd645_request_t request;
     struct context_645_t link;
     nd645_follow_t follow;
+#ifndef __arm__
     nd645_effect_t effects[ND645_EFFECT_CAPACITY];
+#endif
     uint8_t follow_win[ND645_FOLLOW_WINDOW_MAX];
     uint8_t rx[ND645_RX_MAX];
 } nd645_engine_t;
@@ -56,6 +72,7 @@ void nd645_engine_init(void *storage, size_t size,
     nd645_report_reset(&engine->follow);
 }
 
+#ifndef __arm__
 static nd645_effect_t *effect_new(nd645_engine_t *engine)
 {
     nd645_effect_t *effect;
@@ -94,6 +111,7 @@ static void frame_effects(nd645_engine_t *engine)
         }
     }
 }
+#endif
 
 static void process_follow(nd645_engine_t *engine)
 {
@@ -182,7 +200,11 @@ static void process_frame(nd645_engine_t *engine)
 {
     nd645_request_t *request = &engine->request;
     nd645_route_t route;
+#ifdef __arm__
+    nd645_link_on_frame(engine->bind.meter, engine->bind.channel);
+#else
     frame_effects(engine);
+#endif
     nd645_request_decode(request, engine->rx, engine->frame.frame_len);
     request->sa = nd645_request_classify(request->addr, engine->bind.tsa);
     if (request->sa == SA_TYPE_NONE645) {
@@ -199,15 +221,18 @@ static void process_frame(nd645_engine_t *engine)
     engine->link.first_segment_MaxLen = MAX_READ_DATAFILED_LEN;
     engine->link.follow_segment_MaxLen = engine->follow.follow_max;
     if ((request->ctrl == 0x14u) && (request->data_len >= 12u)) {
-        nd645_effect_t *effect;
         memcpy(engine->link.password, request->data + 4, 4);
-        effect = effect_new(engine);
+#ifdef __arm__
+        nd645_link_on_handler(engine->bind.meter, request->data + 8);
+#else
+        nd645_effect_t *effect = effect_new(engine);
         if (effect != NULL) {
             effect->kind = ND645_EFFECT_HANDLER_STORE;
             effect->channel = 0;
             effect->value = 0;
             memcpy(effect->bytes, request->data + 8, 4);
         }
+#endif
     }
     route = nd645_request_route(request, engine->rx + 1, engine->bind.tsa);
     switch (route.dispatch) {
@@ -285,6 +310,12 @@ int nd645_engine_take_response(void *storage, nd_mut_span_t out)
 uint8_t nd645_engine_take_effects(void *storage, nd645_effect_t *effects,
                                   uint8_t capacity)
 {
+#ifdef __arm__
+    (void)storage;
+    (void)effects;
+    (void)capacity;
+    return 0;
+#else
     nd645_engine_t *engine = storage;
     uint8_t count;
     if ((engine == NULL) || (effects == NULL) || (capacity == 0u)) {
@@ -299,9 +330,15 @@ uint8_t nd645_engine_take_effects(void *storage, nd645_effect_t *effects,
     }
     engine->effect_count = (uint8_t)(engine->effect_count - count);
     return count;
+#endif
 }
 uint32_t nd645_engine_effects_dropped(void *storage)
 {
+#ifdef __arm__
+    (void)storage;
+    return 0;
+#else
     nd645_engine_t *engine = storage;
     return engine != NULL ? engine->dropped : 0;
+#endif
 }

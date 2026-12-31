@@ -61,11 +61,16 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         energy_config.block = (const nd_block_ops_t *)(const void *)eeprom;
         energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
         energy_config.blob_bytes = STG_ENERGY_SNAPSHOT_BLOB_BYTES;
+#ifdef __arm__
+        (void)nd_pulse_snapshot_init(&ctx->energy_store_storage,
+                                     &energy_config);
+#else
         if (nd_pulse_snapshot_init(&ctx->energy_store_storage,
                                    &energy_config) != 0)
         {
             return -1;
         }
+#endif
         ctx->energy_store = nd_pulse_snapshot_port(&ctx->energy_store_storage);
         ctx->legacy_energy_offset = persistent_addr + 3u;
         ctx->legacy_energy_flag_offset =

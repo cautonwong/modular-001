@@ -66,4 +66,9 @@ uint8_t nd645_engine_take_effects(void *engine, nd645_effect_t *effects,
                                   uint8_t capacity);
 uint32_t nd645_engine_effects_dropped(void *engine);
 
+#ifdef __arm__
+void nd645_link_on_frame(void *meter, uint8_t channel);
+void nd645_link_on_handler(void *meter, const uint8_t handler[4]);
+#endif
+
 #endif
