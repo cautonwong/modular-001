@@ -11,19 +11,19 @@
 #define ND645_EFFECT_CAPACITY 8u
 
 typedef struct {
-    nd645_engine_bind_t bind;
     uint16_t rx_len;
-    nd645_frame_t frame;
-    nd645_request_t request;
-    struct context_645_t link;
-    nd645_follow_t follow;
     uint8_t pending;
     uint8_t response_ctrl;
-    nd_span_t response;
     uint8_t append_segment;
     uint8_t segment_no;
     uint8_t effect_count;
     uint32_t dropped;
+    nd_span_t response;
+    nd645_engine_bind_t bind;
+    nd645_frame_t frame;
+    nd645_request_t request;
+    struct context_645_t link;
+    nd645_follow_t follow;
     nd645_effect_t effects[ND645_EFFECT_CAPACITY];
     uint8_t follow_win[ND645_FOLLOW_WINDOW_MAX];
     uint8_t rx[ND645_RX_MAX];

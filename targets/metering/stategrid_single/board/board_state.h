@@ -36,47 +36,58 @@ struct emu_voltage_adj_t {
 };
 
 typedef struct stategrid_board_state {
-    nd_eeprom_storage_t eeprom_storage;
+    /* Hot pointers and scalar counters packed into Thumb-1 immediate range. */
     nd_eeprom_t *eeprom;
-    uint8_t DEVICE_ERR;
-    uint8_t error_streak;
-    nd_mx25l3206e_storage_t flash_storage;
     nd_mx25l3206e_t *flash;
-    nd_esam_storage_t esam_storage;
     nd_esam_t *esam;
-    struct uart_chl_init_t uart_dev[7];
-    nd_rn8209_storage_t rn8209_storage;
     nd_rn8209_t *rn8209;
     int uart_ready;
-    uint8_t irq_fifo_buf[32];
-    struct fifo_t irq_fifo;
-    uint8_t meter_cover_cnt;
-    uint8_t wpulse_light_flag;
     uint32_t energy_pulse_count;
-    /* Relay feedback debounce counters owned by the SysTick handler. */
     uint16_t relay_off_chk;
     uint16_t relay_on_chk;
+    uint8_t DEVICE_ERR;
+    uint8_t error_streak;
+    uint8_t meter_cover_cnt;
+    uint8_t wpulse_light_flag;
+    uint8_t wpulse_light_open;
+    uint8_t wpulse_light_open_flag;
+    uint8_t wplse_light_width;
+    /* LCD shadow state owned by the display module through the root. */
+    struct {
+        struct {
+            uint8_t Alarm, Disp, Key, Run;
+        } flag;
+        uint8_t lcdcon[30];
+        uint8_t buffer[40];
+    } display;
+    nd_eeprom_storage_t eeprom_storage;
+    nd_mx25l3206e_storage_t flash_storage;
+    nd_esam_storage_t esam_storage;
+    nd_rn8209_storage_t rn8209_storage;
+    struct uart_chl_init_t uart_dev[7];
+    uint8_t irq_fifo_buf[32];
+    struct fifo_t irq_fifo;
     /* Timer link the board and app schedule on; one per meter. */
     struct ndv_time_link time_link;
     /* ISR registrations owned by the board dispatch. */
     struct isr_reg_ctx_t isr_table[IRQ_NUM];
     /* App wiring and calibration state the composition root binds once. */
     struct {
-        nd_bus_storage_t bus_storage;
         nd_bus_t *bus;
+        uint32_t over_Imax;
+        int32_t avg_activepower_sum;
+        uint16_t avg_activepower_cnt;
+        uint8_t tariff_last_period;
+        uint8_t rtc_battery_counter;
+        nd_bus_storage_t bus_storage;
         nd_block_ops_t eeprom_ops;
         nd_tariff_table_t tariff_table;
-        uint8_t tariff_last_period;
         struct factor_adj_meter_t factory3;
         struct ADJ_POFFSET_T adj_poffset;
-        uint32_t over_Imax;
         struct Rn8209AdjK_t rn8209_adj_k;
         struct adj_std_source_t adj_std;
         struct emu_voltage_adj_t emu_voltage_adj;
         uint8_t measurement_buffer[50];
-        uint16_t avg_activepower_cnt;
-        int32_t avg_activepower_sum;
-        uint8_t rtc_battery_counter;
         struct {
             struct fifo_t meter_events;
             uint8_t meter_events_buf[16];
@@ -86,17 +97,6 @@ typedef struct stategrid_board_state {
             uint8_t records_buf[64];
         } queues;
     } app;
-    /* LCD shadow state owned by the display module through the root. */
-    struct {
-        struct {
-            uint8_t Alarm, Disp, Key, Run;
-        } flag;
-        uint8_t lcdcon[30];
-        uint8_t buffer[40];
-    } display;
-    uint8_t wpulse_light_open;
-    uint8_t wpulse_light_open_flag;
-    uint8_t wplse_light_width;
 #if ND_BOARD_UART_MODE == ND_BOARD_MODE_IRQ
     nd_board_uart_rx_t uart_rx[ND_BOARD_UART_CHANNELS];
     nd_board_op_t uart_tx[ND_BOARD_UART_CHANNELS];
