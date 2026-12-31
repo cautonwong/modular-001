@@ -254,21 +254,16 @@ static int dl645_ir_atuh_request_step1(void *instance,
                                        struct context_645_t *ctx)
 {
     uint8_t *p_tx_cache = p_tx;
-    uint8_t buf[64] = { 0 }, tmp[16];
+    uint8_t rand8[8], ir30[30];
     int err = ir_request_ready(m, ctx);
     if (err != 0) return err;
-    (void)read_esam_no(instance, buf, sizeof(buf));
-    memcpy(tmp, &buf[5], 8);
-    mem_swap_cpy(&tmp[8], &p_rx[8], 8);
-    int k1_len = write_esam(instance, 0x80080803, tmp, 16);
+    mem_swap_cpy(rand8, &p_rx[8], 8);
+    int k1_len = nd_sg_ir_auth_step1(instance, rand8, 0, ir30);
     if (k1_len < 0) return SC_ERR_OTHER;
-    swap_append(&p_tx, buf + 7, 6);
-    if (read_esam_serial_number(instance, buf) < 0) return SC_ERR_OTHER;
-    swap_append(&p_tx, buf, 8);
-    swap_append(&p_tx, tmp, (uint16_t)k1_len);
-    if (read_esam_random(instance, 8, buf) < 0) return SC_ERR_OTHER;
-    swap_append(&p_tx, buf, 8);
-    nd_mbase_esam_power_close_dly(m) = 60;
+    swap_append(&p_tx, ir30, 6);
+    swap_append(&p_tx, ir30 + 6, 8);
+    swap_append(&p_tx, ir30 + 14, (uint16_t)k1_len);
+    swap_append(&p_tx, ir30 + 22, 8);
     *tx_len = (uint8_t)(p_tx - p_tx_cache);
     return 0;
 }
@@ -279,18 +274,15 @@ static int dl645_ir_atuh_request_step2(void *instance,
                                        uint8_t *tx_len,
                                        struct context_645_t *ctx)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t buf[8];
     uint32_t temp;
     (void)p_tx;
     int err = ir_request_ready(m, ctx);
     if (err != 0) return err;
     mem_swap_cpy(buf, &p_rx[8], 8);
-    if (write_esam(instance, 0x80060001, buf, 8) < 0) return SC_ERR_OTHER;
-    sg_param_read(port, IrAuthenTime, buf, 4);
-    mem_swap_cpy(&temp, buf, 4);
+    if (nd_sg_ir_auth_step2(instance, buf, &temp) < 0) return SC_ERR_OTHER;
     nd_mbase_auth_timeout_645(m) = 0;
-    nd_mbase_infrared_auth_timeout(m) = temp * 60;
+    nd_mbase_infrared_auth_timeout(m) = temp;
     *tx_len = 0;
     return 0;
 }

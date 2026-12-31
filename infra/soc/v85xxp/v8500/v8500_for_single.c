@@ -100,7 +100,7 @@ void cm0_systick_init(uint8_t cmd)
     }
 }
 
-extern __IO uint32_t ana_reg3_tmp;
+
 void v8500_clock_plll_config(uint32_t plll_freq, uint8_t with_rtc)
 {
     uint32_t reg3 = (ana_reg3_tmp & ~(ANA_REG3_BGPPD | ANA_REG3_RCHPD)) | ANA_REG3_PLLLPDN;

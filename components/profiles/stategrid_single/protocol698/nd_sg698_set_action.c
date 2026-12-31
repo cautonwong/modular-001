@@ -1753,6 +1753,45 @@ int nd_obj_action_parameter(void *ctx, const nd_obj_row_t *row,
 
 /* ---------------------------------------------------------- control ACT */
 
+__attribute__((noinline)) uint8_t nd_sg_relay_imax_update(struct mbase_control_block_t *m)
+{
+    if (nd_mbase_I_Prot(m) != 0
+        && (uint32_t)abs(nd_mbase_current_l(m)) > (nd_mbase_I_Prot(m) / 10u)) {
+        nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60u;
+        return 1;
+    }
+    return 0;
+}
+
+__attribute__((noinline)) void nd_sg_relay_keep_power_on(struct mbase_control_block_t *m)
+{
+    uint8_t sta = (uint8_t)(nd_mbase_sta(m) | F_RemoteRelayOn);
+    nd_mbase_alarmmin(m) = 0;
+    nd_mbase_imaxmin(m) = 0;
+    nd_mbase_limitmin(m) = 0;
+    if (nd_mbase_metertype(m) & (F_RelayonAuto_En + F_ExternRelay_En)) {
+        sta |= F_RemoteRelayOnDirect;
+        sta &= (uint8_t)~F_RemoteRelayOnAllow;
+    } else if (sta & (F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0)) {
+        sta |= F_RemoteRelayOnAllow;
+    }
+    nd_mbase_sta(m) = (uint8_t)(sta & (uint8_t)~(F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0));
+}
+
+__attribute__((noinline)) void nd_sg_relay_close_cmd(struct mbase_control_block_t *m, uint8_t direct)
+{
+    uint8_t sta = (uint8_t)(nd_mbase_sta(m) & (uint8_t)~(F_RemoteGaoJing0 + F_RemoteGaoJing1 + F_RemoteRelayOff));
+    if (direct) {
+        sta |= F_RemoteRelayOnDirect;
+        sta &= (uint8_t)~F_RemoteRelayOnAllow;
+    } else {
+        sta |= F_RemoteRelayOnAllow;
+    }
+    nd_mbase_sta(m) = sta;
+    nd_mbase_imaxmin(m) = 0;
+    nd_mbase_alarmmin(m) = 0;
+}
+
 int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
                           const nd_dl698_object_req_t *req,
                           nd_dl698_object_rsp_t *rsp)
@@ -1794,22 +1833,7 @@ int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
         uint8_t sta = nd_mbase_sta(m);
 
         if (method == 0x7F) {
-            nd_mbase_alarmmin(m) = 0;
-            nd_mbase_imaxmin(m) = 0;
-            nd_mbase_limitmin(m) = 0;
-            sta |= F_RemoteRelayOn;
-            if (nd_mbase_metertype(m)
-                & (F_RelayonAuto_En + F_ExternRelay_En)) {
-                sta |= F_RemoteRelayOnDirect;
-                sta &= (uint8_t)~F_RemoteRelayOnAllow;
-            } else if (sta
-                       & (F_RemoteRelayOff + F_RemoteGaoJing1
-                          + F_RemoteGaoJing0)) {
-                sta |= F_RemoteRelayOnAllow;
-            }
-            sta &= (uint8_t)~(F_RemoteRelayOff + F_RemoteGaoJing1
-                              + F_RemoteGaoJing0);
-            nd_mbase_sta(m) = sta;
+            nd_sg_relay_keep_power_on(m);
             nd_mbase_cmd_dostate(m) = 0x0080;
         } else {
             nd_mbase_sta(m) = (uint8_t)(sta & (uint8_t)~F_RemoteRelayOn);
@@ -1882,10 +1906,7 @@ int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
         nd_mbase_I_Prot(m) = buf_to_uint32_msb(password);
         get_param_bytes(port, ImaxProtectTime, password, 2);
         nd_mbase_Prot_time(m) = read_u16be(password);
-        if (nd_mbase_I_Prot(m) != 0
-            && (uint32_t)abs(nd_mbase_current_l(m))
-                   > (nd_mbase_I_Prot(m) / 10u)) {
-            nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60u;
+        if (nd_sg_relay_imax_update(m)) {
             if (nd_mbase_cmd_dostate(m) != 0x1000) {
                 nd_mbase_cmd_dostate(m) = 0x0400;
             }
@@ -1909,24 +1930,10 @@ int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
             }
             nd_mbase_password_err_cnt(m) = 0;
         }
-        sta = nd_mbase_sta(m);
-        if (*p == 0) {
-            sta |= F_RemoteRelayOnAllow;
-            nd_mbase_cmd_dostate(m) = 0x4000;
-        } else {
-            sta |= F_RemoteRelayOnDirect;
-            sta &= (uint8_t)~F_RemoteRelayOnAllow;
-            nd_mbase_cmd_dostate(m) = 0x8000;
-        }
-        sta &= (uint8_t)~(F_RemoteGaoJing0 + F_RemoteGaoJing1);
-        p++;
-        if (method == 0x83) {
-            p += 10;
-        }
-        sta &= (uint8_t)~F_RemoteRelayOff;
-        nd_mbase_sta(m) = sta;
-        nd_mbase_imaxmin(m) = 0;
-        nd_mbase_alarmmin(m) = 0;
+        (void)sta;
+        nd_sg_relay_close_cmd(m, *p != 0);
+        nd_mbase_cmd_dostate(m) = (*p == 0) ? 0x4000 : 0x8000;
+        p += (method == 0x83) ? 11 : 1;
     }
     nd_mbase_cmd_errstate(m) = 0;
     nd_mbase_relay_do(m) = 0xA5;
@@ -2058,27 +2065,7 @@ static __attribute__((noinline)) int f101_upsert(uint8_t *base, uint16_t oi,
     return 0;
 }
 
-static int f101_m127(void *instance, uint8_t *buf)
-{
-    uint16_t obj_oi, obj_right;
-    uint8_t *base;
-    uint8_t changed = 0;
 
-    if (f101_parse(buf, &obj_oi, &obj_right) < 0) {
-        return -DAR_OTHERS_ERROR;
-    }
-    base = f101_base(instance);
-    if (base[0] >= SEC_MAX) {
-        return -DAR_OTHERS_ERROR;
-    }
-    if (f101_upsert(base, obj_oi, obj_right, &changed) < 0) {
-        return -DAR_OTHERS_ERROR;
-    }
-    if (changed) {
-        f101_security_save(instance, base);
-    }
-    return 6;
-}
 
 static int f101_m128(void *instance, uint8_t *buf)
 {
@@ -2103,38 +2090,44 @@ static int f101_m128(void *instance, uint8_t *buf)
     return 3;
 }
 
-static int f101_m129(void *instance, uint8_t *buf)
+static int f101_upsert_cmd(void *instance, uint8_t *buf, uint8_t is_array)
 {
     uint8_t *p = buf;
-    uint8_t num, write_flag = 0;
+    uint8_t num = 1, changed = 0;
     uint16_t obj_oi, obj_right;
     uint8_t *base;
 
-    if (p[0] != TYPE_array) {
+    if (is_array) {
+        if (p[0] != TYPE_array) {
+            return -DAR_OTHERS_ERROR;
+        }
+        num = p[1];
+        p += 2;
+    } else if (f101_parse(p, &obj_oi, &obj_right) < 0) {
         return -DAR_OTHERS_ERROR;
     }
-    p++;
     base = f101_base(instance);
-    num = *p++;
-    if (base[0] > SEC_MAX) {
+    if (base[0] >= (is_array ? (SEC_MAX + 1u) : SEC_MAX)) {
         return -DAR_OTHERS_ERROR;
     }
     while (num--) {
-        p += 2;
-        if (p[0] != TYPE_OI || p[3] != TYPE_long_unsigned) {
-            return -DAR_OTHERS_ERROR;
+        if (is_array) {
+            p += 2;
+            if (p[0] != TYPE_OI || p[3] != TYPE_long_unsigned) {
+                return -DAR_OTHERS_ERROR;
+            }
+            obj_oi = read_u16be(p + 1);
+            obj_right = read_u16be(p + 4);
+            p += 6;
         }
-        obj_oi = read_u16be(p + 1);
-        obj_right = read_u16be(p + 4);
-        p += 6;
-        if (f101_upsert(base, obj_oi, obj_right, &write_flag) < 0) {
+        if (f101_upsert(base, obj_oi, obj_right, &changed) < 0) {
             return -DAR_OTHERS_ERROR;
         }
     }
-    if (write_flag) {
+    if (changed) {
         f101_security_save(instance, base);
     }
-    return (int)(p - buf);
+    return is_array ? (int)(p - buf) : 6;
 }
 
 static int connect_failure(void *instance, struct mbase_control_block_t *m,
@@ -2280,6 +2273,54 @@ static int store_esam_display(void *port, struct mbase_control_block_t *m,
     return -DAR_OTHERS_ERROR;
 }
 
+__attribute__((noinline)) int nd_sg_ir_auth_step1(
+    void *instance, const uint8_t *rand8, uint8_t client_index, uint8_t out_30[30])
+{
+    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t *buffer = nd_sg_profile_scratch(instance);
+    uint8_t tmp[16];
+    uint8_t *auth_buf;
+    uint32_t addr;
+    uint16_t txlen;
+    int k1_len;
+
+    (void)read_esam_no(instance, buffer, 162u);
+    memcpy(tmp, &buffer[5], 8);
+    memcpy(out_30, &buffer[7], 6);
+    memcpy(&tmp[8], rand8, 8);
+    auth_buf = client_index ? &tmp[8] : tmp;
+    addr = client_index ? 0x80080004u : 0x80080803u;
+    txlen = client_index ? 0x0008u : 0x0010u;
+    k1_len = write_esam(instance, addr, auth_buf, txlen);
+    if (k1_len < 0) {
+        return -1;
+    }
+    memcpy(out_30 + 14, auth_buf, 8);
+    if (write_esam(instance, 0x80360002u, out_30 + 6, 0) < 0) {
+        return -1;
+    }
+    if (write_esam(instance, 0x80040008u, out_30 + 22, 0) < 0) {
+        return -1;
+    }
+    nd_mbase_esam_power_close_dly(m) = 60;
+    return k1_len;
+}
+
+__attribute__((noinline)) int nd_sg_ir_auth_step2(
+    void *instance, const uint8_t *key8, uint32_t *timeout_sec)
+{
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    uint8_t buf[8];
+
+    memcpy(buf, key8, 8);
+    if (write_esam(instance, 0x80060001u, buf, 8) < 0) {
+        return -1;
+    }
+    (void)sg_param_read(port, IrAuthenTime, buf, 4);
+    *timeout_sec = buf_to_uint32_msb(buf) * 60u;
+    return 0;
+}
+
 static __attribute__((noinline)) int action_f100(
     void *ctx, void *port, struct mbase_control_block_t *m,
     const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp,
@@ -2364,39 +2405,25 @@ static __attribute__((noinline)) int action_f100(
         return 0;
     }
     case 0x0B: {
-        (void)read_esam_no(ctx, buffer, 162u);
-        memcpy(keybuf, &buffer[5], 8);
-        (void)write_esam(ctx, 0x80360002, buffer, 0);
-        memcpy(&keybuf[16], buffer, 8);
-        p += 2;
-        memcpy(&keybuf[8], p, 8);
-        uint8_t *auth_buf = client_index ? &keybuf[8] : keybuf;
-        addr = client_index ? 0x80080004u : 0x80080803u;
-        txlen = client_index ? 0x0008u : 0x0010u;
-        if (write_esam(ctx, addr, auth_buf, txlen) < 0) {
+        uint8_t ir30[30];
+        if (nd_sg_ir_auth_step1(ctx, p + 2, client_index, ir30) < 0) {
             return -DAR_OTHERS_ERROR;
         }
-        (void)write_esam(ctx, 0x80040008, &keybuf[24], 0);
         *out++ = 0;
         *out++ = 1;
         *out++ = TYPE_structure;
         *out++ = 4;
-        out = put_tlv(out, TYPE_octet_string, &keybuf[2], 6);
-        out = put_tlv(out, TYPE_octet_string, &keybuf[16], 8);
-        out = put_tlv(out, TYPE_octet_string, auth_buf, 8);
-        out = put_tlv(out, TYPE_RN, &keybuf[24], 8);
-        nd_mbase_esam_power_close_dly(m) = 60;
+        out = put_tlv(out, TYPE_octet_string, ir30, 6);
+        out = put_tlv(out, TYPE_octet_string, ir30 + 6, 8);
+        out = put_tlv(out, TYPE_octet_string, ir30 + 14, 8);
+        out = put_tlv(out, TYPE_RN, ir30 + 22, 8);
         rsp->length = (uint16_t)(out - rsp->data);
         return 10;
     }
     case 0x0C:
-        p += 2;
-        memcpy(buffer, p, 8);
-        if (write_esam(ctx, 0x80060001, buffer, 8) < 0) {
+        if (nd_sg_ir_auth_step2(ctx, p + 2, &temp) < 0) {
             return -DAR_OTHERS_ERROR;
         }
-        (void)sg_param_read(port, IrAuthenTime, buffer, 4);
-        temp = buf_to_uint32_msb(buffer) * 60u;
         if (client_index) {
             nd_mbase_term_auth_timeout(m) = temp;
             (void)stategrid_dl698_disconnect_all_channel(ctx, client_index);
@@ -2472,9 +2499,9 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
             (void)sg_param_write(port, SecurityMode_EXData, ptr_tmp,
                                  SecurityMode_EXData_LEN);
             return 2;
-        case 127: return f101_m127(ctx, buf);
+        case 127: return f101_upsert_cmd(ctx, buf, 0);
         case 128: return f101_m128(ctx, buf);
-        case 129: return f101_m129(ctx, buf);
+        case 129: return f101_upsert_cmd(ctx, buf, 1);
         default: return -DAR_RW_REJECT;
         }
     case 0xF201:

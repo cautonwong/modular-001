@@ -34,17 +34,7 @@ static signed char addr_result(uint8_t maddr_type, signed char status)
     return status;
 }
 
-static uint8_t relay_imax_update(struct mbase_control_block_t *m)
-{
-    if (!((abs(nd_mbase_current_l(m)) > (nd_mbase_I_Prot(m) / 10)) && nd_mbase_I_Prot(m) != 0)) return 0;
-    nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60;
-    return 1;
-}
-static void relay_set_direct(uint8_t *sta)
-{
-    *sta |= F_RemoteRelayOnDirect;
-    *sta &= (uint8_t)~(F_RemoteRelayOnAllow);
-}
+
 static void tm_to_buf(uint8_t *buf, const struct tm *t)
 {
     buf[0] = (uint8_t)t->tm_sec; buf[1] = (uint8_t)t->tm_min; buf[2] = (uint8_t)t->tm_hour;
@@ -321,21 +311,13 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     case 0x1A:
         sg_param_read(port, Remote_RelayOffTime, tmp, 2);
         *alarmmin = (((uint32_t)tmp[0] << 8) | tmp[1]) * 60u;
-        if (!relay_imax_update(m) && *alarmmin == 0) *imaxmin = 0;
+        if (!nd_sg_relay_imax_update(m) && *alarmmin == 0) *imaxmin = 0;
         break;
     case 0x1B:
-        *imaxmin = 0;
-        *alarmmin = 0;
-        if (mtype_v & (F_RelayonAuto_En + F_ExternRelay_En)) {
-            relay_set_direct(&sta_v);
-        } else {
-            sta_v |= F_RemoteRelayOnAllow;
-        }
-        break;
     case 0x1C:
-        if (*imaxmin > 0) *imaxmin = 0;
-        if (*alarmmin > 0) *alarmmin = 0;
-        relay_set_direct(&sta_v);
+        *sta = sta_v;
+        nd_sg_relay_close_cmd(m, cmd == 0x1C || (mtype_v & (F_RelayonAuto_En + F_ExternRelay_En)) != 0);
+        sta_v = *sta;
         break;
     case 0x1D:
     case 0x1E:
@@ -344,19 +326,12 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
         else sta_v = (uint8_t)((sta_v | F_RemoteGaoJing1) & ~F_RemoteGaoJing0);
         *limitmin = *(p_rx + 19) * 60 * 5;
         *alarmmin = 0;
-        (void)relay_imax_update(m);
+        (void)nd_sg_relay_imax_update(m);
         break;
     case 0x3A:
-        sta_v = (uint8_t)(sta_v | F_RemoteRelayOn);
-        *alarmmin = 0;
-        *imaxmin = 0;
-        *limitmin = 0;
-        if (mtype_v & (F_RelayonAuto_En + F_ExternRelay_En)) {
-            relay_set_direct(&sta_v);
-        } else if (sta_v & (F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0)) {
-            sta_v |= F_RemoteRelayOnAllow;
-        }
-        sta_v &= (uint8_t)~(F_RemoteRelayOff + F_RemoteGaoJing1 + F_RemoteGaoJing0);
+        *sta = sta_v;
+        nd_sg_relay_keep_power_on(m);
+        sta_v = *sta;
         break;
     default:
         break;

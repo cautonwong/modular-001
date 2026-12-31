@@ -58,4 +58,12 @@ enum MultiPort
     F_PortTouCut = 2
 };
 
+#include <stdint.h>
+struct mbase_control_block_t;
+uint8_t nd_sg_relay_imax_update(struct mbase_control_block_t *m);
+void nd_sg_relay_keep_power_on(struct mbase_control_block_t *m);
+void nd_sg_relay_close_cmd(struct mbase_control_block_t *m, uint8_t direct);
+int nd_sg_ir_auth_step1(void *instance, const uint8_t *rand8, uint8_t client_index, uint8_t out_30[30]);
+int nd_sg_ir_auth_step2(void *instance, const uint8_t *key8, uint32_t *timeout_sec);
+
 #endif

@@ -132,6 +132,8 @@ enum irq_en
 void log_set_time(struct tm *time);
 #endif
 
+extern volatile uint32_t ana_reg3_tmp;
+
 #endif
 
 
