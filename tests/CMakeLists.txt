@@ -319,7 +319,7 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/components/core/utils/utils.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/components/profiles/stategrid_single/object/generated/meta)
-        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
         target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
     if(name STREQUAL "test_meter_base_port")
@@ -327,7 +327,7 @@ foreach(src ${TEST_SOURCES})
             ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c)
         target_include_directories(${name} PRIVATE
             ${BLADE_ROOT}/targets/metering/stategrid_single/app)
-        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+        target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
         target_link_options(${name} PRIVATE -Wl,--gc-sections)
     endif()
     if(name STREQUAL "test_nd_bus")
@@ -684,14 +684,14 @@ target_sources(test_display_data_port PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
 )
 target_compile_options(test_display_data_port PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_display_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_freeze_data_port PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
 )
 target_compile_options(test_freeze_data_port PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_freeze_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_event_data_port PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_record_engine.c
@@ -708,7 +708,7 @@ target_include_directories(test_event_data_port SYSTEM PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
 )
 target_compile_options(test_event_data_port PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_event_data_port PRIVATE -Wl,--gc-sections -Wl,--allow-multiple-definition)
 target_sources(test_time_link PRIVATE
     ${BLADE_ROOT}/infra/soc/v85xxp/v8500/time_link.c
@@ -750,7 +750,7 @@ target_sources(test_dl698_esam_port PRIVATE
 target_compile_definitions(test_dl698_esam_port PRIVATE
     SG_ESAM_TEST_EXTERNAL_CHIP=1)
 target_compile_options(test_dl698_esam_port PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_dl698_esam_port PRIVATE -Wl,--gc-sections)
 target_sources(test_esam_port_bounds PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
@@ -760,7 +760,7 @@ target_sources(test_esam_port_bounds PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_axdr_codec.c
 )
 target_compile_options(test_esam_port_bounds PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_esam_port_bounds PRIVATE -Wl,--gc-sections)
 target_include_directories(test_esam_port_bounds PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/security
