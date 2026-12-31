@@ -356,7 +356,8 @@ static __attribute__((noinline)) void meter_base_on_poweron(
     uint8_t tmp[4] = {0,};
 
     read_mcu_rtc(0x00, &instance->time);
-    sg_ee_region_io(port, SG_EE_STATIC, 0u, (uint8_t *)mbase_cb,
+    sg_ee_region_io(port, SG_EE_STATIC, 0u,
+                    (uint8_t *)mbase_cb + nd_mbase_offset_static_section_start(),
                     (uint16_t)mbase_block_static_size, 0u);
 
     restore_persistent_tail(instance, port, mbase_cb);

@@ -4,13 +4,13 @@
 #include "targets/metering/stategrid_single/board/meter_config.h"
 #include "cpu_surport.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
-_Static_assert(nd_mbase_offset_static_section_start() == 0u,
-               "mbase static section must start at offset 0");
-_Static_assert(nd_mbase_offset_cache_section_start() == STG_RAM_MBASE_STATIC_SIZE,
-               "mbase cache section must follow static section");
+_Static_assert(nd_mbase_offset_cache_section_start() == 0u,
+               "mbase cache section must start at offset 0");
+_Static_assert(nd_mbase_offset_static_section_start() == STG_RAM_MBASE_CACHE_SIZE,
+               "mbase static section must follow cache section");
 _Static_assert(nd_mbase_offset_persistent_section_start()
-                   == STG_RAM_MBASE_STATIC_SIZE + STG_RAM_MBASE_CACHE_SIZE,
-               "mbase persistent section must follow cache section");
+                   == STG_RAM_MBASE_CACHE_SIZE + STG_RAM_MBASE_STATIC_SIZE,
+               "mbase persistent section must follow static section");
 
 int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 {

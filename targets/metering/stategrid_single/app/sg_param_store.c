@@ -247,6 +247,10 @@ int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
     stategrid_context_t *instance = ctx;
     uint32_t limit = (region == SG_EE_PERSIST) ? STG_RAM_MBASE_PERSISTENT_SIZE
                                                : STG_RAM_MBASE_STATIC_SIZE;
+    uint32_t sbase = nd_mbase_offset_static_section_start();
+    if (region < 2u && (uint32_t)off >= sbase) {
+        off = (uint16_t)(off - sbase);
+    }
     if (instance == NULL || region > 2u || buf == NULL
         || (uint32_t)off + len > limit) {
         return -1;
@@ -256,7 +260,7 @@ int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
         return nd_eeprom_storage_read(instance, base + off, (uint8_t *)buf, len) < 0
                    ? -1 : (int16_t)len;
     }
-    uint32_t chkoff = nd_mbase_offset_static_chksum();
+    uint32_t chkoff = nd_mbase_offset_static_chksum() - sbase;
     uint32_t *chk = NULL;
     if (region == SG_EE_STATIC && (uint32_t)off + len <= chkoff) {
         chk = &nd_mbase_static_chksum(instance->mbase);

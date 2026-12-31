@@ -67,7 +67,8 @@ static void static_region_io(void *instance, uint8_t region, uint8_t is_write)
     uint16_t sz = (uint16_t)(nd_mbase_offset_static_section_end()
                              - nd_mbase_offset_static_section_start() + 1u);
     (void)sg_ee_region_io(instance, region, 0u,
-                          (uint8_t *)((stategrid_context_t *)instance)->mbase,
+                          (uint8_t *)((stategrid_context_t *)instance)->mbase
+                              + nd_mbase_offset_static_section_start(),
                           sz, is_write);
 }
 

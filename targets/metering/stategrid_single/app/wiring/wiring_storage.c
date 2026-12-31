@@ -87,7 +87,8 @@ int stategrid_wiring_storage_restore(stategrid_context_t *ctx)
 {
     stategrid_context_t *instance = ctx;
     void *port = stategrid_resource_port(instance);
-    sg_ee_region_io(port, SG_EE_STATIC, 0u, (uint8_t *)instance->mbase,
+    sg_ee_region_io(port, SG_EE_STATIC, 0u,
+                    (uint8_t *)instance->mbase + nd_mbase_offset_static_section_start(),
                     (uint16_t)STG_RAM_MBASE_STATIC_SIZE, 0u);
 
     //复位次数
