@@ -16,11 +16,39 @@ _Static_assert(sizeof(struct nd_rn8209) <= sizeof(nd_rn8209_storage_t),
 #define ND_RN8209_DEFAULT_EMUCON 0x0001u
 #define ND_RN8209_DEFAULT_CIE 0x01u
 
+#if defined(__arm__)
+__attribute__((weak, noinline)) int nd_rn8209_bus_write(const nd_rn8209_bus_t *bus, const uint8_t *buf,
+                                                        uint16_t len, int hold_tx)
+{
+    return bus->write(bus->ctx, buf, len, hold_tx);
+}
+__attribute__((weak, noinline)) int nd_rn8209_bus_read(const nd_rn8209_bus_t *bus, uint8_t *buf, uint16_t len)
+{
+    return bus->read(bus->ctx, buf, len);
+}
+__attribute__((weak, noinline)) void nd_rn8209_bus_delay_us(const nd_rn8209_bus_t *bus, uint32_t us)
+{
+    if (bus->delay_us != NULL) {
+        bus->delay_us(bus->ctx, us);
+    }
+}
+__attribute__((weak, noinline)) void nd_rn8209_bus_reset(const nd_rn8209_bus_t *bus, int power_on)
+{
+    if (bus->reset != NULL) {
+        bus->reset(bus->ctx, power_on);
+    }
+}
+#endif
+
 static void bus_delay(nd_rn8209_t *dev, uint32_t us)
 {
+#if defined(__arm__)
+    nd_rn8209_bus_delay_us(&dev->config.bus, us);
+#else
     if (dev->config.bus.delay_us != NULL) {
         dev->config.bus.delay_us(dev->config.bus.ctx, us);
     }
+#endif
 }
 
 static int payload_matches(const uint8_t *left, const void *right, uint8_t len)
@@ -54,10 +82,17 @@ static int raw_write(nd_rn8209_t *dev, uint8_t reg, const void *buf,
     }
     frame[len + 1u] = (uint8_t)~sum;
 
+#if defined(__arm__)
+    return nd_rn8209_bus_write(&dev->config.bus, frame,
+                               (uint16_t)(len + 2u), 0) == 0
+               ? 0
+               : -1;
+#else
     return dev->config.bus.write(dev->config.bus.ctx, frame,
                                  (uint16_t)(len + 2u), 0) == 0
                ? 0
                : -1;
+#endif
 }
 
 nd_rn8209_t *nd_rn8209_init(nd_rn8209_storage_t *storage,
@@ -65,10 +100,16 @@ nd_rn8209_t *nd_rn8209_init(nd_rn8209_storage_t *storage,
 {
     struct nd_rn8209 *dev = (struct nd_rn8209 *)storage;
 
+#if defined(__arm__)
+    if (dev == NULL || config == NULL) {
+        return NULL;
+    }
+#else
     if (dev == NULL || config == NULL || config->bus.write == NULL
         || config->bus.read == NULL) {
         return NULL;
     }
+#endif
     dev->config = *config;
     return dev;
 }
@@ -88,15 +129,24 @@ int nd_rn8209_read(nd_rn8209_t *dev, uint8_t reg, void *buf, uint8_t len)
         int result;
 
         bus_delay(dev, 500);
+#if defined(__arm__)
+        result = nd_rn8209_bus_write(&dev->config.bus, &reg, 1, 1);
+#else
         result = dev->config.bus.write(dev->config.bus.ctx, &reg, 1, 1);
+#endif
         if (result == ND_RN8209_BUS_POWER_DOWN) {
             return ND_RN8209_BUS_POWER_DOWN;
         }
         if (result != 0) {
             continue;
         }
+#if defined(__arm__)
+        result = nd_rn8209_bus_read(&dev->config.bus, reply,
+                                    (uint16_t)(len + 1u));
+#else
         result = dev->config.bus.read(dev->config.bus.ctx, reply,
                                       (uint16_t)(len + 1u));
+#endif
         if (result == ND_RN8209_BUS_POWER_DOWN) {
             return ND_RN8209_BUS_POWER_DOWN;
         }
@@ -233,9 +283,13 @@ int nd_rn8209_control(nd_rn8209_t *dev, nd_rn8209_control_t control,
         if (param == NULL) {
             return -1;
         }
+#if defined(__arm__)
+        nd_rn8209_bus_reset(&dev->config.bus, 1);
+#else
         if (dev->config.bus.reset != NULL) {
             dev->config.bus.reset(dev->config.bus.ctx, 1);
         }
+#endif
         if (nd_rn8209_read_id(dev, &id) != 0) {
             return -1;
         }
@@ -253,9 +307,13 @@ int nd_rn8209_control(nd_rn8209_t *dev, nd_rn8209_control_t control,
         (void)nd_rn8209_command(dev, ND_RN8209_CMD_WR_DIS);
         return 0;
     case ND_RN8209_CONTROL_POWER_OFF:
+#if defined(__arm__)
+        nd_rn8209_bus_reset(&dev->config.bus, 0);
+#else
         if (dev->config.bus.reset != NULL) {
             dev->config.bus.reset(dev->config.bus.ctx, 0);
         }
+#endif
         return 0;
     case ND_RN8209_CONTROL_CHECK:
         if (param == NULL) {

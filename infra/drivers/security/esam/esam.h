@@ -45,6 +45,13 @@ typedef union {
 typedef struct nd_esam nd_esam_t;
 typedef struct nd_esam_async nd_esam_async_t;
 
+#if defined(__arm__)
+int nd_esam_bus_transfer(const nd_esam_bus_t *bus, uint8_t tx, uint8_t *rx);
+void nd_esam_bus_cs(const nd_esam_bus_t *bus, int high);
+void nd_esam_bus_power(const nd_esam_bus_t *bus, int on);
+void nd_esam_bus_delay_us(const nd_esam_bus_t *bus, uint32_t us);
+#endif
+
 nd_esam_t *nd_esam_init(nd_esam_storage_t *storage,
                         const nd_esam_config_t *config);
 int nd_esam_power_on(nd_esam_t *dev);

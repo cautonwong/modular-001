@@ -42,6 +42,14 @@ typedef union {
 typedef struct nd_eeprom nd_eeprom_t;
 typedef struct nd_eeprom_async nd_eeprom_async_t;
 
+#if defined(__arm__)
+int nd_eeprom_bus_read(const nd_eeprom_bus_t *bus, uint8_t device,
+                       uint16_t addr, uint8_t *buf, uint16_t len);
+int nd_eeprom_bus_write(const nd_eeprom_bus_t *bus, uint8_t device,
+                        uint16_t addr, const uint8_t *buf, uint16_t len);
+void nd_eeprom_bus_delay_us(const nd_eeprom_bus_t *bus, uint32_t us);
+#endif
+
 nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
                             const nd_eeprom_config_t *config);
 int nd_eeprom_read(nd_eeprom_t *dev, uint32_t addr, uint8_t *buf, uint16_t len);

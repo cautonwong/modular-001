@@ -33,9 +33,11 @@ static int bus_write(void *ctx, const uint8_t *buf, uint16_t len, int hold_tx)
     int result = 0;
     uint16_t i;
 
+#ifndef __arm__
     if (state == NULL) {
         return -1;
     }
+#endif
     if (!state->uart_ready) {
         uart_prepare(state);
     }
@@ -66,9 +68,11 @@ static int bus_read(void *ctx, uint8_t *buf, uint16_t len)
     size_t index = ND_BOARD_RN8209_UART;
     uint16_t i;
 
+#ifndef __arm__
     if (state == NULL) {
         return -1;
     }
+#endif
     nd_board_uart_rx_enable(state, index, 2);
     nd_board_uart_tx_enable(state, index, 0);
     for (i = 0; i < len; i++) {
@@ -114,9 +118,11 @@ static void bus_reset(void *ctx, int power_on)
 {
     stategrid_board_state_t *state = (stategrid_board_state_t *)ctx;
 
+#ifndef __arm__
     if (state == NULL) {
         return;
     }
+#endif
     reset_line();
     if (power_on) {
         nd_rn8209_tx_line_output();
@@ -125,19 +131,43 @@ static void bus_reset(void *ctx, int power_on)
     }
 }
 
+#if defined(__arm__)
+__attribute__((noinline)) int nd_rn8209_bus_write(const nd_rn8209_bus_t *bus, const uint8_t *buf,
+                                                  uint16_t len, int hold_tx)
+{
+    return bus_write(bus->ctx, buf, len, hold_tx);
+}
+int nd_rn8209_bus_read(const nd_rn8209_bus_t *bus, uint8_t *buf, uint16_t len)
+{
+    return bus_read(bus->ctx, buf, len);
+}
+__attribute__((noinline)) void nd_rn8209_bus_delay_us(const nd_rn8209_bus_t *bus, uint32_t us)
+{
+    bus_delay(bus->ctx, us);
+}
+__attribute__((noinline)) void nd_rn8209_bus_reset(const nd_rn8209_bus_t *bus, int power_on)
+{
+    bus_reset(bus->ctx, power_on);
+}
+#endif
+
 nd_rn8209_t *board_rn8209(stategrid_board_state_t *state)
 {
+#ifndef __arm__
     if (state == NULL) {
         return NULL;
     }
+#endif
     if (state->rn8209 == NULL) {
         nd_rn8209_config_t config = {
             .bus = {
                 .ctx = state,
+#ifndef __arm__
                 .write = bus_write,
                 .read = bus_read,
                 .delay_us = bus_delay,
                 .reset = bus_reset,
+#endif
             },
         };
 

@@ -54,26 +54,63 @@ _Static_assert(sizeof(struct nd_esam) <= sizeof(nd_esam_storage_t),
 _Static_assert(sizeof(struct nd_esam_async) <= sizeof(nd_esam_async_storage_t),
                "esam async storage too small");
 
+#if defined(__arm__)
+__attribute__((weak, noinline)) int nd_esam_bus_transfer(const nd_esam_bus_t *bus, uint8_t tx, uint8_t *rx)
+{
+    return bus->transfer(bus->ctx, tx, rx);
+}
+__attribute__((weak, noinline)) void nd_esam_bus_cs(const nd_esam_bus_t *bus, int high)
+{
+    bus->cs(bus->ctx, high);
+}
+__attribute__((weak, noinline)) void nd_esam_bus_power(const nd_esam_bus_t *bus, int on)
+{
+    bus->power(bus->ctx, on);
+}
+__attribute__((weak, noinline)) void nd_esam_bus_delay_us(const nd_esam_bus_t *bus, uint32_t us)
+{
+    if (bus->delay_us != NULL) {
+        bus->delay_us(bus->ctx, us);
+    }
+}
+#endif
+
 static void bus_delay(nd_esam_t *dev, uint32_t us)
 {
+#if defined(__arm__)
+    nd_esam_bus_delay_us(&dev->config.bus, us);
+#else
     if (dev->config.bus.delay_us != NULL) {
         dev->config.bus.delay_us(dev->config.bus.ctx, us);
     }
+#endif
 }
 
 static void chip_select(nd_esam_t *dev, int high)
 {
+#if defined(__arm__)
+    nd_esam_bus_cs(&dev->config.bus, high);
+#else
     dev->config.bus.cs(dev->config.bus.ctx, high);
+#endif
 }
 
 static int send_byte(nd_esam_t *dev, uint8_t byte)
 {
+#if defined(__arm__)
+    return nd_esam_bus_transfer(&dev->config.bus, byte, NULL);
+#else
     return dev->config.bus.transfer(dev->config.bus.ctx, byte, NULL);
+#endif
 }
 
 static int receive_byte(nd_esam_t *dev, uint8_t *byte)
 {
+#if defined(__arm__)
+    return nd_esam_bus_transfer(&dev->config.bus, 0, byte);
+#else
     return dev->config.bus.transfer(dev->config.bus.ctx, 0, byte);
+#endif
 }
 
 static uint32_t async_wait_constant(const struct nd_esam_async *op)
@@ -98,10 +135,16 @@ nd_esam_t *nd_esam_init(nd_esam_storage_t *storage,
 {
     struct nd_esam *dev = (struct nd_esam *)storage;
 
+#if defined(__arm__)
+    if (dev == NULL || config == NULL) {
+        return NULL;
+    }
+#else
     if (dev == NULL || config == NULL || config->bus.transfer == NULL
         || config->bus.cs == NULL || config->bus.power == NULL) {
         return NULL;
     }
+#endif
     dev->config = *config;
     dev->link_ok = 1;
     return dev;
@@ -113,7 +156,11 @@ int nd_esam_power_on(nd_esam_t *dev)
         return -1;
     }
     chip_select(dev, 1);
+#if defined(__arm__)
+    nd_esam_bus_power(&dev->config.bus, 1);
+#else
     dev->config.bus.power(dev->config.bus.ctx, 1);
+#endif
     return 0;
 }
 
@@ -122,7 +169,11 @@ int nd_esam_power_off(nd_esam_t *dev)
     if (dev == NULL) {
         return -1;
     }
+#if defined(__arm__)
+    nd_esam_bus_power(&dev->config.bus, 0);
+#else
     dev->config.bus.power(dev->config.bus.ctx, 0);
+#endif
     return 0;
 }
 

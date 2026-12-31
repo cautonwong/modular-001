@@ -8,9 +8,11 @@
 
 static void note_result(stategrid_board_state_t *state, int ok)
 {
+#ifndef __arm__
     if (state == NULL) {
         return;
     }
+#endif
     if (ok) {
         state->error_streak = 0;
         state->DEVICE_ERR &= (uint8_t)~(1u << 1);
@@ -31,9 +33,11 @@ static __attribute__((noinline)) int bus_io(void *ctx, uint8_t device, uint16_t 
     uint8_t prefix[2] = { (uint8_t)(addr >> 8), (uint8_t)addr };
     int result;
 
+#ifndef __arm__
     if (state == NULL) {
         return -1;
     }
+#endif
     if (write) {
         result = nd_board_iic_write(device, prefix, sizeof(prefix), buf, len);
     } else {
@@ -63,18 +67,39 @@ static void bus_delay(void *ctx, uint32_t us)
     mcu_delay_us((uint16_t)us);
 }
 
+#if defined(__arm__)
+int nd_eeprom_bus_read(const nd_eeprom_bus_t *bus, uint8_t device,
+                                                 uint16_t addr, uint8_t *buf, uint16_t len)
+{
+    return bus_io(bus->ctx, device, addr, buf, len, 0);
+}
+int nd_eeprom_bus_write(const nd_eeprom_bus_t *bus, uint8_t device,
+                                                  uint16_t addr, const uint8_t *buf, uint16_t len)
+{
+    return bus_io(bus->ctx, device, addr, buf, len, 1);
+}
+void nd_eeprom_bus_delay_us(const nd_eeprom_bus_t *bus, uint32_t us)
+{
+    bus_delay(bus->ctx, us);
+}
+#endif
+
 nd_eeprom_t *board_eeprom(stategrid_board_state_t *state)
 {
+#ifndef __arm__
     if (state == NULL) {
         return NULL;
     }
+#endif
     if (state->eeprom == NULL) {
         nd_eeprom_config_t config = {
             .bus = {
                 .ctx = state,
+#ifndef __arm__
                 .write = bus_write,
                 .read = bus_read,
                 .delay_us = bus_delay,
+#endif
             },
             .device_address = 0xA0,
             .page_size = 0x80,

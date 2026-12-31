@@ -40,11 +40,35 @@ _Static_assert(sizeof(struct nd_eeprom_async)
                    <= sizeof(nd_eeprom_async_storage_t),
                "eeprom async storage too small");
 
+#if defined(__arm__)
+__attribute__((weak, noinline)) int nd_eeprom_bus_read(const nd_eeprom_bus_t *bus, uint8_t device,
+                                                       uint16_t addr, uint8_t *buf, uint16_t len)
+{
+    return bus->read(bus->ctx, device, addr, buf, len);
+}
+__attribute__((weak, noinline)) int nd_eeprom_bus_write(const nd_eeprom_bus_t *bus, uint8_t device,
+                                                        uint16_t addr, const uint8_t *buf, uint16_t len)
+{
+    return bus->write(bus->ctx, device, addr, buf, len);
+}
+__attribute__((weak, noinline)) void nd_eeprom_bus_delay_us(const nd_eeprom_bus_t *bus, uint32_t us)
+{
+    if (bus->delay_us != NULL) {
+        bus->delay_us(bus->ctx, us);
+    }
+}
+#endif
+
 static __attribute__((noinline)) int read_once(nd_eeprom_t *dev, uint16_t addr,
                                                uint8_t *buf, uint16_t len)
 {
+#if defined(__arm__)
+    return nd_eeprom_bus_read(&dev->config.bus, dev->config.device_address,
+                              addr, buf, len);
+#else
     return dev->config.bus.read(dev->config.bus.ctx, dev->config.device_address,
                                 addr, buf, len);
+#endif
 }
 
 nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
@@ -52,11 +76,18 @@ nd_eeprom_t *nd_eeprom_init(nd_eeprom_storage_t *storage,
 {
     struct nd_eeprom *dev = (struct nd_eeprom *)storage;
 
+#if defined(__arm__)
+    if (dev == NULL || config == NULL || config->page_size == 0
+        || (config->page_size & (config->page_size - 1u)) != 0) {
+        return NULL;
+    }
+#else
     if (dev == NULL || config == NULL || config->bus.read == NULL
         || config->bus.write == NULL || config->page_size == 0
         || (config->page_size & (config->page_size - 1u)) != 0) {
         return NULL;
     }
+#endif
     dev->config = *config;
     /* The bus port carries a 16-bit address, so the useful capacity stops at
      * 64 KiB; clamping here makes the existing range checks reject the
@@ -166,10 +197,16 @@ int nd_eeprom_write_step(nd_eeprom_t *dev, nd_eeprom_async_t *op,
         return 0;
 
     case EEPROM_ASYNC_WRITE:
+#if defined(__arm__)
+        if (nd_eeprom_bus_write(&dev->config.bus, dev->config.device_address,
+                                (uint16_t)op->addr, op->buf,
+                                op->seg_len) != 0) {
+#else
         if (dev->config.bus.write(dev->config.bus.ctx,
                                   dev->config.device_address,
                                   (uint16_t)op->addr, op->buf,
                                   op->seg_len) != 0) {
+#endif
             op->attempts++;
             if (op->attempts >= ND_EEPROM_WRITE_ATTEMPTS) {
                 op->state = EEPROM_ASYNC_FAILED;
@@ -266,9 +303,15 @@ int nd_eeprom_write(nd_eeprom_t *dev, uint32_t addr, const uint8_t *buf,
         if (result != 0) {
             return result > 0 ? 0 : -1;
         }
+#if defined(__arm__)
+        if (nd_eeprom_async_waiting(op)) {
+            nd_eeprom_bus_delay_us(&dev->config.bus, 1000u);
+        }
+#else
         if (nd_eeprom_async_waiting(op) && dev->config.bus.delay_us != NULL) {
             dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
+#endif
     }
     nd_eeprom_async_abort(op);
     return -1;

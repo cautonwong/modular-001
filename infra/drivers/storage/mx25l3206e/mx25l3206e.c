@@ -52,15 +52,42 @@ static int in_range(const nd_mx25l3206e_t *dev, uint32_t addr, uint32_t len)
            && len <= dev->config.size - addr;
 }
 
+#if defined(__arm__)
+__attribute__((weak, noinline)) int nd_mx25l3206e_bus_select(const nd_mx25l3206e_bus_t *bus, int active)
+{
+    return bus->select(bus->ctx, active);
+}
+__attribute__((weak, noinline)) int nd_mx25l3206e_bus_transfer(const nd_mx25l3206e_bus_t *bus,
+                                                               const uint8_t *tx, uint16_t tx_len,
+                                                               uint8_t *rx, uint16_t rx_len)
+{
+    return bus->transfer(bus->ctx, tx, tx_len, rx, rx_len);
+}
+__attribute__((weak, noinline)) void nd_mx25l3206e_bus_delay_us(const nd_mx25l3206e_bus_t *bus, uint32_t us)
+{
+    if (bus->delay_us != NULL) {
+        bus->delay_us(bus->ctx, us);
+    }
+}
+#endif
+
 static int select_chip(nd_mx25l3206e_t *dev, int active)
 {
+#if defined(__arm__)
+    return nd_mx25l3206e_bus_select(&dev->config.bus, active);
+#else
     return dev->config.bus.select(dev->config.bus.ctx, active);
+#endif
 }
 
 static int transfer(nd_mx25l3206e_t *dev, const uint8_t *tx, uint16_t tx_len,
                     uint8_t *rx, uint16_t rx_len)
 {
+#if defined(__arm__)
+    return nd_mx25l3206e_bus_transfer(&dev->config.bus, tx, tx_len, rx, rx_len);
+#else
     return dev->config.bus.transfer(dev->config.bus.ctx, tx, tx_len, rx, rx_len);
+#endif
 }
 
 static int command(nd_mx25l3206e_t *dev, const uint8_t *tx, uint16_t tx_len,
@@ -115,10 +142,16 @@ nd_mx25l3206e_t *nd_mx25l3206e_init(nd_mx25l3206e_storage_t *storage,
 {
     struct nd_mx25l3206e *dev = (struct nd_mx25l3206e *)storage;
 
+#if defined(__arm__)
+    if (dev == NULL || config == NULL || config->size == 0) {
+        return NULL;
+    }
+#else
     if (dev == NULL || config == NULL || config->bus.select == NULL
         || config->bus.transfer == NULL || config->size == 0) {
         return NULL;
     }
+#endif
     dev->config = *config;
     return dev;
 }
@@ -357,20 +390,30 @@ static int mx_delay_wait(nd_mx25l3206e_t *dev, uint32_t timeout_ms)
     for (uint32_t ms = 0u; ; ms++) {
         if (status_ready(dev)) return 0;
         if (ms >= timeout_ms) return -1;
+#if defined(__arm__)
+        nd_mx25l3206e_bus_delay_us(&dev->config.bus, 1000u);
+#else
         if (dev->config.bus.delay_us != NULL) {
             dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
+#endif
     }
 }
 
 static int mx_wren_settle(nd_mx25l3206e_t *dev)
 {
     if (write_enable(dev) != 0) return -1;
+#if defined(__arm__)
+    for (uint32_t i = 0u; i < ND_MX25L3206E_WREN_SETTLE_MS; i++) {
+        nd_mx25l3206e_bus_delay_us(&dev->config.bus, 1000u);
+    }
+#else
     if (dev->config.bus.delay_us != NULL) {
         for (uint32_t i = 0u; i < ND_MX25L3206E_WREN_SETTLE_MS; i++) {
             dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
     }
+#endif
     return 0;
 }
 

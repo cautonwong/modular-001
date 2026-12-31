@@ -46,6 +46,14 @@ typedef union {
 typedef struct nd_mx25l3206e nd_mx25l3206e_t;
 typedef struct nd_mx25l3206e_async nd_mx25l3206e_async_t;
 
+#if defined(__arm__)
+int nd_mx25l3206e_bus_select(const nd_mx25l3206e_bus_t *bus, int active);
+int nd_mx25l3206e_bus_transfer(const nd_mx25l3206e_bus_t *bus,
+                               const uint8_t *tx, uint16_t tx_len,
+                               uint8_t *rx, uint16_t rx_len);
+void nd_mx25l3206e_bus_delay_us(const nd_mx25l3206e_bus_t *bus, uint32_t us);
+#endif
+
 nd_mx25l3206e_t *nd_mx25l3206e_init(nd_mx25l3206e_storage_t *storage,
                                     const nd_mx25l3206e_config_t *config);
 int nd_mx25l3206e_read_id(nd_mx25l3206e_t *dev, uint8_t id[3]);

@@ -81,6 +81,14 @@ typedef struct {
     uint16_t gain;
 } nd_rn8209_control_param_t;
 
+#if defined(__arm__)
+int nd_rn8209_bus_write(const nd_rn8209_bus_t *bus, const uint8_t *buf,
+                        uint16_t len, int hold_tx);
+int nd_rn8209_bus_read(const nd_rn8209_bus_t *bus, uint8_t *buf, uint16_t len);
+void nd_rn8209_bus_delay_us(const nd_rn8209_bus_t *bus, uint32_t us);
+void nd_rn8209_bus_reset(const nd_rn8209_bus_t *bus, int power_on);
+#endif
+
 nd_rn8209_t *nd_rn8209_init(nd_rn8209_storage_t *storage,
                             const nd_rn8209_config_t *config);
 int nd_rn8209_read(nd_rn8209_t *dev, uint8_t reg, void *buf, uint8_t len);
