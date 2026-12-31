@@ -1010,4 +1010,6 @@
 #define nd_mbase_size_id() ((uint32_t)sizeof(((struct mbase_control_block_t *)0)->id))
 #define nd_mbase_id(m) ((m)->id)
 
+#define nd_mbase_struct_size() ((uint32_t)sizeof(struct mbase_control_block_t))
+
 #endif

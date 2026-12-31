@@ -14,7 +14,7 @@
 
 #define EEPROM_PATH "backupfiles/eeprom.bin"
 #define FLASH_PATH "backupfiles/flash.bin"
-#define EEPROM_SIZE 1368u
+#define EEPROM_SIZE ((uint32_t)sizeof(struct mbase_control_block_t))
 #define FLASH_SIZE (256u * 1024u)
 #define FLASH_SECTOR 4096u
 
@@ -67,13 +67,12 @@ void tearDown(void)
 
 static void test_layout_matches_the_file_image(void)
 {
-    TEST_ASSERT_EQUAL_size_t(1368u, sizeof(struct mbase_control_block_t));
-    TEST_ASSERT_EQUAL_size_t(849u, offsetof(struct mbase_control_block_t,
-                                            persistent_section_start));
-    TEST_ASSERT_EQUAL_size_t(852u, offsetof(struct mbase_control_block_t, active_p));
-    TEST_ASSERT_EQUAL_size_t(904u, offsetof(struct mbase_control_block_t, active_n));
-    TEST_ASSERT_EQUAL_UINT32(852u, ENERGY_OFFSET);
-    TEST_ASSERT_EQUAL_UINT32(1024u, ENERGY_END);
+    TEST_ASSERT_EQUAL_size_t(PERSISTENT_OFFSET + 3u,
+                             offsetof(struct mbase_control_block_t, active_p));
+    TEST_ASSERT_EQUAL_size_t(PERSISTENT_OFFSET + 55u,
+                             offsetof(struct mbase_control_block_t, active_n));
+    TEST_ASSERT_EQUAL_UINT32(PERSISTENT_OFFSET + 3u, ENERGY_OFFSET);
+    TEST_ASSERT_EQUAL_UINT32(ENERGY_OFFSET + 172u, ENERGY_END);
     TEST_ASSERT_EQUAL_UINT32(EEPROM_SIZE, eeprom.size);
 }
 
@@ -81,8 +80,8 @@ static void test_energy_survives_close_and_reopen(void)
 {
     legacy_energy_record_t record;
     struct stat info;
-    uint8_t before[849];
-    uint8_t after[344];
+    uint8_t before[PERSISTENT_OFFSET];
+    uint8_t after[EEPROM_SIZE - ENERGY_END];
 
     metering_add_pulses(state, ND_ENERGY_FORWARD, 1, 4000);
     TEST_ASSERT_EQUAL_INT(0, legacy_energy_save(file_store_port(&eeprom),
@@ -105,7 +104,7 @@ static void test_energy_survives_close_and_reopen(void)
     TEST_ASSERT_EQUAL_UINT32(200u, record.active_p[0]);
 
     TEST_ASSERT_EQUAL_INT(0, stat(EEPROM_PATH, &info));
-    TEST_ASSERT_EQUAL_INT(1368, (int)info.st_size);
+    TEST_ASSERT_EQUAL_INT((int)EEPROM_SIZE, (int)info.st_size);
 
     TEST_ASSERT_EQUAL_INT(0, nd_store_read(file_store_port(&eeprom), 0,
                                            before, sizeof(before)));

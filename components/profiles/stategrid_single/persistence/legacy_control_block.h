@@ -91,65 +91,7 @@ struct mbase_control_block_t
     uint32_t volt_60;
     uint32_t report_2015state_cache;
 
-    /* Remaining dyn_cache fields (contiguous groups preserved intact) */
-    I_data_fields
-    U_data_fields
-    uint32_t frequency;
-    uint32_t volt_78;
-    uint32_t volt_120;
-    uint32_t curt_33;
-    uint32_t power_33;
-    int32_t active_avg_power;
-    uint32_t apparent_power;
-    int32_t power_factor;
-    uint32_t blt_alarm;
-    uint32_t UpGrade_max_block_count;
-    uint32_t UpGrade_CheckFlag;
-
-    uint8_t clientaddr[4];
-    uint8_t handler_code[4];
-    uint8_t connect_status[4][2];
-    uint32_t esam_connect_timeout[4][2];
-    uint32_t connect_timeout[4][2];
-    uint32_t connect_timeout_cnt[4][2];
-
-    uint8_t active_report_retry_dly[4];
-    uint8_t report_random_data[12];
-    uint8_t rand8_645[8];
-    uint8_t report_stat_read_cache645[12];
-    uint16_t run_state[8];
-
-    /* Contiguous event status group (EVENT_STS_OFF) */
-    uint8_t CoverOpenS_status;
-    uint8_t SwitchErrS_status;
-    uint8_t SwitchErrS_Record_En;
-    uint8_t PowerAbnormalS_status;
-    uint8_t EmuErrS_status;
-    uint8_t RTCErrS_status;
-
-    /* Contiguous event duration group (EVENT_DUR_OFF) */
-    uint8_t OverCurrentAS_duration;
-    uint8_t PowerOffS_duration;
-    uint8_t CoverOpenS_duration;
-    uint8_t SwitchErrS_duration;
-    uint8_t PowerAbnormalS_duration;
-    uint8_t EmuErrS_duration;
-    uint8_t RTCErrS_duration;
-    uint8_t ZeroLineErrS_duration;
-
-    /* Contiguous powerdown event flags (pd[0..1]) */
-    uint8_t pd_cover_EndRecord_flag;
-    uint8_t pd_active_flag_update;
-
-    /* Contiguous low-power event counters (low[0..2]) */
-    uint32_t battery_used_time_cnt;
-    uint32_t PowerOffS_time_low_power_cnt;
-    uint32_t CoverOpenS_time_low_power_cnt;
-    uint32_t PowerAbnormalS_time_low_power_cnt;
-
-    uint8_t report_stat_645[108];
-    struct tm v_powerdown_tm;
-    uint32_t _cache_align_pad[2];
+    uint32_t _cache_align_pad;
     uint8_t _cache_align_b[3];
     dyn_cache_end  //------------------------------------------------------
 
@@ -291,6 +233,66 @@ struct mbase_control_block_t
     uint8_t persistent_blank_space[4*9];
 
     dyn_persistent_end
+
+    /* Cold volatile dyn_cache tail (zeroed at init, not persisted) */
+    /* Remaining dyn_cache fields (contiguous groups preserved intact) */
+    I_data_fields
+    U_data_fields
+    uint32_t frequency;
+    uint32_t volt_78;
+    uint32_t volt_120;
+    uint32_t curt_33;
+    uint32_t power_33;
+    int32_t active_avg_power;
+    uint32_t apparent_power;
+    int32_t power_factor;
+    uint32_t blt_alarm;
+    uint32_t UpGrade_max_block_count;
+    uint32_t UpGrade_CheckFlag;
+
+    uint8_t clientaddr[4];
+    uint8_t handler_code[4];
+    uint8_t connect_status[4][2];
+    uint32_t esam_connect_timeout[4][2];
+    uint32_t connect_timeout[4][2];
+    uint32_t connect_timeout_cnt[4][2];
+
+    uint8_t active_report_retry_dly[4];
+    uint8_t report_random_data[12];
+    uint8_t rand8_645[8];
+    uint8_t report_stat_read_cache645[12];
+    uint16_t run_state[8];
+
+    /* Contiguous event status group (EVENT_STS_OFF) */
+    uint8_t CoverOpenS_status;
+    uint8_t SwitchErrS_status;
+    uint8_t SwitchErrS_Record_En;
+    uint8_t PowerAbnormalS_status;
+    uint8_t EmuErrS_status;
+    uint8_t RTCErrS_status;
+
+    /* Contiguous event duration group (EVENT_DUR_OFF) */
+    uint8_t OverCurrentAS_duration;
+    uint8_t PowerOffS_duration;
+    uint8_t CoverOpenS_duration;
+    uint8_t SwitchErrS_duration;
+    uint8_t PowerAbnormalS_duration;
+    uint8_t EmuErrS_duration;
+    uint8_t RTCErrS_duration;
+    uint8_t ZeroLineErrS_duration;
+
+    /* Contiguous powerdown event flags (pd[0..1]) */
+    uint8_t pd_cover_EndRecord_flag;
+    uint8_t pd_active_flag_update;
+
+    /* Contiguous low-power event counters (low[0..2]) */
+    uint32_t battery_used_time_cnt;
+    uint32_t PowerOffS_time_low_power_cnt;
+    uint32_t CoverOpenS_time_low_power_cnt;
+    uint32_t PowerAbnormalS_time_low_power_cnt;
+
+    uint8_t report_stat_645[108];
+    struct tm v_powerdown_tm;
 
     int id;
     os_fields

@@ -346,9 +346,7 @@ static void handle_inner(nd698_engine_t *engine, uint16_t offset,
             goto fail;
         }
 #ifndef __arm__
-    #ifndef __arm__
-    engine->effect_count = sink.count;
-#endif
+        engine->effect_count = sink.count;
 #endif
         resp[0] = (uint8_t)(service | 0x80u);
         resp[1] = request->piid;

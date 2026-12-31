@@ -133,9 +133,7 @@ _Static_assert(STG_RAM_METADATA_USED <= STG_RAM_METADATA_SIZE,
 #define STG_RAM_MBASE_PERSISTENT_SIZE                                   \
     ((uint32_t)(nd_mbase_offset_persistent_section_end()                 \
                 - nd_mbase_offset_persistent_section_start() + 1u))
-#define STG_RAM_MBASE_USED                                              \
-    (STG_RAM_MBASE_STATIC_SIZE + STG_RAM_MBASE_CACHE_SIZE               \
-     + STG_RAM_MBASE_PERSISTENT_SIZE)
+#define STG_RAM_MBASE_USED nd_mbase_struct_size()
 
 _Static_assert(STG_RAM_MBASE_USED <= STG_RAM_MBASE_BLOCK_SIZE,
                "stategrid_meter mbase sections exceed the mbase block");
