@@ -367,23 +367,9 @@ void irq_transform_to_instance(stategrid_context_t * instance)
 void IOStateCheckInit(stategrid_board_state_t *state);
 
 
-__attribute__((noinline)) static void clock_pll_config(uint8_t with_rtc)
+static void clock_pll_config(uint8_t with_rtc)
 {
-    CLK_InitTypeDef CLK_Struct;
-
-    CLK_Struct.ClockType = CLK_TYPE_AHBSRC | CLK_TYPE_PLLL | CLK_TYPE_HCLK | CLK_TYPE_PCLK;
-    if (with_rtc) CLK_Struct.ClockType |= CLK_TYPE_RTCCLK;
-    CLK_Struct.AHBSource = CLK_AHBSEL_LSPLL;
-    CLK_Struct.PLLL.Frequency = CLK_PLLL_26_2144MHz;
-    CLK_Struct.PLLL.Source = CLK_PLLLSRC_XTALL;
-    CLK_Struct.PLLL.State = CLK_PLLL_ON;
-    CLK_Struct.HCLK.Divider = 1;
-    CLK_Struct.PCLK.Divider = 1;
-    if (with_rtc) {
-        CLK_Struct.RTCCLK.Source = 0;
-        CLK_Struct.RTCCLK.Divider = 0;
-    }
-    CLK_ClockConfig(&CLK_Struct);
+    v8500_clock_plll_config(CLK_PLLL_26_2144MHz, with_rtc);
 }
 
 void mcu_main_frequency_mode(uint8_t clk_mode)

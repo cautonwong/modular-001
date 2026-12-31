@@ -6,6 +6,7 @@
 
 void lcd_init(uint8_t power_mode);
 void MComp1Init(void);
+void v8500_clock_plll_config(uint32_t plll_freq, uint8_t with_rtc);
 void v85xxp_clear_watchdog(void);
 void fnINTTC3_Init(uint8_t cmd);
 void start_emu_signal_pro(void);

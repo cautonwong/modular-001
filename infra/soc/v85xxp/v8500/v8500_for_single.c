@@ -100,24 +100,33 @@ void cm0_systick_init(uint8_t cmd)
     }
 }
 
+void v8500_clock_plll_config(uint32_t plll_freq, uint8_t with_rtc)
+{
+    static uint32_t s_ana_reg3;
+    uint32_t reg3 = (s_ana_reg3 & ~(ANA_REG3_BGPPD | ANA_REG3_RCHPD)) | ANA_REG3_PLLLPDN;
+
+    ANA->REG3 = reg3 & ~ANA_REG3_PLLLPDN;
+    MISC2->CLKSEL = 0;
+    ANA->REGA &= ~BIT6;
+    ANA->REG2 &= ~BIT7;
+    s_ana_reg3 = reg3;
+    ANA->REG3 = reg3;
+    ANA->REG9 = (ANA->REG9 & ~ANA_REG9_PLLLSEL) | plll_freq;
+    PMU->CONTROL = (PMU->CONTROL & ~PMU_CONTROL_PLLL_SEL) | CLK_PLLLSRC_XTALL;
+    if (with_rtc) {
+        PMU->CONTROL &= ~PMU_CONTROL_RTCLK_SEL;
+        RTC_PrescalerConfig(0);
+    }
+    while (!(ANA->COMPOUT & ANA_COMPOUT_LOCKL)) {
+    }
+    MISC2->CLKSEL = CLK_AHBSEL_LSPLL;
+    MISC2->CLKDIVH = 0;
+    MISC2->CLKDIVP = 0;
+}
+
 static void sys_clock_config(uint32_t frequency)
 {
-    CLK_InitTypeDef CLK_Struct;
-
-    CLK_Struct.ClockType = CLK_TYPE_AHBSRC \
-                          |CLK_TYPE_PLLL   \
-                          |CLK_TYPE_HCLK   \
-                          |CLK_TYPE_PCLK  \
-                          |CLK_TYPE_RTCCLK;
-    CLK_Struct.AHBSource      = CLK_AHBSEL_LSPLL;
-    CLK_Struct.PLLL.Frequency = frequency;
-    CLK_Struct.PLLL.Source    = CLK_PLLLSRC_XTALL;
-    CLK_Struct.PLLL.State     = CLK_PLLL_ON;
-    CLK_Struct.HCLK.Divider   = 1;
-    CLK_Struct.PCLK.Divider   = 1;
-    CLK_Struct.RTCCLK.Source = 0;
-    CLK_Struct.RTCCLK.Divider = 0;
-    CLK_ClockConfig(&CLK_Struct);
+    v8500_clock_plll_config(frequency, 1u);
 }
 
 static void sysclk_at_3m2768(uint16_t flag)
@@ -1110,38 +1119,37 @@ static const LCD_InitType lcd_init_on = {
     .BKFILL = LCD_BKFILL_0,
 };
 
-static const LCD_IOInitType lcd_io_on = {
-    .SegCtrl0 = (BIT2| BIT3| BIT8| BIT9| BIT10| BIT11 | BIT0 | BIT1),
-    .SegCtrl1 = (BIT29| BIT28| BIT25| BIT24| BIT23| BIT22| BIT21| BIT17| BIT16| BIT15| BIT10| BIT9| BIT8),
-    .SegCtrl2 = (BIT2| BIT3| BIT4| BIT10| BIT11),
-    .COMMode = LCD_TYPE_6COM,
-};
-
-static const LCD_IOInitType lcd_io_off = {
-    .COMMode = LCD_TYPE_6COM,
-};
-
 uint8_t lcd_init(uint8_t power_mode)
-{   
+{
     LCD_TypeDef *lcd = LCD;
-    ANA_TypeDef *ana = ANA;
-    switch(power_mode)
-    {
-        case AC_POWER_ON:
-          MISC2->HCLKEN |= BIT6;//打开lcd时钟
-          lcd_port_config(AC_POWER_ON);
+    uint32_t ctrl;
 
-          LCD_Init((LCD_InitType *)&lcd_init_on);
-          LCD_BiasModeConfig(LCD_BMODE_DIV4);
-          LCD_VoltageConfig(LCD_VOL_INC60MV);
-          LCD_Cmd((LCD_IOInitType *)&lcd_io_on, ENABLE);
-            break;
-        default:
-          lcd_port_config(AC_POWER_OFF);
-          lcd->CTRL &=~LCD_CTRL_EN;
-          MISC2->HCLKEN &= (~(uint32_t)BIT6);
-          LCD_Cmd((LCD_IOInitType *)&lcd_io_off, DISABLE);
-            break;
+    if (power_mode == AC_POWER_ON) {
+        MISC2->HCLKEN |= BIT6;
+        lcd_port_config(AC_POWER_ON);
+        LCD_Init((LCD_InitType *)&lcd_init_on);
+        LCD_BiasModeConfig(LCD_BMODE_DIV4);
+        LCD_VoltageConfig(LCD_VOL_INC60MV);
+        ctrl = (lcd->CTRL & ~(LCD_CTRL_TYPE | LCD_CTRL_EN)) | LCD_TYPE_6COM;
+        lcd->CTRL = ctrl;
+        lcd->SEGCTRL0 = (BIT2| BIT3| BIT8| BIT9| BIT10| BIT11 | BIT0 | BIT1);
+        lcd->SEGCTRL1 = (BIT29| BIT28| BIT25| BIT24| BIT23| BIT22| BIT21| BIT17| BIT16| BIT15| BIT10| BIT9| BIT8);
+        lcd->SEGCTRL2 = (BIT2| BIT3| BIT4| BIT10| BIT11);
+        GPIOD->OEN |= 0x3Fu;
+        GPIOD->IE  &= ~0x3Fu;
+        lcd->CTRL = ctrl | LCD_CTRL_EN;
+    } else {
+        lcd_port_config(AC_POWER_OFF);
+        lcd->CTRL &= ~LCD_CTRL_EN;
+        MISC2->HCLKEN &= ~(uint32_t)BIT6;
+        ctrl = (lcd->CTRL & ~LCD_CTRL_TYPE) | LCD_TYPE_6COM;
+        lcd->CTRL = ctrl | LCD_CTRL_EN;
+        lcd->CTRL = ctrl & ~LCD_CTRL_EN;
+        lcd->SEGCTRL0 = 0;
+        lcd->SEGCTRL1 = 0;
+        lcd->SEGCTRL2 = 0;
+        GPIOD->DAT &= ~0x3Fu;
+        GPIOD->OEN &= ~0x3Fu;
     }
     return true;
 }
