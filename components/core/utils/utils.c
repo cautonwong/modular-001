@@ -4,7 +4,9 @@
 #include <time.h>
 
 #include "components/core/utils/utils.h"
+#include <string.h>
 #include "components/core/types/type_def.h"
+#include "domains/common/calendar.h"
 
 
 /*
@@ -24,7 +26,6 @@ int check_date(int year, int month, int day, int hour, int min, int sec)
 }
 
 
-const unsigned int  DayTab[13] = { 0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
 
 
 uint8_t swap_byte_bit(uint8_t hex)
@@ -112,40 +113,9 @@ bool Isbcddataarray(uint8_t *src, uint8_t len)
     return BCD_Check(src, len) == 0;
 }
 /************************************************************************/
-const uint8_t  gui_HexVar[7] =
-{
-    0x00, 0x16, 0x32, 0x48, 0x64, 0x80, 0x96,
-};
-
 uint8_t bytehex_to_bcd(uint8_t hex)
 {
-    uint8_t t1, t2;
-
-    if (hex > 99)                       /* 不要超过0x99,超过的请调用函数IntHexToBcd */
-    {
-        return 0x99;
-    }
-
-    t1 = hex & 0x0F;                    /**< 取低4位进行转换 */
-
-    if (t1 > 9)                         /**< 判断低4位是否需要进位 */
-    {
-        t1 += 6;
-    }
-
-    t2 = hex >> 4;
-    t2 = gui_HexVar[t2];                /**< 获取高四位对应的BCD码的数值 */
-
-    hex = t1;
-    t1  = (hex & 0x0F) + (t2 & 0x0F);   /**< 低四位 */
-    t2  = (hex & 0xF0) + (t2 & 0xF0);   /**< 高四位 */
-
-    if (t1 > 9)                         /**< 低四位的进位判断 */
-    {
-        t1 += 6;
-    }
-
-    return t1 + t2;                     /**< 返回转换好的结果 */
+    return (hex > 99u) ? 0x99u : nd_calendar_bcd(hex);
 }
 
 
@@ -173,17 +143,8 @@ uint16_t shorthex_to_bcd(uint16_t hex)
 /***********************************************************************/
 unsigned int GetTotalDay( unsigned char* Addr )
 {
-  	unsigned int Day,Mon,Year;
-
-	Year= ( *(Addr+2) );
-	Mon = ( *(Addr+1) );
-	Day = ( *Addr );
-	if( (Mon < 1) || (Mon > 12) )
-		return 0;
-	Day = Day + DayTab[Mon] + Year*365 + (Year>>2) + 1;
-	if( ((Year&0x03) == 0) && (Mon <= 2) )
-		Day--;
-   	return Day;
+    return (unsigned int)nd_calendar_total_day(Addr[0], Addr[1],
+                                               (uint16_t)(2000u + Addr[2]));
 }
 
 /***********************************************************************/
@@ -194,48 +155,30 @@ unsigned int GetTotalDay( unsigned char* Addr )
 /***********************************************************************/
 unsigned char GetWeek( unsigned char* Addr )
 {
-	unsigned char Week;
+    return nd_calendar_weekday(Addr[0], Addr[1], (uint16_t)(2000u + Addr[2]));
+}
 
-	Week = (unsigned char)(( GetTotalDay( Addr ) + 5 ) % 7);
-	return Week;
+static void pack_bcd_le(unsigned char *dst, uint32_t val, uint32_t limit, uint8_t n)
+{
+    if (val > limit) {
+        memset(dst, 0, n);
+        return;
+    }
+    while (n--) {
+        uint32_t pair = val % 100u;
+        val /= 100u;
+        *dst++ = nd_calendar_bcd((uint8_t)pair);
+    }
 }
 
 void WORD_BCD2( unsigned char *BCD, unsigned int WORD )
 {
-	if( WORD > 9999 )
-	{
-		*BCD = 0x00;
-		*(BCD+1) = 0x00;
-		return;
-	}
-
-	*(BCD+1) = BYTE_BCD( (unsigned char)(WORD/100) );
-	*BCD = BYTE_BCD( (unsigned char)(WORD%100) );
+    pack_bcd_le(BCD, WORD, 9999u, 2u);
 }
-
 
 void HEX_BCD( unsigned char* BCD, unsigned long HEX )
 {
-	unsigned char i;
-
-	if( HEX > 99999999 )
-	{
-		*BCD = 0x00;
-		*(BCD+1) = 0x00;
-		*(BCD+2) = 0x00;
-		*(BCD+3) = 0x00;
-	}
-	else
-	{
-		for( i=0;i<4;i++ )
-		{
-			uint32_t low = HEX % 10u;
-			HEX /= 10u;
-			uint32_t high = HEX % 10u;
-			HEX /= 10u;
-			*BCD++ = (unsigned char)(low | (high << 4));
-		}
-	}
+    pack_bcd_le(BCD, (uint32_t)HEX, 99999999u, 4u);
 }
 
 
@@ -417,24 +360,7 @@ void ndv_memcopy(void *tb, void *sb, uint16_t length)
 }
 void ndv_move_buffer(uint8_t *sbuff, uint8_t *tbuff, uint16_t length)
 {
-    /* 先判断是否有正向移动重叠区域 */
-    if ((sbuff < tbuff) && (sbuff + length > tbuff))
-    {
-        /* 有就从反向移动 */
-        while (length != 0)                 /**< 根据长度进行移动 */
-        {
-            length--;
-            tbuff[length] = sbuff[length];  /**< 移动 */
-        }
-    }
-    else                                    /**< 其它情况进行正向移动 */
-    {
-        while (length != 0)
-        {
-            length--;
-            *tbuff++ = *sbuff++;            /**< 移动 */
-        }
-    }
+    memmove(tbuff, sbuff, length);
 }
 
 uint8_t mem_compare(void* data1, void* data2, uint16_t length)
