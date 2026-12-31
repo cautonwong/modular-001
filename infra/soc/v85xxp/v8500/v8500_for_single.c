@@ -101,28 +101,18 @@ void cm0_systick_init(uint8_t cmd)
 }
 
 extern __IO uint32_t ana_reg3_tmp;
-
 void v8500_clock_plll_config(uint32_t plll_freq, uint8_t with_rtc)
 {
     uint32_t reg3 = (ana_reg3_tmp & ~(ANA_REG3_BGPPD | ANA_REG3_RCHPD)) | ANA_REG3_PLLLPDN;
-
     ANA->REG3 = reg3 & ~ANA_REG3_PLLLPDN;
     MISC2->CLKSEL = 0;
-    ANA->REGA &= ~BIT6;
-    ANA->REG2 &= ~BIT7;
-    ana_reg3_tmp = reg3;
-    ANA->REG3 = reg3;
+    ANA->REGA &= ~BIT6; ANA->REG2 &= ~BIT7;
+    ana_reg3_tmp = reg3; ANA->REG3 = reg3;
     ANA->REG9 = (ANA->REG9 & ~ANA_REG9_PLLLSEL) | plll_freq;
     PMU->CONTROL = (PMU->CONTROL & ~PMU_CONTROL_PLLL_SEL) | CLK_PLLLSRC_XTALL;
-    if (with_rtc) {
-        PMU->CONTROL &= ~PMU_CONTROL_RTCLK_SEL;
-        RTC_PrescalerConfig(0);
-    }
-    while (!(ANA->COMPOUT & ANA_COMPOUT_LOCKL)) {
-    }
-    MISC2->CLKSEL = CLK_AHBSEL_LSPLL;
-    MISC2->CLKDIVH = 0;
-    MISC2->CLKDIVP = 0;
+    if (with_rtc) { PMU->CONTROL &= ~PMU_CONTROL_RTCLK_SEL; RTC_PrescalerConfig(0); }
+    while (!(ANA->COMPOUT & ANA_COMPOUT_LOCKL)) {}
+    MISC2->CLKSEL = CLK_AHBSEL_LSPLL; MISC2->CLKDIVH = 0; MISC2->CLKDIVP = 0;
 }
 
 static void sys_clock_config(uint32_t frequency)

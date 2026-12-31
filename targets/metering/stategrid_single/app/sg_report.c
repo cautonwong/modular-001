@@ -358,13 +358,12 @@ static __attribute__((noinline)) void report_retry_io(
         retry->cmdtype = nd_mbase_active_report_CMDtype(m);
         retry->piid = nd_mbase_report_piid(m);
     }
-    uint8_t *d0 = store ? dly : retry->retry_dly;
-    const uint8_t *s0 = store ? retry->retry_dly : dly;
-    uint8_t *d1 = store ? cnt : retry->retry_cnt;
-    const uint8_t *s1 = store ? retry->retry_cnt : cnt;
-    for (uint8_t i = 0; i < ND_REPORT_RETRY_COUNT; i++) {
-        d0[i] = s0[i];
-        d1[i] = s1[i];
+    if (store) {
+        memcpy(dly, retry->retry_dly, ND_REPORT_RETRY_COUNT);
+        memcpy(cnt, retry->retry_cnt, ND_REPORT_RETRY_COUNT);
+    } else {
+        memcpy(retry->retry_dly, dly, ND_REPORT_RETRY_COUNT);
+        memcpy(retry->retry_cnt, cnt, ND_REPORT_RETRY_COUNT);
     }
 }
 
@@ -750,13 +749,6 @@ static int report_follow(void *ctxp, nd_dl698_report_follow_action_t action,
         value->mask = follow_2015_mask_ctx(ctx, channel);
         return 1;
     }
-    if (action == ND_DL698_REPORT_CONFIRM_VARIANT) {
-        uint32_t base = value->oad & 0xffff0000u;
-        int is24 = (get_event_oad_class(base) == 24u);
-        value->oad = base + (is24 ? 0x00000600u : 0x00000200u);
-        value->sub = is24 ? 0xFFu : 0u;
-        return 1;
-    }
     return 0;
 }
 
@@ -968,10 +960,12 @@ uint8_t stategrid_report_3320_list_confirmed_all_channel(void *instance,
     if (ctx == NULL) {
         return 0;
     }
-    nd_dl698_report_value_t value = { .oad = oad, .mask = 0, .sub = 0 };
-    (void)report_follow(ctx, ND_DL698_REPORT_CONFIRM_VARIANT, 0, NULL, &value);
+    uint32_t base = oad & 0xffff0000u;
+    int is24 = (get_event_oad_class(base) == 24u);
+    uint32_t target = base + (is24 ? 0x00000600u : 0x00000200u);
+    uint8_t sub = is24 ? 0xFFu : 0u;
     for (uint8_t i = 0; i < 4u; i++) {
-        (void)list_confirmed_ctx(instance, ctx, i, value.oad, value.sub);
+        (void)list_confirmed_ctx(instance, ctx, i, target, sub);
     }
     return 1;
 }
