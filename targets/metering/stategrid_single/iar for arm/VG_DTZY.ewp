@@ -2509,16 +2509,10 @@
                 <name>$PROJ_DIR$\..\app\metering\electrical_measurement.c</name>
             </file>
             <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\freeze\freeze_engine.c</name>
-            </file>
-            <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\energy_engine.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\tariff\tariff_engine.c</name>
-            </file>
-            <file>
-                <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\events\event_engine.c</name>
             </file>
             <file>
                 <name>$PROJ_DIR$\..\..\..\..\targets\metering\stategrid_single\app\metering\demand_adapter.c</name>
@@ -2708,6 +2702,9 @@
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\sg_param_store.c</name>
+    </file>
+    <file>
+        <name>$PROJ_DIR$\..\app\sg_record_engine.c</name>
     </file>
     <file>
         <name>$PROJ_DIR$\..\app\sg_report.c</name>

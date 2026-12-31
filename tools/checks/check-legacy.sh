@@ -29,8 +29,7 @@ flags=(-std=gnu11 -mcpu=cortex-m0 -mthumb -ffreestanding -w
 files=(
     components/core/utils/utils.c
     components/core/utils/rtc.c
-    targets/metering/stategrid_single/app/events/event_engine.c
-    targets/metering/stategrid_single/app/freeze/freeze_engine.c
+    targets/metering/stategrid_single/app/sg_record_engine.c
     targets/metering/stategrid_single/app/metering/energy_engine.c
     targets/metering/stategrid_single/app/tariff/tariff_engine.c
     targets/metering/stategrid_single/app/metering/runstatus.c

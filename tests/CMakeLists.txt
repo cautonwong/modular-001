@@ -694,8 +694,16 @@ target_compile_options(test_freeze_data_port PRIVATE
     -ffunction-sections -fdata-sections)
 target_link_options(test_freeze_data_port PRIVATE -Wl,--gc-sections)
 target_sources(test_event_data_port PRIVATE
+    ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_record_engine.c
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_adapters.c
     ${BLADE_ROOT}/components/core/utils/utils.c
+)
+target_include_directories(test_event_data_port PRIVATE
+    ${BLADE_ROOT}/targets/metering/stategrid_single/board
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500
+    ${BLADE_ROOT}/infra/third_party/arm/cmsis
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor
+    ${BLADE_ROOT}/infra/soc/v85xxp/v8500/vendor/Lib_Driver/inc
 )
 target_compile_options(test_event_data_port PRIVATE
     -ffunction-sections -fdata-sections)

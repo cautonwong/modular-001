@@ -12,6 +12,12 @@
  * vtables and indirect calls; unit tests still reach the same functions via
  * nd_display_data_port() and nd_freeze_data_port(). */
 
+void sg_persist_io(void *ctx, uint32_t off, uint8_t *buf, uint16_t len,
+                   uint8_t is_write);
+void sg_tm_to_wire7(const struct tm *when, int round_minute, uint8_t *out7);
+void sg_datetime_payload(uint32_t oad, const struct tm *when,
+                         int round_minute, uint8_t *out);
+
 int sg_display_energy(void *ctx, nd_display_energy_dir_t direction,
                       uint8_t tariff, uint8_t *out);
 int sg_display_settlement(void *ctx, nd_display_energy_dir_t direction,

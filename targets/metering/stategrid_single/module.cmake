@@ -79,6 +79,7 @@ hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_si
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_esam_security.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_param_store.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_param_store.h)
+hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_record_engine.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/sg_report.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/pids.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/ram_budget.h)
@@ -107,7 +108,6 @@ hfp_module_unit(target.metering.stategrid_single.apps product)
 hfp_module_source(target.metering.stategrid_single.apps targets/metering/stategrid_single/app/apps/app_meter_base_entry.c)
 
 hfp_module_unit(target.metering.stategrid_single.events product)
-hfp_module_source(target.metering.stategrid_single.events targets/metering/stategrid_single/app/events/event_engine.c)
 hfp_module_source(target.metering.stategrid_single.events targets/metering/stategrid_single/app/events/events_applications.h)
 hfp_module_source(target.metering.stategrid_single.events targets/metering/stategrid_single/app/events/gs_record_tables.h)
 
@@ -116,7 +116,6 @@ hfp_module_source(target.metering.stategrid_single.firmware targets/metering/sta
 hfp_module_source(target.metering.stategrid_single.firmware targets/metering/stategrid_single/firmware/gnu/startup.c)
 
 hfp_module_unit(target.metering.stategrid_single.freeze product)
-hfp_module_source(target.metering.stategrid_single.freeze targets/metering/stategrid_single/app/freeze/freeze_engine.c)
 
 hfp_module_unit(target.metering.stategrid_single.iar_for_arm product)
 
