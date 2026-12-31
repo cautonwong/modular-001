@@ -352,44 +352,81 @@ void nd_mx25l3206e_async_abort(nd_mx25l3206e_async_t *op)
     }
 }
 
-static int async_run(nd_mx25l3206e_t *dev, nd_mx25l3206e_async_t *op)
+static int mx_delay_wait(nd_mx25l3206e_t *dev, uint32_t timeout_ms)
 {
-    uint32_t now = 0u;
-    uint32_t guard = 0u;
-    int result;
-
-    for (;;) {
-        result = nd_mx25l3206e_async_step(dev, op, now);
-        if (result != 0) {
-            return result > 0 ? 0 : -1;
-        }
-        if (nd_mx25l3206e_async_waiting(op)
-            && dev->config.bus.delay_us != NULL) {
+    for (uint32_t ms = 0u; ; ms++) {
+        if (status_ready(dev)) return 0;
+        if (ms >= timeout_ms) return -1;
+        if (dev->config.bus.delay_us != NULL) {
             dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
-        now++;
-        if (++guard > 4000000u) {
-            nd_mx25l3206e_async_abort(op);
-            return -1;
+    }
+}
+
+static int mx_wren_settle(nd_mx25l3206e_t *dev)
+{
+    if (write_enable(dev) != 0) return -1;
+    if (dev->config.bus.delay_us != NULL) {
+        for (uint32_t i = 0u; i < ND_MX25L3206E_WREN_SETTLE_MS; i++) {
+            dev->config.bus.delay_us(dev->config.bus.ctx, 1000u);
         }
     }
+    return 0;
 }
 
 int nd_mx25l3206e_write(nd_mx25l3206e_t *dev, uint32_t addr,
                         const uint8_t *buf, uint16_t len)
 {
-    nd_mx25l3206e_async_storage_t storage;
-    nd_mx25l3206e_async_t *op =
-        nd_mx25l3206e_write_start(dev, &storage, addr, buf, len, 0u);
+    uint8_t cmd[4];
+    uint8_t probe[ND_MX25L3206E_VERIFY_CHUNK];
 
-    return op != NULL ? async_run(dev, op) : -1;
+    if (buf == NULL || !in_range(dev, addr, len)) return -1;
+    while (len != 0u) {
+        uint16_t chunk = (uint16_t)(ND_MX25L3206E_PAGE_SIZE
+                                    - (addr & (ND_MX25L3206E_PAGE_SIZE - 1u)));
+        int result;
+        if (chunk > len) chunk = len;
+        if (mx_wren_settle(dev) != 0) return -1;
+        address_command(cmd, ND_MX_CMD_PP, addr);
+        if (select_chip(dev, 1) != 0) return -1;
+        result = transfer(dev, cmd, 4, NULL, 0);
+        if (result == 0) result = transfer(dev, buf, chunk, NULL, 0);
+        if (select_chip(dev, 0) != 0) result = -1;
+        if (result != 0 || mx_delay_wait(dev, ND_MX25L3206E_PAGE_TIMEOUT_MS) != 0) {
+            return -1;
+        }
+        for (uint16_t off = 0u; off < chunk; ) {
+            uint16_t v = (uint16_t)(chunk - off);
+            if (v > ND_MX25L3206E_VERIFY_CHUNK) v = ND_MX25L3206E_VERIFY_CHUNK;
+            if (nd_mx25l3206e_read(dev, addr + off, probe, v) != 0
+                || memcmp(probe, buf + off, v) != 0) {
+                return -1;
+            }
+            off = (uint16_t)(off + v);
+        }
+        addr += chunk;
+        buf += chunk;
+        len = (uint16_t)(len - chunk);
+    }
+    return 0;
 }
 
 int nd_mx25l3206e_erase(nd_mx25l3206e_t *dev, uint32_t addr, uint32_t len)
 {
-    nd_mx25l3206e_async_storage_t storage;
-    nd_mx25l3206e_async_t *op =
-        nd_mx25l3206e_erase_start(dev, &storage, addr, len, 0u);
+    uint8_t cmd[4];
+    uint32_t end;
 
-    return op != NULL ? async_run(dev, op) : -1;
+    if (len == 0u || !in_range(dev, addr, len)) return -1;
+    end = addr + len;
+    addr &= ~(ND_MX25L3206E_SECTOR_SIZE - 1u);
+    while (addr < end) {
+        if (mx_wren_settle(dev) != 0) return -1;
+        address_command(cmd, ND_MX_CMD_SE, addr);
+        if (command(dev, cmd, 4, NULL, 0) != 0
+            || mx_delay_wait(dev, ND_MX25L3206E_ERASE_TIMEOUT_MS) != 0) {
+            return -1;
+        }
+        addr += ND_MX25L3206E_SECTOR_SIZE;
+    }
+    return 0;
 }
