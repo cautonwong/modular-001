@@ -6,32 +6,8 @@
 static nd_dl645_action_fn action_method(const nd_dl645_object_port_t *port,
                                         nd_dl645_action_t action)
 {
-    static const uint8_t offset[17] = {
-        (uint8_t)offsetof(nd_dl645_object_port_t, read_di),
-        (uint8_t)offsetof(nd_dl645_object_port_t, read_di),
-        (uint8_t)offsetof(nd_dl645_object_port_t, write_di),
-        (uint8_t)offsetof(nd_dl645_object_port_t, write_di),
-        (uint8_t)offsetof(nd_dl645_object_port_t, control),
-        (uint8_t)offsetof(nd_dl645_object_port_t, control),
-        (uint8_t)offsetof(nd_dl645_object_port_t, freeze),
-        (uint8_t)offsetof(nd_dl645_object_port_t, clear),
-        (uint8_t)offsetof(nd_dl645_object_port_t, clear),
-        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
-        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
-        (uint8_t)offsetof(nd_dl645_object_port_t, upgrade),
-        (uint8_t)offsetof(nd_dl645_object_port_t, security),
-        (uint8_t)offsetof(nd_dl645_object_port_t, other),
-        (uint8_t)offsetof(nd_dl645_object_port_t, other),
-        (uint8_t)offsetof(nd_dl645_object_port_t, other),
-        (uint8_t)offsetof(nd_dl645_object_port_t, other)
-    };
-    nd_dl645_action_fn method;
     uint32_t idx = (uint32_t)((int32_t)action - 1);
-    if (idx >= 17u) {
-        return NULL;
-    }
-    memcpy(&method, (const uint8_t *)port + offset[idx], sizeof(method));
-    return method;
+    return (idx < 17u) ? port->dispatch : NULL;
 }
 
 static void result_silent(nd645_command_result_t *result)

@@ -226,7 +226,7 @@ static void test_read_di_dispatches_on_the_action(void)
     nd_dl645_request_t req = make_request(ND_DL645_READ_DI);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_READ),
-                           port->read_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_READ, called);
     TEST_ASSERT_EQUAL_PTR(&binding_marker, last_instance);
     TEST_ASSERT_EQUAL_PTR(&link, last_link);
@@ -241,7 +241,7 @@ static void test_read_calibration_does_not_mix_with_di_read(void)
     nd_dl645_request_t req = make_request(ND_DL645_READ_CALIBRATION);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_FT_GET),
-                           port->read_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_FT_GET, called);
 }
 
@@ -251,7 +251,7 @@ static void test_write_di_dispatches_on_the_action(void)
     nd_dl645_request_t req = make_request(ND_DL645_WRITE_DI);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_WRITE),
-                           port->write_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_WRITE, called);
 }
 
@@ -261,7 +261,7 @@ static void test_write_calibration_does_not_mix_with_di_write(void)
     nd_dl645_request_t req = make_request(ND_DL645_WRITE_CALIBRATION);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_FT_SET),
-                           port->write_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_FT_SET, called);
 }
 
@@ -271,7 +271,7 @@ static void test_remote_control_carries_no_preset_result(void)
     nd_dl645_request_t req = make_request(ND_DL645_CONTROL_REMOTE);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_REMOTE),
-                           port->control(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_REMOTE, called);
     TEST_ASSERT_EQUAL_UINT16(0, last_remote_result);
 }
@@ -282,7 +282,7 @@ static void test_multiport_passes_the_request_channel(void)
     nd_dl645_request_t req = make_request(ND_DL645_CONTROL_MULTIPORT);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_MULPORT),
-                           port->control(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_MULPORT, called);
     TEST_ASSERT_EQUAL_UINT8(1, last_channel);
 }
@@ -293,7 +293,7 @@ static void test_freeze_passes_the_request_channel(void)
     nd_dl645_request_t req = make_request(ND_DL645_FREEZE_RECORD);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_FREEZE),
-                           port->freeze(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_FREEZE, called);
     TEST_ASSERT_EQUAL_UINT8(1, last_channel);
 }
@@ -304,12 +304,12 @@ static void test_clear_dispatches_meter_and_events(void)
     nd_dl645_request_t req = make_request(ND_DL645_CLEAR_METER);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_METER_CLEAR),
-                           port->clear(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_METER_CLEAR, called);
 
     req = make_request(ND_DL645_CLEAR_EVENTS);
     TEST_ASSERT_EQUAL_INT8(value_of(C_EVENT_CLEAR),
-                           port->clear(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_EVENT_CLEAR, called);
 }
 
@@ -319,17 +319,17 @@ static void test_upgrade_dispatches_three_actions(void)
     nd_dl645_request_t req = make_request(ND_DL645_UPGRADE_IMAGE_READ);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_IMG_READ),
-                           port->upgrade(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_IMG_READ, called);
 
     req = make_request(ND_DL645_UPGRADE_IMAGE_WRITE);
     TEST_ASSERT_EQUAL_INT8(value_of(C_IMG_WRITE),
-                           port->upgrade(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_IMG_WRITE, called);
 
     req = make_request(ND_DL645_UPGRADE_FILE);
     TEST_ASSERT_EQUAL_INT8(value_of(C_UPGRADE_FILE),
-                           port->upgrade(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_UPGRADE_FILE, called);
     TEST_ASSERT_EQUAL_UINT16(7, last_rx_len);
 }
@@ -340,7 +340,7 @@ static void test_authentication_dispatches_to_security(void)
     nd_dl645_request_t req = make_request(ND_DL645_SECURITY_AUTHENTICATE);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_AUTH),
-                           port->security(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_AUTH, called);
 }
 
@@ -350,24 +350,24 @@ static void test_other_dispatches_every_action(void)
     nd_dl645_request_t req = make_request(ND_DL645_OTHER_TIME_ADJUST);
 
     TEST_ASSERT_EQUAL_INT8(value_of(C_TIME),
-                           port->other(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_TIME, called);
     TEST_ASSERT_EQUAL_UINT8(1, last_channel);
 
     req = make_request(ND_DL645_OTHER_WRITE_ADDRESS);
     TEST_ASSERT_EQUAL_INT8(value_of(C_ADDR),
-                           port->other(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_ADDR, called);
 
     req = make_request(ND_DL645_OTHER_SET_BAUD);
     TEST_ASSERT_EQUAL_INT8(value_of(C_BAUD),
-                           port->other(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_BAUD, called);
     TEST_ASSERT_EQUAL_PTR(&link, last_link);
 
     req = make_request(ND_DL645_OTHER_VENDOR);
     TEST_ASSERT_EQUAL_INT8(value_of(C_OTHER),
-                           port->other(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_OTHER, called);
 }
 
@@ -377,21 +377,21 @@ static void test_every_method_rejects_an_unknown_action(void)
     nd_dl645_request_t req = make_request((nd_dl645_action_t)0x7F);
 
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->read_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->write_di(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->control(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->freeze(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->clear(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->upgrade(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->security(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT8(RS_ERR_ID,
-                           port->other(&binding_marker, &link, &req));
+                           port->dispatch(&binding_marker, &link, &req));
     TEST_ASSERT_EQUAL_INT(C_NONE, called);
 }
 

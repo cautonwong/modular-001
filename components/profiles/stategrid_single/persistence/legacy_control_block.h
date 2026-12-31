@@ -83,17 +83,18 @@ struct mbase_control_block_t
     uint32_t voltage_ac;
     int32_t active_power;
     int32_t current_n;
+    int32_t temperature;
     uint32_t voltage_battery;
     uint32_t Price;
     uint32_t TOUPrice;
     uint32_t STEPPrice;
     uint32_t volt_60;
     uint32_t report_2015state_cache;
-    uint32_t frequency;
 
     /* Remaining dyn_cache fields (contiguous groups preserved intact) */
     I_data_fields
     U_data_fields
+    uint32_t frequency;
     uint32_t volt_78;
     uint32_t volt_120;
     uint32_t curt_33;
@@ -101,7 +102,6 @@ struct mbase_control_block_t
     int32_t active_avg_power;
     uint32_t apparent_power;
     int32_t power_factor;
-    int32_t temperature;
     uint32_t blt_alarm;
     uint32_t UpGrade_max_block_count;
     uint32_t UpGrade_CheckFlag;

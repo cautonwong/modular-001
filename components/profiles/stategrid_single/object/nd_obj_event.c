@@ -426,15 +426,13 @@ static int event_time_status(void *ctx, nd_dl698_object_rsp_t *rsp,
 static int event_3320_storage(void *ctx, nd_dl698_object_rsp_t *rsp,
                               const nd_dl698_object_req_t *req)
 {
-    nd_dl698_report_ctx_t *report =
-        ctx != NULL ? nd_sg_profile_report_ctx((stategrid_context_t *)ctx) : NULL;
     uint8_t storage[EVENT_3320_STORAGE_READ];
     uint8_t index = (uint8_t)req->oad;
 
-    if (report == NULL
-        || dl698_report_port()->storage(report, ND_DL698_REPORT_STORAGE_READ,
-                                        (uint16_t)req->channel, storage,
-                                        EVENT_3320_STORAGE_READ) != 0) {
+    if (ctx == NULL || req->channel >= 4u
+        || sg_param_read(stategrid_resource_port(ctx),
+                         (uint16_t)(Report3320_OADList1 + req->channel),
+                         storage, EVENT_3320_STORAGE_READ) < 0) {
         return -DAR_OTHERS_ERROR;
     }
     uint8_t count = storage[0];

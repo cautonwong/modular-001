@@ -6,11 +6,8 @@
 #include "targets/metering/stategrid_single/protocol645/dl645_read.h"
 
 static int8_t dispatch(void *ctx, struct context_645_t *link,
-                       const nd_dl645_request_t *req, uint8_t code)
+                       const nd_dl645_request_t *req)
 {
-    uint32_t action = (uint32_t)req->action;
-    uint8_t lo = (uint8_t)(code >> 2);
-    if (action < lo || action - lo > (uint8_t)(code & 3u)) return RS_ERR_ID;
     switch (req->action) {
     case ND_DL645_READ_DI:
         return dl645_read_di(ctx, req->rx, req->tx, req->tx_len, link);
@@ -62,51 +59,8 @@ static int8_t dispatch(void *ctx, struct context_645_t *link,
     }
 }
 
-static int8_t read_di(void *ctx, struct context_645_t *link,
-                      const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_READ_DI << 2) | 1u);
-}
-static int8_t write_di(void *ctx, struct context_645_t *link,
-                       const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_WRITE_DI << 2) | 1u);
-}
-static int8_t control(void *ctx, struct context_645_t *link,
-                      const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_CONTROL_REMOTE << 2) | 1u);
-}
-static int8_t freeze(void *ctx, struct context_645_t *link,
-                     const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_FREEZE_RECORD << 2));
-}
-static int8_t clear(void *ctx, struct context_645_t *link,
-                    const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_CLEAR_METER << 2) | 1u);
-}
-static int8_t upgrade(void *ctx, struct context_645_t *link,
-                      const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_UPGRADE_IMAGE_READ << 2) | 2u);
-}
-static int8_t security(void *ctx, struct context_645_t *link,
-                       const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_SECURITY_AUTHENTICATE << 2));
-}
-static int8_t other(void *ctx, struct context_645_t *link,
-                    const nd_dl645_request_t *req)
-{
-    return dispatch(ctx, link, req, (ND_DL645_OTHER_TIME_ADJUST << 2) | 3u);
-}
-
 static const nd_dl645_object_port_t dl645_object_table = {
-    .read_di = read_di, .write_di = write_di, .control = control,
-    .freeze = freeze, .clear = clear, .upgrade = upgrade,
-    .security = security, .other = other,
+    .dispatch = dispatch,
 };
 
 const nd_dl645_object_port_t *dl645_object_port(void)

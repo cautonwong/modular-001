@@ -275,7 +275,7 @@ static __attribute__((noinline)) int call_list(
     return bind->report_port->list(bind->report_ctx, action, channel, oad, flag, list);
 }
 
-__attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel, nd_mut_span_t out)
+__attribute__((weak, noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind, uint8_t channel, nd_mut_span_t out)
 {
     nd_dl698_report_list_t list;
     nd_dl698_report_value_t value = { 0, 0, 0 };
@@ -385,7 +385,7 @@ done:
     (void)port->commit(bind->report_ctx, job, query, len > 0);
     return len;
 }
-int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds, nd_mut_span_t out)
+__attribute__((weak)) int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds, nd_mut_span_t out)
 {
     const nd_dl698_report_port_t *port;
     nd_dl698_report_query_t query;
@@ -418,7 +418,7 @@ static int report_save_list(const nd698_engine_bind_t *bind, nd_dl698_report_lis
     return (nd698_report_list_encode(list, (nd_mut_span_t){ buffer, REPORT_LIST_BYTES, 0 }) != 0u)
            && (write_list(bind, ND_DL698_REPORT_CHANNEL_PLC, buffer) == 0);
 }
-__attribute__((noinline)) nd698_result_t nd698_report_response(const nd698_engine_bind_t *bind, const nd698_request_t *request)
+__attribute__((weak, noinline)) nd698_result_t nd698_report_response(const nd698_engine_bind_t *bind, const nd698_request_t *request)
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     nd_dl698_report_list_t list;

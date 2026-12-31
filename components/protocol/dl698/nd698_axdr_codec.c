@@ -115,6 +115,34 @@ typedef struct {
 } len_frame_t;
 /* Byte length of one A-XDR value with its tag, or 0 when it does not fit.
  * Containers walk with a bounded explicit stack, never recursion. */
+uint16_t axdr_rcsd_body_len(const uint8_t *data, uint16_t remaining)
+{
+    uint8_t num;
+    uint16_t len = 1u;
+    if (remaining == 0u) {
+        return 0;
+    }
+    num = data[0];
+    while (num-- > 0u) {
+        if ((uint32_t)len + 5u > remaining) {
+            return 0;
+        }
+        uint8_t type = data[len];
+        len = (uint16_t)(len + 5u);
+        if (type == 1u) {
+            if (len >= remaining) {
+                return 0;
+            }
+            uint16_t total = (uint16_t)(1u + (uint16_t)data[len] * 4u);
+            if (total > (uint16_t)(remaining - len)) {
+                return 0;
+            }
+            len = (uint16_t)(len + total);
+        }
+    }
+    return len;
+}
+
 uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
 {
     len_frame_t stack[AXDR_LEN_MAX_DEPTH];
@@ -239,29 +267,11 @@ uint16_t axdr_get_len(const uint8_t *data, uint16_t remaining)
                 len = total;
                 break;
             case ND698_TYPE_RCSD:
-                if (avail < 2u) {
+                total = axdr_rcsd_body_len(data + off + 1u, (uint16_t)(avail - 1u));
+                if (total == 0u) {
                     return 0;
                 }
-                num = data[off + 1];
-                len = 2; /* tag and count byte */
-                while (num-- > 0u) {
-                    if ((uint32_t)len + 5u > avail) {
-                        return 0;
-                    }
-                    type = data[off + len];
-                    len = (uint16_t)(len + 5u);
-                    if (type == 1u) {
-                        if (len >= avail) {
-                            return 0;
-                        }
-                        type = data[off + len];
-                        total = (uint16_t)(1u + (uint16_t)type * 4u);
-                        if (total > (uint16_t)(avail - len)) {
-                            return 0;
-                        }
-                        len = (uint16_t)(len + total);
-                    }
-                }
+                len = (uint16_t)(1u + total);
                 break;
             default:
                 if (varlen_tag(type) == 0u) {

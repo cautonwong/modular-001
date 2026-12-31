@@ -127,14 +127,7 @@ static int8_t fake_645_action(void *ctx, struct context_645_t *link,
 }
 
 static const nd_dl645_object_port_t fake_645_port = {
-    .read_di = fake_645_action,
-    .write_di = fake_645_action,
-    .control = fake_645_action,
-    .freeze = fake_645_action,
-    .clear = fake_645_action,
-    .upgrade = fake_645_action,
-    .security = fake_645_action,
-    .other = fake_645_action,
+    .dispatch = fake_645_action,
 };
 
 static void init_all(void)

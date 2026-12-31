@@ -58,14 +58,7 @@ typedef int8_t (*nd_dl645_action_fn)(void *ctx, struct context_645_t *link,
  * and the host fakes in tests/unit/test_nd645_engine.c and test_nd645_report.c.
  * -fstack-usage: callees are those implementations only. */
 typedef struct nd_dl645_object_port {
-    nd_dl645_action_fn read_di;
-    nd_dl645_action_fn write_di;
-    nd_dl645_action_fn control;
-    nd_dl645_action_fn freeze;
-    nd_dl645_action_fn clear;
-    nd_dl645_action_fn upgrade;
-    nd_dl645_action_fn security;
-    nd_dl645_action_fn other;
+    nd_dl645_action_fn dispatch;
 } nd_dl645_object_port_t;
 
 #endif /* ND_APPLICATION_ADAPTERS_DL645_OBJECT_PORT_H */

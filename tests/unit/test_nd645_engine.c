@@ -42,14 +42,7 @@ static int8_t fake_action(void *ctx, struct context_645_t *link,
 }
 
 static const nd_dl645_object_port_t fake_port = {
-    .read_di = fake_action,
-    .write_di = fake_action,
-    .control = fake_action,
-    .freeze = fake_action,
-    .clear = fake_action,
-    .upgrade = fake_action,
-    .security = fake_action,
-    .other = fake_action,
+    .dispatch = fake_action,
 };
 
 static uint8_t follow_payload[4] = { 0xF1, 0xF2, 0xF3, 0 };

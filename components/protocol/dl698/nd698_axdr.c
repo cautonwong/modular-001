@@ -43,18 +43,8 @@ uint16_t nd698_axdr_record_len_get(const uint8_t *data, uint16_t remaining,
     if (rsd_len != NULL) *rsd_len = total;
     remaining = (uint16_t)(remaining - total);
     data += total;
-    if (remaining == 0u) return 0;
-    count = data[0];
-    pos = 1u;
-    while (count--) {
-        if ((uint16_t)(remaining - pos) < 5u) return 0;
-        uint8_t csd = data[pos]; pos = (uint16_t)(pos + 5u);
-        if (csd != 1u) continue;
-        if (pos >= remaining) return 0;
-        uint16_t need = (uint16_t)(1u + data[pos] * 4u);
-        if (need > (uint16_t)(remaining - pos)) return 0;
-        pos = (uint16_t)(pos + need);
-    }
+    pos = axdr_rcsd_body_len(data, remaining);
+    if (pos == 0u) return 0;
     if (rcsd_len != NULL) *rcsd_len = pos;
     return (uint16_t)(total + pos);
 }

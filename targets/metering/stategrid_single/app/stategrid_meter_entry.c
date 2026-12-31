@@ -384,7 +384,7 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         .object_ctx = ctx,
         .record_port = dl698_record_port(),
         .record_ctx = &link->record_ctx,
-        .report_port = dl698_report_port(),
+        .report_port = NULL,
         .report_ctx = &link->report_ctx,
         .security_port = dl698_security_port(),
         .security_ctx = &link->security_ctx,
