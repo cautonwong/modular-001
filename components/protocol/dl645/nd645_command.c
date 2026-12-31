@@ -48,6 +48,17 @@ void nd645_command_run(const nd645_command_ctx_t *ctx,
         result->data = (nd_span_t){ ctx->tsa, ND645_ADDR_LEN };
         return;
     }
+#ifdef __arm__
+    (void)method;
+    if (route->dispatch != ND645_DISPATCH_OBJECT) {
+        return;
+    }
+    if ((uint32_t)((int32_t)route->action - 1) >= 17u) {
+        result_error_byte(result, ctx->scratch, RS_ERR_ID);
+        result->ctrl = (uint8_t)(request->ctrl | 0xC0u);
+        return;
+    }
+#else
     if ((route->dispatch != ND645_DISPATCH_OBJECT)
         || (ctx->port == NULL)) {
         return;
@@ -58,6 +69,7 @@ void nd645_command_run(const nd645_command_ctx_t *ctx,
         result->ctrl = (uint8_t)(request->ctrl | 0xC0u);
         return;
     }
+#endif
 
     call.action = route->action;
     call.channel = ctx->link->channel;
@@ -65,7 +77,11 @@ void nd645_command_run(const nd645_command_ctx_t *ctx,
     call.rx_len = request->data_len;
     call.tx = ctx->scratch.ptr;
     call.tx_len = &tx_len;
+#ifdef __arm__
+    error = nd645_link_object_dispatch(ctx->port_ctx, ctx->link, &call);
+#else
     error = method(ctx->port_ctx, ctx->link, &call);
+#endif
     if (error == -1) {
         return;
     }

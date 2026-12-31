@@ -61,4 +61,9 @@ typedef struct nd_dl645_object_port {
     nd_dl645_action_fn dispatch;
 } nd_dl645_object_port_t;
 
+#ifdef __arm__
+int8_t nd645_link_object_dispatch(void *ctx, struct context_645_t *link,
+                                  const nd_dl645_request_t *req);
+#endif
+
 #endif /* ND_APPLICATION_ADAPTERS_DL645_OBJECT_PORT_H */

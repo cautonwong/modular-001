@@ -5,8 +5,14 @@
 #include "targets/metering/stategrid_single/protocol645/ctl_other.h"
 #include "targets/metering/stategrid_single/protocol645/dl645_read.h"
 
+#ifdef __arm__
+__attribute__((noinline))
+int8_t nd645_link_object_dispatch(void *ctx, struct context_645_t *link,
+                                  const nd_dl645_request_t *req)
+#else
 static int8_t dispatch(void *ctx, struct context_645_t *link,
                        const nd_dl645_request_t *req)
+#endif
 {
     switch (req->action) {
     case ND_DL645_READ_DI:
@@ -59,11 +65,17 @@ static int8_t dispatch(void *ctx, struct context_645_t *link,
     }
 }
 
+#ifndef __arm__
 static const nd_dl645_object_port_t dl645_object_table = {
     .dispatch = dispatch,
 };
+#endif
 
 const nd_dl645_object_port_t *dl645_object_port(void)
 {
+#ifdef __arm__
+    return NULL;
+#else
     return &dl645_object_table;
+#endif
 }
