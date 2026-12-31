@@ -12,6 +12,9 @@
 struct mbase_control_block_t;
 struct nd_energy_ledger;
 
+#ifdef __arm__
+__attribute__((returns_nonnull))
+#endif
 struct mbase_control_block_t *nd_mb_mbase(void *instance);
 int nd_mb_valid(void *instance);
 

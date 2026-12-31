@@ -43,6 +43,8 @@ typedef struct {
     uint8_t response_ctrl;
     uint8_t tx_phase;
     uint8_t effect_count;
+    uint8_t rx_frame_ok;
+    uint8_t last_ca;
     nd698_engine_bind_t bind;
     uint32_t work_since;
     uint32_t now;
@@ -629,6 +631,8 @@ nd698_engine_rx_t nd698_engine_feed(void *storage, uint8_t byte)
     }
     event = nd698_frame_rx_step(&engine->rx, byte);
     if (event == ND698_RX_EV_FRAME_OK) {
+        engine->rx_frame_ok = 1u;
+        engine->last_ca = engine->rx.ca;
         return process_frame(engine);
     }
     if (event == ND698_RX_EV_REJECT) {
@@ -716,6 +720,20 @@ uint8_t nd698_engine_response_ctrl(void *storage)
 {
     const nd698_engine_t *engine = storage;
     return (engine == NULL) ? 0 : engine->response_ctrl;
+}
+
+uint8_t nd698_engine_take_rx_ok(void *storage)
+{
+    nd698_engine_t *engine = storage;
+    uint8_t ok = engine->rx_frame_ok;
+    engine->rx_frame_ok = 0u;
+    return ok;
+}
+
+uint8_t nd698_engine_last_ca(void *storage)
+{
+    const nd698_engine_t *engine = storage;
+    return engine->last_ca;
 }
 
 int nd698_engine_report_poll(void *storage, uint32_t now_seconds,

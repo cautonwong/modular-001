@@ -66,8 +66,6 @@ typedef struct {
     nd_dl698_esam_ctx_t esam_ctx;
     nd_dl698_connect_ctx_t connect_ctx;
 #endif
-    nd698_rx_frame_t shadow;
-    nd_mut_span_t rx;
 } stategrid_698_link_t;
 
 typedef struct {

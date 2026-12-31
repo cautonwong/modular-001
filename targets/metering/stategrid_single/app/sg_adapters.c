@@ -494,7 +494,11 @@ void relay_control_led(void *instance)
 
 struct mbase_control_block_t *nd_mb_mbase(void *instance)
 {
-    return ((stategrid_context_t *)instance)->mbase;
+    struct mbase_control_block_t *m = ((stategrid_context_t *)instance)->mbase;
+#ifdef __arm__
+    if (m == NULL) __builtin_unreachable();
+#endif
+    return m;
 }
 
 #ifdef __arm__

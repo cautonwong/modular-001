@@ -184,10 +184,9 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
         while (fifoBuf_getUsed(link->in) > 0)
         {
             uint8_t byte = (uint8_t)fifoBuf_getByte(link->in);
-            nd698_rx_event_t shadow = nd698_frame_rx_step(&link->shadow, byte);
             nd698_engine_rx_t rx = nd698_engine_feed(link->engine, byte);
 
-            if (shadow == ND698_RX_EV_FRAME_OK)
+            if (nd698_engine_take_rx_ok(link->engine))
             {
                 struct mbase_control_block_t *m = instance->mbase;
                 if (link->channel == ND698_CHL_IR) {
@@ -200,7 +199,6 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
                 } else if (link->channel == ND698_CHL_PLC) {
                     nd_mbase_commdisp_plc(m) = 2;
                 }
-                nd698_frame_rx_reset(&link->shadow);
             }
             if (rx == ND698_RX_FRAME_READY)
             {
@@ -212,7 +210,7 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
                 if (length > 0) {
                     stategrid_698_frame_to_out(instance, link,
                         nd_mbase_tsa(instance->mbase), 6, 5,
-                        link->shadow.ca,
+                        nd698_engine_last_ca(link->engine),
                         nd698_engine_response_ctrl(link->engine),
                         (uint16_t)length);
                 }
@@ -222,11 +220,7 @@ static void stategrid_698_poll(stategrid_698_link_t *link,
     }
 
     nd698_engine_tick(link->engine, rtc_mktime(&instance->time));
-    if (stategrid_698_apply_effects(instance, link) != 0) {
-        /* Fail closed: a storage-side failure drops the frame state so the
-         * next request starts clean instead of reusing half-applied effects. */
-        nd698_frame_rx_reset(&link->shadow);
-    }
+    (void)stategrid_698_apply_effects(instance, link);
 }
 
 int stategrid_dl698_disconnect(void *instance, uint8_t client,
@@ -397,7 +391,6 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         .channel = channel,
     };
     nd698_engine_init(link->engine, engine_size, &bind);
-    nd698_frame_rx_reset(&link->shadow);
 
     if (channel == ND698_CHL_PLC) {
         ctx->dl698_report_ctx = &link->report_ctx;
