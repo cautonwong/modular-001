@@ -73,14 +73,18 @@ typedef struct stategrid_board_state {
     struct isr_reg_ctx_t isr_table[IRQ_NUM];
     /* App wiring and calibration state the composition root binds once. */
     struct {
+#ifndef __arm__
         nd_bus_t *bus;
+#endif
         uint32_t over_Imax;
         int32_t avg_activepower_sum;
         uint16_t avg_activepower_cnt;
         uint8_t tariff_last_period;
         uint8_t rtc_battery_counter;
+#ifndef __arm__
         nd_bus_storage_t bus_storage;
         nd_block_ops_t eeprom_ops;
+#endif
         nd_tariff_table_t tariff_table;
         struct factor_adj_meter_t factory3;
         struct ADJ_POFFSET_T adj_poffset;

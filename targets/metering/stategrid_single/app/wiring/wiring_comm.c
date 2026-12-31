@@ -70,14 +70,15 @@ int stategrid_wiring_comm_645_block(stategrid_context_t *ctx)
 
 int stategrid_wiring_comm_bus(stategrid_context_t *ctx)
 {
-    stategrid_context_t *instance = ctx;
-    (void)instance;
+    (void)ctx;
+#ifndef __arm__
     stategrid_board_state_t *board = stategrid_board_root();
     board->app.bus = nd_bus_init(&board->app.bus_storage);
     if (board->app.bus == NULL)
     {
         return -1;
     }
+#endif
     return 0;
 }
 

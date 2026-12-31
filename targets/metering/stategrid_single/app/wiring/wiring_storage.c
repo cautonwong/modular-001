@@ -58,9 +58,7 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
             return -1;
         }
 #endif
-        memcpy(&board->app.eeprom_ops, eeprom,
-               sizeof(board->app.eeprom_ops));
-        energy_config.block = &board->app.eeprom_ops;
+        energy_config.block = (const nd_block_ops_t *)(const void *)eeprom;
         energy_config.offset = STG_ENERGY_SNAPSHOT_OFFSET;
         energy_config.blob_bytes = STG_ENERGY_SNAPSHOT_BLOB_BYTES;
         if (nd_pulse_snapshot_init(&ctx->energy_store_storage,
