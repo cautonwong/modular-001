@@ -598,7 +598,7 @@ target_sources(test_security_mode PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
 target_compile_options(test_security_mode PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_security_mode PRIVATE -Wl,--gc-sections)
 
 target_sources(test_ota_verify PRIVATE
@@ -609,20 +609,20 @@ target_sources(test_report_policy PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
 target_compile_options(test_report_policy PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_report_policy PRIVATE -Wl,--gc-sections)
 target_sources(test_report_retry PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_report.c
 )
 target_compile_options(test_report_retry PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_report_retry PRIVATE -Wl,--gc-sections)
 
 target_sources(test_security_mode_map PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_esam_security.c
 )
 target_compile_options(test_security_mode_map PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_security_mode_map PRIVATE -Wl,--gc-sections)
 
 target_sources(test_tariff_check_645 PRIVATE
@@ -635,7 +635,7 @@ target_include_directories(test_tariff_check_645 PRIVATE
     ${BLADE_ROOT}/targets/metering/stategrid_single
 )
 target_compile_options(test_tariff_check_645 PRIVATE
-    -ffunction-sections -fdata-sections
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>
 )
 target_link_options(test_tariff_check_645 PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
@@ -733,7 +733,7 @@ target_sources(test_nd698_session PRIVATE
 target_compile_definitions(test_nd698_session PRIVATE
     SG_ESAM_TEST_EXTERNAL_CHIP=1)
 target_compile_options(test_nd698_session PRIVATE
-    -ffunction-sections -fdata-sections)
+    -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_nd698_session PRIVATE -Wl,--gc-sections)
 target_sources(test_nd698_security PRIVATE
     ${BLADE_ROOT}/components/protocol/dl698/nd698_security.c
@@ -945,7 +945,7 @@ target_sources(test_mbase_search_counts PRIVATE
     ${BLADE_ROOT}/components/core/utils/list.c
 )
 target_compile_definitions(test_mbase_search_counts PRIVATE ND_RESOURCE_TOOL_TEST=1)
-target_compile_options(test_mbase_search_counts PRIVATE -ffunction-sections -fdata-sections)
+target_compile_options(test_mbase_search_counts PRIVATE -ffunction-sections -fdata-sections $<$<C_COMPILER_ID:GNU>:--param=asan-globals=0>)
 target_link_options(test_mbase_search_counts PRIVATE -Wl,--gc-sections)
 set_source_files_properties(
     ${BLADE_ROOT}/targets/metering/stategrid_single/app/sg_param_store.c
