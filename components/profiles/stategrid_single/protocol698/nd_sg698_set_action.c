@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "components/core/fifo/fifo.h"
@@ -63,10 +64,17 @@ static __attribute__((noinline)) void set_static_bytes(void *port, uint16_t id, 
     (void)sg_ee_region_io(port, SG_EE_STATIC, id, buf, len, 1);
 }
 
-static void record_event_simple(void *instance,
-                                uint16_t event_id)
+static __attribute__((noinline)) void record_event_simple(void *instance,
+                                                          uint16_t event_id)
 {
     record_event_no_mesg_pro(instance, NULL, event_id, NULL, 1);
+}
+
+static __attribute__((noinline)) int time_tag_invalid(
+    struct mbase_control_block_t *m, const nd_dl698_object_req_t *req)
+{
+    return !nd_mbase_factor_mode(m)
+           && (req->time_tag_valid != 1 || req->time_tag[0] == 0);
 }
 
 static void backup_param(void *instance, void *port, uint32_t src_oad,
@@ -181,35 +189,23 @@ int event_clear_omd_add(void *instance, uint32_t omd, uint16_t chn)
 
 int period_check1(uint16_t oi, uint16_t *capture_period)
 {
-    static const struct {
-        uint16_t oi;
-        uint8_t max;
-        uint8_t dar;
-    } rows[] = {
-        { 0x5000, 0, 0 }, { 0x5001, 60, 0 }, { 0x5002, 60, 0 },
-        { 0x5003, 24, 0 }, { 0x5004, 28, 0 }, { 0x5005, 0, 0 },
-        { 0x5006, 12, DAR_OTHERS_ERROR }, { 0x5008, 0, 0 },
-        { 0x5009, 0, 0 }, { 0x500A, 0, 0 }, { 0x500B, 0, 0 },
-        { 0x5011, 0, 0 },
-    };
-    uint16_t value = *capture_period;
-
-    for (uint8_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-        if (rows[i].oi != oi) {
-            continue;
-        }
-        if (rows[i].max == 0) {
-            return value <= 1;
-        }
-        if (value > rows[i].max) {
-            return rows[i].dar;
-        }
-        if (value == 0) {
-            *capture_period = 1;
-        }
-        return true;
+    static const uint8_t k_max[7] = { 0u, 60u, 60u, 24u, 28u, 0u, 12u };
+    uint8_t lo = (uint8_t)oi;
+    if ((oi >> 8) != 0x50u || (lo != 0x11u && (lo > 11u || lo == 7u))) {
+        return false;
     }
-    return false;
+    uint16_t value = *capture_period;
+    uint8_t max = lo < sizeof(k_max) ? k_max[lo] : 0u;
+    if (max == 0u) {
+        return value <= 1u;
+    }
+    if (value > max) {
+        return lo == 6u ? DAR_OTHERS_ERROR : 0;
+    }
+    if (value == 0u) {
+        *capture_period = 1u;
+    }
+    return true;
 }
 
 int period_check2(uint8_t scheme, uint16_t period, uint8_t *period_buf)
@@ -270,10 +266,14 @@ static __attribute__((noinline)) int capture_oad_ok(void *ctx, uint32_t oad, boo
 
 static __attribute__((noinline)) int event_capture_store(void *ctx, uint32_t oad,
                                const nd_obj_record_addr_t *addr,
-                               uint8_t *tempbuf, uint16_t save_len)
+                               uint8_t *tempbuf, uint16_t save_len,
+                               int check_size)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)ctx);
 
+    if (check_size && event_record_size_sectors(ctx, tempbuf, oad) <= 0) {
+        return -DAR_BUFFER_OVERFLOW;
+    }
     if (sg_param_write(port, (uint16_t)addr->capture, tempbuf, save_len) < 0) {
         return -DAR_OTHERS_ERROR;
     }
@@ -315,11 +315,8 @@ static int event_set_obj(void *ctx, struct mbase_control_block_t *m,
         }
         memcpy(tempbuf + 1 + i * 4, p + 1, 4);
     }
-    if (event_record_size_sectors(ctx, tempbuf, oad) <= 0) {
-        return -DAR_BUFFER_OVERFLOW;
-    }
     int ret = event_capture_store(ctx, oad, &addr, tempbuf,
-                                  (uint16_t)(1 + num * 4));
+                                  (uint16_t)(1 + num * 4), 1);
     return ret < 0 ? ret : (int)(p - buf);
 }
 
@@ -450,9 +447,6 @@ static int event_edit_capture(void *ctx, struct mbase_control_block_t *m,
         }
         memcpy(tempbuf + 1 + num * 4, buf + 1, 4);
         tempbuf[0] = (uint8_t)(num + 1);
-        if (event_record_size_sectors(ctx, tempbuf, id) <= 0) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
     } else {
         if (!found) {
             return -DAR_OTHERS_ERROR;
@@ -460,7 +454,7 @@ static int event_edit_capture(void *ctx, struct mbase_control_block_t *m,
         remove_slot(tempbuf, record->capture_len, tempbuf + 1 + i * 4);
         tempbuf[0] = (uint8_t)(num - 1);
     }
-    ret = event_capture_store(ctx, id, &addr, tempbuf, record->capture_len);
+    ret = event_capture_store(ctx, id, &addr, tempbuf, record->capture_len, add);
     return ret < 0 ? ret : 5;
 }
 
@@ -485,8 +479,7 @@ int nd_obj_action_event(void *ctx, const nd_obj_row_t *row,
         if (p[0] != TYPE_integer || p[1] != 0) {
             return -DAR_OTHERS_ERROR;
         }
-        if (nd_mbase_factor_mode(m) == false
-            && (req->time_tag_valid != 1 || req->time_tag[0] == 0)) {
+        if (time_tag_invalid(m, req)) {
             return -DAR_TIME_TAG_INVALID;
         }
         if ((uint16_t)(oi - 0x3013u) <= 2u) {
@@ -513,11 +506,13 @@ int nd_obj_action_event(void *ctx, const nd_obj_row_t *row,
 typedef struct {
     uint16_t s_index;
     uint16_t oad;
-    uint8_t kind;
-    uint8_t offset;
+    uint8_t kind_off; /* bits 0..1: offset, bits 2..7: kind (set4300) or flags (general) */
     uint8_t len;
-    uint8_t flags;
 } general_set4_t;
+_Static_assert(sizeof(general_set4_t) == 6u, "compact general_set4_t");
+
+#define SET4_ROW(idx, oad, k, off, len) \
+    { (idx), (oad), (uint8_t)(((k) << 2) | (off)), (len) }
 
 /* 0x4300 row validation kind. */
 #define SET4K_DESC 1u
@@ -535,36 +530,36 @@ typedef struct {
 #define SET4_PASSWORD 8u
 
 static const general_set4_t set4300_table[] = {
-    { Device_descriptor, 0x0200, SET4K_DESC, 0x02, 32, 0 },
-    { Factory_No, 0x0301, 0, 0x02, 4, 0 },
-    { Version_SoftWare, 0x0302, 0, 0x02, 4, 0 },
-    { Date_SoftWare, 0x0303, 0, 0x02, 6, 0 },
-    { Version_HardWare, 0x0304, 0, 0x02, 4, 0 },
-    { Date_HardWare, 0x0305, 0, 0x02, 6, 0 },
-    { Extend_Info, 0x0306, 0, 0x02, 8, 0 },
-    { Produced_Date, 0x0400, SET4K_DATE, 0x01, 7, 0 },
-    { FollowReport_en, 0x0700, SET4K_BOOL, 0x01, 1, 0 },
-    { ActiveReport_en, 0x0800, SET4K_BOOL, 0x01, 1, 0 },
-    { Comm_Master_en, 0x0900, 0, 0x01, 1, 0 },
+    SET4_ROW(Device_descriptor, 0x0200, SET4K_DESC, 0x02, 32),
+    SET4_ROW(Factory_No,        0x0301, 0,          0x02, 4),
+    SET4_ROW(Version_SoftWare,  0x0302, 0,          0x02, 4),
+    SET4_ROW(Date_SoftWare,     0x0303, 0,          0x02, 6),
+    SET4_ROW(Version_HardWare,  0x0304, 0,          0x02, 4),
+    SET4_ROW(Date_HardWare,     0x0305, 0,          0x02, 6),
+    SET4_ROW(Extend_Info,       0x0306, 0,          0x02, 8),
+    SET4_ROW(Produced_Date,     0x0400, SET4K_DATE, 0x01, 7),
+    SET4_ROW(FollowReport_en,   0x0700, SET4K_BOOL, 0x01, 1),
+    SET4_ROW(ActiveReport_en,   0x0800, SET4K_BOOL, 0x01, 1),
+    SET4_ROW(Comm_Master_en,    0x0900, 0,          0x01, 1),
 };
 
 static const general_set4_t general_set4_table[] = {
-    { SeasonTable_Changetime, 0x4008, 0x02, 0x01, 7, SET4_CHANGE_TIME },
-    { DayTable_Changetime, 0x4009, 0x02, 0x01, 7, SET4_CHANGE_TIME },
-    { Weekend, 0x4012, 0x02, 0x02, 1, SET4_WEEKEND },
-    { WeekendFee, 0x4013, 0x02, 0x01, 1, SET4_WEEKDAY },
-    { Meter_CT, 0x401C, 0x02, 0x01, 4, SET4_REJECT },
-    { Meter_PT, 0x401D, 0x02, 0x01, 4, SET4_REJECT },
-    { Pulse_Width, 0x4102, 0x02, 0x01, 1, SET4_FACTORY },
-    { ASCII_AssetsMan, 0x4103, 0x02, 0x02, 32, SET4_ASSET },
-    { ASCII_Un, 0x4104, 0x02, 0x02, 6, SET4_FACTORY },
-    { ASCII_Ib, 0x4105, 0x02, 0x02, 6, SET4_FACTORY },
-    { ASCII_Imax, 0x4106, 0x02, 0x02, 6, SET4_FACTORY },
-    { ASCII_AccuracyClass1, 0x4107, 0x02, 0x02, 4, SET4_FACTORY },
-    { Meter_Const1, 0x4109, 0x02, 0x01, 4, SET4_FACTORY },
-    { ASCII_MeterType, 0x410B, 0x02, 0x02, 32, SET4_FACTORY_ASCII },
-    { SoftWareNo, 0x4111, 0x02, 0x02, 16, SET4_FACTORY_ASCII },
-    { Meter_Password, 0x4401, 0x02, 0x02, 8, SET4_PASSWORD },
+    SET4_ROW(SeasonTable_Changetime, 0x4008, SET4_CHANGE_TIME,   0x01, 7),
+    SET4_ROW(DayTable_Changetime,    0x4009, SET4_CHANGE_TIME,   0x01, 7),
+    SET4_ROW(Weekend,                0x4012, SET4_WEEKEND,       0x02, 1),
+    SET4_ROW(WeekendFee,             0x4013, SET4_WEEKDAY,       0x01, 1),
+    SET4_ROW(Meter_CT,               0x401C, SET4_REJECT,        0x01, 4),
+    SET4_ROW(Meter_PT,               0x401D, SET4_REJECT,        0x01, 4),
+    SET4_ROW(Pulse_Width,            0x4102, SET4_FACTORY,       0x01, 1),
+    SET4_ROW(ASCII_AssetsMan,        0x4103, SET4_ASSET,         0x02, 32),
+    SET4_ROW(ASCII_Un,               0x4104, SET4_FACTORY,       0x02, 6),
+    SET4_ROW(ASCII_Ib,               0x4105, SET4_FACTORY,       0x02, 6),
+    SET4_ROW(ASCII_Imax,             0x4106, SET4_FACTORY,       0x02, 6),
+    SET4_ROW(ASCII_AccuracyClass1,   0x4107, SET4_FACTORY,       0x02, 4),
+    SET4_ROW(Meter_Const1,           0x4109, SET4_FACTORY,       0x01, 4),
+    SET4_ROW(ASCII_MeterType,        0x410B, SET4_FACTORY_ASCII, 0x02, 32),
+    SET4_ROW(SoftWareNo,             0x4111, SET4_FACTORY_ASCII, 0x02, 16),
+    SET4_ROW(Meter_Password,         0x4401, SET4_PASSWORD,      0x02, 8),
 };
 
 static const general_set4_t *find_set4(const general_set4_t *table,
@@ -584,17 +579,18 @@ static int store_set4_row(void *instance, uint8_t *p, uint16_t buf_size,
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *ptr_tmp = nd_sg_profile_scratch(instance);
     uint16_t tag_datalen = axdr_get_len(p, buf_size);
+    uint8_t offset = (uint8_t)(entry->kind_off & 3u);
     uint16_t datalen;
 
-    memset(ptr_tmp, 0, entry->offset + entry->len);
-    if (entry->offset > tag_datalen) {
+    memset(ptr_tmp, 0, offset + entry->len);
+    if (offset > tag_datalen) {
         return -DAR_OTHERS_ERROR;
     }
-    datalen = (uint16_t)(tag_datalen - entry->offset);
+    datalen = (uint16_t)(tag_datalen - offset);
     if (datalen > entry->len) {
         return -DAR_BUFFER_OVERFLOW;
     }
-    ndv_memcopy(ptr_tmp, p + entry->offset, datalen);
+    ndv_memcopy(ptr_tmp, p + offset, datalen);
     set_param_bytes(port, entry->s_index, ptr_tmp, entry->len);
     if (event_out) {
         stategrid_event_out_check(instance);
@@ -602,8 +598,9 @@ static int store_set4_row(void *instance, uint8_t *p, uint16_t buf_size,
     return tag_datalen;
 }
 
-static int general_set_4_para(void *instance, struct mbase_control_block_t *m,
-                              uint32_t id, uint8_t *buf, uint16_t buf_size)
+static __attribute__((noinline)) int general_set_4_para(
+    void *instance, struct mbase_control_block_t *m,
+    uint32_t id, uint8_t *buf, uint16_t buf_size)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const general_set4_t *entry = find_set4(
@@ -617,7 +614,7 @@ static int general_set_4_para(void *instance, struct mbase_control_block_t *m,
     if (entry == NULL) {
         return 0;
     }
-    flags = entry->flags;
+    flags = (uint8_t)(entry->kind_off >> 2);
     if ((uint8_t)((id & 0x00001F00u) >> 8) != 0x02
         || flags == SET4_REJECT) {
         return -DAR_RW_REJECT;
@@ -681,38 +678,34 @@ static int set_support_protocol_list(void *instance, uint32_t id, uint8_t *buf)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
     uint8_t *tmp = nd_sg_profile_scratch(instance);
-    uint8_t index = (uint8_t)(id & 0xFFu);
-    uint8_t i, count, len;
+    uint8_t index = (uint8_t)id;
 
-    if (index > 3) {
+    if (index > 3u) {
         return -DAR_OTHERS_ERROR;
     }
-    if (index == 0) {
+    uint8_t start = 0u, count = 1u;
+    if (index == 0u) {
         count = p[1];
-        if (p[0] != TYPE_array || count > 3) {
+        if (p[0] != TYPE_array || count > 3u) {
             return -DAR_OTHERS_ERROR;
         }
         p += 2;
         tmp[0] = count;
-        for (i = 0; i < count; i++) {
-            len = p[1];
-            if (p[0] != TYPE_visible_string || len > 24) {
-                return -DAR_OTHERS_ERROR;
-            }
-            ndv_memcopy(tmp + 1 + i * 25, &p[1], (uint16_t)(len + 1));
-            p += len + 2;
-        }
-        set_param_bytes(port, Protocol_List, tmp, (uint16_t)(1 + count * 25));
     } else {
-        len = p[1];
-        if (p[0] != TYPE_visible_string || len > 24) {
+        start = (uint8_t)(index - 1u);
+        get_param_bytes(port, Protocol_List, tmp, 76u);
+    }
+    for (uint8_t i = 0u; i < count; i++) {
+        uint8_t len = p[1];
+        if (p[0] != TYPE_visible_string || len > 24u) {
             return -DAR_OTHERS_ERROR;
         }
-        get_param_bytes(port, Protocol_List, tmp, 76);
-        ndv_memcopy(tmp + (index - 1) * 25 + 1, &p[1], (uint16_t)(len + 1));
-        set_param_bytes(port, Protocol_List, tmp, 76);
-        p += len + 2;
+        ndv_memcopy(tmp + 1u + (uint16_t)(start + i) * 25u, &p[1],
+                    (uint16_t)(len + 1u));
+        p += len + 2u;
     }
+    set_param_bytes(port, Protocol_List, tmp,
+                    index == 0u ? (uint16_t)(1u + count * 25u) : 76u);
     return (int)(p - buf);
 }
 
@@ -734,8 +727,9 @@ static __attribute__((noinline)) int parse_datetime(const uint8_t *p, uint8_t *t
     return !(Date_Format_Check(timer) || Time_Format_Check(&timer[3]));
 }
 
-static int set4300(void *instance, struct mbase_control_block_t *m,
-                   uint32_t id, uint8_t *buf, uint16_t buf_size)
+static __attribute__((noinline)) int set4300(
+    void *instance, struct mbase_control_block_t *m,
+    uint32_t id, uint8_t *buf, uint16_t buf_size)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     const general_set4_t *entry = find_set4(
@@ -746,7 +740,7 @@ static int set4300(void *instance, struct mbase_control_block_t *m,
     uint16_t idl = (uint16_t)id;
 
     if (entry != NULL) {
-        uint8_t kind = entry->kind;
+        uint8_t kind = (uint8_t)(entry->kind_off >> 2);
 
         if (kind == SET4K_DESC) {
             if (!nd_mbase_factor_mode(m)) {
@@ -814,11 +808,7 @@ static int set4300(void *instance, struct mbase_control_block_t *m,
             if (chn != 0xf2010201u && chn != 0xf2090201u) {
                 return -DAR_OTHERS_ERROR;
             }
-            uint8_t *q = &tmpbuf[4 * i + 1];
-            q[0] = 0x01;
-            q[1] = 0x02;
-            q[2] = (chn == 0xf2090201u) ? 0x09 : 0x01;
-            q[3] = 0xF2;
+            uint32_to_buf_lsb(chn, &tmpbuf[4 * i + 1]);
         }
         set_param_bytes(port, Report_channel, tmpbuf, 13);
         stategrid_event_out_check(instance);
@@ -826,11 +816,6 @@ static int set4300(void *instance, struct mbase_control_block_t *m,
     default:
         return -DAR_RW_REJECT;
     }
-}
-
-static uint8_t lcd_data_chk(uint8_t *p)
-{
-    return p[3] < 5 || p[3] > 30 || p[14] > 4 || p[16] > 4 || p[18] > 1;
 }
 
 static int check_data_400c(uint8_t *p, uint8_t index)
@@ -1006,25 +991,19 @@ static int set_4004_location(void *instance, uint32_t id, uint8_t *buf)
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t index = (uint8_t)(id & 0xFFu);
 
-    if (get_OAD_Attribute(id) != 0x02) {
+    if (get_OAD_Attribute(id) != 0x02 || index > 3) {
         return -DAR_RW_REJECT;
     }
-    if (index == 0) {
-        if (buf[5] > 1 || buf[15] > 1) {
-            return -DAR_BUFFER_OVERFLOW;
-        }
-        for (uint8_t i = 0; i < 3; i++) {
-            set_param_bytes(port, locs[i].param, buf + locs[i].off,
-                            locs[i].len);
-        }
-        return 27;
+    if (index == 0 && (buf[5] > 1 || buf[15] > 1)) {
+        return -DAR_BUFFER_OVERFLOW;
     }
-    if (index > 3) {
-        return -DAR_RW_REJECT;
+    uint8_t first = index ? (uint8_t)(index - 1u) : 0u;
+    uint8_t end = index ? index : 3u;
+    for (uint8_t i = first; i < end; i++) {
+        set_param_bytes(port, locs[i].param,
+                        index ? buf : buf + locs[i].off, locs[i].len);
     }
-    const loc_t *loc = &locs[index - 1];
-    set_param_bytes(port, loc->param, buf, loc->len);
-    return loc->len;
+    return index ? locs[first].len : 27;
 }
 
 static int set_4007_lcd(void *instance, struct mbase_control_block_t *m,
@@ -1053,33 +1032,31 @@ static int set_4007_lcd(void *instance, struct mbase_control_block_t *m,
         return -DAR_OTHERS_ERROR;
     }
     if (index == 0) {
-        if (lcd_data_chk(p)) {
-            return -DAR_OTHERS_ERROR;
-        }
         p += 2;
     }
-    for (uint8_t i = 0, n = (index == 0) ? 7 : 1; i < n; i++) {
-        const lcd_field_t *f = &fields[index ? index - 1 : i];
-
-        if (index != 0
-            && (uint8_t)(p[1] - f->min) > (uint8_t)(f->max - f->min)) {
+    uint8_t first = index ? (uint8_t)(index - 1u) : 0u;
+    uint8_t n = index ? 1u : 7u;
+    uint8_t *q = p;
+    for (uint8_t i = 0; i < n; i++) {
+        const lcd_field_t *f = &fields[first + i];
+        if (f->len == 1u
+            && (uint8_t)(q[1] - f->min) > (uint8_t)(f->max - f->min)) {
             return -DAR_OTHERS_ERROR;
         }
+        q += 1u + f->len;
+    }
+    for (uint8_t i = 0; i < n; i++) {
+        const lcd_field_t *f = &fields[first + i];
         p++;
         mem_swap_cpy((uint8_t *)m + f->off, p, f->len);
-        if (index != 0) {
-            set_static_bytes(port, f->off, (uint8_t *)m + f->off, f->len);
-        }
         p += f->len;
     }
-    if (index == 0) {
-        set_static_bytes(port, fields[0].off,
-                         (uint8_t *)m + fields[0].off,
-                         (uint16_t)(nd_mbase_offset_lcd_autodis_list_num()
-                                    - fields[0].off));
-        return 19;
-    }
-    return (int)(1u + fields[index - 1].len);
+    set_static_bytes(port, fields[first].off,
+                     (uint8_t *)m + fields[first].off,
+                     index ? fields[first].len
+                           : (uint16_t)(nd_mbase_offset_lcd_autodis_list_num()
+                                        - fields[0].off));
+    return (int)(p - buf);
 }
 
 static int set_4011_holiday(void *instance, struct mbase_control_block_t *m,
@@ -1165,16 +1142,16 @@ static int tariff_flow_ok(const uint8_t *buffer, uint8_t num, int day)
 
 static int tariff_error_dar(nd_tariff_error_t error, int day)
 {
-    static const int16_t dar[2][8] = {
-        { 0, -DAR_TIME_ZONE_EXCEED, -DAR_TIME_ZONE_EXCEED,
-          -DAR_RW_REJECT, -DAR_RW_REJECT, -DAR_RW_REJECT,
-          -DAR_RW_REJECT, -DAR_RW_REJECT },
-        { 0, -DAR_DAY_INTERVAL_EXCEED, -DAR_DAY_INTERVAL_EXCEED,
-          -DAR_TARIFF_NUM_EXCEED, -DAR_RW_REJECT, -DAR_RW_REJECT,
-          -DAR_RW_REJECT, -DAR_RW_REJECT },
+    static const uint8_t dar[2][8] = {
+        { 0, DAR_TIME_ZONE_EXCEED, DAR_TIME_ZONE_EXCEED,
+          DAR_RW_REJECT, DAR_RW_REJECT, DAR_RW_REJECT,
+          DAR_RW_REJECT, DAR_RW_REJECT },
+        { 0, DAR_DAY_INTERVAL_EXCEED, DAR_DAY_INTERVAL_EXCEED,
+          DAR_TARIFF_NUM_EXCEED, DAR_RW_REJECT, DAR_RW_REJECT,
+          DAR_RW_REJECT, DAR_RW_REJECT },
     };
 
-    return dar[day != 0][error];
+    return -(int)dar[day != 0][error];
 }
 
 static int tariff_check(void *port, const nd_tariff_interval_t *entries,
@@ -1201,8 +1178,9 @@ static const uint16_t tariff_table_base[4] = {
     (uint16_t)(Day_Table00 + 8),
 };
 
-static int set_tariff_table(void *instance, struct mbase_control_block_t *m,
-                            uint32_t id, uint8_t *buf)
+static __attribute__((noinline)) int set_tariff_table(
+    void *instance, struct mbase_control_block_t *m,
+    uint32_t id, uint8_t *buf)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
@@ -1254,10 +1232,10 @@ static int set_tariff_table(void *instance, struct mbase_control_block_t *m,
         }
         p += 2;
         for (i = 0; i < num; i++, p += 8) {
-            if (is_day && (p[0] != TYPE_structure || p[1] != 3
-                           || p[2] != TYPE_unsigned || p[4] != TYPE_unsigned
-                           || p[6] != TYPE_unsigned || p[3] > 23
-                           || p[5] > 59
+            if (is_day && (((p[0] ^ TYPE_structure) | (p[1] ^ 3u)
+                            | (p[2] ^ TYPE_unsigned) | (p[4] ^ TYPE_unsigned)
+                            | (p[6] ^ TYPE_unsigned)) != 0u
+                           || p[3] > 23 || p[5] > 59
                            || (uint8_t)(p[7] - 1) >= ND_TARIFF_MAX_FEES)) {
                 return (p[7] > ND_TARIFF_MAX_FEES)
                            ? -DAR_TARIFF_NUM_EXCEED : -DAR_RW_REJECT;
@@ -1291,8 +1269,9 @@ static int set_tariff_table(void *instance, struct mbase_control_block_t *m,
     return (int)(p - buf);
 }
 
-static int set_4116_balance(void *instance, struct mbase_control_block_t *m,
-                            uint32_t id, uint8_t *buf)
+static __attribute__((noinline)) int set_4116_balance(
+    void *instance, struct mbase_control_block_t *m,
+    uint32_t id, uint8_t *buf)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     uint8_t *p = buf;
@@ -1366,15 +1345,15 @@ int nd_obj_set_parameter(void *ctx, const nd_obj_row_t *row,
     oad = (uint16_t)((req->oad & 0xFFFF0000u) >> 16);
     index = (uint8_t)(req->oad & 0xFFu);
     attribute = (uint8_t)((req->oad & 0x00001F00u) >> 8);
-    if (oad == 0x4000) {
+    switch (oad) {
+    case 0x4000:
         if (attribute == 0x02) return set_4000_time(ctx, req->oad, p);
         if (attribute == 0x05) return set_4000_limit(ctx, m, req->oad, p);
         return -DAR_RW_REJECT;
-    }
-    if (oad == 0x4001) return set_4001_address(ctx, m, req->oad, p);
-    if (oad == 0x4004) return set_4004_location(ctx, req->oad, p);
-    if (oad == 0x4007) return set_4007_lcd(ctx, m, req->oad, p);
-    if (oad == 0x400C) {
+    case 0x4001: return set_4001_address(ctx, m, req->oad, p);
+    case 0x4004: return set_4004_location(ctx, req->oad, p);
+    case 0x4007: return set_4007_lcd(ctx, m, req->oad, p);
+    case 0x400C: {
         uint8_t first, n;
         void *port = stategrid_resource_port((stategrid_context_t *)ctx);
         if (index > 5) return -DAR_OTHERS_ERROR;
@@ -1391,9 +1370,12 @@ int nd_obj_set_parameter(void *ctx, const nd_obj_row_t *row,
         nd_mbase_Fee(m) |= F_TOUChange + F_ChangeTmOn + F_DAYTABChange;
         return (int)(p - (uint8_t *)req->data);
     }
-    if (oad == 0x4011) return set_4011_holiday(ctx, m, req->oad, p);
-    if (oad >= 0x4014 && oad <= 0x4017) return set_tariff_table(ctx, m, req->oad, p);
-    if (oad == 0x4112) {
+    case 0x4011: return set_4011_holiday(ctx, m, req->oad, p);
+    case 0x4014:
+    case 0x4015:
+    case 0x4016:
+    case 0x4017: return set_tariff_table(ctx, m, req->oad, p);
+    case 0x4112: {
         void *port = stategrid_resource_port((stategrid_context_t *)ctx);
         if (*p != 4) return -DAR_TYPE_NOT_MATCH;
         backup_param(ctx, port, req->oad, BeforSet_ActCom, 3);
@@ -1403,9 +1385,10 @@ int nd_obj_set_parameter(void *ctx, const nd_obj_row_t *row,
         record_event_simple(ctx, ActCombWrS);
         return 0;
     }
-    if (oad == 0x4116) return set_4116_balance(ctx, m, req->oad, p);
-    if (oad == 0x4300) return set4300(ctx, m, req->oad, p, req->data_len);
-    return -DAR_RW_REJECT;
+    case 0x4116: return set_4116_balance(ctx, m, req->oad, p);
+    case 0x4300: return set4300(ctx, m, req->oad, p, req->data_len);
+    default:     return -DAR_RW_REJECT;
+    }
 }
 
 /* ----------------------------------------------------------- control SET */
@@ -1743,8 +1726,8 @@ int nd_obj_action_parameter(void *ctx, const nd_obj_row_t *row,
         return 7;
     }
     if (method == 0x03 || method == 0x05) {
-        if ((method == 0x05 || !factory)
-            && (req->time_tag_valid != 1 || req->time_tag[0] == 0)) {
+        if ((method == 0x05 && (req->time_tag_valid != 1 || req->time_tag[0] == 0))
+            || (method == 0x03 && time_tag_invalid(m, req))) {
             return -DAR_TIME_TAG_INVALID;
         }
         if (method == 0x05) {
@@ -1769,22 +1752,6 @@ int nd_obj_action_parameter(void *ctx, const nd_obj_row_t *row,
 }
 
 /* ---------------------------------------------------------- control ACT */
-
-static int relay_time_tag_ok(struct mbase_control_block_t *m,
-                              const nd_dl698_object_req_t *req)
-{
-    if (req->time_tag_valid != 1 || req->time_tag[0] == 0) {
-        if (nd_mbase_factor_mode(m) == false) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static uint32_t abs_u32(int32_t value)
-{
-    return value < 0 ? (uint32_t)(-value) : (uint32_t)value;
-}
 
 int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
                           const nd_dl698_object_req_t *req,
@@ -1820,7 +1787,7 @@ int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
                       : (method != 0x7F && method != 0x80)) {
         return -DAR_RW_REJECT;
     }
-    if (!relay_time_tag_ok(m, req)) {
+    if (time_tag_invalid(m, req)) {
         return -DAR_TIME_TAG_INVALID;
     }
     if (oad == 0x8001) {
@@ -1916,7 +1883,7 @@ int nd_obj_action_control(void *ctx, const nd_obj_row_t *row,
         get_param_bytes(port, ImaxProtectTime, password, 2);
         nd_mbase_Prot_time(m) = read_u16be(password);
         if (nd_mbase_I_Prot(m) != 0
-            && abs_u32(nd_mbase_current_l(m))
+            && (uint32_t)abs(nd_mbase_current_l(m))
                    > (nd_mbase_I_Prot(m) / 10u)) {
             nd_mbase_imaxmin(m) = nd_mbase_Prot_time(m) * 60u;
             if (nd_mbase_cmd_dostate(m) != 0x1000) {
@@ -2236,20 +2203,8 @@ static int esam_write_request(void *instance, uint8_t **pp, uint16_t buf_size,
 static __attribute__((noinline)) uint8_t *put_tlv(uint8_t *out, uint8_t type, const void *src,
                         uint16_t len)
 {
-    out[0] = type;
-    if (len <= 127u) {
-        out[1] = (uint8_t)len;
-        out += 2;
-    } else if (len <= 0xffu) {
-        out[1] = 0x81;
-        out[2] = (uint8_t)len;
-        out += 3;
-    } else {
-        out[1] = 0x82;
-        out[2] = (uint8_t)(len >> 8);
-        out[3] = (uint8_t)len;
-        out += 4;
-    }
+    *out++ = type;
+    out += axdr_len_encode(out, len);
     memcpy(out, src, len);
     return out + len;
 }
@@ -2325,6 +2280,145 @@ static int store_esam_display(void *port, struct mbase_control_block_t *m,
     return -DAR_OTHERS_ERROR;
 }
 
+static __attribute__((noinline)) int action_f100(
+    void *ctx, void *port, struct mbase_control_block_t *m,
+    const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp,
+    uint8_t method, uint8_t channel, uint8_t client_index)
+{
+    uint8_t *buf = (uint8_t *)req->data;
+    uint16_t buf_size = req->data_len;
+    uint8_t buffer[162], keybuf[162];
+    uint16_t txlen = 0;
+    int rxlen = 0, ret = 0;
+    uint8_t *p = buf;
+    uint32_t temp = 0, addr = 0;
+    uint8_t *out = rsp->data;
+
+    if ((method == 0x0B || method == 0x0C)
+        && !ir_channel_ok(channel, client_index)) {
+        return -DAR_OTHERS_ERROR;
+    }
+    switch (method) {
+    case 0x03: {
+        uint16_t key_len;
+        if (buf_size < 5u) {
+            return -DAR_OTHERS_ERROR;
+        }
+        addr = buf_to_uint32_lsb(buf + 1u);
+        p = buf + 5u;
+        p += axdr_decode(TYPE_octet_string, p,
+                         (uint16_t)(buf_size - 5u), &txlen);
+        if ((uint16_t)(txlen - 2u) > 160u
+            || (size_t)(buf + buf_size - p) < (size_t)txlen) {
+            return -DAR_OTHERS_ERROR;
+        }
+        key_len = read_u16be(p);
+        p += txlen;
+        if ((uint16_t)(key_len - 2u) > 158u) {
+            return -DAR_OTHERS_ERROR;
+        }
+        txlen = key_len;
+        rxlen = read_esam_data(ctx, addr, &keybuf[2], txlen);
+        if (rxlen < 0) {
+            return -DAR_OTHERS_ERROR;
+        }
+        out = put_tlv(out + 2, TYPE_octet_string, &keybuf[2],
+                      (uint16_t)rxlen);
+        rsp->length = (uint16_t)(out - rsp->data);
+        return (int)(p - buf);
+    }
+    case 0x04:
+    case 0x09:
+        ret = esam_write_request(ctx, &p, buf_size, buf, buffer, keybuf,
+                                 &addr, &txlen);
+        if (ret < 0) {
+            return -DAR_OTHERS_ERROR;
+        }
+        if (method == 0x04) {
+            ret = store_esam_display(port, m, buffer);
+            return (ret < 0) ? ret : (int)(p - buf);
+        }
+        if ((addr & 0x00000700u) == 0x00000700u) {
+            nd_mbase_AuthOn(m) = (0 < read_esam_info(ctx, buffer,
+                                        sizeof(buffer), 0x08))
+                                     ? buffer[0] : 0;
+        }
+        return (int)(p - buf);
+    case 0x05:
+        return connect_failure(ctx, m, buf, rsp, channel, client_index);
+    case 0x07: {
+        keybuf[0] = TYPE_octet_string;
+        keybuf[1] = 16;
+        memset(&keybuf[2], 0, 45);
+        (void)read_esam_info(ctx, &keybuf[2], 45, 0x04);
+        sg_param_write(port, BeforSet_KeyVer, keybuf, 18);
+        rxlen = esam_key_updata(ctx, buf + 3,
+                                buf_size > 3u
+                                    ? (uint16_t)(buf_size - 3u) : 0u);
+        if (rxlen > 0) {
+            nd_mbase_key_state(m) = get_key_status(ctx);
+            send_event_mesg_pro(ctx, NULL, SecretKeyWrS, NULL, 1);
+            return rxlen + 3;
+        }
+        return 0;
+    }
+    case 0x0B:
+        (void)read_esam_no(ctx, buffer, sizeof(buffer));
+        memcpy(keybuf, &buffer[5], 8);
+        (void)write_esam(ctx, 0x80360002, buffer, 0);
+        memcpy(&keybuf[16], buffer, 8);
+        p += 2;
+        memcpy(&keybuf[8], p, 8);
+        uint8_t *auth_buf = client_index ? &keybuf[8] : keybuf;
+        addr = client_index ? 0x80080004u : 0x80080803u;
+        txlen = client_index ? 0x0008u : 0x0010u;
+        if (write_esam(ctx, addr, auth_buf, txlen) < 0) {
+            return -DAR_OTHERS_ERROR;
+        }
+        (void)write_esam(ctx, 0x80040008, &keybuf[24], 0);
+        *out++ = 0;
+        *out++ = 1;
+        *out++ = TYPE_structure;
+        *out++ = 4;
+        out = put_tlv(out, TYPE_octet_string, &keybuf[2], 6);
+        out = put_tlv(out, TYPE_octet_string, &keybuf[16], 8);
+        out = put_tlv(out, TYPE_octet_string, auth_buf, 8);
+        out = put_tlv(out, TYPE_RN, &keybuf[24], 8);
+        nd_mbase_esam_power_close_dly(m) = 60;
+        rsp->length = (uint16_t)(out - rsp->data);
+        return 10;
+    case 0x0C:
+        p += 2;
+        memcpy(buffer, p, 8);
+        if (write_esam(ctx, 0x80060001, buffer, 8) < 0) {
+            return -DAR_OTHERS_ERROR;
+        }
+        (void)sg_param_read(port, IrAuthenTime, buffer, 4);
+        temp = buf_to_uint32_msb(buffer) * 60u;
+        if (client_index) {
+            nd_mbase_term_auth_timeout(m) = temp;
+            (void)stategrid_dl698_disconnect_all_channel(ctx, client_index);
+        } else {
+            nd_mbase_infrared_auth_timeout(m) = temp;
+            (void)stategrid_dl698_disconnect(ctx, client_index, channel);
+        }
+        return 10;
+    default:
+        return -DAR_RW_REJECT;
+    }
+}
+
+static void set_baud_persist(void *port, struct mbase_control_block_t *m,
+                             uint16_t off, uint8_t chg_mask, uint8_t val)
+{
+    uint8_t *dst = (uint8_t *)m + off;
+    if (*dst != val) {
+        *dst = val;
+        nd_mbase_baud_chg(m) = chg_mask;
+        set_static_bytes(port, off, dst, 1);
+    }
+}
+
 int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
                         const nd_dl698_object_req_t *req,
                         nd_dl698_object_rsp_t *rsp)
@@ -2332,13 +2426,11 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
     void *port = stategrid_resource_port((stategrid_context_t *)ctx);
     struct mbase_control_block_t *m = nd_mb_mbase(ctx);
     uint8_t *buf = (uint8_t *)req->data;
-    uint16_t buf_size = req->data_len;
-    uint8_t method, buffer[162], keybuf[162];
-    uint16_t oad, pageid = 0, txlen = 0;
-    int rxlen = 0, ret = 0;
+    uint8_t method;
+    uint16_t oad, pageid = 0;
     int16_t complen;
     uint8_t *p = buf;
-    uint32_t temp = 0, addr = 0, displayid = 0;
+    uint32_t temp = 0, displayid = 0;
     uint8_t *ptr_tmp = nd_sg_profile_scratch(ctx);
     uint8_t *out = rsp->data;
     uint8_t channel = req->channel < FR_698_CHL_NUM ? req->channel : 0;
@@ -2366,131 +2458,8 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
         rsp->length = (uint16_t)(out - rsp->data);
         return 22;
     case 0xF100:
-        if ((method == 0x0B || method == 0x0C)
-            && !ir_channel_ok(channel, client_index)) {
-            return -DAR_OTHERS_ERROR;
-        }
-        switch (method) {
-        case 0x03: {
-            uint16_t key_len;
-            if (buf_size < 5u) {
-                return -DAR_OTHERS_ERROR;
-            }
-            addr = buf_to_uint32_lsb(buf + 1u);
-            p = buf + 5u;
-            p += axdr_decode(TYPE_octet_string, p,
-                             (uint16_t)(buf_size - 5u), &txlen);
-            if ((uint16_t)(txlen - 2u) > 160u
-                || (size_t)(buf + buf_size - p) < (size_t)txlen) {
-                return -DAR_OTHERS_ERROR;
-            }
-            key_len = read_u16be(p);
-            p += txlen;
-            if ((uint16_t)(key_len - 2u) > 158u) {
-                return -DAR_OTHERS_ERROR;
-            }
-            txlen = key_len;
-            rxlen = read_esam_data(ctx, addr, &keybuf[2], txlen);
-            if (rxlen < 0) {
-                return -DAR_OTHERS_ERROR;
-            }
-            out += 2;
-            if (rxlen > 0xff) {
-                *out++ = TYPE_octet_string;
-                memcpy(out, &keybuf[2], (size_t)rxlen);
-                out += rxlen;
-            } else {
-                out = put_tlv(out, TYPE_octet_string, &keybuf[2],
-                              (uint16_t)rxlen);
-            }
-            rsp->length = (uint16_t)(out - rsp->data);
-            return (int)(p - buf);
-        }
-        case 0x04:
-        case 0x09:
-            ret = esam_write_request(ctx, &p, buf_size, buf, buffer, keybuf,
-                                     &addr, &txlen);
-            if (ret < 0) {
-                return -DAR_OTHERS_ERROR;
-            }
-            if (method == 0x04) {
-                ret = store_esam_display(port, m, buffer);
-                return (ret < 0) ? ret : (int)(p - buf);
-            }
-            if ((addr & 0x00000700u) == 0x00000700u) {
-                nd_mbase_AuthOn(m) = (0 < read_esam_info(ctx, buffer,
-                                            sizeof(buffer), 0x08))
-                                         ? buffer[0] : 0;
-            }
-            return (int)(p - buf);
-        case 0x05:
-            return connect_failure(ctx, m, buf, rsp, channel, client_index);
-        case 0x07: {
-            keybuf[0] = TYPE_octet_string;
-            keybuf[1] = 16;
-            memset(&keybuf[2], 0, 45);
-            (void)read_esam_info(ctx, &keybuf[2], 45, 0x04);
-            sg_param_write(port, BeforSet_KeyVer, keybuf, 18);
-            rxlen = esam_key_updata(ctx, buf + 3,
-                                    buf_size > 3u
-                                        ? (uint16_t)(buf_size - 3u) : 0u);
-            if (rxlen > 0) {
-                nd_mbase_key_state(m) = get_key_status(ctx);
-                send_event_mesg_pro(ctx, NULL, SecretKeyWrS, NULL, 1);
-                return rxlen + 3;
-            }
-            return 0;
-        }
-        case 0x0B:
-            (void)read_esam_no(ctx, buffer, sizeof(buffer));
-            memcpy(keybuf, &buffer[5], 8);
-            (void)write_esam(ctx, 0x80360002, buffer, 0);
-            memcpy(&keybuf[16], buffer, 8);
-            p += 2;
-            memcpy(&keybuf[8], p, 8);
-            uint8_t *auth_buf = client_index ? &keybuf[8] : keybuf;
-            if (client_index == 0) {
-                addr = 0x80080803;
-                txlen = 0x0010;
-            } else {
-                addr = 0x80080004;
-                txlen = 0x0008;
-            }
-            if (write_esam(ctx, addr, auth_buf, txlen) < 0) {
-                return -DAR_OTHERS_ERROR;
-            }
-            (void)write_esam(ctx, 0x80040008, &keybuf[24], 0);
-            *out++ = 0;
-            *out++ = 1;
-            *out++ = TYPE_structure;
-            *out++ = 4;
-            out = put_tlv(out, TYPE_octet_string, &keybuf[2], 6);
-            out = put_tlv(out, TYPE_octet_string, &keybuf[16], 8);
-            out = put_tlv(out, TYPE_octet_string, auth_buf, 8);
-            out = put_tlv(out, TYPE_RN, &keybuf[24], 8);
-            nd_mbase_esam_power_close_dly(m) = 60;
-            rsp->length = (uint16_t)(out - rsp->data);
-            return 10;
-        case 0x0C:
-            p += 2;
-            memcpy(buffer, p, 8);
-            if (write_esam(ctx, 0x80060001, buffer, 8) < 0) {
-                return -DAR_OTHERS_ERROR;
-            }
-            (void)sg_param_read(port, IrAuthenTime, buffer, 4);
-            temp = buf_to_uint32_msb(buffer) * 60u;
-            if (client_index) {
-                nd_mbase_term_auth_timeout(m) = temp;
-                (void)stategrid_dl698_disconnect_all_channel(ctx, client_index);
-            } else {
-                nd_mbase_infrared_auth_timeout(m) = temp;
-                (void)stategrid_dl698_disconnect(ctx, client_index, channel);
-            }
-            return 10;
-        default:
-            break;
-        }
-        break;
+        return action_f100(ctx, port, m, req, rsp, method, channel,
+                           client_index);
     case 0xF101:
         switch (method) {
         case 1:
@@ -2521,12 +2490,8 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
                 return -DAR_BUFFER_OVERFLOW;
             }
             nd_mbase_baud_chg(m) = 0;
-            if (nd_mbase_Baut_rs485(m) != *p) {
-                nd_mbase_Baut_rs485(m) = *p;
-                nd_mbase_baud_chg(m) = 0x01;
-                set_static_bytes(port, nd_mbase_offset_Baut_rs485(),
-                                 (uint8_t *)&m->Baut_rs485, 1);
-            }
+            set_baud_persist(port, m, (uint16_t)nd_mbase_offset_Baut_rs485(),
+                             0x01, *p);
         } else if (oad == 0xF205) {
             if (*p > 1) {
                 return -DAR_BUFFER_OVERFLOW;
@@ -2543,11 +2508,7 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
         return (oad == 0xF201) ? 15 : 9;
     }
     case 0xF202:
-        if (method == 127) {
-            p += 13;
-            return -DAR_COMM_SPEED_CANNOT_CHANGE;
-        }
-        return -DAR_RW_REJECT;
+        return (method == 127) ? -DAR_COMM_SPEED_CANNOT_CHANGE : -DAR_RW_REJECT;
     case 0xF209:
         if (method != 128) {
             return -DAR_RW_REJECT;
@@ -2572,11 +2533,9 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
                 nd_mbase_Baut_plc_neg(m) = *p;
                 nd_mbase_baud_chg(m) = 0x04;
             }
-        } else if (nd_mbase_Baut_plc(m) != *p) {
-            nd_mbase_Baut_plc(m) = *p;
-            nd_mbase_baud_chg(m) = 0x02;
-            set_static_bytes(port, nd_mbase_offset_Baut_plc(),
-                             (uint8_t *)&m->Baut_plc, 1);
+        } else {
+            set_baud_persist(port, m, (uint16_t)nd_mbase_offset_Baut_plc(),
+                             0x02, *p);
         }
         return 13;
     case 0xF300:

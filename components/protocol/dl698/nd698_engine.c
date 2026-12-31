@@ -87,7 +87,7 @@ static int lease_enter(nd698_engine_t *engine, nd698_lease_t next)
 }
 
 /* A response is ready to take exactly in these three states. */
-static inline __attribute__((always_inline)) int lease_has_response(const nd698_engine_t *engine)
+static int lease_has_response(const nd698_engine_t *engine)
 {
     return (uint8_t)(engine->lease - ND698_LEASE_RX_SEG_CONFIRM)
            <= (uint8_t)(ND698_LEASE_TX_SEG_READY
@@ -125,13 +125,13 @@ static void reset_frame(nd698_engine_t *engine)
     engine->payload_len = 0;
 }
 
-static inline __attribute__((always_inline)) uint16_t tx_max_len(const nd698_engine_t *engine)
+static uint16_t tx_max_len(const nd698_engine_t *engine)
 {
     uint16_t max_len = engine->session.cfg.send_frm_size;
     return (max_len == 0u) ? 0x200u : max_len;
 }
 
-static inline __attribute__((always_inline)) void tx_reset(nd698_engine_t *engine)
+static void tx_reset(nd698_engine_t *engine)
 {
     engine->tx_len = 0;
     engine->tx_offset = 0;
@@ -166,7 +166,7 @@ static void queue_response(nd698_engine_t *engine)
     }
 }
 
-static inline __attribute__((always_inline)) void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
+static void append_tail(nd698_engine_t *engine, uint16_t *len, uint8_t service,
                         const nd698_request_t *request)
 {
     nd698_apdu_work_t *work = engine->bind.work;
@@ -210,7 +210,7 @@ static void error_out(nd698_engine_t *engine, uint8_t dar)
 
 /* Wrap the inner response in the security service header. Returns 1 on
  * success, 0 when the legacy adapter sends DAR_OTHERS_ERROR instead. */
-static inline __attribute__((always_inline)) int security_wrap(nd698_engine_t *engine, uint16_t *len,
+static int security_wrap(nd698_engine_t *engine, uint16_t *len,
                          const nd698_esam_fields_t *fields)
 {
     nd698_apdu_work_t *work = engine->bind.work;
@@ -258,7 +258,7 @@ static void wrap_and_queue(nd698_engine_t *engine, uint8_t security_wrapped,
 }
 
 /* An error raised while handling a secured request is still protected. */
-static inline __attribute__((always_inline)) void inner_error(nd698_engine_t *engine, uint8_t dar,
+static void inner_error(nd698_engine_t *engine, uint8_t dar,
                         uint8_t security_wrapped,
                         const nd698_esam_fields_t *fields)
 {
@@ -270,7 +270,7 @@ static inline __attribute__((always_inline)) void inner_error(nd698_engine_t *en
     wrap_and_queue(engine, security_wrapped, fields);
 }
 
-static inline __attribute__((always_inline)) void finish_reply(nd698_engine_t *engine, uint8_t service,
+static void finish_reply(nd698_engine_t *engine, uint8_t service,
                          uint8_t security_wrapped,
                          const nd698_esam_fields_t *fields)
 {

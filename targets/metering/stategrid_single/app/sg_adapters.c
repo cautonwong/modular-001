@@ -351,8 +351,7 @@ void save_relay_state(stategrid_context_t *instance)
                   (uint8_t *)&nd_mbase_cmd(m), len, 1u);
 }
 
-static __attribute__((noinline)) void relay_switch_event(
-    void *instance, uint16_t record_id, uint8_t *flag)
+static void relay_switch_event(void *instance, uint16_t record_id, uint8_t *flag)
 {
     send_event_mesg_pro(instance, NULL, record_id, NULL, 1);
     *flag = 0x5Au;

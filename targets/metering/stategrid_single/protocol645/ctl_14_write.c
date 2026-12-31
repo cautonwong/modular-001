@@ -96,6 +96,7 @@ static unsigned char CommWrite_SpecProc(void *instance, unsigned char *prx,
     return 0;
 }
 
+__attribute__((noinline))
 signed char Comm_Write(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                        uint8_t *len, struct context_645_t *ctx)
 {

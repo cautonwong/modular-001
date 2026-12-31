@@ -3,13 +3,11 @@
 # The current legacy set must be a subset of `legacy` and totals must
 # not exceed the recorded counts; deletion and rewrite slimming pass.
 # Tighten with tools/checks/check_domain_target_drift.py --ratchet-down; it never raises.
-legacy_files 59
-legacy_lines 9487
+legacy_files 55
+legacy_lines 6762
 legacy targets/metering/stategrid_single/app/apps/app_meter_base_entry.c
-legacy targets/metering/stategrid_single/app/events/event_engine.c
 legacy targets/metering/stategrid_single/app/events/events_applications.h
 legacy targets/metering/stategrid_single/app/events/gs_record_tables.h
-legacy targets/metering/stategrid_single/app/freeze/freeze_engine.c
 legacy targets/metering/stategrid_single/app/metering/demand_adapter.c
 legacy targets/metering/stategrid_single/app/metering/electrical_measurement.c
 legacy targets/metering/stategrid_single/app/metering/energy_engine.c
@@ -23,7 +21,6 @@ legacy targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.c
 legacy targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.h
 legacy targets/metering/stategrid_single/app/protocol/dl698_object_port.c
 legacy targets/metering/stategrid_single/app/protocol/dl698_object_port.h
-legacy targets/metering/stategrid_single/app/protocol/dl698_record_port.c
 legacy targets/metering/stategrid_single/app/protocol/dl698_record_port.h
 legacy targets/metering/stategrid_single/app/protocol/dl698_report_list_state.h
 legacy targets/metering/stategrid_single/app/protocol/dl698_report_policy.h
@@ -61,7 +58,6 @@ legacy targets/metering/stategrid_single/protocol698/record_capture_view.h
 legacy targets/metering/stategrid_single/protocol698/resource_map.h
 legacy targets/metering/stategrid_single/security/dl698_esam_port.h
 legacy targets/metering/stategrid_single/security/esam_pro.h
-legacy targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.c
 legacy targets/metering/stategrid_single/tools/app_resource_tool/resource_tool.h
 legacy targets/metering/stategrid_single/tools/app_resource_tool/test_resource.h
 profile components/profiles/idis_pack3/cosem/classes/nd_ic_association.c

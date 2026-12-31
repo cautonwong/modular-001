@@ -14,6 +14,7 @@
 #include <time.h>
 
 #include "components/core/ports/platform.h"
+#include "components/core/ports/record_storage.h"
 #include "components/core/ports/resource_access.h"
 #include "components/core/utils/utils.h"
 #include "components/profiles/stategrid_single/include/app_config.h"
@@ -24,15 +25,19 @@
 #include "components/profiles/stategrid_single/include/freeze_applications.h"
 #include "components/profiles/stategrid_single/include/freeze_data_port.h"
 #include "components/profiles/stategrid_single/include/gs_record.h"
+#include "components/profiles/stategrid_single/include/message.h"
 #include "components/profiles/stategrid_single/include/meter_flags.h"
 #include "components/profiles/stategrid_single/include/meter_wire_status.h"
+#include "components/profiles/stategrid_single/include/nd_sg645_record.h"
 #include "components/profiles/stategrid_single/include/port.h"
 #include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "components/profiles/stategrid_single/object/nd_obj_model.h"
+#include "components/profiles/stategrid_single/object/nd_obj_record.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/profiles/stategrid_single/protocol698/factory_cfg.h"
+#include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "components/protocol/dl698/nd_dl698_object_port.h"
 #include "components/storage/engine/freeze_layout.h"
@@ -50,6 +55,7 @@
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "targets/metering/stategrid_single/app/metering_energy_adapter.h"
 #include "targets/metering/stategrid_single/app/param_access.h"
+#include "targets/metering/stategrid_single/app/protocol/dl698_record_port.h"
 #include "targets/metering/stategrid_single/app/sg_adapters.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/protocol698/event_oad_view.h"
@@ -120,8 +126,7 @@ static __attribute__((noinline)) void sg_read_dt(void *instance, uint16_t id,
     out->year = (uint16_t)(p[5] + 2000u);
 }
 
-static __attribute__((noinline)) void sg_write_dt(void *instance, uint16_t id,
-                                                  const nd_datetime_t *dt)
+static void sg_write_dt(void *instance, uint16_t id, const nd_datetime_t *dt)
 {
     uint8_t p[6] = {
         dt->second, dt->minute, dt->hour, dt->day, dt->month,
@@ -256,8 +261,8 @@ static __attribute__((noinline)) int sg_log_peek(
     return nd_log_output_port(ctx, save_index, buf, 1u, ci);
 }
 
-static __attribute__((noinline)) void active_cmd_update(
-    struct mbase_control_block_t *m, uint16_t set, uint16_t clear)
+static void active_cmd_update(struct mbase_control_block_t *m, uint16_t set,
+                              uint16_t clear)
 {
     nd_mbase_active_report_CMDtype(m) =
         (uint16_t)((nd_mbase_active_report_CMDtype(m) | set) & ~clear);
@@ -402,8 +407,7 @@ int nd_event_capture_value(void *ctx, uint16_t record_id,
     return 1;
 }
 
-static __attribute__((noinline)) void sg_seq_next(void *ctx, uint32_t seq_idx,
-                                                  uint8_t *out)
+static void sg_seq_next(void *ctx, uint32_t seq_idx, uint8_t *out)
 {
     uint32_t sequence = sg_event_seq_read(ctx, seq_idx);
     mem_swap_cpy(out, (uint8_t *)&sequence, 4u);
@@ -1207,8 +1211,7 @@ int save_RtcBat_work_time(void *instance)
     return 0;
 }
 
-static __attribute__((noinline)) void set_time_marker(
-    void *instance, uint16_t id, const struct tm *time)
+static void set_time_marker(void *instance, uint16_t id, const struct tm *time)
 {
     uint8_t buf[7];
 
@@ -1329,8 +1332,7 @@ int freez_size_sectors_init(void *instance, nd_freeze_key_t key)
                ? -1 : 1;
 }
 
-static __attribute__((noinline)) void write_rollback_flag(void *instance,
-                                                          uint8_t value)
+static void write_rollback_flag(void *instance, uint8_t value)
 {
     struct mbase_control_block_t *m = MBASE_OF(instance);
 
@@ -1410,8 +1412,8 @@ static __attribute__((noinline)) void freeze_emit(
                                   when);
 }
 
-static __attribute__((noinline)) void freeze_on_minute(
-    void *instance, struct mbase_control_block_t *m, const struct tm *time)
+static void freeze_on_minute(void *instance, struct mbase_control_block_t *m,
+                             const struct tm *time)
 {
     nd_datetime_t now;
     sg_tm_to_dt(time, &now);
@@ -1521,7 +1523,7 @@ static __attribute__((noinline)) void create_freeze_at(
     nd_platform_watchdog_kick(instance);
 }
 
-static __attribute__((noinline)) uint32_t dt_total_day(const nd_datetime_t *d)
+static uint32_t dt_total_day(const nd_datetime_t *d)
 {
     return nd_calendar_total_day(d->day, d->month, d->year);
 }
@@ -1607,35 +1609,32 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
         uint16_t cur_yr = pd_dt.year;
         for (uint8_t mo = 0u; mo < ND_FREEZE_BILL_CATCH_UP_MONTHS; mo++) {
             uint8_t mend = nd_calendar_days_in_month(cur_mon, cur_yr);
-            uint8_t used = 0u;
-            for (uint8_t pass = 0u; pass < ND_FREEZE_BILL_DATES; pass++) {
-                uint16_t best_dh = 0xFFFFu;
-                uint8_t best_i = ND_FREEZE_BILL_DATES;
-                for (uint8_t i = 0u; i < ND_FREEZE_BILL_DATES; i++) {
-                    if (used & (1u << i)) {
-                        continue;
-                    }
-                    uint8_t d = bill[i].day;
-                    uint8_t h = bill[i].hour;
-                    if (d == 0u || d > 31u || h > 23u) {
-                        continue;
-                    }
-                    if (d > mend) {
-                        d = mend;
-                    }
-                    uint16_t dh = (uint16_t)(((uint16_t)d << 5) | h);
-                    if (dh < best_dh) {
-                        best_dh = dh;
-                        best_i = i;
+            uint16_t keys[ND_FREEZE_BILL_DATES];
+            uint8_t n_valid = 0u;
+            for (uint8_t i = 0u; i < ND_FREEZE_BILL_DATES; i++) {
+                uint8_t d = bill[i].day, h = bill[i].hour;
+                if (d == 0u || d > 31u || h > 23u) {
+                    continue;
+                }
+                if (d > mend) {
+                    d = mend;
+                }
+                keys[n_valid++] = (uint16_t)(((uint16_t)d << 7) | ((uint16_t)h << 2) | i);
+            }
+            for (uint8_t a = 0u; a < n_valid; a++) {
+                for (uint8_t b = (uint8_t)(a + 1u); b < n_valid; b++) {
+                    if (keys[b] < keys[a]) {
+                        uint16_t tmp_k = keys[a];
+                        keys[a] = keys[b];
+                        keys[b] = tmp_k;
                     }
                 }
-                if (best_i >= ND_FREEZE_BILL_DATES) {
-                    break;
-                }
-                used |= (uint8_t)(1u << best_i);
+            }
+            for (uint8_t p = 0u; p < n_valid; p++) {
+                uint16_t k = keys[p];
                 nd_datetime_t cand = {
-                    0u, 0u, (uint8_t)(best_dh & 31u),
-                    (uint8_t)(best_dh >> 5), cur_mon, cur_yr,
+                    0u, 0u, (uint8_t)((k >> 2) & 31u),
+                    (uint8_t)(k >> 7), cur_mon, cur_yr,
                 };
                 uint32_t ck = sg_dt_key(&cand);
                 if (ck > now_k) {
@@ -1644,7 +1643,7 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
                 }
                 if (ck > last_k && ck >= pd_k) {
                     create_freeze_at(instance, ND_FREEZE_BILL,
-                                     LastBillingTime, &cand, best_i == 0u);
+                                     LastBillingTime, &cand, (k & 3u) == 0u);
                     last_k = ck;
                 }
             }
@@ -1659,4 +1658,475 @@ int freeze_power_on_pro(void *instance, void *task, void *mesg)
     (void)sg_param_write(instance, PDTime_Frez, &zero, 4u);
     memset(&nd_mbase_v_powerdown_tm(m), 0, sizeof(nd_mbase_v_powerdown_tm(m)));
     return 1;
+}
+
+/* -------------------------------------------------------------------------
+ * Unified 698/645 record selection, projection & record_storage port
+ * (folded from retired app/protocol/dl698_record_port.c)
+ * ------------------------------------------------------------------------- */
+
+#define ND_RECORD_645_EMPTY 300
+#define ND_RECORD_MAX_UNIT_SIZE 2048u
+
+uint8_t check_capture_exist(uint32_t rcsd_req, uint32_t rcsd_src)
+{
+    if (rcsd_req == rcsd_src) {
+        return true;
+    }
+    uint16_t oi = (uint16_t)(rcsd_req >> 16);
+    uint8_t idx_req = (uint8_t)rcsd_req;
+    uint8_t idx_src = (uint8_t)rcsd_src;
+    if (oi != (uint16_t)(rcsd_src >> 16)
+        || (((rcsd_req ^ rcsd_src) >> 13) & 0x07u) != 0u
+        || (idx_src != 0u && idx_req != idx_src)) {
+        return false;
+    }
+    uint8_t attr_req = (uint8_t)((rcsd_req >> 8) & 0x1Fu);
+    uint8_t attr_src = (uint8_t)((rcsd_src >> 8) & 0x1Fu);
+    uint8_t type = (uint8_t)(rcsd_req >> 28);
+    if (type == 0u) {
+        return idx_req <= 13u
+               && (attr_req == 2u || attr_req == 4u)
+               && (attr_src == 2u || attr_src == 4u);
+    }
+    if (type == 2u && attr_req == 2u && attr_src == 2u
+        && ((oi >= 0x2000u && oi <= 0x2006u) || oi == 0x200Au)) {
+        return idx_req <= ((oi <= 0x2003u) ? 1u : 2u);
+    }
+    return false;
+}
+
+typedef struct {
+    void *instance;
+    uint8_t *src;
+    const uint32_t *req;
+    const uint32_t *rsrc;
+    const uint16_t *caplen;
+    uint8_t req_n;
+    uint8_t d645;
+    uint8_t schem;
+} rec_pkg_t;
+
+static int rec_fmt(const rec_pkg_t *a, uint8_t *des, uint8_t *src,
+                   uint32_t req, uint32_t rsrc,
+                   enum format_conversion_mode mode)
+{
+    return a->d645
+               ? record_change_format_645(a->instance, des, src, req, rsrc,
+                                          mode)
+               : record_change_format(a->instance, des, src, req, rsrc, mode);
+}
+
+static int rec_col_len(const rec_pkg_t *a, uint8_t *src, uint32_t req)
+{
+    uint8_t *tmp = ((stategrid_context_t *)a->instance)->work.work.record.capture_value;
+    int len = rec_fmt(a, tmp, src, req, 0u, RFC_GET_STORE_LEN);
+    return len < 0 ? nd_size(a->instance, tmp, req) : len;
+}
+
+static __attribute__((noinline)) int record_data_package_01(
+    const rec_pkg_t *a, uint8_t *des, uint8_t mode)
+{
+    uint8_t *p_des = des;
+    uint8_t *tmpbuf =
+        ((stategrid_context_t *)a->instance)->work.work.record.capture_value;
+    uint8_t d645 = a->d645;
+    uint32_t src_count = a->rsrc[0];
+    uint32_t schem_mask = (uint32_t)a->schem << 13;
+
+    for (uint8_t i = 0u; i < a->req_n; i++) {
+        uint8_t *p_src = a->src;
+        uint32_t req_oad = a->req[i];
+        if (schem_mask != 0u) {
+            uint16_t oi = (uint16_t)(req_oad >> 16);
+            if (oi == 0x2021u || oi == 0x2023u) {
+                req_oad |= schem_mask;
+            }
+        }
+        uint32_t k;
+        for (k = 1u; k <= src_count; k++) {
+            if (check_capture_exist(req_oad, a->rsrc[k])) {
+                int slen = rec_col_len(a, p_src, req_oad);
+                if (slen > 0) {
+                    int n = 0;
+                    while (n < slen && p_src[n] == 0xFFu) {
+                        n++;
+                    }
+                    if (n >= slen) {
+                        uint16_t flen = d645 ? (a->caplen ? a->caplen[i + 1u] : 0u) : 1u;
+                        if (mode) {
+                            memset(p_des, d645 ? 0xFF : 0, flen);
+                        }
+                        p_des += flen;
+                    } else {
+                        const uint8_t *srcbuf = tmpbuf;
+                        int olen = rec_fmt(a, tmpbuf, p_src, req_oad,
+                                           a->rsrc[k], RFC_READ);
+                        if (olen < 0) {
+                            olen = slen;
+                            srcbuf = p_src;
+                        }
+                        if (mode) {
+                            memcpy(p_des, srcbuf, (size_t)olen);
+                        }
+                        p_des += olen;
+                    }
+                } else {
+                    if (mode) {
+                        *p_des = 0u;
+                    }
+                    p_des++;
+                }
+                break;
+            }
+            int skip = rec_col_len(a, p_src, a->rsrc[k]);
+            p_src += (skip > 0) ? skip : 1;
+        }
+        if (k > src_count) {
+            int olen = 1;
+            if (d645) {
+                olen = rec_fmt(a, tmpbuf, p_src, req_oad, 0u,
+                               RFC_GET_ORIGINAL_LEN);
+                if (olen < 0) {
+                    olen = a->caplen ? (int)a->caplen[i + 1u] : 0;
+                }
+            }
+            if (mode) {
+                memset(p_des, d645 ? 0xFF : 0, (size_t)olen);
+            }
+            p_des += olen;
+        }
+    }
+    return (int)(p_des - des);
+}
+
+int nd_record_package_01_dialect(void *instance, uint8_t *des, uint8_t *src,
+                                 uint32_t *req, uint32_t *rsrc,
+                                 uint16_t *caplen, uint8_t mode, uint8_t dialect)
+{
+    rec_pkg_t a = {
+        instance, src, &req[1], rsrc, caplen, (uint8_t)req[0], dialect, 0u
+    };
+    return record_data_package_01(&a, des, mode);
+}
+
+static int record_empty_result(uint8_t *buf, uint8_t d645)
+{
+    if (d645) {
+        return -ND_RECORD_645_EMPTY;
+    }
+    buf[0] = 0u;
+    return 1;
+}
+
+/* caplen != NULL selects the 645 wire dialect; NULL selects 698 A-XDR. */
+static __attribute__((noinline)) int record_data_package(
+    nd_dl698_record_ctx_t *ctx, const nd_dl698_record_req_t *req,
+    const uint16_t *caplen)
+{
+    uint8_t d645 = (uint8_t)(caplen != NULL);
+    uint8_t *buf = req->out;
+    uint16_t buf_size = req->capacity;
+    uint32_t save_idx = 0u;
+    struct circular_info_t ci;
+    uint32_t *rcsd_src =
+        ((stategrid_context_t *)ctx->instance)->work.work.record.captures;
+    uint16_t len = 0u, prev_len = 0u, number = 0u;
+    uint8_t schem = 0u;
+    uint32_t interval = req->interval;
+    uint8_t *p = d645 ? buf : buf + 3;
+    uint16_t oi = (uint16_t)(req->oad >> 16);
+
+    if (!d645) {
+        if (check_record_table_oad__support(ctx->instance, req->oad) < 0) {
+            return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
+        }
+        if (oi == 0x3005u && (uint8_t)((req->oad >> 8) & 0x1Fu) != 7u) {
+            return record_empty_result(buf, 0u);
+        }
+        if (oi == 0x5002u && req->rcsd_n != 0u) {
+            uint8_t idx = 0u;
+            for (uint8_t i = 1u; i < req->rcsd_n; i++) {
+                uint16_t coi = (uint16_t)(req->rcsd[i] >> 16);
+                if (coi != 0x2021u && coi != 0x2023u) {
+                    idx = i;
+                    break;
+                }
+            }
+            schem = (uint8_t)((req->rcsd[idx] >> 13) & 0x07u);
+        }
+    }
+    uint32_t oad_schem = req->oad | ((uint32_t)schem << 13);
+    if (nd_record_storage_save_index(ctx->record_storage, oad_schem,
+                                     &save_idx) < 0) {
+        return -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST;
+    }
+
+    uint8_t non_period = (uint8_t)(oi < 0x5001u || oi > 0x5007u || oi == 0x5005u);
+    memset(&ci, 0, sizeof(ci));
+    ci.start_mark = req->start_mark;
+    ci.end_mark = req->end_mark;
+    ci.mode = req->mode;
+
+    if (req->selector == 1u || req->selector == 2u || req->selector == 9u) {
+        int timed = (req->mode == 2u || req->mode == 3u);
+        if (req->selector != 9u && non_period && timed) {
+            interval = 0u;
+            ci.mode = 0u;
+        }
+        (void)nd_log_output_port(ctx->resource, save_idx, ctx->apdu_cache,
+                                 1u, &ci);
+        if (req->selector != 9u) {
+            ci.mode = req->mode;
+            if (!non_period && req->selector == 1u && timed && ci.valid_num > 1u) {
+                ci.valid_num = 1u;
+            }
+        } else {
+            if (req->last_no == 0u) {
+                return d645 ? -ND_RECORD_645_EMPTY
+                            : -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+            }
+            if (req->last_no > ci.valid_num) {
+                return record_empty_result(buf, d645);
+            }
+            ci.curr_num = (uint16_t)(ci.valid_num - req->last_no);
+            ci.valid_num = (uint16_t)(ci.curr_num + 1u);
+        }
+    }
+
+    if (ci.unit_size > (d645 ? (uint16_t)(cache_max - 500u)
+                             : (uint16_t)ND_RECORD_MAX_UNIT_SIZE)
+        || ci.valid_num == 0u) {
+        return record_empty_result(buf, d645);
+    }
+
+    get_capture_list(ctx->instance, oad_schem, rcsd_src, 3u);
+    if (req->interval_special != 0u) {
+        interval = req->interval_special;
+    }
+    rec_pkg_t call = {
+        ctx->instance, ctx->apdu_cache, req->rcsd, rcsd_src, caplen,
+        req->rcsd_n, d645, schem
+    };
+    uint16_t read_num = ci.valid_num;
+    for (uint16_t i = ci.curr_num; i < read_num; i++) {
+        nd_platform_watchdog_kick(ctx->platform);
+        if (nd_log_output_port(ctx->resource, save_idx, ctx->apdu_cache,
+                               ci.unit_size, &ci) < 0) {
+            return -ND_DL698_RECORD_DAR_OTHERS_ERROR;
+        }
+        int emit = 0;
+        if (interval > 0u) {
+            uint8_t *src = ctx->apdu_cache;
+            uint32_t value = 0xFFFFFFFFu;
+            if (req->mode == 2u || req->mode == 3u) {
+                uint8_t *tp = src + (req->mode == 2u ? 5u
+                                                     : (src[11] == 0xFFu ? 6u : 10u));
+                if (*tp == 0x1Cu && req->interval_special == 0u) {
+                    value = buf_to_uint32_msb(tp + 1);
+                }
+            } else if (req->mode == 1u && *src == 0x06u) {
+                value = buf_to_uint32_msb(src + 1);
+            }
+            if (number == 0u) {
+                ci.start_mark = value;
+            }
+            if (value >= ci.start_mark) {
+                uint32_t rem = (value - ci.start_mark) % interval;
+                ci.start_mark = value + (interval - rem);
+                if (rem == 0u) {
+                    emit = 1;
+                }
+            }
+        } else {
+            uint8_t chk = 2u;
+            if (non_period && (req->mode == 2u || req->mode == 3u)) {
+                uint32_t cur = buf_to_uint32_msb(
+                    ctx->apdu_cache + (req->mode == 2u ? 6u : 11u));
+                chk = (req->selector == 1u && cur == req->start_mark
+                       && cur == req->end_mark)
+                          ? 1u
+                          : ((req->selector == 2u && cur >= req->start_mark
+                              && cur <= req->end_mark)
+                                 ? 2u
+                                 : 0u);
+            }
+            if (chk > 0u) {
+                if (chk == 1u && number >= 1u) {
+                    len = (uint16_t)(len - prev_len);
+                    number = 0u;
+                }
+                emit = 1;
+            }
+        }
+        if (emit) {
+            uint16_t one_len = (uint16_t)record_data_package_01(&call, p + len, 0u);
+            if ((uint32_t)(p - buf) + len + one_len > buf_size) {
+                break;
+            }
+            one_len = (uint16_t)record_data_package_01(&call, p + len, 1u);
+            len = (uint16_t)(len + one_len);
+            prev_len = one_len;
+            number++;
+        }
+    }
+
+    if (d645) {
+        return (int)len;
+    }
+    uint8_t count = axdr_len_encode(buf, number);
+    if ((uint32_t)(p - buf) + len + count > buf_size) {
+        return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+    }
+    if (count < 3u) {
+        ndv_move_buffer(p, buf + count, len);
+    }
+    return (int)(len + count);
+}
+
+int nd_record_645_package(void *instance, uint8_t *scratch, uint32_t oad,
+                          uint16_t last_no, const uint32_t *columns,
+                          uint8_t rcsd_n, const uint16_t *caplen, uint8_t *out)
+{
+    if (rcsd_n > 50u) {
+        return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+    }
+    nd_dl698_record_ctx_t ctx = {
+        instance, instance, instance, instance, scratch, 0u, NULL
+    };
+    nd_dl698_record_req_t req = {
+        oad, 9u, 0u, last_no, 0u, 0xFFFFFFFFu, 0u, 0u, columns, rcsd_n, out,
+        (uint16_t)(cache_max - 500u)
+    };
+    return record_data_package(&ctx, &req, caplen);
+}
+
+static int record_port_finish(int ret, nd_dl698_record_rsp_t *rsp)
+{
+    if (ret < 0) {
+        rsp->dar = (int16_t)-ret;
+        return -1;
+    }
+    rsp->length = (uint16_t)ret;
+    return 0;
+}
+
+static __attribute__((noinline)) int record_port_read_default(
+    nd_dl698_record_ctx_t *binding, const nd_dl698_record_req_t *req)
+{
+    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1];
+    nd_dl698_record_req_t r = *req;
+
+    rcsd_req[0] = 0u;
+    (void)get_capture_list(binding->instance, req->oad, rcsd_req, 3u);
+    if (rcsd_req[0] > ND_DL698_RECORD_MAX_RCSD) {
+        return -ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+    }
+    r.rcsd = &rcsd_req[1];
+    r.rcsd_n = (uint8_t)rcsd_req[0];
+    return record_data_package(binding, &r, NULL);
+}
+
+int dl698_record_port_read_one(void *ctx, const nd_dl698_record_req_t *req,
+                               nd_dl698_record_rsp_t *rsp)
+{
+    rsp->length = 0u;
+    rsp->dar = 0;
+    if (req->rcsd_n != 1u || req->rcsd == NULL) {
+        rsp->dar = ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+        return -1;
+    }
+    return record_port_finish(
+        record_data_package((nd_dl698_record_ctx_t *)ctx, req, NULL), rsp);
+}
+
+static int record_port_read(void *ctx, const nd_dl698_record_req_t *req,
+                            nd_dl698_record_rsp_t *rsp)
+{
+    nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
+
+    rsp->length = 0u;
+    rsp->dar = 0;
+    if (req->rcsd_n > ND_DL698_RECORD_MAX_RCSD
+        || (req->rcsd_n > 0u && req->rcsd == NULL)) {
+        rsp->dar = ND_DL698_RECORD_DAR_BUFFER_OVERFLOW;
+        return -1;
+    }
+    int ret = (req->rcsd_n == 0u)
+                  ? record_port_read_default(binding, req)
+                  : record_data_package(binding, req, NULL);
+    if ((req->oad & 0xF0000000u) == 0x30000000u
+        && ret != -ND_DL698_RECORD_DAR_OBJECT_NOT_EXIST
+        && !((uint16_t)(req->oad >> 16) == 0x3005u
+             && (uint8_t)((req->oad >> 8) & 0x1Fu) != 7u)) {
+        (void)stategrid_report_3320_list_confirmed(binding->instance,
+                                                   binding->channel,
+                                                   req->oad, 0u);
+    }
+    return record_port_finish(ret, rsp);
+}
+
+static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
+                                uint16_t capacity)
+{
+    nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
+    uint32_t captures[ND_DL698_RECORD_MAX_RCSD + 1];
+
+    if (list == NULL || capacity == 0u) {
+        return -1;
+    }
+    captures[0] = 0u;
+    (void)get_capture_list(binding->instance, oad, captures, 3u);
+    if (captures[0] > ND_DL698_RECORD_MAX_RCSD || captures[0] > capacity) {
+        return -1;
+    }
+    memcpy(list, &captures[1], (size_t)captures[0] * sizeof(list[0]));
+    return (int)captures[0];
+}
+
+static const nd_dl698_record_port_t record_port = {
+    .read = record_port_read,
+    .captures = record_port_captures,
+};
+
+const nd_dl698_record_port_t *dl698_record_port(void)
+{
+    return &record_port;
+}
+
+__attribute__((noinline))
+int nd_record_storage_save_index(void *ctx, uint32_t oad, uint32_t *index)
+{
+    nd_obj_record_addr_t addr;
+
+    if (ctx == NULL || index == NULL || !nd_mb_valid(ctx)
+        || nd_obj_record_resolve(oad, &addr) < 0) {
+        return -1;
+    }
+    *index = addr.save;
+    return 0;
+}
+
+int nd_record_storage_change_format(void *ctx, uint8_t *des,
+                                    const uint8_t *src, uint32_t oad_req,
+                                    uint32_t oad_src, int mode)
+{
+    if (ctx == NULL) {
+        return -1;
+    }
+    return record_change_format(ctx, des, (uint8_t *)(uintptr_t)src,
+                                oad_req, oad_src,
+                                (enum format_conversion_mode)mode);
+}
+
+int nd_record_storage_clear_program_list(void *ctx, void *pipeline, void *mesg)
+{
+    (void)pipeline;
+    (void)mesg;
+    return ctx == NULL ? -1 : program_list_clear(ctx, 0u);
+}
+
+int nd_record_storage_trigger_645_record(void *ctx, uint32_t di, uint8_t tag)
+{
+    return ctx == NULL ? -1 : trigger_MeterWr645_record(ctx, di, tag);
 }

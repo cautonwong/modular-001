@@ -439,12 +439,12 @@ static __attribute__((noinline)) uint16_t display_page_read(void *port, uint32_t
     do { if (on) (*(reg)) |= (uint8_t)(mask); \
          else (*(reg)) &= (uint8_t)~(uint8_t)(mask); } while (0)
 
-static __attribute__((noinline)) uint8_t *display_lcd(void)
+static uint8_t *display_lcd(void)
 {
     return Lcdcon;
 }
 
-static __attribute__((noinline)) uint8_t *display_disp_flag(void)
+static uint8_t *display_disp_flag(void)
 {
     return &Flag.Disp;
 }

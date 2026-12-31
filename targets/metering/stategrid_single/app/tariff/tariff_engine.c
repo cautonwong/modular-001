@@ -17,6 +17,7 @@
 #include "targets/metering/stategrid_single/board/time_link_instance.h"
 #include "infra/soc/v85xxp/v8500/time_link.h"
 #include "domains/power_control/tariff/tariff.h"
+#include "targets/metering/stategrid_single/app/sg_adapters.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
 #include "targets/metering/stategrid_single/app/tariff_lookup.h"
 #include "targets/metering/stategrid_single/app/param_access.h"
@@ -56,16 +57,8 @@ void rtc_format_change_from_tm(struct tm *time, uint8_t *p) {
     tm_to_hex_rtc(time, p);
 }
 static void switch_record(void *instance, uint16_t record_id) {
-    uint8_t payload[13], tmp[7];
-    payload[0] = 0x20;
-    payload[1] = 0x21;
-    payload[2] = 0x02;
-    payload[3] = 0x00;
-    payload[4] = 8;
-    payload[5] = 0x1C;
-    tm_to_hex_rtc(&((stategrid_context_t *)instance)->time, tmp);
-    tmp[0] = 0;
-    mem_swap_cpy(&payload[6], &tmp[0], 7);
+    uint8_t payload[13];
+    sg_datetime_payload(0x20210200u, &((stategrid_context_t *)instance)->time, 1, payload);
     (void)recv_record_process(instance, record_id, payload);
 }
 /* The season table switches in 14 three-byte rows, the day table in 8
@@ -165,6 +158,7 @@ static void GetTOUFee(void *instance, struct mbase_control_block_t *m) {
         nd_mbase_PortTouCut(m) = 1;
     }
 }
+__attribute__((noinline))
 void TouFeePro(void *instance, void *pipeline) {
     struct mbase_control_block_t *m = mbase_of(instance);
     nd_mbase_PortTouCut(m) = 0;

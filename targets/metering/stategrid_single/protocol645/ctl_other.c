@@ -75,6 +75,7 @@ static signed char event_clr_action(void *instance, uint32_t id_645)
     return 0;
 }
 
+__attribute__((noinline))
 signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
@@ -265,6 +266,7 @@ static const struct remote_cmd_t k_remote_cmd[] = {
     { 0x3B, 0, (uint8_t)~F_RemoteRelayOn, 0 },
 };
 
+__attribute__((noinline))
 signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                                   uint8_t *tx_len, struct context_645_t *ctx,
                                   uint16_t RemotCtrResult)

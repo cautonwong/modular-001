@@ -64,7 +64,7 @@ components = [
 # ROM/RAM numbers equal to the ELF budget table.
 
 [budgets.stategrid_gnu_linkcheck]
-rom_bytes = 135668
+rom_bytes = 132050
 ram_bytes = 32768
 stack_bytes = 6553
 wcet_us = 2000

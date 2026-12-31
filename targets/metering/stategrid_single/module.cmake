@@ -60,7 +60,6 @@ hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_si
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_mapper_compat.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_object_port.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_object_port.h)
-hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_record_port.c)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_record_port.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_report_list_state.h)
 hfp_module_source(target.metering.stategrid_single targets/metering/stategrid_single/app/protocol/dl698_report_policy.h)

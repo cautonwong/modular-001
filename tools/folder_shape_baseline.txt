@@ -1,7 +1,7 @@
 # <folder>/<prefix>_* <count>: prefix families with no <prefix>/.
 # Refresh with tools/checks/check_folder_shape.py --update. Ceilings only
 # go down; a vanished key is stale and must be removed.
-# --allow-raise: P10-M0-3c-W2 unify ESAM, report and adapters into app/sg_*.c (delete 19 legacy files)
+# --allow-raise: P10-M0-3c-W3 retire resource_tool, event_engine, freeze_engine, dl698_record_port into app/sg_*
 components/core/buf/nd_* 2
 components/core/bus/nd_* 2
 components/core/crash_dump/nd_* 2
@@ -94,7 +94,7 @@ targets/metering/stategrid_single/app/driver_* 2
 targets/metering/stategrid_single/app/protocol/dl645_* 2
 targets/metering/stategrid_single/app/protocol/dl698_* 11
 targets/metering/stategrid_single/app/relay_* 3
-targets/metering/stategrid_single/app/sg_* 6
+targets/metering/stategrid_single/app/sg_* 7
 targets/metering/stategrid_single/app/stategrid_* 3
 targets/metering/stategrid_single/app/storage_* 2
 targets/metering/stategrid_single/app/wiring/wiring_* 5

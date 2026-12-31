@@ -155,6 +155,14 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     return err;
 }
 
+static __attribute__((noinline)) void swap_append(uint8_t **dst,
+                                                  const uint8_t *src,
+                                                  uint16_t len)
+{
+    mem_swap_cpy(*dst, (uint8_t *)(uintptr_t)src, len);
+    *dst += len;
+}
+
 static int dl645_remote_authenticate(void *instance,
                                      struct mbase_control_block_t *m,
                                      uint8_t *p_rx, uint8_t *p_tx,
@@ -175,22 +183,16 @@ static int dl645_remote_authenticate(void *instance,
     nd_mbase_auth_timeout_645(m) = 0;
     uint8_t *rand8 = nd_mbase_rand8_645(m);
     mem_swap_cpy(rand8, &apdu[16], 8);
-    ret = read_esam_no(instance, buf, sizeof(buf));
-    (void)ret;
+    (void)read_esam_no(instance, buf, sizeof(buf));
     memcpy(&buf[13], rand8, 8);
-    ret = write_esam(instance, 0x80080803, &buf[5], 16);
-    if (ret < 0) return SC_ERR_AUTHEN;
+    if (write_esam(instance, 0x80080803, &buf[5], 16) < 0) return SC_ERR_AUTHEN;
     for (uint8_t i = 0; i < 8; i++) {
         if (buf[5 + i] != apdu[15 - i]) return SC_ERR_AUTHEN;
     }
-    ret = read_esam_random(instance, 4, buf);
-    if (ret < 0) return SC_ERR_AUTHEN;
-    mem_swap_cpy(p_tx, buf, 4);
-    p_tx += 4;
-    ret = read_esam_serial_number(instance, buf);
-    if (ret < 0) return SC_ERR_AUTHEN;
-    mem_swap_cpy(p_tx, buf, 8);
-    p_tx += 8;
+    if (read_esam_random(instance, 4, buf) < 0) return SC_ERR_AUTHEN;
+    swap_append(&p_tx, buf, 4);
+    if (read_esam_serial_number(instance, buf) < 0) return SC_ERR_AUTHEN;
+    swap_append(&p_tx, buf, 8);
     uint8_t tbuf[2] = { 0 };
     ret = sg_param_read(port, AuthTime_DL645, tbuf, 2);
     auth_tmr = (ret < 0) ? 30 : buf_to_uint16_lsb(tbuf);
@@ -260,16 +262,12 @@ static int dl645_ir_atuh_request_step1(void *instance,
     mem_swap_cpy(&tmp[8], &p_rx[8], 8);
     int k1_len = write_esam(instance, 0x80080803, tmp, 16);
     if (k1_len < 0) return SC_ERR_OTHER;
-    mem_swap_cpy(p_tx, buf + 7, 6);
-    p_tx += 6;
+    swap_append(&p_tx, buf + 7, 6);
     if (read_esam_serial_number(instance, buf) < 0) return SC_ERR_OTHER;
-    mem_swap_cpy(p_tx, buf, 8);
-    p_tx += 8;
-    mem_swap_cpy(p_tx, tmp, (uint16_t)k1_len);
-    p_tx += k1_len;
+    swap_append(&p_tx, buf, 8);
+    swap_append(&p_tx, tmp, (uint16_t)k1_len);
     if (read_esam_random(instance, 8, buf) < 0) return SC_ERR_OTHER;
-    mem_swap_cpy(p_tx, buf, 8);
-    p_tx += 8;
+    swap_append(&p_tx, buf, 8);
     nd_mbase_esam_power_close_dly(m) = 60;
     *tx_len = (uint8_t)(p_tx - p_tx_cache);
     return 0;
@@ -297,6 +295,7 @@ static int dl645_ir_atuh_request_step2(void *instance,
     return 0;
 }
 
+__attribute__((noinline))
 int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                          uint8_t *tx_len, struct context_645_t *ctx)
 {

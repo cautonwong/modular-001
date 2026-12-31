@@ -55,7 +55,8 @@ static uint8_t set_image_state_port(void *port, const uint8_t state, struct imag
 }
 uint8_t set_image_state(void *instance, const uint8_t state, struct image_transfer_state_t *st)
 { return set_image_state_port(stategrid_resource_port((stategrid_context_t *)instance), state, st); }
-static uint8_t read_state_port(void *port, struct image_transfer_state_t *st)
+static __attribute__((noinline)) uint8_t read_state_port(void *port,
+                                                         struct image_transfer_state_t *st)
 {
     memset(st, 0, sizeof(*st));
     return sg_param1_io(port, IMAGE_PARA_ID, st, sizeof(*st), 0) >= 0;
@@ -74,17 +75,6 @@ static __attribute__((noinline)) uint8_t reset_image_state(void *instance,
     return write_state(instance, &st);
 }
 
-static uint8_t process_id_0xcb50(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    (void)ctx;
-    if (p_rx[4] != 1) return 0;
-    if (!reset_image_state(instance, transfer_initiated)) return 0;
-    p_tx[0] = transfer_initiated;
-    *tx_len = 1;
-    return 1;
-}
-
 uint8_t get_imange_transfer_para(void *instance, uint8_t *buff,
                                  const uint8_t len, const uint8_t offset)
 {
@@ -96,55 +86,6 @@ uint8_t get_imange_transfer_para(void *instance, uint8_t *buff,
         if (n > sizeof(st) - offset) n = (uint16_t)(sizeof(st) - offset);
         memcpy(buff, (uint8_t *)&st + offset, n);
     }
-    return 1;
-}
-
-static uint8_t process_id_0xcb51(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct image_transfer_state_t st;
-    (void)ctx;
-    uint8_t pdata = p_rx[4], flen;
-    if (!get_UPmode_len(pdata, &flen)) return 0;
-    if (!read_state_port(port, &st) || st.transfer_enable < transfer_initiated) return 0;
-    st.block_size = flen;
-    st.transfer_mode = pdata;
-    st.transfer_enable = transfer_set_mode;
-    if (!write_state_port(port, &st)) return 0;
-    p_tx[0] = st.transfer_mode;
-    *tx_len = 1;
-    return 1;
-}
-
-static uint8_t process_id_0xcb53(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
-    struct image_transfer_state_t st;
-    (void)p_tx;
-    nd_mbase_UpGrade_max_block_count(m) = 0;
-    nd_rslice_t rx = nd_rslice_make(p_rx, ctx->apdu_rx_len); if (nd_rslice_consume(&rx, 4u) < 0 || rx.len < 2u) return 0;
-    if (!read_state_port(port, &st)) return 0;
-    uint16_t n = (uint16_t)(rx.len - 2u); if (n > sizeof(st) - 4u) n = (uint16_t)(sizeof(st) - 4u);
-    memcpy(&st.file_type, rx.ptr, n);
-    st.transfer_enable = image_identify;
-    if (!write_state_port(port, &st)) return 0;
-    if ((st.transfer_mode & 0x80) == 0) {
-        st.datatime[0] = 1; st.datatime[1] = 0;
-        st.datatime[2] = 0; st.datatime[3] = 0;
-        st.image_enable[0] = 0x8D; st.image_enable[1] = 0x7C;
-        st.image_enable[2] = 0x6B; st.image_enable[3] = 0x5A;
-        if (!set_image_state_port(port, activation_initiated, &st)) return 0;
-        nd_mbase_UpGrade_CheckFlag(m) = IMAGE_ENABLE_FLAG;
-    }
-#if (UPGRADE_MODE == UPGRADE_MODE_LOCAL)
-    if ((st.transfer_mode & 0x80) != 0) {
-        if (!clear_image_data(instance)) return 0;
-    }
-#endif
-    *tx_len = 0;
     return 1;
 }
 
@@ -243,12 +184,15 @@ static uint8_t is_illagle_frame_len(struct image_transfer_state_t *st,
     return 1;
 }
 
+__attribute__((noinline))
 uint8_t dlt645_image_transfer_dispatch(uint16_t id, void *instance,
                                        uint8_t *p_rx, uint8_t *p_tx,
                                        uint8_t *tx_len,
                                        struct context_645_t *ctx)
 {
     static const uint8_t password[4] = { 0x03, 0xFF, 0xFF, 0xFF };
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    struct image_transfer_state_t st;
     uint8_t expected_len;
 
     switch (id) {
@@ -264,90 +208,120 @@ uint8_t dlt645_image_transfer_dispatch(uint16_t id, void *instance,
     if (mem_compare(p_rx, (void *)password, 4) != 0) {
         return RS_ERR_PASS;
     }
-    uint8_t ok = 0;
-    if (id == 0xcb50) ok = process_id_0xcb50(instance, p_rx, p_tx, tx_len, ctx);
-    else if (id == 0xcb51) ok = process_id_0xcb51(instance, p_rx, p_tx, tx_len, ctx);
-    else if (id == 0xcb53) ok = process_id_0xcb53(instance, p_rx, p_tx, tx_len, ctx);
-    return ok ? RS_SUCCESS : RS_ERR_OTHERS;
+    if (id == 0xcb50) {
+        if (p_rx[4] != 1 || !reset_image_state(instance, transfer_initiated)) {
+            return RS_ERR_OTHERS;
+        }
+        p_tx[0] = transfer_initiated;
+        *tx_len = 1;
+        return RS_SUCCESS;
+    }
+    if (id == 0xcb51) {
+        uint8_t pdata = p_rx[4], flen;
+        if (!get_UPmode_len(pdata, &flen)
+            || !read_state_port(port, &st)
+            || st.transfer_enable < transfer_initiated) {
+            return RS_ERR_OTHERS;
+        }
+        st.block_size = flen;
+        st.transfer_mode = pdata;
+        st.transfer_enable = transfer_set_mode;
+        if (!write_state_port(port, &st)) return RS_ERR_OTHERS;
+        p_tx[0] = st.transfer_mode;
+        *tx_len = 1;
+        return RS_SUCCESS;
+    }
+    if (id == 0xcb53) {
+        struct mbase_control_block_t *m = nd_mb_mbase(instance);
+        nd_mbase_UpGrade_max_block_count(m) = 0;
+        nd_rslice_t rx = nd_rslice_make(p_rx, ctx->apdu_rx_len);
+        if (nd_rslice_consume(&rx, 4u) < 0 || rx.len < 2u
+            || !read_state_port(port, &st)) {
+            return RS_ERR_OTHERS;
+        }
+        uint16_t n = (uint16_t)(rx.len - 2u);
+        if (n > sizeof(st) - 4u) n = (uint16_t)(sizeof(st) - 4u);
+        memcpy(&st.file_type, rx.ptr, n);
+        st.transfer_enable = image_identify;
+        if (!write_state_port(port, &st)) return RS_ERR_OTHERS;
+        if ((st.transfer_mode & 0x80) == 0) {
+            static const uint8_t k_act[8] = {
+                1, 0, 0, 0, 0x8D, 0x7C, 0x6B, 0x5A
+            };
+            memcpy(st.datatime, k_act, 4);
+            memcpy(st.image_enable, k_act + 4, 4);
+            if (!set_image_state_port(port, activation_initiated, &st)) {
+                return RS_ERR_OTHERS;
+            }
+            nd_mbase_UpGrade_CheckFlag(m) = IMAGE_ENABLE_FLAG;
+        }
+#if (UPGRADE_MODE == UPGRADE_MODE_LOCAL)
+        else if (!clear_image_data(instance)) {
+            return RS_ERR_OTHERS;
+        }
+#endif
+        *tx_len = 0;
+        return RS_SUCCESS;
+    }
+    return RS_ERR_OTHERS;
 }
 
-static uint8_t process_id_0xcb52(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    struct image_transfer_state_t st;
-    uint8_t flen;
-    (void)instance; (void)p_rx; (void)ctx;
-    if (!read_state(instance, &st) || st.transfer_enable < transfer_set_mode)
-        return 0;
-    if (!get_UPmode_len(st.transfer_mode, &flen)) return 0;
-    p_tx[0] = 0x00;
-    p_tx[1] = flen;
-    *tx_len = 2;
-    return 1;
-}
-
-static uint8_t process_id_0xcb54(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct image_transfer_state_t st;
-    (void)ctx;
-    if (!read_state_port(port, &st)) return 0;
-    uint8_t *pdata = p_rx + 2;
-    uint16_t start = buf_to_uint16_msb(pdata);
-    uint16_t end = buf_to_uint16_msb(pdata + 2);
-    if (end == 0xffff) end = (uint16_t)(buf_to_uint32_msb(st.block_num) / 8);
-    if (start > end) return 0;
-    end = (uint16_t)(end - start + 1);
-    if (end > 240) return 0;
-    if (nd_get_offset_flash_port(port, IMAGE_DATA_ID_BLOCK, start, p_tx, (uint8_t)end) < 0)
-        return 0;
-    for (uint16_t i = 0; i < end; i++) p_tx[i] ^= 0xff;
-    if (!set_image_state_port(port, transfer_bit_map, &st)) return 0;
-    *tx_len = (uint8_t)end;
-    return 1;
-}
-
-static uint8_t process_id_0xcb56(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    struct image_transfer_state_t st;
-    (void)p_rx; (void)ctx;
-    if (!read_state(instance, &st)) return 0;
-    if (st.transfer_enable == verification_initiated) p_tx[0] = image_verification_initiated;
-    else if (st.transfer_enable == verification_successful) p_tx[0] = image_verification_successful;
-    else p_tx[0] = image_verification_failed;
-    *tx_len = 1;
-    return 1;
-}
-
-static uint8_t process_id_0xcb57(void *instance, uint8_t *p_rx, uint8_t *p_tx,
-                                 uint8_t *tx_len, struct context_645_t *ctx)
-{
-    struct image_transfer_state_t st;
-    (void)p_rx; (void)ctx;
-    if (!read_state(instance, &st)) return 0;
-    if (st.transfer_enable <= transfer_bit_map) return 0;
-    uint32_t blocks = buf_to_uint32_msb(st.block_num);
-    if (blocks < 1) return 0;
-    uint32_t image_size = (blocks - 1) * st.block_size + st.last_blocksize;
-    (void)uint32_to_buf_msb(image_size, p_tx);
-    memcpy(p_tx + 8, st.version, 36);
-    *tx_len = 44;
-    return 1;
-}
-
+__attribute__((noinline))
 uint8_t dlt645_image_read_dispatch(uint16_t id, void *instance, uint8_t *p_rx,
                                    uint8_t *p_tx, uint8_t *tx_len,
                                    struct context_645_t *ctx)
 {
-    switch (id) {
-    case 0xcb52: return process_id_0xcb52(instance, p_rx, p_tx, tx_len, ctx);
-    case 0xcb54: return process_id_0xcb54(instance, p_rx, p_tx, tx_len, ctx);
-    case 0xcb56: return process_id_0xcb56(instance, p_rx, p_tx, tx_len, ctx);
-    case 0xcb57: return process_id_0xcb57(instance, p_rx, p_tx, tx_len, ctx);
-    default: return 0;
+    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    struct image_transfer_state_t st;
+    (void)ctx;
+
+    if (id != 0xcb52 && id != 0xcb54 && id != 0xcb56 && id != 0xcb57) {
+        return 0;
     }
+    if (!read_state_port(port, &st)) return 0;
+    if (id == 0xcb52) {
+        uint8_t flen;
+        if (st.transfer_enable < transfer_set_mode
+            || !get_UPmode_len(st.transfer_mode, &flen)) {
+            return 0;
+        }
+        p_tx[0] = 0x00;
+        p_tx[1] = flen;
+        *tx_len = 2;
+        return 1;
+    }
+    if (id == 0xcb54) {
+        uint16_t start = buf_to_uint16_msb(p_rx + 2);
+        uint16_t end = buf_to_uint16_msb(p_rx + 4);
+        if (end == 0xffff) end = (uint16_t)(buf_to_uint32_msb(st.block_num) / 8);
+        if (start > end) return 0;
+        end = (uint16_t)(end - start + 1);
+        if (end > 240
+            || nd_get_offset_flash_port(port, IMAGE_DATA_ID_BLOCK, start, p_tx,
+                                        (uint8_t)end) < 0) {
+            return 0;
+        }
+        for (uint16_t i = 0; i < end; i++) p_tx[i] ^= 0xff;
+        if (!set_image_state_port(port, transfer_bit_map, &st)) return 0;
+        *tx_len = (uint8_t)end;
+        return 1;
+    }
+    if (id == 0xcb56) {
+        p_tx[0] = (st.transfer_enable == verification_initiated)
+                      ? image_verification_initiated
+                      : (st.transfer_enable == verification_successful
+                             ? image_verification_successful
+                             : image_verification_failed);
+        *tx_len = 1;
+        return 1;
+    }
+    uint32_t blocks = buf_to_uint32_msb(st.block_num);
+    if (st.transfer_enable <= transfer_bit_map || blocks < 1) return 0;
+    (void)uint32_to_buf_msb((blocks - 1) * st.block_size + st.last_blocksize,
+                            p_tx);
+    memcpy(p_tx + 8, st.version, 36);
+    *tx_len = 44;
+    return 1;
 }
 
 uint8_t disable_upgrade(void *instance)

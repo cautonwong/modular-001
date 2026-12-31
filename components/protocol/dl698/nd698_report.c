@@ -20,17 +20,22 @@ static const uint8_t head_3320[] =  { 0x33, 0x20, 0x02, 0x00, 0x01, ND698_TYPE_A
 static const uint8_t head_2015[] =  { 0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20 };
 static const uint8_t head_follow_oad[] =  { 0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD };
 static const uint8_t abnormal_mac[4] = { 0xff, 0xff, 0xff, 0xff };
-static void put_u32_be(uint8_t *p, uint32_t v)
+static uint8_t *put_u32_be(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24);
     p[1] = (uint8_t)(v >> 16);
     p[2] = (uint8_t)(v >> 8);
     p[3] = (uint8_t)v;
+    return p + 4;
+}
+static uint8_t *put_head_u32(uint8_t *p, const uint8_t *hdr, uint8_t hlen,
+                             uint32_t v)
+{
+    memcpy(p, hdr, hlen);
+    return put_u32_be(p + hlen, v);
 }
 int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
 {
-    const uint8_t *p;
-    uint8_t i;
     if ((list == NULL) || (wire.ptr == NULL) || (wire.len < 1u)) {
         return -1;
     }
@@ -38,18 +43,19 @@ int nd698_report_list_parse(nd_dl698_report_list_t *list, nd_span_t wire)
     if ((list->count > ND_DL698_REPORT_LIST_MAX) || (wire.len < (uint16_t)(1u + (uint16_t)list->count * 4u))) {
         return -1;
     }
-    p = wire.ptr + 1;
-    for (i = 0; i < list->count; i++) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    memcpy(list->oad, wire.ptr + 1, (size_t)list->count * 4u);
+#else
+    const uint8_t *p = wire.ptr + 1;
+    for (uint8_t i = 0; i < list->count; i++, p += 4) {
         list->oad[i] = (uint32_t)p[0] | ((uint32_t)p[1] << 8)
                        | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-        p += 4;
     }
+#endif
     return 0;
 }
 uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list, nd_mut_span_t wire)
 {
-    uint8_t *p;
-    uint8_t i;
     uint16_t total;
     if ((list == NULL) || (wire.ptr == NULL) || (list->count > ND_DL698_REPORT_LIST_MAX)) {
         return 0;
@@ -59,15 +65,18 @@ uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list, nd_mut_spa
         return 0;
     }
     wire.ptr[0] = list->count;
-    p = wire.ptr + 1;
-    for (i = 0; i < list->count; i++) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+    memcpy(wire.ptr + 1, list->oad, (size_t)list->count * 4u);
+#else
+    uint8_t *p = wire.ptr + 1;
+    for (uint8_t i = 0; i < list->count; i++, p += 4) {
         uint32_t v = list->oad[i];
         p[0] = (uint8_t)v;
         p[1] = (uint8_t)(v >> 8);
         p[2] = (uint8_t)(v >> 16);
         p[3] = (uint8_t)(v >> 24);
-        p += 4;
     }
+#endif
     return total;
 }
 static __attribute__((noinline)) int list_io(const nd698_engine_bind_t *bind, uint16_t channel, nd_dl698_report_storage_action_t action, uint8_t *buffer)
@@ -144,8 +153,7 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, 
     p += 9;
     for (uint8_t i = 0; i < src->rcsd_n; i++) {
         p[0] = 0;
-        put_u32_be(p + 1, src->rcsd[i + 1u]);
-        p += 5;
+        p = put_u32_be(p + 1, src->rcsd[i + 1u]);
     }
     p[0] = 0x01;
     p += 1;
@@ -209,15 +217,11 @@ int nd698_report_normal_body(const nd698_engine_bind_t *bind, uint8_t piid, cons
         *p++ = src->item_count;
         for (uint8_t i = 0; i < src->item_count; i++) {
             *p++ = ND698_TYPE_OAD;
-            put_u32_be(p, src->items[i]);
-            p += 4;
+            p = put_u32_be(p, src->items[i]);
         }
     }
     if (src->include_2015 != 0u) {
-        memcpy(p, head_2015, sizeof(head_2015));
-        p += sizeof(head_2015);
-        put_u32_be(p, src->mask_2015);
-        p += 4;
+        p = put_head_u32(p, head_2015, sizeof(head_2015), src->mask_2015);
     }
     return report_tail(apdu.ptr, apdu.cap, (uint16_t)(p - apdu.ptr), 1u);
 }
@@ -295,15 +299,10 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     uint8_t *p = out.ptr + out.len;
     p[0] = 0x01; p[1] = 0x01; p[2] = num; p += 3;
     if (has_oad != 0u) {
-        memcpy(p, head_follow_oad, sizeof(head_follow_oad));
-        p += sizeof(head_follow_oad);
-        put_u32_be(p, value.oad);
-        p += 4;
+        p = put_head_u32(p, head_follow_oad, sizeof(head_follow_oad), value.oad);
     }
     if (value.mask != 0u) {
-        memcpy(p, head_2015, sizeof(head_2015));
-        p += sizeof(head_2015);
-        put_u32_be(p, value.mask);
+        (void)put_head_u32(p, head_2015, sizeof(head_2015), value.mask);
     }
     return (int)(out.len + len);
 }

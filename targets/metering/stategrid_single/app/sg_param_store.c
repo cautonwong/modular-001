@@ -281,7 +281,7 @@ int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
  * -------------------------------------------------------------------------- */
 
 #ifndef WIN32
-static __attribute__((noinline)) int norflash_erase_span(
+static int norflash_erase_span(
     stategrid_context_t *instance, uint32_t addr, uint32_t len)
 {
     uint32_t end = addr + len;
@@ -294,7 +294,7 @@ static __attribute__((noinline)) int norflash_erase_span(
 #endif
 
 /* op: 0 = read, 1 = write, 2 = write with erase */
-static __attribute__((noinline)) int16_t flash_offset_io(
+static int16_t flash_offset_io(
     void *ctx, uint8_t blockname, uint32_t addr_offset,
     uint8_t *buf, uint16_t len, uint32_t op)
 {
@@ -672,7 +672,6 @@ int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
     return (int16_t)unit;
 }
 
-__attribute__((noinline))
 int nd_log_clean_port(void *ctx, uint32_t index)
 {
     static const uint8_t k_zero[sizeof(struct log_manager_t) + 2u] = { 0 };
@@ -727,14 +726,12 @@ static __attribute__((noinline)) int16_t log_write_op(
     return (int16_t)unit_size;
 }
 
-__attribute__((noinline))
 int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t unit_size)
 {
     return log_write_op(ctx, index, buf, unit_size, -1);
 }
 
-__attribute__((noinline))
 int16_t nd_log_append_revise_port(void *ctx, uint32_t index, uint8_t *buf,
                                   uint16_t offset, uint16_t unit_size)
 {

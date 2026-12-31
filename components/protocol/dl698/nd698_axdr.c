@@ -74,19 +74,6 @@ uint16_t nd698_axdr_get_octet_string(nd698_axdr_cursor_t *cur,
     return len;
 }
 
-static inline __attribute__((always_inline)) uint32_t dt_buf_to_second(const uint8_t *dt)
-{
-    struct tm time;
-
-    time.tm_year = (uint8_t)((((uint16_t)dt[0] << 8) | dt[1]) - 1900u);
-    time.tm_mon = (uint8_t)(dt[2] - 1u);
-    time.tm_mday = dt[3];
-    time.tm_hour = dt[4];
-    time.tm_min = dt[5];
-    time.tm_sec = dt[6];
-    return rtc_mktime(&time);
-}
-
 /* 698 date_time_s body: YYYY MM DD hh mm ss, 7 bytes, no tag. */
 uint8_t nd698_check_datetime_valid(const uint8_t *p)
 {
@@ -112,14 +99,12 @@ static uint8_t read_u8(nd698_axdr_cursor_t *cur)
 
 static uint32_t read_u32_msb(nd698_axdr_cursor_t *cur)
 {
-    const uint8_t *p = cur->data + cur->offset;
-
+    uint32_t v = nd698_read_u32_be(cur->data + cur->offset);
     cur->offset = (uint16_t)(cur->offset + 4u);
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
-           | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    return v;
 }
 
-static inline __attribute__((always_inline)) int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
+static int read_datetime_mark(nd698_axdr_cursor_t *cur, uint32_t *mark)
 {
     if (!cursor_has(cur, 8u)) {
         return 0;
@@ -128,7 +113,13 @@ static inline __attribute__((always_inline)) int read_datetime_mark(nd698_axdr_c
         || (nd698_check_datetime_valid(cur->data + cur->offset) == 0u)) {
         return 0;
     }
-    *mark = dt_buf_to_second(cur->data + cur->offset);
+    const uint8_t *dt = cur->data + cur->offset;
+    struct tm t = {
+        .tm_sec = dt[6], .tm_min = dt[5], .tm_hour = dt[4],
+        .tm_mday = dt[3], .tm_mon = (uint8_t)(dt[2] - 1u),
+        .tm_year = (uint8_t)((((uint16_t)dt[0] << 8) | dt[1]) - 1900u),
+    };
+    *mark = rtc_mktime(&t);
     cur->offset = (uint16_t)(cur->offset + 7u);
     return 1;
 }
@@ -169,7 +160,7 @@ static uint8_t freeze_periodic(uint16_t oi)
 { return (uint8_t)(((uint16_t)(oi - 0x5001u) <= 6u) && (oi != 0x5005u)); }
 
 /* A periodic freeze searched by one time point also searches one period. */
-static inline __attribute__((always_inline)) void freeze_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
+static void freeze_add_period(uint32_t oad, nd698_rsd_info_t *rsd)
 {
     uint16_t oi = ND698_OAD_OI(oad);
 
@@ -178,7 +169,7 @@ static inline __attribute__((always_inline)) void freeze_add_period(uint32_t oad
     }
 }
 
-static inline __attribute__((always_inline)) int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static int decode_marks(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                         uint8_t count, uint8_t mode, uint8_t freeze,
                         uint32_t oad)
 {
@@ -203,7 +194,7 @@ static inline __attribute__((always_inline)) int decode_marks(nd698_axdr_cursor_
     return 1;
 }
 
-static inline __attribute__((always_inline)) int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static int decode_numbers(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                           uint8_t range)
 {
     for (uint8_t i = 0; i <= range; i++) {
@@ -229,7 +220,7 @@ static inline __attribute__((always_inline)) int decode_numbers(nd698_axdr_curso
 
 /* One trailing interval: a freeze validates the unit against its period OI,
  * an event range reads the unit without validation. NULL means none. */
-static inline __attribute__((always_inline)) int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
+static int decode_interval(nd698_axdr_cursor_t *cur, nd698_rsd_info_t *rsd,
                            uint16_t oi, uint8_t freeze)
 {
     static const uint16_t period_oi[6] = { 0x5001u, 0x5002u, 0x5003u, 0x5004u, 0x5006u, 0x5007u };
@@ -271,7 +262,7 @@ static inline __attribute__((always_inline)) int decode_interval(nd698_axdr_curs
     return 1;
 }
 
-static inline __attribute__((always_inline)) int decode_body(nd698_axdr_cursor_t *cur, uint32_t oad,
+static int decode_body(nd698_axdr_cursor_t *cur, uint32_t oad,
                        uint8_t shape, uint8_t mode, uint8_t freeze,
                        nd698_rsd_info_t *rsd, uint16_t len)
 {

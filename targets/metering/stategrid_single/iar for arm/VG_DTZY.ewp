@@ -2677,9 +2677,6 @@
         <name>$PROJ_DIR$\..\app\protocol\dl698_object_port.c</name>
     </file>
     <file>
-        <name>$PROJ_DIR$\..\app\protocol\dl698_record_port.c</name>
-    </file>
-    <file>
         <name>$PROJ_DIR$\..\app\protocol\dl645_object_port.c</name>
     </file>
     <file>

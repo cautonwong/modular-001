@@ -9,7 +9,7 @@
 #include "domains/common/secure_wipe.h"
 #include "domains/common/security/security_mode.h"
 
-static inline __attribute__((always_inline)) int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
+static int take_octet(nd_span_t apdu, uint16_t *offset, nd_span_t *out,
                       uint16_t *encoded_len)
 {
     uint16_t remaining;
@@ -32,7 +32,7 @@ static inline __attribute__((always_inline)) int take_octet(nd_span_t apdu, uint
     return 0;
 }
 
-static inline __attribute__((always_inline)) int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
+static int take_sid(nd_span_t apdu, uint16_t *offset, uint32_t *sid)
 {
     if ((uint32_t)*offset + 4u > apdu.len) {
         return -1;
@@ -85,7 +85,7 @@ int nd698_esam_parse(nd_span_t apdu, uint16_t offset,
     }
 }
 
-static inline __attribute__((always_inline)) void fill_request(nd_dl698_esam_verify_req_t *req,
+static void fill_request(nd_dl698_esam_verify_req_t *req,
                          const nd698_esam_fields_t *fields)
 {
     req->choice = fields->choice;
