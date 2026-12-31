@@ -18,7 +18,9 @@ int stategrid_wiring_power_init(stategrid_context_t *ctx)
     stategrid_context_t *instance = ctx;
     (void)instance;
     stategrid_context_init(ctx);
+#ifndef __arm__
     app_core_init(&ctx->core);
+#endif
     ctx->display_data = NULL;
     ctx->freeze_data = NULL;
 

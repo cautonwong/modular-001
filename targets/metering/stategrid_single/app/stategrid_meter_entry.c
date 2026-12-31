@@ -549,10 +549,15 @@ void stategrid_record_enqueue(stategrid_context_t *instance, uint16_t record_id)
 static void power_dispatch(stategrid_context_t *instance,
                            nd_power_event_kind_t kind)
 {
+#ifndef __arm__
     nd_power_event_t event = { .kind = kind };
     (void)nd_power_fsm_dispatch(app_core_power(&((stategrid_context_t *)instance)->core),
                                 &event,
                                 app_core_rings_empty(&((stategrid_context_t *)instance)->core));
+#else
+    (void)instance;
+    (void)kind;
+#endif
 }
 
 static void power_tick(stategrid_context_t *instance)
@@ -759,8 +764,11 @@ static __attribute__((noinline)) void report_poll(stategrid_context_t *instance)
 static __attribute__((noinline)) void sleep_tick(stategrid_context_t *instance)
 {
     if (((stategrid_context_t *)instance)->ac_power_status != AC_POWER_ON
+#ifndef __arm__
         && nd_power_fsm_sleep_allowed(app_core_power(&((stategrid_context_t *)instance)->core),
-                                      app_core_rings_empty(&((stategrid_context_t *)instance)->core)))
+                                      app_core_rings_empty(&((stategrid_context_t *)instance)->core))
+#endif
+    )
     {
         cpu_sleep_manage(instance, NULL);
     }
@@ -854,8 +862,10 @@ int baremetal_instance_entry_main(stategrid_context_t * instance, int argc, char
             break;
         }
 #endif
+#ifndef __arm__
         (void)app_poll_once(&ctx->core);
         app_core_tick(&ctx->core);
+#endif
         io_poll(instance);
         event_tick(instance);
         meter_base_tick(instance);

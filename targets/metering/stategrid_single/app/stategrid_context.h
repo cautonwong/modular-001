@@ -198,7 +198,9 @@ typedef struct stategrid_context_t
     struct fifo_t pipe_uart[4];
     relay_control_ui_state_t relay_ui;
     stg698_connect_t cfg_connect;
+#ifndef __arm__
     nd_app_core_t core;
+#endif
     struct upgrade_info_t upgrade_info;
     nd_mac_suspend_state_storage_t mac_suspend;
     load_control_storage_t relay_control_storage;
