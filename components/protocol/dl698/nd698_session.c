@@ -118,8 +118,7 @@ static int write_head(const nd698_connect_t *cfg, nd_mut_span_t out,
     }
     memset(p, 0x30, 32);
     put_u16_be(p + 32, cfg->pro_ver);
-    memcpy(p + 34, cfg->protocal_conformance, 8);
-    memcpy(p + 42, cfg->function_conformance, 16);
+    memcpy(p + 34, cfg->protocal_conformance, 8); memcpy(p + 42, cfg->function_conformance, 16);
     put_u16_be(p + 58, cfg->send_frm_size);
     put_u16_be(p + 60, cfg->recv_frm_size);
     p[62] = cfg->client_win_size;

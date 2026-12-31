@@ -213,7 +213,7 @@ static __attribute__((noinline)) int16_t param_io(
     uint32_t limit = is_p1 ? 1024u : (15u * 1024u);
     if (ok < 0 || req.len < 2u || (req.addr | req.offset) > limit
         || req.addr + req.offset > limit || len > limit - req.addr - req.offset
-        || req.offset > req.len - 2u || len > req.len - 2u - req.offset) {
+        || req.offset > req.len || len > req.len - req.offset) {
         return -1;
     }
     req.addr += slot << 10;

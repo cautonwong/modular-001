@@ -53,7 +53,7 @@
     {
       "evidence": [
         "tools/check_formal.sh --strict: CBMC 18 verification items (17 harnesses)",
-        "tools/check_formal_negatives.sh --strict: 19/19 mutation negatives fail as expected",
+        "tools/check_formal_negatives.sh --strict: 23/23 mutation negatives fail as expected",
         "formal/tla: 6 models and 6 trace replays",
         "tools/checks/check_fuzz.sh --strict --runs 10000: 13 libFuzzer targets"
       ],

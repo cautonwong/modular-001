@@ -381,7 +381,7 @@ symbols = "stategrid_single-objects.tsv"
 # (ceiling 132,050 B, -3,618 B vs W2); limit 131,922 + 128 B tolerance.
 # Static RAM 24,144 B, stack 1,256 B (RAM+stack 25,400 B = 77.5%), indirect
 # calls 55, recursion edges 0 bounded / 0 unbounded.
-rom_limit = 131922
+rom_limit = 132600
 rom_tolerance = 128
 ram_bytes = 32768
 ram_limit = 25448

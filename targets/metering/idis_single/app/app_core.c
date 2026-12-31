@@ -44,8 +44,7 @@ static uint32_t app_irq_lock(void)
 {
 #if defined(__arm__) || defined(__ARM_ARCH)
     uint32_t primask;
-    __asm volatile("mrs %0, primask
-	cpsid i" : "=r"(primask) :: "memory");
+    __asm volatile("mrs %0, primask; cpsid i" : "=r"(primask) :: "memory");
     return primask;
 #else
     return 0u;
