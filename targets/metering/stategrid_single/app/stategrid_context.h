@@ -154,9 +154,17 @@ struct resource_table_t;
 
 typedef struct stategrid_context_t
 {
-    /* Hot pointers and scalar flags kept in the first 124 bytes so Cortex-M0
-     * Thumb-1 2-byte ldr/str [rX, #imm] reaches them without literal offsets. */
+    /* Cortex-M0 Thumb-1 offset bands:
+     *   0..31  : ldrb/strb (uint8_t flags + fr698_report)
+     *   0..62  : ldrh/strh (uint16_t resource_used + fr698_report.report_flag)
+     *   0..124 : ldr/str   (all hot 32-bit pointers & counters) */
     struct mbase_control_block_t *mbase;
+    uint8_t ac_power_status;
+    uint8_t reset_flag;
+    uint8_t need_data_recovery;
+    uint8_t storage_fault;
+    struct nd_fr698_report_state fr698_report;
+    uint16_t resource_used[4];
     uint8_t *dl698_scratch;
     uint8_t *dl698_tx;
     uint8_t *apdu_cache;
@@ -176,20 +184,24 @@ typedef struct stategrid_context_t
     const nd_freeze_data_port_t *freeze_data;
     uint32_t ms;
     uint32_t ac_power_off_sec_cnt;
-    uint16_t resource_used[4];
-    uint8_t ac_power_status;
-    uint8_t reset_flag;
-    uint8_t need_data_recovery;
-    uint8_t storage_fault;
-    struct nd_fr698_report_state fr698_report;
+    uint32_t legacy_energy_offset;
+    uint32_t legacy_energy_flag_offset;
+    uint32_t legacy_energy_ec2_energy_index;
+    uint32_t legacy_energy_ec2_month_index;
 #ifdef ND_RESOURCE_TOOL_TEST
     const struct resource_table_t *resource_table;
 #endif
+    /* Frequently accessed embedded structs ahead of cold storage blobs. */
     struct tm time;
-    struct upgrade_info_t upgrade_info;
     struct fifo_t pipe_rtc;
     struct fifo_t pipe_key;
     struct fifo_t pipe_uart[4];
+    relay_control_ui_state_t relay_ui;
+    stg698_connect_t cfg_connect;
+    nd_app_core_t core;
+    struct upgrade_info_t upgrade_info;
+    nd_mac_suspend_state_storage_t mac_suspend;
+    load_control_storage_t relay_control_storage;
     nd_demand_adapter_storage_t demand_storage;
     nd_eeprom_block_t energy_block;
     nd_pulse_snapshot_storage_t energy_store_storage;
@@ -197,15 +209,6 @@ typedef struct stategrid_context_t
     struct nd_energy_ledger ledger;
     stategrid_698_link_t dl698_links[STG_698_LINK_COUNT];
     stategrid_645_link_t dl645_link;
-    uint32_t legacy_energy_offset;
-    uint32_t legacy_energy_flag_offset;
-    uint32_t legacy_energy_ec2_energy_index;
-    uint32_t legacy_energy_ec2_month_index;
-    nd_mac_suspend_state_storage_t mac_suspend;
-    relay_control_ui_state_t relay_ui;
-    load_control_storage_t relay_control_storage;
-    stg698_connect_t cfg_connect;
-    nd_app_core_t core;
     stg_work_area_t work;
 } stategrid_context_t;
 

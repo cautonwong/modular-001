@@ -2322,10 +2322,13 @@ __attribute__((noinline)) int nd_sg_ir_auth_step2(
 }
 
 static __attribute__((noinline)) int action_f100(
-    void *ctx, void *port, struct mbase_control_block_t *m,
-    const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp,
-    uint8_t method, uint8_t channel, uint8_t client_index)
+    void *ctx, const nd_dl698_object_req_t *req, nd_dl698_object_rsp_t *rsp)
 {
+    void *port = stategrid_resource_port((stategrid_context_t *)ctx);
+    struct mbase_control_block_t *m = nd_mb_mbase(ctx);
+    uint8_t method = (uint8_t)((req->oad >> 8) & 0xFFu);
+    uint8_t channel = req->channel < FR_698_CHL_NUM ? req->channel : 0;
+    uint8_t client_index = CA_TYPE_TER(req->ca) ? 1 : 0;
     uint8_t *buf = (uint8_t *)req->data;
     uint16_t buf_size = req->data_len;
     uint8_t *buffer = nd_sg_profile_scratch(ctx);
@@ -2409,14 +2412,17 @@ static __attribute__((noinline)) int action_f100(
         if (nd_sg_ir_auth_step1(ctx, p + 2, client_index, ir30) < 0) {
             return -DAR_OTHERS_ERROR;
         }
+        static const uint8_t ir_lens[4] = { 6, 8, 8, 8 };
+        uint8_t off = 0;
         *out++ = 0;
         *out++ = 1;
         *out++ = TYPE_structure;
         *out++ = 4;
-        out = put_tlv(out, TYPE_octet_string, ir30, 6);
-        out = put_tlv(out, TYPE_octet_string, ir30 + 6, 8);
-        out = put_tlv(out, TYPE_octet_string, ir30 + 14, 8);
-        out = put_tlv(out, TYPE_RN, ir30 + 22, 8);
+        for (uint8_t i = 0; i < 4; i++) {
+            out = put_tlv(out, (i == 3) ? TYPE_RN : TYPE_octet_string,
+                          ir30 + off, ir_lens[i]);
+            off += ir_lens[i];
+        }
         rsp->length = (uint16_t)(out - rsp->data);
         return 10;
     }
@@ -2487,8 +2493,7 @@ int nd_obj_action_other(void *ctx, const nd_obj_row_t *row,
         rsp->length = (uint16_t)(out - rsp->data);
         return 22;
     case 0xF100:
-        return action_f100(ctx, port, m, req, rsp, method, channel,
-                           client_index);
+        return action_f100(ctx, req, rsp);
     case 0xF101:
         switch (method) {
         case 1:

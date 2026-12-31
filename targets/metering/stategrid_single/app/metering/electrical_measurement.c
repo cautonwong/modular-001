@@ -946,16 +946,13 @@ void Electrical_measurement(void *instance, void *pipeline)
     //读计量芯片电流
     temp = rn8209_read_val(dev, ND_RN8209_IARMS, 3);
     current_l = q24_mul(Rn8209Adj_K.il, temp) / 10;
-    nd_mbase_current_l(mb) = current_l;
 
     //视在功率
     apparent = (uint32_t)current_l * voltage / 1000;
-    nd_mbase_apparent_power(mb) = apparent;
 
     //读计量芯片功率
     temp = rn8209_read_val(dev, ND_RN8209_POWERPA, 4);
     active = q24_mul(Rn8209Adj_K.p, temp);
-    nd_mbase_active_power(mb) = active;
 
     cur_abs = abs(current_l);
     abs_active = abs(active);
@@ -966,21 +963,18 @@ void Electrical_measurement(void *instance, void *pipeline)
             active = 0;
             abs_active = 0;
             apparent = 0;
-            nd_mbase_current_l(mb) = 0;
-            nd_mbase_active_power(mb) = 0;
-            nd_mbase_apparent_power(mb) = 0;
         }
         if (abs_active < nd_mbase_power_33(mb)) {
             active = 0;
             abs_active = 0;
-            nd_mbase_active_power(mb) = 0;
         }
     }
 
     if (abs_active > apparent) { //有功大于视在时   视在等于有功 为何有功会大于视在？
         apparent = (uint32_t)abs_active;
-        nd_mbase_apparent_power(mb) = apparent;
     }
+    nd_mbase_active_power(mb) = active;
+    nd_mbase_apparent_power(mb) = apparent;
 
     if (nd_mbase_avg_cal_start_flag(mb) < 60) { //前60s 赋值当前瞬时值
         nd_mbase_avg_cal_start_flag(mb)++;
@@ -1030,18 +1024,13 @@ void Electrical_measurement(void *instance, void *pipeline)
         nd_mbase_power_factor(mb) = 1000;
     }
 
-    if (active < 0) {
-        current_l = -current_l;
-        nd_mbase_current_l(mb) = current_l;
-    }
+    nd_mbase_current_l(mb) = (active < 0) ? -current_l : current_l;
 
     /****************** 补偿功能 ******************/
     if ((nd_mbase_metertype(mb) & F_Compen_En) == F_Compen_En) {
-        if ((voltage < 19900) || (voltage > 23900)) {
-            voltage_compensate(instance, pipeline, compensate_start);
-        } else {
-            voltage_compensate(instance, pipeline, compensate_end);
-        }
+        voltage_compensate(instance, pipeline,
+            ((voltage < 19900) || (voltage > 23900))
+                ? compensate_start : compensate_end);
     }
 
     /****************** 温度/电池采样 ******************/
