@@ -80,6 +80,7 @@ uint16_t nd698_report_list_encode(const nd_dl698_report_list_t *list, nd_mut_spa
 #endif
     return total;
 }
+#ifndef __arm__
 static __attribute__((noinline)) int list_io(const nd698_engine_bind_t *bind, uint16_t channel, nd_dl698_report_storage_action_t action, uint8_t *buffer)
 {
     const nd_dl698_report_port_t *port = bind->report_port;
@@ -99,6 +100,7 @@ static inline __attribute__((always_inline)) int write_list(const nd698_engine_b
 {
     return list_io(bind, channel, ND_DL698_REPORT_STORAGE_WRITE, buffer);
 }
+#endif
 static uint16_t report_tail(uint8_t *ptr, uint16_t cap, uint16_t total, uint8_t prefixed)
 {
     if ((uint32_t)total + 2u > cap) {
@@ -171,7 +173,11 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, 
     };
     nd_dl698_record_rsp_t rsp = { 0, 0 };
 #ifdef __arm__
+#if defined(__arm__)
     int rrc = nd698_link_record_read(bind->record_ctx, &req, &rsp);
+#else
+    int rrc = nd698_link_record_read(bind->record_ctx, &req, &rsp);
+#endif
 #else
     int rrc = ((bind->record_port != NULL) && (bind->record_port->read != NULL))
                   ? bind->record_port->read(bind->record_ctx, &req, &rsp)
@@ -251,6 +257,7 @@ int nd698_report_append_tail(nd_mut_span_t apdu, uint16_t *length, uint8_t abnor
     *length = (uint16_t)(at + 19u);
     return 0;
 }
+#ifndef __arm__
 static __attribute__((noinline)) int call_follow(
     const nd698_engine_bind_t *bind, nd_dl698_report_follow_action_t action,
     uint16_t channel, const nd_dl698_report_list_t *list,
@@ -467,3 +474,5 @@ __attribute__((weak, noinline)) nd698_result_t nd698_report_response(const nd698
     }
     return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
 }
+
+#endif /* !__arm__ */

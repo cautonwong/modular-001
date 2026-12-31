@@ -3,6 +3,13 @@
 #include <stddef.h>
 #include <string.h>
 
+__attribute__((weak)) int nd645_link_follow_report(void *ctx, nd_mut_span_t out)
+{
+    (void)ctx;
+    (void)out;
+    return 0;
+}
+
 #include "components/protocol/dl645/nd645_command.h"
 #include "components/protocol/dl645/nd645_frame.h"
 #include "components/protocol/dl645/nd645_report.h"
@@ -140,14 +147,23 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
                                                   | FOLLOW_FRAM_FLAG);
             }
         } else if ((result.ctrl == 0x91u)
-                   && (engine->bind.follow_report != NULL)
+                   
+#ifndef __arm__
+        && (engine->bind.follow_report != NULL)
+#endif
+
                    && (len <= engine->bind.scratch.cap)) {
             nd_mut_span_t out = {
                 engine->bind.scratch.ptr + len,
                 (uint16_t)(engine->bind.scratch.cap - len), 0
             };
+            #if defined(__arm__)
+            int added = nd645_link_follow_report(engine->bind.follow_ctx,
+                                                   out);
+#else
             int added = engine->bind.follow_report(engine->bind.follow_ctx,
                                                    out);
+#endif
             if ((added > 0) && (added <= (int)out.cap)
                 && (nd645_report_window(&engine->follow,
                                         engine->follow_win,

@@ -222,7 +222,11 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
         && (fields->raw_security_choice != 1u)) {
         return 0;
     }
+#if defined(__arm__)
+    total = nd698_esam_encode(NULL, engine->bind.esam_ctx,
+#else
     total = nd698_esam_encode(engine->bind.esam_port, engine->bind.esam_ctx,
+#endif
                               apdu, fields,
                               (nd_span_t){ engine->session.rn,
                                            engine->session.rn_len },
@@ -424,7 +428,11 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     data_offset = (uint16_t)(wire.data.ptr - apdu.ptr);
     channel_is_ir = (uint8_t)(request->channel == ND698_CHL_IR);
     checked = nd698_security_request_check(
+#if defined(__arm__)
+        NULL, engine->bind.security_ctx, &wire,
+#else
         engine->bind.security_port, engine->bind.security_ctx, &wire,
+#endif
         request->service, (uint8_t)((request->header.sa >> 6) & 3u),
         request->client_index, channel_is_ir);
     if (checked.status != ND698_STATUS_OK) {
@@ -444,7 +452,11 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         goto fail;
     }
     verified = nd698_esam_verify(
+#if defined(__arm__)
+        NULL, engine->bind.esam_ctx, &engine->esam_fields,
+#else
         engine->bind.esam_port, engine->bind.esam_ctx, &engine->esam_fields,
+#endif
         (nd_mut_span_t){ work->apdu + data_offset,
                          (uint16_t)(work->apdu_cap - data_offset),
                          wire.data.len },

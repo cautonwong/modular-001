@@ -18,16 +18,29 @@ typedef struct {
 
 /* Only the bytes the caller is clearing are ever programmed; a torn program
  * can leave a bit at 1 but cannot set one. */
+int nd_block_link_read(void *ctx, uint32_t offset, uint8_t *buffer,
+                       size_t length);
+int nd_block_link_program(void *ctx, uint32_t offset, const uint8_t *buffer,
+                          size_t length);
+
 static inline int nd_block_read(const nd_block_ops_t *ops, uint32_t offset,
                                 uint8_t *buffer, size_t length)
 {
+#if defined(__arm__)
+    return nd_block_link_read(ops->ctx, offset, buffer, length);
+#else
     return ops->read(ops->ctx, offset, buffer, length);
+#endif
 }
 
 static inline int nd_block_program(const nd_block_ops_t *ops, uint32_t offset,
                                    const uint8_t *buffer, size_t length)
 {
+#if defined(__arm__)
+    return nd_block_link_program(ops->ctx, offset, buffer, length);
+#else
     return ops->program(ops->ctx, offset, buffer, length);
+#endif
 }
 
 /* Range must be aligned to erase_unit and afterwards read 0xFF. */

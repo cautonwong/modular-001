@@ -382,15 +382,15 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         .rx = { rx_buf, STG_698_RX_RING_SIZE, 0 },
         .object_port = dl698_object_port(),
         .object_ctx = ctx,
-        .record_port = NULL,
-        .record_ctx = &link->record_ctx,
-        .report_port = NULL,
-        .report_ctx = &link->report_ctx,
-        .security_port = NULL,
-        .security_ctx = &link->security_ctx,
-        .esam_port = NULL,
-        .esam_ctx = &link->esam_ctx,
+#ifndef __arm__
+        .record_port = NULL, .report_port = NULL,
+        .security_port = NULL, .esam_port = NULL,
         .connect_port = NULL,
+#endif
+        .record_ctx = &link->record_ctx,
+        .report_ctx = &link->report_ctx,
+        .security_ctx = &link->security_ctx,
+        .esam_ctx = &link->esam_ctx,
         .connect_ctx = &link->connect_ctx,
         .meter = ctx,
         .tsa = nd_mbase_tsa(ctx->mbase),
@@ -401,7 +401,7 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
 
     if (channel == ND698_CHL_PLC) {
         ctx->dl698_report_ctx = &link->report_ctx;
-        ctx->dl698_record_port = bind.record_port;
+        ctx->dl698_record_port = NULL;
         ctx->dl698_record_ctx = &link->record_ctx;
     }
 
@@ -432,7 +432,7 @@ static void stategrid_645_apply_effect(struct mbase_control_block_t *m,
     }
 }
 
-static int stategrid_645_follow_report(void *ctx, nd_mut_span_t out)
+int nd645_link_follow_report(void *ctx, nd_mut_span_t out)
 {
     return report_push_data_judge(ctx, out.ptr);
 }
@@ -817,7 +817,7 @@ stategrid_wiring_all(stategrid_context_t *instance)
         bind.tsa = (nd_mbase_tsa(product->mbase));
         (void)sg_mbase(instance);
         bind.channel = ND645_CHL_RS485_1;
-        bind.follow_report = stategrid_645_follow_report;
+        bind.follow_report = nd645_link_follow_report;
         bind.follow_ctx = instance;
         nd645_engine_init(server->engine, nd645_engine_size(), &bind);
     }

@@ -4,7 +4,7 @@
 
 #define ND_BLOCK_ERASE_CHUNK 32u
 
-static int eeprom_read(void *ctx, uint32_t offset, uint8_t *buffer,
+int nd_block_link_read(void *ctx, uint32_t offset, uint8_t *buffer,
                        size_t length)
 {
     nd_eeprom_block_t *block = ctx;
@@ -16,7 +16,7 @@ static int eeprom_read(void *ctx, uint32_t offset, uint8_t *buffer,
     return nd_eeprom_read(block->device, offset, buffer, (uint16_t)length);
 }
 
-static int eeprom_program(void *ctx, uint32_t offset, const uint8_t *buffer,
+int nd_block_link_program(void *ctx, uint32_t offset, const uint8_t *buffer,
                           size_t length)
 {
     nd_eeprom_block_t *block = ctx;
@@ -61,8 +61,8 @@ void nd_eeprom_block_init(nd_eeprom_block_t *block, nd_eeprom_t *device,
     *block = (nd_eeprom_block_t){
         .ops = {
             .ctx = block,
-            .read = eeprom_read,
-            .program = eeprom_program,
+            .read = nd_block_link_read,
+            .program = nd_block_link_program,
             .erase = eeprom_erase,
             .size = size,
             .erase_unit = 1u,
