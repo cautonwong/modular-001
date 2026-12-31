@@ -492,11 +492,9 @@ void relay_control_led(void *instance)
  * Meter base view & queries adapter (meter_base_view.h, meter_base_queries.h)
  * ------------------------------------------------------------------------- */
 
-__attribute__((noinline))
 struct mbase_control_block_t *nd_mb_mbase(void *instance)
 {
-    stategrid_context_t *ctx = instance;
-    return ctx != NULL ? ctx->mbase : NULL;
+    return ((stategrid_context_t *)instance)->mbase;
 }
 
 static int32_t mb_get32(void *instance, uint32_t off)
@@ -561,12 +559,12 @@ uint8_t (*nd_mb_connect_status_ptr(void *instance))[2]
 
 int nd_mb_get_valid(void *instance)
 {
-    return nd_mb_mbase(instance) != NULL;
+    return (instance != NULL) && (((stategrid_context_t *)instance)->mbase != NULL);
 }
 
 int nd_mb_valid(void *instance)
 {
-    return nd_mb_mbase(instance) != NULL;
+    return (instance != NULL) && (((stategrid_context_t *)instance)->mbase != NULL);
 }
 
 void nd_mb_save_report_2015_state(void *instance)
