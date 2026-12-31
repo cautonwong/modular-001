@@ -1,4 +1,5 @@
 #include "components/protocol/dl698/nd698_esam.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -108,6 +109,22 @@ static void fill_request(nd_dl698_esam_verify_req_t *req,
 /* A rejected verification leaves no RN behind: the port stores the nonce
  * before it runs the chip check, so clear both the local request copies and
  * the caller's store on every non-OK outcome. */
+__attribute__((weak)) int nd698_link_esam_verify(
+    void *ctx, const nd_dl698_esam_verify_req_t *req,
+    nd_dl698_esam_verify_rsp_t *rsp)
+{
+    (void)ctx; (void)req; (void)rsp;
+    return -1;
+}
+
+__attribute__((weak)) int nd698_link_esam_encode(
+    void *ctx, const nd_dl698_esam_encode_req_t *req,
+    nd_dl698_esam_encode_rsp_t *rsp)
+{
+    (void)ctx; (void)req; (void)rsp;
+    return -1;
+}
+
 nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
                                  const nd698_esam_fields_t *fields,
                                  nd_mut_span_t data, uint8_t *mac_out,
@@ -122,12 +139,6 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
 
     *rn_len = 0;
     *apdu_len_add = 0;
-    if ((port == NULL) || (port->verify == NULL)) {
-        if (rn_store != NULL) {
-            nd_secure_wipe(rn_store, rn_capacity);
-        }
-        return result;
-    }
     fill_request(&req, fields);
     req.data = data.ptr;
     req.data_len = data.len;
@@ -138,7 +149,15 @@ nd698_result_t nd698_esam_verify(const nd_dl698_esam_port_t *port, void *ctx,
     req.rn_store = rn_store;
     req.rn_store_capacity = rn_capacity;
     rsp = (nd_dl698_esam_verify_rsp_t){ 0 };
-    if (port->verify(ctx, &req, &rsp) != 0) {
+#ifdef __arm__
+    (void)port;
+    int vrc = nd698_link_esam_verify(ctx, &req, &rsp);
+#else
+    int vrc = ((port != NULL) && (port->verify != NULL))
+                  ? port->verify(ctx, &req, &rsp)
+                  : nd698_link_esam_verify(ctx, &req, &rsp);
+#endif
+    if (vrc != 0) {
         goto reject;
     }
     if (rsp.result < 0) {
@@ -179,9 +198,6 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
     uint16_t length;
     uint16_t protected_len;
 
-    if ((port == NULL) || (port->encode == NULL)) {
-        return -1;
-    }
     req.security_choice = nd698_security_choice_from_wire(
         fields->raw_security_choice);
     req.verification_choice = nd698_security_verification_from_wire(
@@ -196,7 +212,15 @@ int nd698_esam_encode(const nd_dl698_esam_port_t *port, void *ctx,
     req.mac_out = mac_out;
     req.mac_capacity = mac_capacity;
     rsp = (nd_dl698_esam_encode_rsp_t){ 0 };
-    if ((port->encode(ctx, &req, &rsp) != 0) || (rsp.result != 1)
+#ifdef __arm__
+    (void)port;
+    int erc = nd698_link_esam_encode(ctx, &req, &rsp);
+#else
+    int erc = ((port != NULL) && (port->encode != NULL))
+                  ? port->encode(ctx, &req, &rsp)
+                  : nd698_link_esam_encode(ctx, &req, &rsp);
+#endif
+    if ((erc != 0) || (rsp.result != 1)
         || ((rsp.mac_len != 0u) && (rsp.mac_len != 4u))) {
         return -1;
     }

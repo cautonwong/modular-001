@@ -1,6 +1,7 @@
 #include "components/profiles/stategrid_single/include/dl698_report_port.h"
 #include "components/protocol/dl698/nd698_report.h"
 #include "components/protocol/dl698/nd698_wire.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 #include "components/profiles/stategrid_single/include/dl698_report_adapter.h"
 #include "components/profiles/stategrid_single/include/fr_645_report.h"
 #include "targets/metering/stategrid_single/app/protocol/dl698_report_list_state.h"
@@ -1452,7 +1453,7 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     static const uint8_t head_follow_oad[] = { 0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD };
     static const uint8_t head_2015[] = { 0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20 };
     nd_dl698_report_ctx_t *ctx = (bind != NULL) ? (nd_dl698_report_ctx_t *)bind->report_ctx : NULL;
-    nd_dl698_report_list_t list;
+    nd_dl698_report_list_t *list;
     uint8_t *buffer;
     uint32_t latest_oad = 0u, mask_2015 = 0u;
     uint8_t num = 0u, has_oad = 0u;
@@ -1464,9 +1465,10 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
         || (follow_report_enabled_ctx(ctx) == 0)) {
         return 0;
     }
+    list = &((stategrid_context_t *)ctx->instance)->work.work.report.list;
     buffer = bind->scratch.ptr;
-    if ((sg_read_list(ctx, channel, buffer, &list) == 0)
-        && (follow_latest_ctx(ctx, &list, &latest_oad) != 0)
+    if ((sg_read_list(ctx, channel, buffer, list) == 0)
+        && (follow_latest_ctx(ctx, list, &latest_oad) != 0)
         && (latest_oad != 0u)) {
         num++;
         has_oad = 1u;
@@ -1500,7 +1502,7 @@ static __attribute__((noinline)) int sg_report_build_job(
     nd_mut_span_t apdu)
 {
     nd_dl698_report_source_t src;
-    nd_dl698_report_list_t list;
+    nd_dl698_report_list_t *list = &((stategrid_context_t *)ctx->instance)->work.work.report.list;
     uint8_t *list_buffer = bind->scratch.ptr;
     const nd_dl698_report_list_t *list_ptr = NULL;
     uint8_t random[12] = { 0 };
@@ -1511,8 +1513,8 @@ static __attribute__((noinline)) int sg_report_build_job(
     if ((list_buffer == NULL) || (bind->scratch.cap < SG_REPORT_LIST_BYTES)) {
         goto done;
     }
-    if (sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, &list) == 0) {
-        list_ptr = &list;
+    if (sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, list) == 0) {
+        list_ptr = list;
     }
     src = (nd_dl698_report_source_t){ 0 };
     src.items = (uint32_t *)list_buffer;
@@ -1535,7 +1537,7 @@ static __attribute__((noinline)) int sg_report_build_job(
     }
     if ((len > 0) && (job->kind != ND_DL698_REPORT_3011_START)) {
         uint16_t total = (uint16_t)len;
-        if ((abnormal == 0u) && (bind->esam_port != NULL) && (bind->esam_port->report_sign != NULL)) {
+        if (abnormal == 0u) {
             uint8_t first_len = apdu.ptr[2];
             uint16_t inner = (first_len & 0x80u) != 0u
                                  ? (uint16_t)(3u + (uint16_t)(first_len & 0x7Fu))
@@ -1543,7 +1545,15 @@ static __attribute__((noinline)) int sg_report_build_job(
             if (inner < total) {
                 nd_dl698_esam_sign_req_t req = { apdu.ptr + inner, (uint16_t)(total - inner), mac, sizeof(mac) };
                 nd_dl698_esam_sign_rsp_t rsp = { 0, 0 };
-                (void)bind->esam_port->report_sign(bind->esam_ctx, &req, &rsp);
+#ifdef __arm__
+                (void)nd698_link_esam_report_sign(bind->esam_ctx, &req, &rsp);
+#else
+                if ((bind->esam_port != NULL) && (bind->esam_port->report_sign != NULL)) {
+                    (void)bind->esam_port->report_sign(bind->esam_ctx, &req, &rsp);
+                } else {
+                    (void)nd698_link_esam_report_sign(bind->esam_ctx, &req, &rsp);
+                }
+#endif
             }
         }
         len = (nd698_report_append_tail(apdu, &total, abnormal, random, mac) == 0) ? (int)total : 0;

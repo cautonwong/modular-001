@@ -1,3 +1,4 @@
+#include "components/protocol/dl698/nd698_link_seams.h"
 #include <stddef.h>
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
@@ -348,3 +349,7 @@ uint32_t nd_dl698_ti_to_second(uint8_t unit, uint16_t interval)
     }
     return (uint32_t)interval * unit_seconds[unit];
 }
+
+__attribute__((weak)) int nd698_link_record_read(
+    void *ctx, const nd_dl698_record_req_t *req, nd_dl698_record_rsp_t *rsp)
+{ (void)ctx; (void)req; if (rsp != NULL) rsp->dar = DAR_OTHERS_ERROR; return -1; }

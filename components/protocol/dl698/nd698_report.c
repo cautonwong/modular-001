@@ -4,6 +4,7 @@
 
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 
 #define REPORT_LIST_BYTES (1u + ND_DL698_REPORT_LIST_MAX * 4u)
 
@@ -126,8 +127,7 @@ static uint16_t report_tail(uint8_t *ptr, uint16_t cap, uint16_t total, uint8_t 
 int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, uint8_t piid,
                            const nd_dl698_report_source_t *src, nd_mut_span_t apdu)
 {
-    if ((bind == NULL) || (src == NULL) || (src->rcsd == NULL) || (src->rcsd_n > ND698_REQ_RCSD_MAX) || (apdu.ptr == NULL)
-        || (bind->record_port == NULL) || (bind->record_port->read == NULL)) {
+    if ((bind == NULL) || (src == NULL) || (src->rcsd == NULL) || (src->rcsd_n > ND698_REQ_RCSD_MAX) || (apdu.ptr == NULL)) {
         return 0;
     }
     uint16_t len = (uint16_t)((event_type != 0u ? 3u : 0u) + 10u + (uint16_t)src->rcsd_n * 5u);
@@ -170,7 +170,14 @@ int nd698_report_3011_body(const nd698_engine_bind_t *bind, uint8_t event_type, 
         .out = p, .capacity = capacity,
     };
     nd_dl698_record_rsp_t rsp = { 0, 0 };
-    if (bind->record_port->read(bind->record_ctx, &req, &rsp) < 0) {
+#ifdef __arm__
+    int rrc = nd698_link_record_read(bind->record_ctx, &req, &rsp);
+#else
+    int rrc = ((bind->record_port != NULL) && (bind->record_port->read != NULL))
+                  ? bind->record_port->read(bind->record_ctx, &req, &rsp)
+                  : nd698_link_record_read(bind->record_ctx, &req, &rsp);
+#endif
+    if (rrc < 0) {
         return 0;
     }
     if ((uint32_t)len + rsp.length > apdu.cap) {

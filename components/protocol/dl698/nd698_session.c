@@ -6,6 +6,20 @@
 #include "components/core/utils/utils.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
+
+__attribute__((weak)) nd_dl698_connect_status_t nd698_link_connect_password_check(
+    void *ctx, const nd_dl698_connect_password_t *req)
+{ (void)ctx; (void)req; return ND_DL698_CONNECT_BAD_PASSWORD; }
+
+__attribute__((weak)) nd_dl698_connect_status_t nd698_link_connect_symmetry_consult(
+    void *ctx, const nd_dl698_connect_symmetry_t *req)
+{ (void)ctx; (void)req; return ND_DL698_CONNECT_NO_KEY; }
+
+__attribute__((weak)) nd_dl698_connect_status_t nd698_link_connect_esam_session_info(
+    void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds)
+{ (void)ctx; (void)req; (void)timeout_seconds; return ND_DL698_CONNECT_ESAM_INFO_ERROR; }
+
 #include "domains/common/secure_wipe.h"
 /* CONNECT mechanism modes on the wire. */
 enum {
@@ -207,11 +221,16 @@ static void session_start(const session_start_args_t *args,
     info_req.channel = channel;
     info_req.info = info;
     info_req.info_capacity = (uint16_t)sizeof(info);
-    if ((bind->connect_port != NULL)
-        && (bind->connect_port->esam_session_info != NULL)) {
-        status = bind->connect_port->esam_session_info(bind->connect_ctx,
-                                                       &info_req, &timeout);
-    }
+#ifdef __arm__
+    status = nd698_link_connect_esam_session_info(bind->connect_ctx, &info_req, &timeout);
+#else
+    status = ((bind->connect_port != NULL)
+              && (bind->connect_port->esam_session_info != NULL))
+                 ? bind->connect_port->esam_session_info(bind->connect_ctx,
+                                                         &info_req, &timeout)
+                 : nd698_link_connect_esam_session_info(bind->connect_ctx,
+                                                        &info_req, &timeout);
+#endif
     if (status != ND_DL698_CONNECT_OK) {
         timeout = 60 * nd698_read_u32_be(info);
     }
@@ -323,11 +342,16 @@ __attribute__((noinline)) int nd698_session_connect(nd698_session_t *session,
             req.password.len = password_len;
             req.client_index = client_index;
             req.channel = channel;
+#ifdef __arm__
+            status = nd698_link_connect_password_check(bind->connect_ctx, &req);
+#else
             status = (bind->connect_port != NULL
                       && bind->connect_port->password_check != NULL)
                      ? bind->connect_port->password_check(bind->connect_ctx,
                                                           &req)
-                     : ND_DL698_CONNECT_BAD_PASSWORD;
+                     : nd698_link_connect_password_check(bind->connect_ctx,
+                                                         &req);
+#endif
         } else {
             status = ND_DL698_CONNECT_BAD_PASSWORD;
         }
@@ -352,13 +376,20 @@ __attribute__((noinline)) int nd698_session_connect(nd698_session_t *session,
         req.channel = channel;
         req.rn_out = bind->scratch.ptr;
         req.rn_capacity = bind->scratch.cap;
-        status = (bind->connect_port != NULL
-                  && bind->connect_port->symmetry_consult != NULL
-                  && bind->scratch.ptr != NULL
+#ifdef __arm__
+        status = (bind->scratch.ptr != NULL
                   && bind->scratch.cap >= (uint16_t)(fixed_rn + 4))
-                 ? bind->connect_port->symmetry_consult(bind->connect_ctx,
-                                                        &req)
+                 ? nd698_link_connect_symmetry_consult(bind->connect_ctx, &req)
                  : ND_DL698_CONNECT_NO_KEY;
+#else
+        status = (bind->scratch.ptr != NULL
+                  && bind->scratch.cap >= (uint16_t)(fixed_rn + 4))
+                 ? ((bind->connect_port != NULL
+                     && bind->connect_port->symmetry_consult != NULL)
+                        ? bind->connect_port->symmetry_consult(bind->connect_ctx, &req)
+                        : nd698_link_connect_symmetry_consult(bind->connect_ctx, &req))
+                 : ND_DL698_CONNECT_NO_KEY;
+#endif
         if (status != ND_DL698_CONNECT_OK) {
             push_effect(effects, ND698_EFFECT_CONNECT_REJECT,
                         client_index, channel, 0);

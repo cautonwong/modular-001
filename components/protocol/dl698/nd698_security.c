@@ -1,4 +1,5 @@
 #include "components/protocol/dl698/nd698_security.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 
 #include <stddef.h>
 
@@ -89,6 +90,15 @@ static nd698_result_t map_deny(int result)
     return mapped;
 }
 
+__attribute__((weak)) int nd698_link_security_request_check(
+    void *ctx, const nd_dl698_security_req_t *req)
+{
+    (void)ctx; (void)req;
+    return ND_DL698_SEC_DENY_OTHER;
+}
+
+
+
 nd698_result_t nd698_security_request_check(
     const nd_dl698_security_port_t *port, void *ctx,
     const nd698_security_wire_t *wire, uint8_t service, uint8_t sa_type,
@@ -96,9 +106,6 @@ nd698_result_t nd698_security_request_check(
 {
     nd_dl698_security_req_t req;
 
-    if ((port == NULL) || (port->request_check == NULL)) {
-        return map_deny(ND_DL698_SEC_DENY_OTHER);
-    }
     if (wire->data.len < 7u) {
         nd698_result_t bad = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
         return bad;
@@ -115,7 +122,15 @@ nd698_result_t nd698_security_request_check(
     req.get_request =
         (uint8_t)(wire->data.ptr[0] == ND698_SVC_GET_REQUEST);
     req.oad = nd698_read_u32_be(wire->data.ptr + 3);
-    return map_deny(port->request_check(ctx, &req));
+#ifdef __arm__
+    (void)port;
+    int rc = nd698_link_security_request_check(ctx, &req);
+#else
+    int rc = ((port != NULL) && (port->request_check != NULL))
+                 ? port->request_check(ctx, &req)
+                 : nd698_link_security_request_check(ctx, &req);
+#endif
+    return map_deny(rc);
 }
 
 nd698_result_t nd698_security_mode_check(
@@ -125,9 +140,6 @@ nd698_result_t nd698_security_mode_check(
 {
     nd_dl698_security_access_t access;
 
-    if ((port == NULL) || (port->mode_check == NULL)) {
-        return map_deny(ND_DL698_SEC_DENY_AUTH);
-    }
     access.oad = oad;
     access.cmd = cmd;
     access.security_choice = wire->raw_choice; /* raw wire byte, 0xff absent */
@@ -135,5 +147,13 @@ nd698_result_t nd698_security_mode_check(
     access.client_index = client_index;
     access.channel_is_ir = channel_is_ir;
     access.scratch = scratch;
-    return map_deny(port->mode_check(ctx, &access));
+#ifdef __arm__
+    (void)port;
+    int rc = nd698_link_security_mode_check(ctx, &access);
+#else
+    int rc = ((port != NULL) && (port->mode_check != NULL))
+                 ? port->mode_check(ctx, &access)
+                 : nd698_link_security_mode_check(ctx, &access);
+#endif
+    return map_deny(rc);
 }

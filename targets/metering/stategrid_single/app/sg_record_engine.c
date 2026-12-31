@@ -2023,7 +2023,7 @@ static int record_port_finish(int ret, nd_dl698_record_rsp_t *rsp)
 static __attribute__((noinline)) int record_port_read_default(
     nd_dl698_record_ctx_t *binding, const nd_dl698_record_req_t *req)
 {
-    uint32_t rcsd_req[ND_DL698_RECORD_MAX_RCSD + 1];
+    uint32_t *rcsd_req = ((stategrid_context_t *)binding->instance)->work.work.record.captures;
     nd_dl698_record_req_t r = *req;
 
     rcsd_req[0] = 0u;
@@ -2079,7 +2079,7 @@ static int record_port_captures(void *ctx, uint32_t oad, uint32_t *list,
                                 uint16_t capacity)
 {
     nd_dl698_record_ctx_t *binding = (nd_dl698_record_ctx_t *)ctx;
-    uint32_t captures[ND_DL698_RECORD_MAX_RCSD + 1];
+    uint32_t *captures = ((stategrid_context_t *)binding->instance)->work.work.record.captures;
 
     if (list == NULL || capacity == 0u) {
         return -1;
@@ -2139,3 +2139,12 @@ int nd_record_storage_trigger_645_record(void *ctx, uint32_t di, uint8_t tag)
 {
     return ctx == NULL ? -1 : trigger_MeterWr645_record(ctx, di, tag);
 }
+
+/* Link-time seams for zero-vtable record dispatch. */
+int nd698_link_record_read(void *ctx, const nd_dl698_record_req_t *req,
+                           nd_dl698_record_rsp_t *rsp)
+{ return record_port_read(ctx, req, rsp); }
+
+int nd698_link_record_captures(void *ctx, uint32_t oad, uint32_t *list,
+                               uint8_t capacity)
+{ return record_port_captures(ctx, oad, list, capacity); }

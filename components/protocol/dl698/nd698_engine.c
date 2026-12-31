@@ -222,9 +222,6 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
         && (fields->raw_security_choice != 1u)) {
         return 0;
     }
-    if (engine->bind.esam_port == NULL) {
-        return 0;
-    }
     total = nd698_esam_encode(engine->bind.esam_port, engine->bind.esam_ctx,
                               apdu, fields,
                               (nd_span_t){ engine->session.rn,

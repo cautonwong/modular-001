@@ -3,6 +3,13 @@
 #include "components/protocol/dl698/nd698_axdr.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_wire.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
+
+
+__attribute__((weak)) int nd698_link_record_captures(
+    void *ctx, uint32_t oad, uint32_t *list, uint8_t capacity)
+{ (void)ctx; (void)oad; (void)list; (void)capacity; return 0; }
+
 enum {
     ND698_RECORD = 3,
     ND698_RECORD_LIST = 4
@@ -46,6 +53,9 @@ static int record_dar(nd_wire_w_t *w, uint16_t flag, uint8_t dar)
     w->ptr[flag] = 0;
     nd_w_u8(w, dar);
     return (w->err != 0u) ? -2 : 1;
+#ifdef __arm__
+#undef port_req
+#endif
 }
 
 /* Failed selection: skip the rest of the field, then flag 0 and the DAR. */
@@ -68,9 +78,24 @@ static int record_item(const nd698_engine_bind_t *bind,
 {
     nd698_axdr_cursor_t cur;
     nd698_rsd_info_t rsd;
-    nd_dl698_record_req_t port_req;
     nd_dl698_record_rsp_t port_rsp;
-    uint32_t rcsd[ND698_REQ_RCSD_MAX + 1];
+#ifdef __arm__
+    enum {
+        RCSD_BYTES = (ND698_REQ_RCSD_MAX + 1u) * (uint32_t)sizeof(uint32_t),
+        TAIL_BYTES = RCSD_BYTES + (uint32_t)sizeof(nd_dl698_record_req_t) + 8u
+    };
+    if ((bind->scratch.ptr == NULL) || (bind->scratch.cap < TAIL_BYTES)) {
+        return -2;
+    }
+    uintptr_t tail_base = ((uintptr_t)(bind->scratch.ptr + bind->scratch.cap - TAIL_BYTES) + 3u) & ~(uintptr_t)3u;
+    uint32_t *rcsd = (uint32_t *)tail_base;
+    nd_dl698_record_req_t *port_req_p = (nd_dl698_record_req_t *)(tail_base + RCSD_BYTES);
+#define port_req (*port_req_p)
+#else
+    nd_dl698_record_req_t port_req;
+    uint32_t rcsd_stack[ND698_REQ_RCSD_MAX + 1u];
+    uint32_t *rcsd = rcsd_stack;
+#endif
     uint32_t oad;
     uint16_t rcsd_start;
     uint16_t capacity;
@@ -117,11 +142,17 @@ static int record_item(const nd698_engine_bind_t *bind,
         } else {
             int captures = 0;
 
-            if ((bind->record_port != NULL)
-                && (bind->record_port->captures != NULL)) {
-                captures = bind->record_port->captures(
-                    bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
-            }
+#ifdef __arm__
+            captures = nd698_link_record_captures(
+                bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
+#else
+            captures = ((bind->record_port != NULL)
+                        && (bind->record_port->captures != NULL))
+                           ? bind->record_port->captures(
+                                 bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX)
+                           : nd698_link_record_captures(
+                                 bind->record_ctx, oad, &rcsd[1], ND698_REQ_RCSD_MAX);
+#endif
             if (captures < 0) {
                 captures = 0;
             }
@@ -181,10 +212,13 @@ static int record_item(const nd698_engine_bind_t *bind,
     port_req.capacity = capacity;
     port_rsp.length = 0;
     port_rsp.dar = 0;
-    if ((bind->record_port == NULL) || (bind->record_port->read == NULL)) {
-        return record_dar(w, flag, DAR_OTHERS_ERROR);
-    }
-    r = bind->record_port->read(bind->record_ctx, &port_req, &port_rsp);
+#ifdef __arm__
+    r = nd698_link_record_read(bind->record_ctx, &port_req, &port_rsp);
+#else
+    r = ((bind->record_port != NULL) && (bind->record_port->read != NULL))
+            ? bind->record_port->read(bind->record_ctx, &port_req, &port_rsp)
+            : nd698_link_record_read(bind->record_ctx, &port_req, &port_rsp);
+#endif
     if (r < 0) {
         return record_dar(w, flag, (uint8_t)port_rsp.dar);
     }

@@ -1725,3 +1725,34 @@ const nd_dl698_connect_security_port_t *dl698_connect_security_port(void)
 {
     return &connect_port;
 }
+
+/* Link-time seams for zero-vtable security/esam/connect dispatch. */
+int nd698_link_security_request_check(void *ctx, const nd_dl698_security_req_t *req)
+{ return request_check(ctx, req); }
+
+int nd698_link_security_mode_check(void *ctx, const nd_dl698_security_access_t *access)
+{ return mode_check(ctx, access); }
+
+int nd698_link_esam_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
+                           nd_dl698_esam_verify_rsp_t *rsp)
+{ return esam_verify(ctx, req, rsp); }
+
+int nd698_link_esam_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
+                           nd_dl698_esam_encode_rsp_t *rsp)
+{ return esam_encode(ctx, req, rsp); }
+
+int nd698_link_esam_report_sign(void *ctx, const nd_dl698_esam_sign_req_t *req,
+                                nd_dl698_esam_sign_rsp_t *rsp)
+{ return esam_report_sign(ctx, req, rsp); }
+
+nd_dl698_connect_status_t nd698_link_connect_password_check(
+    void *ctx, const nd_dl698_connect_password_t *req)
+{ return connect_password_check(ctx, req); }
+
+nd_dl698_connect_status_t nd698_link_connect_symmetry_consult(
+    void *ctx, const nd_dl698_connect_symmetry_t *req)
+{ return connect_symmetry_consult(ctx, req); }
+
+nd_dl698_connect_status_t nd698_link_connect_esam_session_info(
+    void *ctx, const nd_dl698_connect_info_t *req, uint32_t *timeout_seconds)
+{ return connect_esam_session_info(ctx, req, timeout_seconds); }

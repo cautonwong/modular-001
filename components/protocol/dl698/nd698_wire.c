@@ -1,4 +1,5 @@
 #include "components/protocol/dl698/nd698_wire.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 
 #include <string.h>
 
@@ -149,10 +150,6 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     nd_dl698_security_access_t access;
     int result;
 
-    if ((bind->security_port == NULL)
-        || (bind->security_port->mode_check == NULL)) {
-        return DAR_SECURITY_AUTH_NOT_MATCH;
-    }
     access.oad = oad;
     access.cmd = cmd;
     access.security_choice = req->security_choice;
@@ -160,7 +157,14 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
     access.client_index = (uint8_t)ND698_CA_IS_TERMINAL(req->header.ca);
     access.channel_is_ir = (uint8_t)(bind->channel == ND698_CHL_IR);
     access.scratch = bind->scratch.ptr;
-    result = bind->security_port->mode_check(bind->security_ctx, &access);
+#ifdef __arm__
+    result = nd698_link_security_mode_check(bind->security_ctx, &access);
+#else
+    result = ((bind->security_port != NULL)
+              && (bind->security_port->mode_check != NULL))
+                 ? bind->security_port->mode_check(bind->security_ctx, &access)
+                 : nd698_link_security_mode_check(bind->security_ctx, &access);
+#endif
     {
         static const uint8_t dar_map[4] = { DAR_RW_REJECT, DAR_SECURITY_AUTH_NOT_MATCH,
             DAR_SECURITY_AUTH_FAILED, DAR_UNAUTHORIZED };
@@ -171,4 +175,11 @@ int nd698_access_check(const nd698_engine_bind_t *bind,
         m = 0u - (uint32_t)result;
         return (m - 1u < 4u) ? dar_map[m - 1u] : (int)m;
     }
+}
+
+__attribute__((weak)) int nd698_link_security_mode_check(
+    void *ctx, const nd_dl698_security_access_t *access)
+{
+    (void)ctx; (void)access;
+    return ND_DL698_SEC_DENY_AUTH;
 }

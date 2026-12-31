@@ -66,7 +66,7 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
     uint16_t capacity = bufsize;
 
     if ((ctx == NULL) || (ctx->dl698_record_ctx == NULL)
-        || (ctx->dl698_record_port == NULL) || (buf == NULL)) {
+        || (ctx->dl698_record_ctx == NULL) || (buf == NULL)) {
         return 0;
     }
     if (capacity > 3u) {
