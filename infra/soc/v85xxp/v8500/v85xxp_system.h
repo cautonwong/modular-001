@@ -13,5 +13,7 @@ void start_emu_signal_pro(void);
 uint8_t write_mcu_rtc_time(uint8_t addr, uint8_t *buf, uint16_t len);
 uint8_t write_mcu_rtc_date(uint8_t addr, uint8_t *buf, uint16_t len);
 void v85xxp_spi_ctrl(uint8_t ctrl, size_t index);
+void v8500_ioa_wakeup_cfg(uint8_t bit, uint8_t event);
+uint32_t v8500_get_pclk_freq(void);
 
 #endif

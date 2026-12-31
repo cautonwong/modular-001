@@ -81,7 +81,6 @@ static __attribute__((noinline)) uint32_t get_system_clk(void)
     return temp;
 }
 
-
 void cm0_systick_init(uint8_t cmd)
 {
     uint32_t cpu_clk;
@@ -136,12 +135,13 @@ void  v85xxp_clear_watchdog(void)
 
 void MComp1Init(void)
 {
-    GPIO_InitType GPIO_InitStruct;
-
     /* Forbidden Comparator1 N input pin, IOE9 */
-    GPIO_InitStruct.GPIO_Mode = GPIO_Mode_FORBIDDEN;
-    GPIO_InitStruct.GPIO_Pin = GPIO_Pin_9;
-    GPIOBToF_Init(GPIOE, &GPIO_InitStruct);
+    /* Direct register config replaces GPIOBToF_Init */
+    /* OEN=1, IE=0 (GPIO_Mode_FORBIDDEN) */
+    GPIOE->OEN |= GPIO_Pin_9;
+    GPIOE->IE &= ~GPIO_Pin_9;
+
+
     //    GPIOE->OEN |= 0xFFFF;       	                    
     //	GPIOE->IE &=~0xFFFF;
     ANA->CTRL = (2 << ANA_CTRL_CMP1DEB_Pos) | (3 << ANA_CTRL_COMP1_SEL_Pos);  //3涓猂TCCLK鏃堕挓鍛ㄦ湡娑堟姈  鍙岃竟娌�
@@ -168,7 +168,7 @@ void sys_clock_normal(void)
                 | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3 \
                 | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5 \
                 | CLK_APBPERIPHRAL_UART0;
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    MISC2->HCLKEN |= (CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO);
     CLK_APBPeriphralCmd(Periphral , ENABLE);
     
     // 鍒濆鍖栦笂鐢垫娴�?
@@ -351,13 +351,13 @@ uint8_t read_mcu_rtc(uint8_t addr, struct tm *time)
     uint32_t dummy_data = 0;
 
     /* Wait until the RTC registers be synchronized */
-    RTC_WaitForSynchro();
+    while (RTC->CE & RTC_CE_BSY) {}
     
     /* Dummy read-operation to RTC->LOAD register */
     dummy_data = RTC->LOAD;
     dummy_data += 1;
     /* Wait until the RTC registers be synchronized */
-    RTC_WaitForSynchro();
+    while (RTC->CE & RTC_CE_BSY) {}
     
     
     for (uint32_t attempt = 0u; attempt < V85XXP_RTC_READ_LOOPS; attempt++)
@@ -464,7 +464,7 @@ void mcu_init(void *init_type)
     澶嶄綅涔嬪悗棣栧厛璁剧疆CMPLVD_EN 銆丷TC_SAR_EN 銆乄DT_EN 銆丩CD_EN銆� GPIO_EN
     */
 
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    MISC2->HCLKEN |= (CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO);
     CLK_APBPeriphralCmd((CLK_APBPERIPHRAL_PMU | CLK_APBPERIPHRAL_RTC | CLK_APBPERIPHRAL_ANA), ENABLE);
 
     // 鍒濆鍖栦笂鐢垫娴�?
@@ -926,7 +926,7 @@ void fnINTTC3_Init(uint8_t cmd)//2ms
 void start_emu_signal_pro(void)
 {
     PMU_ClearIOAINTStatus(GPIO_Pin_8);
-    PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_RISING);
+    v8500_ioa_wakeup_cfg(8u, IOA_RISING);
     GPIOA->OEN |=BIT8;
     GPIOA->IE |=BIT8;
 //    fnINTTC3_Init(1);
@@ -1000,10 +1000,10 @@ void mcu_enter_lowpower_then_sleep(void)
     GPIOA->OEN |= BIT14;
     GPIOA->IE |= BIT14;
     GPIOA->DAT |= BIT2;
-    PMU_WakeUpPinConfig(GPIO_Pin_2, IOA_EDGEBOTH);   //浣胯兘澶栭儴IO鍙ｅ敜閱�
+    v8500_ioa_wakeup_cfg(2u, IOA_EDGEBOTH);   //浣胯兘澶栭儴IO鍙ｅ敜閱�
     PMU_ClearIOAINTStatus(GPIO_Pin_2);
     PMU_INTConfig(PMU_INT_IOAEN, ENABLE);
-    PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_DISABLE);
+    v8500_ioa_wakeup_cfg(8u, IOA_DISABLE);
     CORTEX_SetPriority_ClearPending_EnableIRQ(PMU_IRQn, 0); //浼樺厛绾ч珮
 
     /*------------------ Low power configuration ------------------*/
@@ -1203,7 +1203,7 @@ void mcu_main_power_on_config(uint8_t power_mode)
     
     GPIOA->OEN |=BIT2; 
     GPIOA->IE |=BIT2;
-    PMU_WakeUpPinConfig(GPIO_Pin_2, IOA_FALLING);   //使能外部IO口唤醒
+    v8500_ioa_wakeup_cfg(2u, IOA_FALLING);   //使能外部IO口唤醒
     PMU_ClearIOAINTStatus(GPIO_Pin_2);
     
     PMU->CONTROL |= PMU_CONTROL_INT_IOA_EN;
@@ -1222,13 +1222,14 @@ void mcu_main_power_off_config(void)
 
 
 
+static void v8500_adc_deinit(void);
 uint8_t mcu_adc_start_once(uint8_t chl_type)
 { 
 
     ADCInitType ADC_InitStruct;
 
     /* ADC initialization */
-    ADC_DeInit();
+    v8500_adc_deinit();
     ADC_InitStruct.TrigMode = ADC_TRIGMODE_MANUAL;
     ADC_InitStruct.ConvMode = ADC_CONVMODE_SINGLECHANNEL;
     ADC_InitStruct.Channel = chl_type;
@@ -1322,7 +1323,7 @@ uint32_t read_mcu_adc_measure_value(uint8_t chl_type , int32_t *adc_measure)
 //    *adc_measure = (uint32_t)value;
     
     /* ADC resource release */
-    ADC_DeInit();
+    v8500_adc_deinit();
     
     return true;  
 }
@@ -1336,3 +1337,37 @@ void assert_errhandler(uint8_t *file, uint32_t line)
     }
 }
 #endif
+
+uint32_t v8500_get_pclk_freq(void)
+{
+    uint32_t hdiv = (MISC2->CLKDIVH & MISC2_CLKDIVH_CLKDIVH) + 1u;
+    uint32_t pdiv = (MISC2->CLKDIVP & MISC2_CLKDIVP_CLKDIVP) + 1u;
+    return get_system_clk() / (hdiv * pdiv);
+}
+
+void v8500_ioa_wakeup_cfg(uint8_t bit, uint8_t event)
+{
+    uint32_t mask = 1u << bit;
+    GPIOA->OEN |= mask;
+    GPIOA->IE |= mask;
+    if (event == IOA_RISING) {
+        GPIOA->DAT &= ~mask;
+    } else if (event == IOA_FALLING) {
+        GPIOA->DAT |= mask;
+    }
+    uint32_t wku = (event == IOA_DISABLE) ? 0u
+                 : ((event == IOA_EDGEBOTH) ? 3u : 1u);
+    uint32_t shift = (uint32_t)bit * 2u;
+    PMU->IOAWKUEN = (PMU->IOAWKUEN & ~(3u << shift)) | (wku << shift);
+}
+
+static void v8500_adc_deinit(void)
+{
+    ana_reg3_tmp &= ~ANA_REG3_ADCPDN;
+    ANA->REG1 = 0u;
+    ANA->INTEN &= ~(ANA_INTEN_INTEN0 | ANA_INTEN_INTEN1);
+    ANA->INTSTS = (ANA_INTSTS_INTSTS0 | ANA_INTSTS_INTSTS1);
+    while (ANA->ADCCTRL & ANA_ADCCTRL_MTRIG) {}
+    ANA->ADCCTRL = 0u;
+    ANA->REG3 = ana_reg3_tmp;
+}

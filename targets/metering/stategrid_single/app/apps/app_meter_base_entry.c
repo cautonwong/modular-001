@@ -52,7 +52,7 @@ void nd_sim_stage(const char *name); void nd_sim_poweroff(int on);
 
 static __attribute__((noinline)) void gpio_eeprom_power_on(void)
 {
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    MISC2->HCLKEN |= CLK_AHBPERIPHRAL_GPIO;
     GPIOC->OEN &= ~(BIT4|BIT5|BIT6);
     GPIOC->IE &= ~(BIT4|BIT5|BIT6);
     GPIOC->DAT |= (BIT6);

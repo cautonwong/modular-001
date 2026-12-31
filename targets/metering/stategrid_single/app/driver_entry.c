@@ -152,18 +152,18 @@ static void pulse_pin_write(uint8_t dat)
 
 static void wakeup_pin2_enable(void)
 {
-    PMU_WakeUpPinConfig(GPIO_Pin_2, IOA_EDGEBOTH);
+    v8500_ioa_wakeup_cfg(2u, IOA_EDGEBOTH);
     PMU_ClearIOAINTStatus(GPIO_Pin_2);
 }
 
 static void wakeup_pin8_disable(void)
 {
-    PMU_WakeUpPinConfig(GPIO_Pin_8, IOA_DISABLE);
+    v8500_ioa_wakeup_cfg(8u, IOA_DISABLE);
 }
 
 static void gpio_clock_enable(void)
 {
-    CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    MISC2->HCLKEN |= CLK_AHBPERIPHRAL_GPIO;
 }
 
 void timing_ftr(void *para)
@@ -381,7 +381,7 @@ void mcu_main_frequency_mode(uint8_t clk_mode)
             | CLK_APBPERIPHRAL_TIMER | CLK_APBPERIPHRAL_UART3
             | CLK_APBPERIPHRAL_UART4 | CLK_APBPERIPHRAL_UART5
             | CLK_APBPERIPHRAL_UART0;
-        CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO), ENABLE);
+        MISC2->HCLKEN |= (CLK_AHBPERIPHRAL_LCD | CLK_AHBPERIPHRAL_GPIO);
         CLK_APBPeriphralCmd(Periphral, ENABLE);
     }
 }
@@ -411,7 +411,7 @@ void report_port_open(stategrid_context_t * instance)
     uint8_t code;
 
     clock_pll_config(0);
-    CLK_AHBPeriphralCmd(( CLK_AHBPERIPHRAL_GPIO), ENABLE);
+    MISC2->HCLKEN |= CLK_AHBPERIPHRAL_GPIO;
     CLK_APBPeriphralCmd(CLK_APBPERIPHRAL_UART4, ENABLE);
 
     static const gpio_op_t ops[] = {
@@ -724,7 +724,7 @@ void IOStateCheck(stategrid_context_t * instance, void * pipeline)
             {
 //                GPIOC->DAT &= ~BIT6;
                 gpio_apply_ops(k_forbid_bc_ops + 2, 2);
-                CLK_AHBPeriphralCmd((CLK_AHBPERIPHRAL_GPIO), DISABLE);
+                MISC2->HCLKEN &= ~CLK_AHBPERIPHRAL_GPIO;
             }
         }
     }

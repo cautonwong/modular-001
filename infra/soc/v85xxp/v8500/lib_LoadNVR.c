@@ -13,6 +13,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "lib_LoadNVR.h"
+#include "infra/soc/v85xxp/v8500/v85xxp_system.h"
 #include "lib_conf.h"
 
 static uint32_t nvr_sum(const volatile uint32_t *p, uint32_t count)
@@ -212,12 +213,12 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
 
 /*------------------------------ P parameters --------------------------------*/
   /* Wait until the RTC registers be synchronized */
-  RTC_WaitForSynchro();
+  while (RTC->CE & RTC_CE_BSY) {}
   /* Disable RTC Registers write-protection */
   RTC_WriteProtection(DISABLE);
 
   /* Get PCLK */
-  RTCTempData->APBClock = CLK_GetPCLKFreq();
+  RTCTempData->APBClock = v8500_get_pclk_freq();
   pclk_div100 = RTCTempData->APBClock / 100u;
 
   {
@@ -334,7 +335,7 @@ uint32_t NVR_GetInfo_LoadRTCData(NVR_RTCINFO *RTCTempData)
   /* Enable RTC Registers write-protection */
   RTC_WriteProtection(ENABLE);
   /* Wait until the RTC registers be synchronized */
-  RTC_WaitForSynchro();
+  while (RTC->CE & RTC_CE_BSY) {}
 
   return retval;
 }
