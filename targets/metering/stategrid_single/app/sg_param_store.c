@@ -705,7 +705,8 @@ static __attribute__((noinline)) int16_t log_write_op(
         }
         m->w_ptr--;
     } else {
-        if (unit_size == 0u || pair.over_num == 0u || m->w_ptr >= pair.over_num) return -1;
+        uint32_t count = pair.over_num != 0u ? pair.over_num : 1u;
+        if (unit_size == 0u || m->w_ptr >= count) return -1;
     }
     if (off + unit_size > m->unit_size) return -1;
     uint32_t addr = pair.base1 + (uint32_t)m->w_ptr * m->unit_size + off;

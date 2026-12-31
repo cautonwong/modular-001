@@ -2362,7 +2362,7 @@ static __attribute__((noinline)) int action_f100(
         }
         return 0;
     }
-    case 0x0B:
+    case 0x0B: {
         (void)read_esam_no(ctx, buffer, sizeof(buffer));
         memcpy(keybuf, &buffer[5], 8);
         (void)write_esam(ctx, 0x80360002, buffer, 0);
@@ -2387,6 +2387,7 @@ static __attribute__((noinline)) int action_f100(
         nd_mbase_esam_power_close_dly(m) = 60;
         rsp->length = (uint16_t)(out - rsp->data);
         return 10;
+    }
     case 0x0C:
         p += 2;
         memcpy(buffer, p, 8);

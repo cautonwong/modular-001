@@ -95,7 +95,10 @@ static unsigned long software_chk(void)
 {
     unsigned long sum = 0;
     for (unsigned long i = 0; i < 0x1FFFF; i++) {
-        sum += *((const volatile unsigned char *)(uintptr_t)i);
+        const volatile unsigned char *p;
+        uintptr_t addr = (uintptr_t)i;
+        memcpy(&p, &addr, sizeof(p));
+        sum += *p;
         mcu_clear_watchdog();
     }
     return sum;
