@@ -56,6 +56,7 @@ extern uint8_t ac_power_on_monitor(void);
 extern void mcu_timer_ctrl(uint32_t period_ms, uint8_t index , uint8_t stop_or_start);
 
 extern void mcu_enter_lowpower_then_sleep(void);
+extern void v8500_enter_sleep_lowpower(uint8_t lcd_on, uint8_t avcc_on);
 extern void mcu_exit_sleep_then_enter_normal(void);
 
 extern void mcu_main_power_on_config(uint8_t power_mode);

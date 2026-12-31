@@ -968,6 +968,52 @@ static const PMU_LowPWRTypeDef lowpower_sleep_config = {
     .APBPeriphralDisable = PMU_APB_ALL,
 };
 
+void v8500_enter_sleep_lowpower(uint8_t lcd_on, uint8_t avcc_on)
+{
+    uint32_t reg3;
+    uint32_t sel = MISC2->CLKSEL & MISC2_CLKSEL_CLKSEL;
+    uint32_t div = (MISC2->CLKDIVH & MISC2_CLKDIVH_CLKDIVH) + 1u;
+    uint32_t khz = 6553u;
+    if (sel == MISC2_CLKSEL_CLKSEL_PLLL) {
+        khz = 13107u;
+    } else if (sel == MISC2_CLKSEL_CLKSEL_RTCCLK) {
+        khz = 32u;
+    }
+    ANA->REGF &= ~ANA_REGF_AVCCO_EN;
+    reg3 = ana_reg3_tmp;
+    reg3 &= ~(ANA_REG3_ADCPDN | ANA_REG3_CMP1PDN | ANA_REG3_CMP2PDN | ANA_REG3_BGPPD);
+    reg3 |= PMU_COMP1PWR_ON | PMU_COMP2PWR_OFF | PMU_BGPPWR_OFF;
+    ana_reg3_tmp = reg3;
+    ANA->REG3 = reg3;
+    while (ANA->ADCCTRL & ANA_ADCCTRL_MTRIG) {}
+    ANA->ADCCTRL &= ~(ANA_ADCCTRL_MCH | ANA_ADCCTRL_ACH);
+    ANA->REG1 &= ~(ANA_REG1_RESDIV | ANA_REG1_GDE4);
+    ANA->REGF = (ANA->REGF & ~ANA_REGF_PDNADT) | PMU_TADCPWR_OFF;
+    ANA->REG8 = (ANA->REG8 & ~ANA_REG8_PD_AVCCLDO) | (avcc_on ? PMU_AVCCPWR_ON : PMU_AVCCPWR_OFF);
+    LCD->CTRL = (LCD->CTRL & ~LCD_CTRL_EN) | (lcd_on ? PMU_LCDPWER_ON : PMU_LCDPWER_OFF);
+    if (!lcd_on) {
+        LCD->SEGCTRL0 = 0;
+        LCD->SEGCTRL1 = 0;
+        LCD->SEGCTRL2 = 0;
+    }
+    ANA->REGA = (ANA->REGA & ~ANA_REGA_PD_VDCINDET) | PMU_VDCINDET_ENABLE;
+    ANA->REG9 = (ANA->REG9 & ~ANA_REG9_PDDET) | PMU_VDDDET_DISABLE;
+    MISC2->HCLKEN &= ~((lcd_on ? (MISC2_HCLKEN_DMA | MISC2_HCLKEN_GPIO | MISC2_HCLKEN_CRYPT)
+                               : PMU_AHB_ALL) & PMU_AHB_ALL);
+    MISC2->PCLKEN &= ~PMU_APB_ALL;
+    if (!(ANA->COMPOUT & ANA_COMPOUT_VDCINDROP)) {
+        return;
+    }
+    {
+        uint32_t mhz = (khz / div) / 1000u;
+        MISC2->FLASHWC = (mhz > 0u) ? (mhz << 8) : 0u;
+    }
+    ANA->REG7 &= ~BIT5;
+    ANA->REGA |= BIT3 | BIT1;
+    SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
+    __WFI();
+}
+
 void mcu_enter_lowpower_then_sleep(void)
 {
     static UART_TypeDef *const uarts[4] = {UART0, UART3, UART4, UART5};
@@ -1018,7 +1064,7 @@ void mcu_enter_lowpower_then_sleep(void)
     RTC_PLLDIVOutputCmd(DISABLE);
     MComp1Init();//鐢垫睜鐘舵�佺洃娴嬪垵濮嬪寲
     WDT_Disable();
-    PMU_EnterSleep_LowPower((PMU_LowPWRTypeDef *)&lowpower_sleep_config);
+    v8500_enter_sleep_lowpower(0u, 0u);
 }
 
 

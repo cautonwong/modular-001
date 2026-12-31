@@ -557,16 +557,6 @@ void reset_all_channel_baud(stategrid_context_t * instance)
 //此处放sleep函数，以及唤醒后的系统基本处理
 void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
 {
-    static const PMU_LowPWRTypeDef k_cfg[2] = {
-        { PMU_COMP1PWR_ON, PMU_COMP2PWR_OFF, PMU_TADCPWR_OFF, PMU_BGPPWR_OFF,
-          PMU_AVCCPWR_ON, PMU_LCDPWER_OFF, PMU_VDCINDET_ENABLE,
-          PMU_VDDDET_DISABLE, PMU_AHB_ALL, PMU_APB_ALL },
-        { PMU_COMP1PWR_ON, PMU_COMP2PWR_OFF, PMU_TADCPWR_OFF, PMU_BGPPWR_OFF,
-          PMU_AVCCPWR_ON, PMU_LCDPWER_ON, PMU_VDCINDET_ENABLE,
-          PMU_VDDDET_DISABLE,
-          MISC2_HCLKEN_DMA | MISC2_HCLKEN_GPIO | MISC2_HCLKEN_CRYPT,
-          PMU_APB_ALL },
-    };
     static const gpio_op_t k_mid_ops[] = {
         { GPIO_Pin_All, 12, 1 }, { GPIO_Pin_All, 13, 0 },
         { GPIO_Pin_All, 16, 1 }, { GPIO_Pin_All, 17, 0 },
@@ -601,7 +591,7 @@ void cpu_sleep_manage(stategrid_context_t * instance, void * pipeline)
     }
     rtc_comp_init();
     WDT_Disable();
-    PMU_EnterSleep_LowPower((PMU_LowPWRTypeDef *)&k_cfg[awake ? 1 : 0]);
+    v8500_enter_sleep_lowpower(awake, 1u);
     gpio_clock_enable();
     gpio_apply_ops(k_eeprom_on_ops, 3);
 }

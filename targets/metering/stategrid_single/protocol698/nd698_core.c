@@ -1328,7 +1328,7 @@ static const uint8_t *default_expand(const uint8_t *src, uint8_t *scratch)
 
 int para_init(void *instance )
 {
-    uint8_t scratch[128];
+    uint8_t *scratch = ((stategrid_context_t *)instance)->apdu_cache;
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     struct mbase_control_block_t *m = sg_mbase(instance);
     uint16_t i,s_len; int ret;
@@ -1395,9 +1395,10 @@ int para_init(void *instance )
         {
             if (row.len == ND_EVENT_OAD_LIST_BYTES)
             {
-                uint8_t pad[ND_EVENT_OAD_LIST_BYTES] = { 0 };
+                uint8_t *pad = scratch + 128u;
                 uint16_t copy_len = (uint16_t)(1u + 4u * p_init[0]);
-                if (copy_len > sizeof(pad)) copy_len = sizeof(pad);
+                if (copy_len > ND_EVENT_OAD_LIST_BYTES) copy_len = ND_EVENT_OAD_LIST_BYTES;
+                memset(pad, 0, ND_EVENT_OAD_LIST_BYTES);
                 memcpy(pad, p_init, copy_len);
                 sg_param_write(port, row.first_id, pad, row.len);
             }
