@@ -891,7 +891,7 @@ static int sg_verify_report_ack(
         return -1;
     }
     sg_xchg_init_cache(instance, &x);
-    memcpy(x.buf, nd_mbase_report_random_data(nd_mb_mbase(instance)),
+    memcpy(x.buf, nd_mbase_report_random_data(sg_mbase(instance)),
            ESAM_REPORT_RANDOM_LEN);
     memset(x.buf + ESAM_REPORT_RANDOM_LEN, 0, ESAM_MAC_LEN);
     x.len = ESAM_REPORT_RN_LEN;
@@ -1092,7 +1092,7 @@ static int sg_verify_report_ack(nd_dl698_esam_ctx_t *esam,
     if (sg_fill_verify_input(esam, req, &input, &output) != 0) {
         return -1;
     }
-    memcpy(rn_buf, nd_mbase_report_random_data(nd_mb_mbase(esam->instance)),
+    memcpy(rn_buf, nd_mbase_report_random_data(sg_mbase(esam->instance)),
            ESAM_REPORT_RANDOM_LEN);
     input.cmd_type = 2u;
     input.RN_Data = rn_buf;
@@ -1574,7 +1574,7 @@ static int sg_mode_check_base(nd_dl698_security_ctx_t *ctx,
 static int mode_check(void *ctx, const nd_dl698_security_access_t *access)
 {
     nd_dl698_security_ctx_t *security = (nd_dl698_security_ctx_t *)ctx;
-    struct mbase_control_block_t *m = nd_mb_mbase(security->instance);
+    struct mbase_control_block_t *m = sg_mbase(security->instance);
     int result;
 
     if (nd_mbase_factor_mode(m) == true) {
@@ -1590,7 +1590,7 @@ static int mode_check(void *ctx, const nd_dl698_security_access_t *access)
 static int request_check(void *ctx, const nd_dl698_security_req_t *req)
 {
     nd_dl698_security_ctx_t *security = (nd_dl698_security_ctx_t *)ctx;
-    struct mbase_control_block_t *m = nd_mb_mbase(security->instance);
+    struct mbase_control_block_t *m = sg_mbase(security->instance);
     nd_security_request_t request;
     int result;
 

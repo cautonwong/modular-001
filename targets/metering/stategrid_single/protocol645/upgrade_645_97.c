@@ -71,7 +71,7 @@ static __attribute__((noinline)) uint8_t reset_image_state(void *instance,
 {
     struct image_transfer_state_t st = { 0 };
     st.transfer_enable = enable;
-    nd_mbase_UpGrade_CheckFlag(nd_mb_mbase(instance)) = 0;
+    nd_mbase_UpGrade_CheckFlag(sg_mbase(instance)) = 0;
     return write_state(instance, &st);
 }
 
@@ -92,7 +92,7 @@ uint8_t get_imange_transfer_para(void *instance, uint8_t *buff,
 void reboot(void *instance)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint32_t value = IMAGE_ENABLE_FLAG;
     nd_mbase_frz_min_start_dlysec(m) = 0;
     PowerOff_Save_data(instance);
@@ -102,7 +102,7 @@ void reboot(void *instance)
 
 uint8_t meter_update_check(void *instance)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     struct image_transfer_state_t st;
     if (IMAGE_ENABLE_FLAG != nd_mbase_UpGrade_CheckFlag(m))
         return 0;
@@ -232,7 +232,7 @@ uint8_t dlt645_image_transfer_dispatch(uint16_t id, void *instance,
         return RS_SUCCESS;
     }
     if (id == 0xcb53) {
-        struct mbase_control_block_t *m = nd_mb_mbase(instance);
+        struct mbase_control_block_t *m = sg_mbase(instance);
         nd_mbase_UpGrade_max_block_count(m) = 0;
         nd_rslice_t rx = nd_rslice_make(p_rx, ctx->apdu_rx_len);
         if (nd_rslice_consume(&rx, 4u) < 0 || rx.len < 2u
@@ -331,7 +331,7 @@ uint8_t disable_upgrade(void *instance)
 
 void upgrade_second_pro(void *instance)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     if (nd_mbase_frz_min_start_dlysec(m) > 0) {
         if (nd_mbase_frz_min_start_dlysec(m) > UPGRADE_FRZMIN_DLY_SEC)
             nd_mbase_frz_min_start_dlysec(m) = 1;

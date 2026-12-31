@@ -207,6 +207,11 @@ typedef struct stategrid_context_t
     stg_work_area_t work;
 } stategrid_context_t;
 
+static inline struct mbase_control_block_t *sg_mbase(void *instance)
+{
+    return ((stategrid_context_t *)instance)->mbase;
+}
+
 static inline void *stategrid_record_storage_port(
     const stategrid_context_t *ctx)
 {

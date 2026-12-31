@@ -164,7 +164,7 @@ static int stategrid_698_apply_effects(stategrid_context_t *instance,
                                        stategrid_698_link_t *link)
 {
     nd698_effect_t effect;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     int status = 0;
 
     while (nd698_engine_take_effects(link->engine, &effect, 1) > 0) {
@@ -489,7 +489,7 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
                               (uint16_t)length);
     }
     {
-        struct mbase_control_block_t *m = nd_mb_mbase(instance);
+        struct mbase_control_block_t *m = sg_mbase(instance);
         nd645_effect_t effect;
         while (nd645_engine_take_effects(server->engine, &effect, 1) > 0) {
             stategrid_645_apply_effect(m, &effect);
@@ -815,7 +815,7 @@ stategrid_wiring_all(stategrid_context_t *instance)
         bind.object_ctx = product;
         bind.meter = server->meter;
         bind.tsa = (nd_mbase_tsa(product->mbase));
-        (void)nd_mb_mbase(instance);
+        (void)sg_mbase(instance);
         bind.channel = ND645_CHL_RS485_1;
         bind.follow_report = stategrid_645_follow_report;
         bind.follow_ctx = instance;

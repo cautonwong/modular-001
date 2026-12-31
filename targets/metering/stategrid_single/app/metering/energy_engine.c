@@ -71,7 +71,7 @@ int16_t Save_EC2(void *instance, uint8_t type) {
     if (type > 1) {
         return -1;
     }
-    return ec2_io(instance, nd_mb_mbase(instance), type, 1) < 0 ? -1 : 1;
+    return ec2_io(instance, sg_mbase(instance), type, 1) < 0 ? -1 : 1;
 }
 static __attribute__((noinline)) void seal_ec2(
     void *instance, struct mbase_control_block_t *m) {
@@ -117,7 +117,7 @@ static void merge_update(nd_energy_update_t *total,
     total->month_save_due |= part->month_save_due;
 }
 static __attribute__((noinline)) void add_pulses(void *instance, nd_energy_update_t *update) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     nd_energy_ledger_t *ledger =
         metering_energy_ledger_from_instance((stategrid_context_t *)instance);
     for (uint8_t side = 0; side < 2; side++) {
@@ -143,7 +143,7 @@ static void save_updates(void *instance, struct mbase_control_block_t *m,
 }
 void Energy_Meter(void *instance, void *pipeline) {
     (void)pipeline;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     nd_energy_update_t update = {0};
     if ((nd_mbase_meter_const(m) / 100) == 0) {
         return;
@@ -160,7 +160,7 @@ void Energy_Meter(void *instance, void *pipeline) {
 void Energy_Meter_PowerON(void *instance, void *pipeline) {
     (void)pipeline;
     void *port = res_port(instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     stategrid_board_state_t *board = stategrid_context_board(instance);
     if (board != NULL) {
         board->energy_pulse_count = 0;
@@ -177,7 +177,7 @@ void Energy_Meter_PowerON(void *instance, void *pipeline) {
 }
 /* Power-off path: mirror the pulse tail and the changed checksums. */
 void Energy_Meter_PowerOFF(void *instance, void *pipeline) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     nd_energy_update_t update = {0};
     nd_mbase_ec_save_success(m) = 0;
     for (uint8_t i = 0; i < 2; i++) {
@@ -193,7 +193,7 @@ void Energy_Meter_PowerOFF(void *instance, void *pipeline) {
 }
 int64_t Get_Active_Energy_TABC(void *instance, uint8_t phase, uint8_t FeeNo, uint8_t type,
                                uint8_t pn) {
-    if ((nd_mbase_meter_const(nd_mb_mbase(instance)) == 0) || (FeeNo > Max_tou_fee) ||
+    if ((nd_mbase_meter_const(sg_mbase(instance)) == 0) || (FeeNo > Max_tou_fee) ||
         (phase != 0)) {
         return 0;
     }
@@ -203,7 +203,7 @@ int64_t Get_Active_Energy_TABC(void *instance, uint8_t phase, uint8_t FeeNo, uin
         type ? ND_ENERGY_RES_0_0001_KWH : ND_ENERGY_RES_0_01_KWH);
 }
 int64_t Get_Cal_Active_Energy_T(void *instance, uint8_t FeeNo, uint8_t type) {
-    if ((nd_mbase_meter_const(nd_mb_mbase(instance)) == 0) || (FeeNo > Max_tou_fee)) {
+    if ((nd_mbase_meter_const(sg_mbase(instance)) == 0) || (FeeNo > Max_tou_fee)) {
         return 0;
     }
     return metering_energy_read_combined(
@@ -212,7 +212,7 @@ int64_t Get_Cal_Active_Energy_T(void *instance, uint8_t FeeNo, uint8_t type) {
 }
 void Energy_Pluse_Count(void *instance, void *pipeline) {
     (void)pipeline;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     stategrid_board_state_t *board = stategrid_context_board(instance);
     uint32_t count = (board == NULL) ? 0 : board->energy_pulse_count;
     if ((count - 1u) < 63u) {
@@ -232,7 +232,7 @@ void Energy_Pluse_Add(void *board) {
     }
 }
 static void commit_energy_change(void *instance) {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     seal_ec2(instance, m);
     ec1_io(instance, m, 1);
 }
@@ -245,7 +245,7 @@ int Energy_clr(void *instance) {
     return 1;
 }
 int Energy_Set(void *instance, uint32_t basedata, uint8_t dir) {
-    if (nd_mbase_factor_mode(nd_mb_mbase(instance)) == false) {
+    if (nd_mbase_factor_mode(sg_mbase(instance)) == false) {
         return 1;
     }
     if (metering_energy_set_total(

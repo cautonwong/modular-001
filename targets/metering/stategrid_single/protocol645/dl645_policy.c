@@ -27,7 +27,7 @@ uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
     if (chl != (uint8_t)chl_ir_698) {
         return 1;
     }
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     if (((nd_mbase_metertype(m) & F_Password_En) == 0u)
         && (nd_mbase_infrared_auth_timeout(m) == 0u)
         && (nd_mbase_factor_mode(m) == false)) {
@@ -52,7 +52,7 @@ uint8_t nd645_ir_chl_check(void *instance, uint32_t id, uint8_t chl)
 uint8_t nd645_cmp_password(void *instance, const uint8_t entered[4])
 {
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
 
     if (nd_mbase_factor_mode(m) == true) {
         return 0;

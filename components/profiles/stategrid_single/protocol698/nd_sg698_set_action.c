@@ -2287,7 +2287,8 @@ static __attribute__((noinline)) int action_f100(
 {
     uint8_t *buf = (uint8_t *)req->data;
     uint16_t buf_size = req->data_len;
-    uint8_t buffer[162], keybuf[162];
+    uint8_t *buffer = nd_sg_profile_scratch(ctx);
+    uint8_t *keybuf = buffer + 164u;
     uint16_t txlen = 0;
     int rxlen = 0, ret = 0;
     uint8_t *p = buf;
@@ -2340,7 +2341,7 @@ static __attribute__((noinline)) int action_f100(
         }
         if ((addr & 0x00000700u) == 0x00000700u) {
             nd_mbase_AuthOn(m) = (0 < read_esam_info(ctx, buffer,
-                                        sizeof(buffer), 0x08))
+                                        162u, 0x08))
                                      ? buffer[0] : 0;
         }
         return (int)(p - buf);
@@ -2363,7 +2364,7 @@ static __attribute__((noinline)) int action_f100(
         return 0;
     }
     case 0x0B: {
-        (void)read_esam_no(ctx, buffer, sizeof(buffer));
+        (void)read_esam_no(ctx, buffer, 162u);
         memcpy(keybuf, &buffer[5], 8);
         (void)write_esam(ctx, 0x80360002, buffer, 0);
         memcpy(&keybuf[16], buffer, 8);

@@ -80,7 +80,7 @@ signed char Broadcast_timeadj(void *instance, uint8_t chl, uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     stategrid_context_t *ctx = (stategrid_context_t *)instance;
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t maddr_type = 0xFF;
     uint8_t buf[7], t[7];
     int32_t lng1 = 0, lng2 = 0;
@@ -137,7 +137,7 @@ out:
 signed char meteraddr_write(void *instance, uint8_t *p_rx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
 
     if (nd_mbase_factor_mode(m) == true
         || nd_mbase_CoverOpenS_status(m) == EVENT_SET) {
@@ -154,7 +154,7 @@ signed char meteraddr_write(void *instance, uint8_t *p_rx)
 
 signed char MulPort_set(void *instance, uint8_t chl, uint8_t *p_rx)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t len = *(p_rx + 9);
     bool bc = nd645_addr_all(p_rx + 1, 0x99) == 0;
 
@@ -173,7 +173,7 @@ static __attribute__((noinline)) signed char dl645_clear_impl(
     void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *tx_len,
     struct context_645_t *ctx, uint8_t event)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     int8_t ret;
     uint8_t tmp[6];
     uint32_t id_645;
@@ -272,7 +272,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                                   uint16_t RemotCtrResult)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t *sta = &nd_mbase_sta(m);
     uint32_t *alarmmin = &nd_mbase_alarmmin(m);
     uint32_t *limitmin = &nd_mbase_limitmin(m);
@@ -368,7 +368,7 @@ signed char CommRemoteCtl_Process(void *instance, uint8_t *p_rx, uint8_t *p_tx,
 
 unsigned char FrozeCmd_Check(void *instance, uint8_t chl, uint8_t *p_rx)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t len = *(p_rx + 9);
 
     if (!nd645_ir_chl_check(instance, 0xFFFFFFFFu, chl)) {
@@ -390,7 +390,7 @@ unsigned char FrozeCmd_Check(void *instance, uint8_t chl, uint8_t *p_rx)
 
 signed char ctl_freeze(void *instance, uint8_t chl, uint8_t *p_rx)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     bool bc = nd645_addr_all(p_rx + 1, 0x99) == 0;
 
     if (!bc && nd645_addr_match(p_rx + 1, nd_mbase_tsa(m), 0) != 0) return -1;
@@ -402,7 +402,7 @@ signed char ctl_freeze(void *instance, uint8_t chl, uint8_t *p_rx)
 signed char chg_baut(void *instance, uint8_t *p_rx, struct context_645_t *ctx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t len = *(p_rx + 9), err;
 
     if (nd645_addr_match(p_rx + 1, nd_mbase_tsa(m), 0) != 0) return -1;

@@ -68,7 +68,7 @@ int8_t security_decode_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     uint8_t buf[160] = { 0 };
     uint32_t esam_addr;
     uint16_t apdu_len = ctx->apdu_rx_len;
-    uint8_t ctrl = ctx->ctrl; struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    uint8_t ctrl = ctx->ctrl; struct mbase_control_block_t *m = sg_mbase(instance);
     (void)p_tx; (void)tx_len;
 
     if (nd_mbase_auth_timeout_645(m) == 0) return RS_ERR_PASS;
@@ -132,7 +132,7 @@ int8_t security_judge_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
     uint32_t di = 0;
     uint8_t ctrl = ctx->ctrl;
     uint8_t p0 = ctx->password[0];
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
 
     if (p0 == DL645_PA_PLAIN_02 || p0 == DL645_PA_PLAIN_04) {
         if (nd645_cmp_password(instance, ctx->password) == 0) {
@@ -299,7 +299,7 @@ __attribute__((noinline))
 int8_t safe_Authen03_645(void *instance, uint8_t *p_rx, uint8_t *p_tx,
                          uint8_t *tx_len, struct context_645_t *ctx)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance); uint8_t *p_err = p_tx;
+    struct mbase_control_block_t *m = sg_mbase(instance); uint8_t *p_err = p_tx;
     int err_byte;
     uint8_t tx_apdu_len = 0;
 

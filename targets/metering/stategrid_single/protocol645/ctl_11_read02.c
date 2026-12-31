@@ -43,7 +43,7 @@ static const uint16_t read02_off[] = {
 int read_02( void *instance, unsigned long ID , uint8_t *p_rx, uint8_t* p_tx)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    const uint8_t *mb = (const uint8_t *)nd_mb_mbase(instance);
+    const uint8_t *mb = (const uint8_t *)sg_mbase(instance);
     uint32_t temp = 0;
 
     (void)p_rx;

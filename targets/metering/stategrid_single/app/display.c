@@ -511,7 +511,7 @@ static void Send_DisplayData(void *instance, void *pipeline, uint8_t *lcd,
 /***********************************************************************/
 void AllDisplayLCD(void *instance, void *pipeline)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
 
     nd_backlight_set(instance, 1);
     uint8_t dis_time = nd_mbase_lcd_poweron_all_dis_time(m);
@@ -540,7 +540,7 @@ static uint8_t display_list_step(uint8_t ptr, uint8_t num)
 void Key_Display(void *instance, void *pipeline, uint8_t ctr)
 {
     uint8_t *dispflag = display_disp_flag();
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     void *port = instance;
     int power_on = (*display_power_state(instance) == AC_POWER_ON);
     
@@ -703,7 +703,7 @@ static unsigned long GetDispAddrInfo( void *instance, void *pipeline, unsigned s
     
     {
         static const uint16_t k_energy_div[4] = { 10000u, 1000u, 100u, 10u };
-        struct mbase_control_block_t *m = nd_mb_mbase(instance);
+        struct mbase_control_block_t *m = sg_mbase(instance);
         uint8_t borrownum = 0;
         long long energy_p;
         uint8_t EnergyDot = nd_mbase_energy_point(m);
@@ -844,8 +844,8 @@ static __attribute__((noinline)) void Disp_Value( unsigned short id, unsigned ch
 	}
 	else
 	{
-/*		if(( Info & DispData_Sign ) && ( ((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x00000000)
-		||((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x000B0000)||((nd_mbase_Page_ID(nd_mb_mbase(instance)) & 0xFFFF0000) == 0x000C0000)) )
+/*		if(( Info & DispData_Sign ) && ( ((nd_mbase_Page_ID(sg_mbase(instance)) & 0xFFFF0000) == 0x00000000)
+		||((nd_mbase_Page_ID(sg_mbase(instance)) & 0xFFFF0000) == 0x000B0000)||((nd_mbase_Page_ID(sg_mbase(instance)) & 0xFFFF0000) == 0x000C0000)) )
 		{
 		  	if( Buffer[Len-1] & 0x80 )
 			{
@@ -1054,14 +1054,14 @@ void Display(void *instance, void *pipeline)
     {
         if(ANA_GetStatus(ANA_STATUS_COMP1)==0)
         {
-            struct mbase_control_block_t *m = nd_mb_mbase(instance);
+            struct mbase_control_block_t *m = sg_mbase(instance);
             memset((uint8_t *)&nd_mbase_AutoPtr(m), 0x00, 10);
             nd_mbase_Key(m) &= ~F_KeyAwake;
             (*dispflag) |= (F_DispPause+F_DispStop+F_DispOff);
             return;
         }
     }
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t *lcd = display_lcd();
     Get_DisplayPage(instance, pipeline, m, dispflag);
     uint16_t pageid = nd_mbase_Page_ID(m);

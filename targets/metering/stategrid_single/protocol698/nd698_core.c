@@ -1330,7 +1330,7 @@ int para_init(void *instance )
 {
     uint8_t scratch[128];
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint16_t i,s_len; int ret;
     v85xxp_clear_watchdog(); (void)Check_para_Pro(instance);
 
@@ -1471,7 +1471,7 @@ int auto_parameter_inital(void *instance)
 
 void fr_dl645_sec_task(void *instance,  void *pipeline)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance); (void)pipeline;
+    struct mbase_control_block_t *m = sg_mbase(instance); (void)pipeline;
 
     if (nd_mbase_auth_timeout_645(m) > 0)
     {
@@ -1490,7 +1490,7 @@ void fr_dl645_sec_task(void *instance,  void *pipeline)
 // 698协议 秒任务
 void fr_dl698_sec_task(void *instance,  void *pipeline)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
 
     (void)pipeline;
     if (nd_mbase_infrared_auth_timeout(m) > 0)    nd_mbase_infrared_auth_timeout(m)--;
@@ -1536,7 +1536,7 @@ void fr_dl698_sec_task(void *instance,  void *pipeline)
 
 void fr_dl645_power_on(void *instance,  void *pipeline)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     (void)pipeline;
 
     nd_mbase_auth_timeout_645(m) = 0;
@@ -1550,7 +1550,7 @@ void fr_dl645_power_on(void *instance,  void *pipeline)
 // 698协议相关的认证、上报等数据上电初始化
 void fr_dl698_power_on(void *instance,  void *pipeline)
 {
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     (void)pipeline;
 
 

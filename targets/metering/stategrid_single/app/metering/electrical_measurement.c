@@ -472,7 +472,7 @@ void voltage_compensate(void *instance, void *pipeline, uint8_t mode)
 
     if (mode == compensate_start) {
         static const uint16_t th[4] = { 2520, 2410, 1970, 1750 };
-        uint32_t voltage = nd_mbase_voltage_ac(nd_mb_mbase(instance));
+        uint32_t voltage = nd_mbase_voltage_ac(sg_mbase(instance));
         uint16_t value = 0;
         uint16_t *adj = &emu_voltage_adj.un80_offset;
 
@@ -633,7 +633,7 @@ void Poffset_adj_oneself(void *instance)
 
     if (po->flag != 0xA55AA55A || po->tick >= 10) return;
     po->tick++;
-    po->power_avg += nd_mbase_active_power(nd_mb_mbase(instance));
+    po->power_avg += nd_mbase_active_power(sg_mbase(instance));
     if (po->tick != 10) return;
     if (po->power_avg < 0) po->power_avg = ~po->power_avg + 1;
     po->power_avg /= 10;
@@ -815,7 +815,7 @@ void meteric_para_clr(void *instance, uint8_t *p_rx)
     Rn8209Adj_K.in = 0;
     Rn8209Adj_K.p = (p_rx == NULL) ? REAL_K_P_INIT : kp;
     store_adj_k(port);
-    if ((nd_mbase_metertype(nd_mb_mbase(instance)) & F_Compen_En) == F_Compen_En) {
+    if ((nd_mbase_metertype(sg_mbase(instance)) & F_Compen_En) == F_Compen_En) {
         ee_write(port, (uint16_t)(Un_Cmp_Value), (uint8_t *)zero8, 8);
         ee_write(port, (uint16_t)(Heat_Cmp_Value), (uint8_t *)zero8, 2);
     }
@@ -903,7 +903,7 @@ unsigned char ft_adj_meter(void *instance, uint8_t *p_rx)
 __attribute__((noinline))
 void Electrical_measurement(void *instance, void *pipeline)
 {
-    struct mbase_control_block_t *mb = nd_mb_mbase(instance);
+    struct mbase_control_block_t *mb = sg_mbase(instance);
     nd_rn8209_t *dev;
     int32_t temp;
     int32_t active;
@@ -1065,7 +1065,7 @@ void Electrical_measurement(void *instance, void *pipeline)
 void Electrical_measurement_poweron(void *instance, void *pipeline)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *mb = nd_mb_mbase(instance);
+    struct mbase_control_block_t *mb = sg_mbase(instance);
 
     (void)pipeline;
     nd_mbase_voltage_ac(mb) = 0;

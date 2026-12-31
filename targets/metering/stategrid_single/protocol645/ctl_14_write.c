@@ -22,7 +22,7 @@ static unsigned char CommWrite_SpecProc(void *instance, unsigned char *prx,
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
     stategrid_board_state_t *board = stategrid_board_root();
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint32_t temp;
 
     if (!nd_mb_valid(instance)) return (unsigned char)-1;

@@ -18,7 +18,7 @@
 signed char Comm_Other(void *instance, uint8_t *p_rx, uint8_t *p_tx, uint8_t *len)
 {
     void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = nd_mb_mbase(instance);
+    struct mbase_control_block_t *m = sg_mbase(instance);
     uint8_t err = 0, rx_len;
     if (!nd_mb_valid(instance)) {
         *p_tx = RS_ERR_OTHERS;
