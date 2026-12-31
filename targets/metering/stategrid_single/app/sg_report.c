@@ -405,18 +405,23 @@ static void active_report_normal_CMD_set(void *instance, uint8_t chn,
  * 698 report storage, follow/event-out & port methods
  * ------------------------------------------------------------------------- */
 
-static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
-                          uint16_t channel, uint8_t *buffer, uint16_t length)
+static int report_list_io(nd_dl698_report_ctx_t *ctx, uint16_t channel,
+                          uint8_t *buffer, uint16_t length, uint8_t write)
 {
-    nd_dl698_report_ctx_t *ctx = ctxp;
     if ((ctx == NULL) || (REP_RES(ctx) == NULL) || (channel >= 4u)) {
         return -1;
     }
     uint16_t id = (uint16_t)(Report3320_OADList1 + channel);
-    int rc = (action == ND_DL698_REPORT_STORAGE_READ)
-                 ? sg_param_read(REP_RES(ctx), id, buffer, length)
-                 : sg_param_write(REP_RES(ctx), id, buffer, length);
+    int rc = write ? sg_param_write(REP_RES(ctx), id, buffer, length)
+                   : sg_param_read(REP_RES(ctx), id, buffer, length);
     return (rc < 0) ? -1 : 0;
+}
+
+static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
+                          uint16_t channel, uint8_t *buffer, uint16_t length)
+{
+    return report_list_io(ctxp, channel, buffer, length,
+                          (uint8_t)(action != ND_DL698_REPORT_STORAGE_READ));
 }
 
 static __attribute__((noinline)) int report_channel_enabled_ctx(
@@ -509,26 +514,23 @@ static __attribute__((noinline)) int list_read(
     nd_dl698_report_ctx_t *ctx, uint16_t channel, uint8_t *buffer,
     nd_dl698_report_list_t *list)
 {
-    if (report_storage(ctx, ND_DL698_REPORT_STORAGE_READ, channel, buffer,
-                       ND_STG_REPORT_LIST_BYTES)
-        != 0) {
+    if (report_list_io(ctx, channel, buffer, ND_STG_REPORT_LIST_BYTES, 0u) != 0) {
         return -1;
     }
     return nd698_report_list_parse(
         list, (nd_span_t){ buffer, ND_STG_REPORT_LIST_BYTES });
 }
 
-static int list_write(stategrid_context_t *sg, nd_dl698_report_ctx_t *ctx,
-                      uint16_t channel, const nd_dl698_report_list_t *list)
+static __attribute__((noinline)) int list_write_buf(
+    nd_dl698_report_ctx_t *ctx, uint16_t channel, uint8_t *buffer,
+    const nd_dl698_report_list_t *list)
 {
-    uint8_t *buffer = sg->work.work.report.wire;
     uint16_t length = nd698_report_list_encode(
         list, (nd_mut_span_t){ buffer, ND_STG_REPORT_LIST_BYTES, 0 });
     if (length == 0u) {
         return -1;
     }
-    return report_storage(ctx, ND_DL698_REPORT_STORAGE_WRITE, channel, buffer,
-                          length);
+    return report_list_io(ctx, channel, buffer, length, 1u);
 }
 
 static __attribute__((noinline)) void event_out_ctx(
@@ -932,7 +934,7 @@ static __attribute__((noinline)) int list_update_ctx(
     if (!report_list(ctx, action, list_channel, oad, variants, list)) {
         return 1;
     }
-    return list_write(sg, ctx, channel, list) == 0;
+    return list_write_buf(ctx, channel, sg->work.work.report.wire, list) == 0;
 }
 
 void stategrid_report_3320_list_add(void *instance, uint32_t oad)
@@ -1019,8 +1021,7 @@ void stategrid_report_2015_state_clear(void *instance)
     struct mbase_control_block_t *m = sg_mb(ctx->instance);
     for (uint8_t i = 0; i < 4u; i++) {
         nd_mbase_report_2015state(m)[i] = 0u;
-        (void)report_storage(ctx, ND_DL698_REPORT_STORAGE_WRITE, i, empty,
-                             sizeof(empty));
+        (void)report_list_io(ctx, i, empty, sizeof(empty), 1u);
     }
     nd_mb_save_report_2015_state(ctx->instance);
     nd_mbase_report_2015state_cache(m) = 0u;
@@ -1431,36 +1432,12 @@ int report_push_data_judge(void *instance, uint8_t *databuf)
 }
 
 /* Direct zero-vtable 698 report engine hooks for stategrid_single. */
-#define SG_REPORT_LIST_BYTES (1u + ND_DL698_REPORT_LIST_MAX * 4u)
 static uint8_t *sg_put_head_u32(uint8_t *p, const uint8_t *hdr, uint8_t hlen,
                                 uint32_t v)
 {
     memcpy(p, hdr, hlen);
     p += hlen;
-    p[0] = (uint8_t)(v >> 24);
-    p[1] = (uint8_t)(v >> 16);
-    p[2] = (uint8_t)(v >> 8);
-    p[3] = (uint8_t)v;
-    return p + 4;
-}
-
-static int sg_read_list(nd_dl698_report_ctx_t *ctx, uint16_t channel,
-                        uint8_t *buf, nd_dl698_report_list_t *list)
-{
-    if (report_storage(ctx, ND_DL698_REPORT_STORAGE_READ, channel, buf,
-                       SG_REPORT_LIST_BYTES) != 0) {
-        return -1;
-    }
-    return nd698_report_list_parse(list, (nd_span_t){ buf, SG_REPORT_LIST_BYTES });
-}
-
-static int sg_save_list(nd_dl698_report_ctx_t *ctx,
-                        const nd_dl698_report_list_t *list, uint8_t *buf)
-{
-    return (nd698_report_list_encode(list, (nd_mut_span_t){ buf, SG_REPORT_LIST_BYTES, 0 }) != 0u)
-           && (report_storage(ctx, ND_DL698_REPORT_STORAGE_WRITE,
-                              ND_DL698_REPORT_CHANNEL_PLC, buf,
-                              SG_REPORT_LIST_BYTES) == 0);
+    return p + uint32_to_buf_msb(v, p);
 }
 
 __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind,
@@ -1475,7 +1452,7 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     uint8_t num = 0u, has_oad = 0u;
 
     if ((bind == NULL) || (ctx == NULL) || (out.ptr == NULL)
-        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < SG_REPORT_LIST_BYTES)
+        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)
         || ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0))
         || (report_channel_enabled_ctx(ctx, channel) == 0)
         || (follow_report_enabled_ctx(ctx) == 0)) {
@@ -1483,7 +1460,7 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
     }
     list = &((stategrid_context_t *)ctx->instance)->work.work.report.list;
     buffer = bind->scratch.ptr;
-    if ((sg_read_list(ctx, channel, buffer, list) == 0)
+    if ((list_read(ctx, channel, buffer, list) == 0)
         && (follow_latest_ctx(ctx, list, &latest_oad) != 0)
         && (latest_oad != 0u)) {
         num++;
@@ -1526,10 +1503,10 @@ static __attribute__((noinline)) int sg_report_build_job(
     uint8_t abnormal = 0u, piid = 0u;
     int len = 0;
 
-    if ((list_buffer == NULL) || (bind->scratch.cap < SG_REPORT_LIST_BYTES)) {
+    if ((list_buffer == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
         goto done;
     }
-    if (sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, list) == 0) {
+    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, list) == 0) {
         list_ptr = list;
     }
     src = (nd_dl698_report_source_t){ 0 };
@@ -1610,12 +1587,13 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
     nd_dl698_report_ctx_t *ctx = (bind != NULL) ? (nd_dl698_report_ctx_t *)bind->report_ctx : NULL;
-    nd_dl698_report_list_t list;
+    nd_dl698_report_list_t list_buf;
+    nd_dl698_report_list_t *list = &list_buf;
     uint8_t *buffer;
     const nd_dl698_report_list_t *list_ptr = NULL;
 
     if ((bind == NULL) || (ctx == NULL) || (request == NULL)
-        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < SG_REPORT_LIST_BYTES)) {
+        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
         return result;
     }
     buffer = bind->scratch.ptr;
@@ -1634,27 +1612,33 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(
     for (uint8_t i = 0; i < count; i++, p += 4) {
         uint32_t oad = nd698_read_u32_be(p);
         if (oad == 0x20150200u) {
-            if (report_state(ctx, ND_DL698_REPORT_STATE_CONFIRM_2015, 0, NULL) == 0) {
+            struct mbase_control_block_t *m = sg_mb(ctx->instance);
+            if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0u) {
                 return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
             }
+            nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0u;
+            nd_mbase_active_report_CMDtype(m) &= (uint16_t)~ND_REPORT_CMD_2015;
+            nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0u;
+            (void)report_stat_reset_from_698(ctx->instance, 0xFFFFFFFFu);
+            ctx->piid_pending = 1u;
         } else if ((oad | 1u) == 0x33200201u) {
-            if ((sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0)
-                && (report_list(ctx, ND_DL698_REPORT_LIST_ACTIVE_CONFIRM, 0, 0, 0, &list) != 0)) {
-                (void)sg_save_list(ctx, &list, buffer);
+            if ((list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
+                && (report_list(ctx, ND_DL698_REPORT_LIST_ACTIVE_CONFIRM, 0, 0, 0, list) != 0)) {
+                (void)list_write_buf(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list);
             }
         } else if (oad == 0x30110201u) {
             uint32_t frame_oad = oad & 0xffffff00u;
-            if ((sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0)
-                && ((report_list(ctx, ND_DL698_REPORT_LIST_REMOVE, 0, frame_oad, 1, &list) == 0)
-                    || sg_save_list(ctx, &list, buffer))) {
+            if ((list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
+                && ((report_list(ctx, ND_DL698_REPORT_LIST_REMOVE, 0, frame_oad, 1, list) == 0)
+                    || (list_write_buf(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0))) {
                 (void)report_list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
                                   ND_DL698_REPORT_CHANNEL_PLC, frame_oad, 0, NULL);
             }
         }
     }
-    if (sg_read_list(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, &list) == 0) {
-        list_ptr = &list;
+    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0) {
+        list_ptr = list;
     }
-    (void)report_state(ctx, ND_DL698_REPORT_STATE_EVENT_OUT, 0, list_ptr);
+    report_event_out(ctx, list_ptr);
     return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
 }
