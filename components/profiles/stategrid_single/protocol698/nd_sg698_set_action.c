@@ -43,10 +43,7 @@ static __attribute__((noinline)) void f101_entry_write(uint8_t *entry, uint16_t 
 
 static unsigned short display_oad_wire_id(const uint8_t *oad1, uint8_t len);
 
-static __attribute__((noinline)) uint16_t read_u16be(const uint8_t *p)
-{
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
-}
+#define read_u16be(p) buf_to_uint16_msb((const uint8_t *)(p))
 
 static void set_param_bytes(void *port, uint16_t id, uint8_t *buf, uint16_t len)
 {
@@ -58,11 +55,20 @@ static void get_param_bytes(void *port, uint16_t id, void *buf, uint16_t len)
     (void)sg_param_read(port, id, buf, len);
 }
 
+#ifdef __arm__
+static __attribute__((noinline)) void set_static_bytes_arm(uint16_t id, uint8_t *buf,
+                             uint16_t len)
+{
+    (void)sg_ee_region_io(NULL, SG_EE_STATIC, id, buf, len, 1);
+}
+#define set_static_bytes(port, id, buf, len) ((void)(port), set_static_bytes_arm((id), (buf), (len)))
+#else
 static __attribute__((noinline)) void set_static_bytes(void *port, uint16_t id, uint8_t *buf,
                              uint16_t len)
 {
     (void)sg_ee_region_io(port, SG_EE_STATIC, id, buf, len, 1);
 }
+#endif
 
 static __attribute__((noinline)) void record_event_simple(void *instance,
                                                           uint16_t event_id)

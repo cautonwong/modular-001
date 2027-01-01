@@ -43,22 +43,19 @@ void nd_w_u8(nd_wire_w_t *w, uint8_t value)
 
 void nd_w_u16_be(nd_wire_w_t *w, uint16_t value)
 {
-    uint8_t b[2] = { (uint8_t)(value >> 8), (uint8_t)value };
-    nd_w_bytes(w, b, 2u);
+    uint16_t be = __builtin_bswap16(value);
+    nd_w_bytes(w, (const uint8_t *)&be, 2u);
 }
 
 void nd_w_u32_be(nd_wire_w_t *w, uint32_t value)
 {
-    uint8_t b[4] = { (uint8_t)(value >> 24), (uint8_t)(value >> 16),
-                     (uint8_t)(value >> 8), (uint8_t)value };
-    nd_w_bytes(w, b, 4u);
+    uint32_t be = __builtin_bswap32(value);
+    nd_w_bytes(w, (const uint8_t *)&be, 4u);
 }
 
 void nd_w_u32_le(nd_wire_w_t *w, uint32_t value)
 {
-    uint8_t b[4] = { (uint8_t)value, (uint8_t)(value >> 8),
-                     (uint8_t)(value >> 16), (uint8_t)(value >> 24) };
-    nd_w_bytes(w, b, 4u);
+    nd_w_bytes(w, (const uint8_t *)&value, 4u);
 }
 
 void nd_w_bytes(nd_wire_w_t *w, const uint8_t *src, uint16_t n)
