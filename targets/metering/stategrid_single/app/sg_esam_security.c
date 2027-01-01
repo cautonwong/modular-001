@@ -201,10 +201,18 @@ static __attribute__((noinline)) void sg_xchg_init(sg_xchg_t *x, uint8_t *buf,
     x->err = ((buf == NULL) || (cap == 0u)) ? 1u : 0u;
 }
 
+#ifdef __arm__
+static void sg_xchg_init_cache_arm(sg_xchg_t *x)
+{
+    sg_xchg_init(x, stategrid_arm_ctx()->apdu_cache, cache_max);
+}
+#define sg_xchg_init_cache(inst, x) ((void)(inst), sg_xchg_init_cache_arm((x)))
+#else
 static void sg_xchg_init_cache(void *instance, sg_xchg_t *x)
 {
     sg_xchg_init(x, ((stategrid_context_t *)instance)->apdu_cache, cache_max);
 }
+#endif
 
 static __attribute__((noinline)) void sg_stage(sg_xchg_t *x,
                                                const uint8_t *src, uint16_t n)
@@ -251,9 +259,16 @@ static __attribute__((noinline)) void sg_att_finish(sg_xchg_t *x,
 
 /* Executes ESAM transceive (3-register ABI). Power-on, length checks, secure
  * wipe on error, abnormal flag, and mac_err_cnt_add are all centralized here. */
+#ifdef __arm__
+static __attribute__((noinline)) int sg_xchg_run_arm(uint32_t head,
+                                                     sg_xchg_t *x)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 static __attribute__((noinline)) int sg_xchg_run(void *instance, uint32_t head,
                                                  sg_xchg_t *x)
 {
+#endif
     uint16_t staged = x->len;
     uint16_t tx_len = (x->tx_len == 0xFFFFu) ? staged : x->tx_len;
     uint16_t rx_len;
@@ -290,6 +305,10 @@ static __attribute__((noinline)) int sg_xchg_run(void *instance, uint32_t head,
     }
     return -1;
 }
+
+#ifdef __arm__
+#define sg_xchg_run(inst, head, x) ((void)(inst), sg_xchg_run_arm((head), (x)))
+#endif
 
 static __attribute__((noinline)) uint16_t sg_copy_out(const sg_xchg_t *x,
                                                       uint8_t *out,
@@ -455,8 +474,14 @@ int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
     return n;
 }
 
+#ifdef __arm__
+int esam_key_updata_arm(uint8_t *buf, uint16_t len)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int esam_key_updata(void *instance, uint8_t *buf, uint16_t len)
 {
+#endif
     sg_xchg_t x;
     uint16_t off;
     uint16_t data_len = 0u;
@@ -514,15 +539,27 @@ int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity)
     return sg_read_64(instance, 0x01002C80u, esam_info, capacity);
 }
 
+#ifdef __arm__
+int read_esam_info_arm(uint8_t *esam_info, uint16_t capacity, uint8_t index)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
                    uint8_t index)
 {
+#endif
     return sg_read_64(instance, 0x00003680u | ((uint32_t)index << 24),
                       esam_info, capacity);
 }
 
+#ifdef __arm__
+int read_esam_data_arm(uint32_t addr, uint8_t *buf, uint16_t len)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 {
+#endif
     uint8_t tmpbuf[164];
     sg_xchg_t x;
 
@@ -560,8 +597,14 @@ int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p)
     return (int)need;
 }
 
+#ifdef __arm__
+uint8_t get_key_status_arm(void)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 uint8_t get_key_status(void *instance)
 {
+#endif
     uint8_t buf[16] = { 0 };
     uint32_t keystate;
 

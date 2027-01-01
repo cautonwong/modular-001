@@ -66,21 +66,29 @@ struct esam_data_t
 
 int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 
-int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
 #ifdef __arm__
+int read_esam_data_arm(uint32_t addr, uint8_t *buf, uint16_t len);
 int write_esam_arm(uint32_t addr, uint8_t *buf, uint16_t len);
+int read_esam_info_arm(uint8_t *esam_info, uint16_t capacity, uint8_t index);
+int esam_key_updata_arm(uint8_t *buf, uint16_t len);
+uint8_t get_key_status_arm(void);
+#define read_esam_data(inst, addr, buf, len) ((void)(inst), read_esam_data_arm((addr), (buf), (len)))
 #define write_esam(inst, addr, buf, len) ((void)(inst), write_esam_arm((addr), (buf), (len)))
+#define read_esam_info(inst, info, cap, idx) ((void)(inst), read_esam_info_arm((info), (cap), (idx)))
+#define esam_key_updata(inst, buf, len) ((void)(inst), esam_key_updata_arm((buf), (len)))
+#define get_key_status(inst) ((void)(inst), get_key_status_arm())
 #else
+int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
 int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
-#endif
-int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity);
 int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
                    uint8_t index);
+int esam_key_updata(void *instance, uint8_t *buf, uint16_t len);
+uint8_t get_key_status(void *instance);
+#endif
+int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity);
 int esam_consult_key(void *instance, uint8_t cmd, uint8_t *p);
 uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn, uint8_t *data, uint8_t p2, uint16_t datalen, uint8_t *outbuf);
-int esam_key_updata(void *instance, uint8_t *buf, uint16_t len);
 void esam_698_init(void *instance, uint8_t power_mode);
-uint8_t get_key_status(void *instance);
 uint32_t fr_698_current_esam_timeout_get(void * instance, void * pipeline, uint8_t client_index);
 int security_mode_word_check(void * instance, void * pipeline, uint8_t cmd, uint32_t oad);
 struct esam_698_input_t;
