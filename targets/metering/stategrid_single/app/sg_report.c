@@ -24,14 +24,9 @@
 #include "components/profiles/stategrid_single/include/resource_ids.h"
 #include "components/profiles/stategrid_single/persistence/meter_base_view.h"
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
-#include "components/protocol/dl698/nd698_report.h"
 #include "components/protocol/dl698/nd698_types.h"
 #include "domains/common/status.h"
 #include "targets/metering/stategrid_single/app/stategrid_context.h"
-
-/* Unified State Grid 698/645 report engine: pure list/policy/retry helpers,
- * direct 698 report port & adapter entry points, and 645 report status/mode
- * synchronization backed by compact static const tables. */
 
 #define ND_REPORT_3011_OAD       0x30110200u
 #define ND_REPORT_2015_OAD       0x20150200u
@@ -60,10 +55,11 @@ int nd_report_list_remove_at(nd_dl698_report_list_t *list, uint8_t index)
     if ((list == NULL) || (index >= list->count)) {
         return 0;
     }
-    for (uint8_t i = index; (uint8_t)(i + 1u) < list->count; i++) {
+    uint8_t last = (uint8_t)(list->count - 1u);
+    for (uint8_t i = index; i < last; i++) {
         list->oad[i] = list->oad[i + 1u];
     }
-    list->count--;
+    list->count = last;
     return 1;
 }
 
@@ -154,9 +150,8 @@ uint32_t nd_report_3320_variant(uint32_t oad, unsigned index)
     return ((oad & 0xffff1fffu) + 0x100u * index) & 0xffff1fffu;
 }
 
-/* -------------------------------------------------------------------------
- * Pure 698 report retry policy (dl698_report_retry.h)
- * ------------------------------------------------------------------------- */
+#ifndef __arm__
+/* Pure retry policy helpers retained for host unit tests (test_report_retry.c). */
 
 nd_report_action_t nd_report_retry_next(const nd_report_retry_t *state,
                                         const nd_report_retry_input_t *input)
@@ -223,9 +218,8 @@ void nd_report_retry_3011_start_off_sent(nd_report_retry_t *state,
     }
 }
 
-static __attribute__((noinline)) int normal_prepare_one(
-    nd_report_retry_t *state, uint8_t get_data, uint8_t item, int has,
-    int *include)
+static int normal_prepare_one(nd_report_retry_t *state, uint8_t get_data,
+                              uint8_t item, int has, int *include)
 {
     *include = 0;
     if (((state->cmdtype & (1u << item)) == 0u)
@@ -269,48 +263,49 @@ void nd_report_retry_normal_sent(nd_report_retry_t *state, uint8_t get_data,
         state->retry_dly[ND_REPORT_RETRY_2015] = ND_REPORT_RETRY_DELAY_SEC;
     }
 }
-
-/* -------------------------------------------------------------------------
- * Shared target helpers (mbase, param IO, bitmap, retry state)
- * ------------------------------------------------------------------------- */
-
-static inline struct mbase_control_block_t *sg_mb(void *instance)
-{
-    return ((stategrid_context_t *)instance)->mbase;
-}
-
-#ifdef __arm__
-#define REP_PLAT(c)      ((c)->instance)
-#define REP_RES(c)       ((c)->instance)
-#define REP_RTC_CNT(c)   (&((stategrid_context_t *)(c)->instance)->fr698_report.rtc_cnt)
-#define REP_PWROFF(c)    (&((stategrid_context_t *)(c)->instance)->ac_power_off_sec_cnt)
-#define REP_RESET(c)     (&((stategrid_context_t *)(c)->instance)->reset_flag)
-#define REP_FLAG(c)      (&((stategrid_context_t *)(c)->instance)->fr698_report.report_flag)
-#else
-#define REP_PLAT(c)      ((c)->platform)
-#define REP_RES(c)       ((c)->resource)
-#define REP_RTC_CNT(c)   ((c)->rtc_cnt)
-#define REP_PWROFF(c)    ((c)->ac_power_off_sec_cnt)
-#define REP_RESET(c)     ((c)->reset_flag)
-#define REP_FLAG(c)      ((c)->report_flag)
 #endif
 
-static __attribute__((noinline)) nd_dl698_report_ctx_t *report_ctx_ready(
-    void *instance)
+/* -------------------------------------------------------------------------
+ * Direct target helpers (operate directly on stategrid_context_t + mbase)
+ * ------------------------------------------------------------------------- */
+
+static inline struct mbase_control_block_t *sg_mb(stategrid_context_t *sg)
 {
+    return sg->mbase;
+}
+
+static inline void *sg_res(stategrid_context_t *sg)
+{
+    return stategrid_resource_port(sg);
+}
+
+static inline void *sg_plat(stategrid_context_t *sg)
+{
+#ifdef __arm__
+    return sg;
+#else
+    return (sg->dl698_report_ctx != NULL) ? sg->dl698_report_ctx->platform : sg;
+#endif
+}
+
+static inline int sg_ready(void *instance)
+{
+#ifdef __arm__
+    (void)instance;
+    return 1;
+#else
     stategrid_context_t *sg = instance;
-    if (sg == NULL) {
-        return NULL;
-    }
-    nd_dl698_report_ctx_t *ctx = sg->dl698_report_ctx;
-    return ((ctx != NULL) && (ctx->instance != NULL)) ? ctx : NULL;
+    return (sg != NULL) && (sg->dl698_report_ctx != NULL)
+           && (sg->dl698_report_ctx->instance != NULL);
+#endif
 }
 
 static __attribute__((noinline)) uint8_t report_param_u8(
-    void *resource, uint16_t id, uint8_t fallback)
+    stategrid_context_t *sg, uint16_t id, uint8_t fallback)
 {
     uint8_t value = fallback;
-    if ((resource == NULL) || (sg_param_read(resource, id, &value, 1) < 0)) {
+    void *res = sg_res(sg);
+    if ((res == NULL) || (sg_param_read(res, id, &value, 1) < 0)) {
         return fallback;
     }
     return value;
@@ -334,11 +329,9 @@ static __attribute__((noinline)) uint8_t bitmap_get_bit(const uint8_t *buf,
     return (uint8_t)((buf[bit >> 3] >> (bit & 7u)) & 1u);
 }
 
-static int power_state_on(void *instance)
+static int power_state_on(stategrid_context_t *sg)
 {
-    return nd_wire_power_to_semantic(
-               ((stategrid_context_t *)instance)->ac_power_status)
-           == ND_POWER_ON;
+    return nd_wire_power_to_semantic(sg->ac_power_status) == ND_POWER_ON;
 }
 
 static void retry_clear_range(struct mbase_control_block_t *m, uint8_t first,
@@ -361,95 +354,62 @@ void dl698_report_retry_clear(void *instance, uint8_t type)
         first = ND_REPORT_RETRY_3011_END;
         last = ND_REPORT_RETRY_3011_START;
     }
-    retry_clear_range(sg_mb(instance), first, last);
+    retry_clear_range(sg_mb((stategrid_context_t *)instance), first, last);
 }
 
-static __attribute__((noinline)) void report_retry_io(
-    void *instance, nd_report_retry_t *retry, int store)
-{
-    struct mbase_control_block_t *m = sg_mb(instance);
-    uint8_t *dly = nd_mbase_active_report_retry_dly(m);
-    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
-    if (store) {
-        nd_mbase_active_report_CMDtype(m) = retry->cmdtype;
-        nd_mbase_report_piid(m) = retry->piid;
-    } else {
-        retry->cmdtype = nd_mbase_active_report_CMDtype(m);
-        retry->piid = nd_mbase_report_piid(m);
-    }
-    if (store) {
-        memcpy(dly, retry->retry_dly, ND_REPORT_RETRY_COUNT);
-        memcpy(cnt, retry->retry_cnt, ND_REPORT_RETRY_COUNT);
-    } else {
-        memcpy(retry->retry_dly, dly, ND_REPORT_RETRY_COUNT);
-        memcpy(retry->retry_cnt, cnt, ND_REPORT_RETRY_COUNT);
-    }
-}
-
-static void active_report_normal_CMD_set(void *instance, uint8_t chn,
+static void active_report_normal_CMD_set(stategrid_context_t *sg, uint8_t chn,
                                          uint8_t setType)
 {
     if (chn != ND_DL698_REPORT_CHANNEL_PLC) {
         return;
     }
-    struct mbase_control_block_t *m = sg_mb(instance);
+    struct mbase_control_block_t *m = sg_mb(sg);
     nd_mbase_active_report_CMDtype(m) |=
         setType ? ND_REPORT_CMD_3320 : ND_REPORT_CMD_2015;
     retry_clear_range(m, ND_REPORT_RETRY_3320, ND_REPORT_RETRY_2015);
-    if (!power_state_on(instance)) {
-        nd_mb_save_active_report_state(instance);
+    if (!power_state_on(sg)) {
+        nd_mb_save_active_report_state(sg);
     }
 }
 
-/* -------------------------------------------------------------------------
- * 698 report storage, follow/event-out & port methods
- * ------------------------------------------------------------------------- */
-
-static int report_list_io(nd_dl698_report_ctx_t *ctx, uint16_t channel,
-                          uint8_t *buffer, uint16_t length, uint8_t write)
+static __attribute__((noinline)) int report_list_io(
+    stategrid_context_t *sg, uint16_t channel, uint8_t *buffer,
+    uint16_t length, uint8_t write)
 {
-    if ((ctx == NULL) || (REP_RES(ctx) == NULL) || (channel >= 4u)) {
+    void *res = sg_res(sg);
+    if ((res == NULL) || (channel >= 4u)) {
         return -1;
     }
     uint16_t id = (uint16_t)(Report3320_OADList1 + channel);
-    int rc = write ? sg_param_write(REP_RES(ctx), id, buffer, length)
-                   : sg_param_read(REP_RES(ctx), id, buffer, length);
+    int rc = write ? sg_param_write(res, id, buffer, length)
+                   : sg_param_read(res, id, buffer, length);
     return (rc < 0) ? -1 : 0;
 }
 
-static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
-                          uint16_t channel, uint8_t *buffer, uint16_t length)
-{
-    return report_list_io(ctxp, channel, buffer, length,
-                          (uint8_t)(action != ND_DL698_REPORT_STORAGE_READ));
-}
-
-static __attribute__((noinline)) int report_channel_enabled_ctx(
-    nd_dl698_report_ctx_t *ctx, uint16_t channel)
+static __attribute__((noinline)) int report_channel_enabled_sg(
+    stategrid_context_t *sg, uint16_t channel)
 {
     uint8_t buf[13];
-    if ((ctx == NULL) || (REP_RES(ctx) == NULL)
-        || (sg_param_read(REP_RES(ctx), Report_channel, buf, sizeof(buf)) < 0)) {
+    void *res = sg_res(sg);
+    if ((res == NULL) || (sg_param_read(res, Report_channel, buf, sizeof(buf)) < 0)) {
         return 0;
     }
     return nd_report_channel_enabled(channel, buf, sizeof(buf));
 }
 
-static int follow_report_enabled_ctx(nd_dl698_report_ctx_t *ctx)
+static int follow_report_enabled_sg(stategrid_context_t *sg)
 {
-    return (ctx != NULL)
-           && (report_param_u8(REP_RES(ctx), FollowReport_en, 0u) == 1u);
+    return report_param_u8(sg, FollowReport_en, 0u) == 1u;
 }
 
-static __attribute__((noinline)) int follow_latest_ctx(
-    nd_dl698_report_ctx_t *ctx, const nd_dl698_report_list_t *list,
-    uint32_t *oad)
+static __attribute__((noinline)) int follow_latest_sg(
+    stategrid_context_t *sg, const nd_dl698_report_list_t *list, uint32_t *oad)
 {
     if (list == NULL) {
         return 0;
     }
     for (uint8_t i = 0; i < list->count; i++) {
-        if (read_event_report_flag_mode(ctx->instance, list->oad[i], 1)
+        if (read_event_report_flag_mode(sg, list->oad[i], 1)
             == ND_REPORT_MODE_FOLLOW) {
             *oad = list->oad[i];
             return 1;
@@ -458,63 +418,21 @@ static __attribute__((noinline)) int follow_latest_ctx(
     return 0;
 }
 
-static __attribute__((noinline)) uint32_t follow_2015_mask_ctx(
-    nd_dl698_report_ctx_t *ctx, uint16_t channel)
+static __attribute__((noinline)) uint32_t follow_2015_mask_sg(
+    stategrid_context_t *sg, uint16_t channel)
 {
-    if (read_event_report_flag_mode(ctx->instance, ND_REPORT_2015_OAD, 1)
+    if (read_event_report_flag_mode(sg, ND_REPORT_2015_OAD, 1)
         != ND_REPORT_MODE_FOLLOW) {
         return 0;
     }
-    return nd_mbase_report_2015state(sg_mb(ctx->instance))[channel];
-}
-
-/* Concrete EVENT_OUT helper called directly by both report_state(EVENT_OUT)
- * and event_out_ctx(). Keeping it separate from report_state() breaks the old
- * call-graph cycle with CONFIRM_2015 -> report_stat_reset_from_698. */
-static __attribute__((noinline)) void report_event_out(
-    nd_dl698_report_ctx_t *ctx, const nd_dl698_report_list_t *list)
-{
-    if (ctx->piid_pending != 0u) {
-        ctx->piid_pending = 0u;
-        nd_mbase_report_piid(sg_mb(ctx->instance))++;
-    }
-    if (REP_PLAT(ctx) == NULL) {
-        return;
-    }
-    bool active = false;
-    if (follow_report_enabled_ctx(ctx)
-        && report_channel_enabled_ctx(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
-        uint32_t latest = 0;
-        (void)follow_latest_ctx(ctx, list, &latest);
-        uint32_t mask2015 =
-            follow_2015_mask_ctx(ctx, ND_DL698_REPORT_CHANNEL_PLC);
-        active = (latest != 0u) || (mask2015 != 0u);
-    }
-    nd_platform_event_output_set(REP_PLAT(ctx), active);
-}
-
-static __attribute__((noinline)) void report_state_update(
-    nd_dl698_report_ctx_t *ctx, uint32_t mask)
-{
-    void *instance = ctx->instance;
-    struct mbase_control_block_t *m = sg_mb(instance);
-    if (nd_report_2015_enabled(nd_mbase_report_2015mode(m), mask)) {
-        for (uint8_t i = 0; i < 4u; i++) {
-            nd_mbase_report_2015state(m)[i] |= mask;
-        }
-        if (read_event_report_flag_mode(instance, ND_REPORT_2015_OAD, 1)
-            == ND_REPORT_MODE_ACTIVE) {
-            active_report_normal_CMD_set(instance, ND_DL698_REPORT_CHANNEL_PLC,
-                                         0);
-        }
-    }
+    return nd_mbase_report_2015state(sg_mb(sg))[channel];
 }
 
 static __attribute__((noinline)) int list_read(
-    nd_dl698_report_ctx_t *ctx, uint16_t channel, uint8_t *buffer,
+    stategrid_context_t *sg, uint16_t channel, uint8_t *buffer,
     nd_dl698_report_list_t *list)
 {
-    if (report_list_io(ctx, channel, buffer, ND_STG_REPORT_LIST_BYTES, 0u) != 0) {
+    if (report_list_io(sg, channel, buffer, ND_STG_REPORT_LIST_BYTES, 0u) != 0) {
         return -1;
     }
     return nd698_report_list_parse(
@@ -522,7 +440,7 @@ static __attribute__((noinline)) int list_read(
 }
 
 static __attribute__((noinline)) int list_write_buf(
-    nd_dl698_report_ctx_t *ctx, uint16_t channel, uint8_t *buffer,
+    stategrid_context_t *sg, uint16_t channel, uint8_t *buffer,
     const nd_dl698_report_list_t *list)
 {
     uint16_t length = nd698_report_list_encode(
@@ -530,66 +448,393 @@ static __attribute__((noinline)) int list_write_buf(
     if (length == 0u) {
         return -1;
     }
-    return report_list_io(ctx, channel, buffer, length, 1u);
+    return report_list_io(sg, channel, buffer, length, 1u);
 }
 
-static __attribute__((noinline)) void event_out_ctx(
-    void *instance, nd_dl698_report_ctx_t *ctx)
+static __attribute__((noinline)) void report_event_out(
+    stategrid_context_t *sg, const nd_dl698_report_list_t *list)
 {
-    stategrid_context_t *sg = instance;
-    nd_dl698_report_list_t *list = &sg->work.work.report.list;
-    const nd_dl698_report_list_t *list_ptr = NULL;
-    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, sg->work.work.report.wire,
-                  list)
-        == 0) {
-        list_ptr = list;
+    if (sg->dl698_report_ctx->piid_pending != 0u) {
+        sg->dl698_report_ctx->piid_pending = 0u;
+        nd_mbase_report_piid(sg_mb(sg))++;
     }
-    report_event_out(ctx, list_ptr);
+    void *plat = sg_plat(sg);
+    if (plat == NULL) {
+        return;
+    }
+    bool active = false;
+    if (follow_report_enabled_sg(sg)
+        && report_channel_enabled_sg(sg, ND_DL698_REPORT_CHANNEL_PLC)) {
+        uint32_t latest = 0;
+        (void)follow_latest_sg(sg, list, &latest);
+        active = (latest != 0u)
+                 || (follow_2015_mask_sg(sg, ND_DL698_REPORT_CHANNEL_PLC) != 0u);
+    }
+    nd_platform_event_output_set(plat, active);
 }
 
-static void report_poll_state(nd_dl698_report_ctx_t *ctx, uint32_t mask,
-                              int active)
+static __attribute__((noinline)) void event_out_sg(stategrid_context_t *sg)
 {
-    struct mbase_control_block_t *m = sg_mb(ctx->instance);
+    nd_dl698_report_list_t *list = &sg->work.work.report.list;
+    const nd_dl698_report_list_t *list_ptr =
+        (list_read(sg, ND_DL698_REPORT_CHANNEL_PLC, sg->work.work.report.wire,
+                   list)
+         == 0)
+            ? list
+            : NULL;
+    report_event_out(sg, list_ptr);
+}
+
+static __attribute__((noinline)) void report_state_update_sg(
+    stategrid_context_t *sg, uint32_t mask)
+{
+    struct mbase_control_block_t *m = sg_mb(sg);
+    if ((nd_mbase_report_2015mode(m) & mask) != 0u) {
+        for (uint8_t i = 0; i < 4u; i++) {
+            nd_mbase_report_2015state(m)[i] |= mask;
+        }
+        if (read_event_report_flag_mode(sg, ND_REPORT_2015_OAD, 1)
+            == ND_REPORT_MODE_ACTIVE) {
+            active_report_normal_CMD_set(sg, ND_DL698_REPORT_CHANNEL_PLC, 0);
+        }
+    }
+}
+
+static int report_confirm_2015_sg(stategrid_context_t *sg)
+{
+    struct mbase_control_block_t *m = sg_mb(sg);
+    if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0u) {
+        return 0;
+    }
+    nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0u;
+    nd_mbase_active_report_CMDtype(m) &= (uint16_t)~ND_REPORT_CMD_2015;
+    nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0u;
+    (void)report_stat_reset_from_698(sg, 0xFFFFFFFFu);
+    sg->dl698_report_ctx->piid_pending = 1u;
+    return 1;
+}
+
+static void report_confirm_done_sg(stategrid_context_t *sg, uint16_t channel,
+                                   uint32_t oad)
+{
+    int is_3011 = ((uint16_t)(oad >> 16) == 0x3011u);
+    (void)report_stat_reset_from_3320_698(sg, oad);
+    if ((channel == ND_DL698_REPORT_CHANNEL_PLC) && is_3011) {
+        struct mbase_control_block_t *m = sg_mb(sg);
+        nd_mbase_active_report_CMDtype(m) &= (uint16_t)~ND_REPORT_CMD_3011_END;
+        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_END] = 0;
+    }
+    if (is_3011) {
+        sg->dl698_report_ctx->piid_pending = 1u;
+    }
+}
+
+static int report_list_add_sg(stategrid_context_t *sg, uint16_t channel,
+                              uint32_t oad, nd_dl698_report_list_t *list)
+{
+    uint32_t masked_oad = oad & 0xffff1fffu;
+    uint8_t scheme = (uint8_t)(0x07u & (uint8_t)(oad >> 13));
+    if (!nd_report_flag_matches(read_event_report_flag_mode(sg, oad, 0), scheme)) {
+        return 0;
+    }
+    if (((uint16_t)(oad >> 16) == 0x3013u) && (nd_mbase_key_state(sg_mb(sg)) != 0u)) {
+        return 0;
+    }
+    if (nd_report_list_find(list, masked_oad) >= 0) {
+        return 0;
+    }
+    nd_report_list_insert_front(list, masked_oad);
+    if ((read_event_report_flag_mode(sg, masked_oad, 1) == ND_REPORT_MODE_ACTIVE)
+        && (masked_oad != ND_REPORT_3011_OAD)) {
+        active_report_normal_CMD_set(sg, (uint8_t)channel, 1);
+    }
+    return 1;
+}
+
+static int report_list_remove_sg(uint32_t oad, uint8_t variants,
+                                 nd_dl698_report_list_t *list)
+{
+    uint32_t masked_oad = oad & 0xffff1fffu;
+    if (variants == 0u) {
+        variants = 1u;
+    }
+    uint8_t changed = 0;
+    for (uint8_t k = 0; k < variants; k++) {
+        if (nd_report_list_remove(list, nd_report_3320_variant(masked_oad, k))) {
+            changed = 1;
+        }
+    }
+    return changed;
+}
+
+static int report_list_active_confirm_sg(stategrid_context_t *sg,
+                                         nd_dl698_report_list_t *list)
+{
+    uint8_t i = 0;
+    uint8_t removed = 0;
+    while (i < list->count) {
+        if ((list->oad[i] != ND_REPORT_3011_OAD)
+            && (read_event_report_flag_mode(sg, list->oad[i], 1)
+                == ND_REPORT_MODE_ACTIVE)) {
+            (void)report_stat_reset_from_3320_698(sg, list->oad[i]);
+            (void)nd_report_list_remove_at(list, i);
+            removed = 1;
+        } else {
+            i++;
+        }
+    }
+    if (removed != 0u) {
+        sg->dl698_report_ctx->piid_pending = 1u;
+    }
+    return removed;
+}
+
+static void report_poll_state(stategrid_context_t *sg, uint32_t mask, int active)
+{
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint32_t old = nd_mbase_report_2015state_cache(m);
     uint32_t cur = active ? (old | mask) : (old & ~mask);
     nd_mbase_report_2015state_cache(m) = cur;
     if (active && (old != cur)) {
-        report_645state_judge(ctx->instance, mask);
-        report_state_update(ctx, mask);
+        report_645state_judge(sg, mask);
+        report_state_update_sg(sg, mask);
     }
 }
 
-static __attribute__((noinline)) int report_poll(void *ctxp)
+static __attribute__((noinline)) void report_poll_sg(stategrid_context_t *sg)
 {
-    nd_dl698_report_ctx_t *ctx = ctxp;
-    if (REP_RTC_CNT(ctx) == NULL) {
-        return 0;
-    }
-    struct mbase_control_block_t *m = sg_mb(ctx->instance);
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint16_t battery = nd_mbase_voltage_battery(m);
     int bat = -1;
     if (battery < 300u) {
-        if (*REP_RTC_CNT(ctx) > 2u) {
+        if (sg->fr698_report.rtc_cnt > 2u) {
             bat = 1;
         } else {
-            (*REP_RTC_CNT(ctx))++;
+            sg->fr698_report.rtc_cnt++;
         }
     } else if (battery > 305u) {
-        *REP_RTC_CNT(ctx) = 0u;
+        sg->fr698_report.rtc_cnt = 0u;
         bat = 0;
     }
     if (bat >= 0) {
-        report_poll_state(ctx, RPT_2015_RTC_BATTERY_LOW, bat);
+        report_poll_state(sg, RPT_2015_RTC_BATTERY_LOW, bat);
     }
     int esam = nd_wire_status_to_semantic(nd_mbase_esam_chip_abnormal(m))
                == ND_STATUS_SET;
-    report_poll_state(ctx, RPT_2015_ESAM_ERR, esam);
-    int memerr = nd_platform_device_error(REP_PLAT(ctx));
-    report_poll_state(ctx, RPT_2015_MEMORIZER_ERR, memerr);
+    report_poll_state(sg, RPT_2015_ESAM_ERR, esam);
+    void *plat = sg_plat(sg);
+    int memerr = nd_platform_device_error(plat);
+    report_poll_state(sg, RPT_2015_MEMORIZER_ERR, memerr);
     if (memerr) {
-        nd_platform_device_error_reported(REP_PLAT(ctx));
+        nd_platform_device_error_reported(plat);
     }
+}
+
+/* -------------------------------------------------------------------------
+ * Direct active report next / prepare / commit (zero intermediate structs)
+ * ------------------------------------------------------------------------- */
+
+static __attribute__((noinline)) uint8_t sg_report_next_kind(
+    stategrid_context_t *sg, uint8_t skip_3011_start)
+{
+    struct mbase_control_block_t *m = sg_mb(sg);
+    uint16_t cmdtype = nd_mbase_active_report_CMDtype(m);
+    uint8_t *dly = nd_mbase_active_report_retry_dly(m);
+    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
+
+    if (skip_3011_start) {
+        cmdtype &= (uint16_t)~ND_REPORT_CMD_3011_START;
+    }
+    if (!power_state_on(sg)) {
+        if ((sg->reset_flag != ND_REPORT_RESET_FLAG)
+            && ((uint8_t)((uint8_t)sg->ac_power_off_sec_cnt - 1u) < 3u)
+            && (nd_mbase_power_on_sec_accum(m)
+                >= nd_mbase_active_report_sec_limit(m))
+            && (cnt[ND_REPORT_RETRY_3011_START] < ND_REPORT_RETRY_LIMIT)) {
+            return ND_DL698_REPORT_3011_START;
+        }
+        return ND_DL698_REPORT_NONE;
+    }
+    if (nd_mbase_poweron_active_report_dly(m) < 5u) {
+        return ND_DL698_REPORT_NONE;
+    }
+    if ((cmdtype & ND_REPORT_CMD_3011_END) != 0u) {
+        if (cnt[ND_REPORT_RETRY_3011_END] < ND_REPORT_RETRY_LIMIT) {
+            return (dly[ND_REPORT_RETRY_3011_END] == 0u)
+                       ? ND_DL698_REPORT_3011_END
+                       : ND_DL698_REPORT_NONE;
+        }
+    } else if ((cmdtype & ND_REPORT_CMD_3011_START) != 0u) {
+        return ND_DL698_REPORT_3011_START;
+    }
+    if ((dly[ND_REPORT_RETRY_3011_END] == 0u)
+        && ((cmdtype & (ND_REPORT_CMD_3320 | ND_REPORT_CMD_2015)) != 0u)) {
+        return ND_DL698_REPORT_NORMAL;
+    }
+    return ND_DL698_REPORT_NONE;
+}
+
+static __attribute__((noinline)) int sg_normal_prepare_one(
+    struct mbase_control_block_t *m, uint8_t get_data, uint8_t item, int has,
+    uint8_t *include)
+{
+    uint16_t bit = (uint16_t)(1u << item);
+    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
+    *include = 0;
+    if (((nd_mbase_active_report_CMDtype(m) & bit) == 0u)
+        || (nd_mbase_active_report_retry_dly(m)[ND_REPORT_RETRY_3320] != 0u)
+        || (cnt[item] >= ND_REPORT_RETRY_LIMIT)) {
+        return 0;
+    }
+    if (!has) {
+        if (get_data) {
+            nd_mbase_active_report_CMDtype(m) &= (uint16_t)~bit;
+        }
+        return 0;
+    }
+    *include = 1;
+    if (!get_data) {
+        return 0;
+    }
+    cnt[item]++;
+    return cnt[item] == ND_REPORT_RETRY_LIMIT;
+}
+
+static __attribute__((noinline)) int sg_report_prepare_source(
+    stategrid_context_t *sg, uint8_t kind, uint8_t get_data,
+    const nd_dl698_report_list_t *list, nd_dl698_report_source_t *src)
+{
+    if ((report_param_u8(sg, ActiveReport_en, 0u) == 0u)
+        || !report_channel_enabled_sg(sg, ND_DL698_REPORT_CHANNEL_PLC)) {
+        return 0;
+    }
+    if ((kind == ND_DL698_REPORT_3011_START)
+        || (kind == ND_DL698_REPORT_3011_END)) {
+        uint8_t event_type = (uint8_t)(kind == ND_DL698_REPORT_3011_END);
+        if (event_type && (nd_report_list_find(list, ND_REPORT_3011_OAD) < 0)) {
+            return 0;
+        }
+        uint8_t rptflag = read_event_report_flag_mode(sg, ND_REPORT_3011_OAD, 0);
+        uint8_t rptmode = read_event_report_flag_mode(sg, ND_REPORT_3011_OAD, 1);
+        if (!nd_report_3011_active_allowed(event_type, rptflag, rptmode, 1)
+            || (src->rcsd == NULL)
+            || (src->rcsd_capacity < (ND_DL698_REPORT_MAX_RCSD + 1u))) {
+            return 0;
+        }
+        src->rcsd[0] = 0;
+        if ((get_capture_list(sg, ND_REPORT_3011_OAD, src->rcsd, 3) < 0)
+            || (src->rcsd[0] > ND_DL698_REPORT_MAX_RCSD)) {
+            return 0;
+        }
+        src->rcsd_n = (uint8_t)src->rcsd[0];
+        return 1;
+    }
+    if ((src->items == NULL)
+        || (src->items_capacity < ND_DL698_REPORT_LIST_MAX)) {
+        return 0;
+    }
+    struct mbase_control_block_t *m = sg_mb(sg);
+    uint16_t cmdtype = nd_mbase_active_report_CMDtype(m);
+    int has_3320 = 0;
+    int has_2015 = 0;
+    if ((cmdtype & ND_REPORT_CMD_3320) != 0u) {
+        uint8_t n = 0;
+        if (list != NULL) {
+            for (uint8_t i = 0;
+                 (i < list->count) && (n < src->items_capacity); i++) {
+                uint32_t oad = list->oad[i];
+                if ((oad == ND_REPORT_3011_OAD)
+                    || (read_event_report_flag_mode(sg, oad, 1)
+                        == ND_REPORT_MODE_FOLLOW)) {
+                    continue;
+                }
+                src->items[n++] = oad;
+            }
+        }
+        src->item_count = n;
+        has_3320 = (n != 0u);
+    }
+    if ((cmdtype & ND_REPORT_CMD_2015) != 0u) {
+        if (read_event_report_flag_mode(sg, ND_REPORT_2015_OAD, 1)
+            == ND_REPORT_MODE_ACTIVE) {
+            src->mask_2015 =
+                nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC];
+        }
+        has_2015 = (src->mask_2015 != 0u);
+    }
+    int need = sg_normal_prepare_one(m, get_data, ND_REPORT_RETRY_3320,
+                                     has_3320, &src->include_3320);
+    need |= sg_normal_prepare_one(m, get_data, ND_REPORT_RETRY_2015,
+                                  has_2015, &src->include_2015);
+    if (need) {
+        nd_mbase_report_piid(m)++;
+    }
+    return (src->include_3320 != 0u) || (src->include_2015 != 0u);
+}
+
+static __attribute__((noinline)) void sg_report_commit(
+    stategrid_context_t *sg, uint8_t kind, uint8_t get_data, int delivered)
+{
+    if (!get_data) {
+        return;
+    }
+    struct mbase_control_block_t *m = sg_mb(sg);
+    uint8_t *dly = nd_mbase_active_report_retry_dly(m);
+    uint8_t *cnt = nd_mbase_active_report_retry_cnt(m);
+
+    if ((kind == ND_DL698_REPORT_3011_START) && !power_state_on(sg)) {
+        if (delivered) {
+            cnt[ND_REPORT_RETRY_3011_START]++;
+            report_port_open(sg);
+            sg->fr698_report.report_flag = 0xa55au;
+        }
+    } else if ((kind == ND_DL698_REPORT_3011_START)
+               || (kind == ND_DL698_REPORT_3011_END)) {
+        uint8_t event_type = (uint8_t)(kind == ND_DL698_REPORT_3011_END);
+        uint8_t item = event_type ? ND_REPORT_RETRY_3011_END
+                                  : ND_REPORT_RETRY_3011_START;
+        if (!delivered) {
+            nd_mbase_active_report_CMDtype(m) &= (uint16_t)~(1u << item);
+        } else {
+            if (event_type) {
+                dly[item] = ND_REPORT_RETRY_DELAY_SEC;
+            }
+            cnt[item]++;
+            if (cnt[item] == ND_REPORT_RETRY_LIMIT) {
+                nd_mbase_report_piid(m)++;
+                if (!event_type) {
+                    nd_mbase_active_report_CMDtype(m) &=
+                        (uint16_t)~ND_REPORT_CMD_3011_START;
+                }
+            }
+        }
+    } else if ((kind == ND_DL698_REPORT_NORMAL) && delivered) {
+        dly[ND_REPORT_RETRY_3320] = ND_REPORT_RETRY_DELAY_SEC;
+        dly[ND_REPORT_RETRY_2015] = ND_REPORT_RETRY_DELAY_SEC;
+    }
+}
+
+#ifndef __arm__
+/* Host vtable port adapter (dead on ARM where direct hooks are linked). */
+static int report_storage(void *ctxp, nd_dl698_report_storage_action_t action,
+                          uint16_t channel, uint8_t *buffer, uint16_t length)
+{
+    nd_dl698_report_ctx_t *ctx = ctxp;
+    if (ctx == NULL) {
+        return -1;
+    }
+    return report_list_io((stategrid_context_t *)ctx->instance, channel,
+                          buffer, length,
+                          (uint8_t)(action != ND_DL698_REPORT_STORAGE_READ));
+}
+
+static int report_poll(void *ctxp)
+{
+    nd_dl698_report_ctx_t *ctx = ctxp;
+    if ((ctx == NULL) || (ctx->instance == NULL)) {
+        return 0;
+    }
+    report_poll_sg((stategrid_context_t *)ctx->instance);
     return 0;
 }
 
@@ -600,33 +845,14 @@ static int report_next(void *ctxp, const nd_dl698_report_query_t *query,
     if ((ctx == NULL) || (query == NULL) || (job == NULL)) {
         return -1;
     }
-    nd_report_retry_t retry;
-    report_retry_io(ctx->instance, &retry, 0);
-    struct mbase_control_block_t *m = sg_mb(ctx->instance);
-    nd_report_retry_input_t input = {
-        .power_on = (uint8_t)power_state_on(ctx->instance),
-        .reset_flag = (REP_RESET(ctx) != NULL) ? *REP_RESET(ctx) : 0u,
-        .ac_power_off_sec = (REP_PWROFF(ctx) != NULL)
-                                ? (uint8_t)*REP_PWROFF(ctx) : 0u,
-        .power_on_sec = nd_mbase_power_on_sec_accum(m),
-        .power_on_sec_limit = nd_mbase_active_report_sec_limit(m),
-        .power_on_report_delay = nd_mbase_poweron_active_report_dly(m),
-    };
-    if (query->skip_3011_start) {
-        retry.cmdtype &= (uint16_t)~ND_REPORT_CMD_3011_START;
-    }
-    nd_report_action_t action = nd_report_retry_next(&retry, &input);
-    if (((unsigned)action - 1u) > 2u) {
+    uint8_t kind = sg_report_next_kind((stategrid_context_t *)ctx->instance,
+                                       query->skip_3011_start);
+    if (kind == ND_DL698_REPORT_NONE) {
         return 0;
     }
-    job->oad = 0;
+    job->kind = (nd_dl698_report_kind_t)kind;
+    job->oad = (kind <= ND_DL698_REPORT_3011_END) ? ND_REPORT_3011_OAD : 0u;
     job->record_index = 0;
-    if (action <= ND_REPORT_ACTION_3011_END) {
-        job->kind = (nd_dl698_report_kind_t)action;
-        job->oad = ND_REPORT_3011_OAD;
-    } else {
-        job->kind = ND_DL698_REPORT_NORMAL;
-    }
     return 1;
 }
 
@@ -644,78 +870,9 @@ static int report_source(void *ctxp, const nd_dl698_report_job_t *job,
     src->item_count = 0;
     src->rcsd_n = 0;
     src->mask_2015 = 0;
-    if ((report_param_u8(REP_RES(ctx), ActiveReport_en, 0u) == 0u)
-        || !report_channel_enabled_ctx(ctx, ND_DL698_REPORT_CHANNEL_PLC)) {
-        return 0;
-    }
-    void *instance = ctx->instance;
-    if ((job->kind == ND_DL698_REPORT_3011_START)
-        || (job->kind == ND_DL698_REPORT_3011_END)) {
-        uint8_t event_type = (uint8_t)(job->kind == ND_DL698_REPORT_3011_END);
-        if (event_type && (nd_report_list_find(list, ND_REPORT_3011_OAD) < 0)) {
-            return 0;
-        }
-        uint8_t rptflag =
-            read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 0);
-        uint8_t rptmode =
-            read_event_report_flag_mode(instance, ND_REPORT_3011_OAD, 1);
-        if (!nd_report_3011_active_allowed(event_type, rptflag, rptmode, 1)
-            || (src->rcsd == NULL)
-            || (src->rcsd_capacity < (ND_DL698_REPORT_MAX_RCSD + 1u))) {
-            return 0;
-        }
-        src->rcsd[0] = 0;
-        if ((get_capture_list(instance, job->oad, src->rcsd, 3) < 0)
-            || (src->rcsd[0] > ND_DL698_REPORT_MAX_RCSD)) {
-            return 0;
-        }
-        src->rcsd_n = (uint8_t)src->rcsd[0];
-        return 1;
-    }
-    if ((src->items == NULL)
-        || (src->items_capacity < ND_DL698_REPORT_LIST_MAX)) {
-        return 0;
-    }
-    struct mbase_control_block_t *m = sg_mb(instance);
-    uint16_t cmdtype = nd_mbase_active_report_CMDtype(m);
-    int has_3320 = 0;
-    int has_2015 = 0;
-    if ((cmdtype & ND_REPORT_CMD_3320) != 0u) {
-        uint8_t n = 0;
-        if (list != NULL) {
-            for (uint8_t i = 0;
-                 (i < list->count) && (n < src->items_capacity); i++) {
-                uint32_t oad = list->oad[i];
-                if ((oad == ND_REPORT_3011_OAD)
-                    || (read_event_report_flag_mode(instance, oad, 1)
-                        == ND_REPORT_MODE_FOLLOW)) {
-                    continue;
-                }
-                src->items[n++] = oad;
-            }
-        }
-        src->item_count = n;
-        has_3320 = (n != 0u);
-    }
-    if ((cmdtype & ND_REPORT_CMD_2015) != 0u) {
-        if (read_event_report_flag_mode(instance, ND_REPORT_2015_OAD, 1)
-            == ND_REPORT_MODE_ACTIVE) {
-            src->mask_2015 =
-                nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC];
-        }
-        has_2015 = (src->mask_2015 != 0u);
-    }
-    nd_report_retry_t retry;
-    report_retry_io(instance, &retry, 0);
-    int include_3320;
-    int include_2015;
-    (void)nd_report_retry_normal_prepare(&retry, query->get_data, has_3320,
-                                         has_2015, &include_3320,
-                                         &include_2015);
-    report_retry_io(instance, &retry, 1);
-    src->include_3320 = (uint8_t)include_3320;
-    src->include_2015 = (uint8_t)include_2015;
-    return (include_3320 != 0) || (include_2015 != 0);
+    return sg_report_prepare_source((stategrid_context_t *)ctx->instance,
+                                    (uint8_t)job->kind, query->get_data,
+                                    list, src);
 }
 
 static int report_commit(void *ctxp, const nd_dl698_report_job_t *job,
@@ -725,26 +882,8 @@ static int report_commit(void *ctxp, const nd_dl698_report_job_t *job,
     if ((ctx == NULL) || (job == NULL) || (query == NULL)) {
         return 0;
     }
-    nd_report_retry_t retry;
-    report_retry_io(ctx->instance, &retry, 0);
-    if ((job->kind == ND_DL698_REPORT_3011_START)
-        && !power_state_on(ctx->instance)) {
-        nd_report_retry_3011_start_off_sent(&retry, query->get_data, delivered);
-        if ((delivered != 0) && (query->get_data != 0u)) {
-            report_port_open((stategrid_context_t *)ctx->instance);
-            if (REP_FLAG(ctx) != NULL) {
-                *REP_FLAG(ctx) = 0xa55au;
-            }
-        }
-    } else if ((job->kind == ND_DL698_REPORT_3011_START)
-               || (job->kind == ND_DL698_REPORT_3011_END)) {
-        nd_report_retry_3011_sent(
-            &retry, (uint8_t)(job->kind == ND_DL698_REPORT_3011_END),
-            query->get_data, delivered);
-    } else if (job->kind == ND_DL698_REPORT_NORMAL) {
-        nd_report_retry_normal_sent(&retry, query->get_data, delivered);
-    }
-    report_retry_io(ctx->instance, &retry, 1);
+    sg_report_commit((stategrid_context_t *)ctx->instance, (uint8_t)job->kind,
+                     query->get_data, delivered);
     return 0;
 }
 
@@ -754,20 +893,24 @@ static int report_follow(void *ctxp, nd_dl698_report_follow_action_t action,
                          nd_dl698_report_value_t *value)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
+    if (ctx == NULL) {
+        return 0;
+    }
+    stategrid_context_t *sg = ctx->instance;
     if (action == ND_DL698_REPORT_FOLLOW_ENABLED) {
-        return follow_report_enabled_ctx(ctx);
+        return follow_report_enabled_sg(sg);
     }
     if (action == ND_DL698_REPORT_CHANNEL_ENABLED) {
-        return report_channel_enabled_ctx(ctx, channel);
+        return report_channel_enabled_sg(sg, channel);
     }
     if (value == NULL) {
         return 0;
     }
     if (action == ND_DL698_REPORT_LATEST_OAD) {
-        return follow_latest_ctx(ctx, list, &value->oad);
+        return follow_latest_sg(sg, list, &value->oad);
     }
     if (action == ND_DL698_REPORT_MASK_2015) {
-        value->mask = follow_2015_mask_ctx(ctx, channel);
+        value->mask = follow_2015_mask_sg(sg, channel);
         return 1;
     }
     return 0;
@@ -779,76 +922,17 @@ static int report_list(void *ctxp, nd_dl698_report_list_action_t action,
                        nd_dl698_report_list_t *list)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
+    stategrid_context_t *sg = ctx->instance;
     switch (action) {
-    case ND_DL698_REPORT_LIST_ADD: {
-        void *instance = ctx->instance;
-        uint32_t masked_oad = oad & 0xffff1fffu;
-        uint8_t scheme = (uint8_t)(0x07u & (uint8_t)(oad >> 13));
-        if (!nd_report_flag_matches(
-                read_event_report_flag_mode(instance, oad, 0), scheme)) {
-            return 0;
-        }
-        if (((uint16_t)(oad >> 16) == 0x3013u)
-            && (nd_mbase_key_state(sg_mb(instance)) != 0u)) {
-            return 0;
-        }
-        if (nd_report_list_find(list, masked_oad) >= 0) {
-            return 0;
-        }
-        nd_report_list_insert_front(list, masked_oad);
-        if ((read_event_report_flag_mode(instance, masked_oad, 1)
-             == ND_REPORT_MODE_ACTIVE)
-            && (masked_oad != ND_REPORT_3011_OAD)) {
-            active_report_normal_CMD_set(instance, (uint8_t)channel, 1);
-        }
+    case ND_DL698_REPORT_LIST_ADD:
+        return report_list_add_sg(sg, channel, oad, list);
+    case ND_DL698_REPORT_LIST_REMOVE:
+        return report_list_remove_sg(oad, remove_variants, list);
+    case ND_DL698_REPORT_LIST_ACTIVE_CONFIRM:
+        return report_list_active_confirm_sg(sg, list);
+    case ND_DL698_REPORT_LIST_CONFIRM_DONE:
+        report_confirm_done_sg(sg, channel, oad);
         return 1;
-    }
-    case ND_DL698_REPORT_LIST_REMOVE: {
-        uint32_t masked_oad = oad & 0xffff1fffu;
-        uint8_t variants = remove_variants != 0u ? remove_variants : 1u;
-        uint8_t changed = 0;
-        for (uint8_t k = 0; k < variants; k++) {
-            if (nd_report_list_remove(
-                    list, nd_report_3320_variant(masked_oad, k))) {
-                changed = 1;
-            }
-        }
-        return changed;
-    }
-    case ND_DL698_REPORT_LIST_ACTIVE_CONFIRM: {
-        uint8_t i = 0;
-        uint8_t removed = 0;
-        while (i < list->count) {
-            if ((list->oad[i] != ND_REPORT_3011_OAD)
-                && (read_event_report_flag_mode(ctx->instance, list->oad[i], 1)
-                    == ND_REPORT_MODE_ACTIVE)) {
-                (void)report_stat_reset_from_3320_698(ctx->instance,
-                                                      list->oad[i]);
-                (void)nd_report_list_remove_at(list, i);
-                removed = 1;
-            } else {
-                i++;
-            }
-        }
-        if (removed != 0u) {
-            ctx->piid_pending = 1u;
-        }
-        return removed;
-    }
-    case ND_DL698_REPORT_LIST_CONFIRM_DONE: {
-        int is_3011 = ((uint16_t)(oad >> 16) == 0x3011u);
-        (void)report_stat_reset_from_3320_698(ctx->instance, oad);
-        if ((channel == ND_DL698_REPORT_CHANNEL_PLC) && is_3011) {
-            struct mbase_control_block_t *m = sg_mb(ctx->instance);
-            nd_mbase_active_report_CMDtype(m) &=
-                (uint16_t)~ND_REPORT_CMD_3011_END;
-            nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_3011_END] = 0;
-        }
-        if (is_3011) {
-            ctx->piid_pending = 1u;
-        }
-        return 1;
-    }
     default:
         return 0;
     }
@@ -858,24 +942,16 @@ static int report_state(void *ctxp, nd_dl698_report_state_action_t action,
                         uint32_t mask, const nd_dl698_report_list_t *list)
 {
     nd_dl698_report_ctx_t *ctx = ctxp;
+    stategrid_context_t *sg = ctx->instance;
     if (action == ND_DL698_REPORT_STATE_UPDATE_2015) {
-        report_state_update(ctx, mask);
+        report_state_update_sg(sg, mask);
         return 1;
     }
     if (action == ND_DL698_REPORT_STATE_CONFIRM_2015) {
-        struct mbase_control_block_t *m = sg_mb(ctx->instance);
-        if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0u) {
-            return 0;
-        }
-        nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0u;
-        nd_mbase_active_report_CMDtype(m) &= (uint16_t)~ND_REPORT_CMD_2015;
-        nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0u;
-        (void)report_stat_reset_from_698(ctx->instance, 0xFFFFFFFFu);
-        ctx->piid_pending = 1u;
-        return 1;
+        return report_confirm_2015_sg(sg);
     }
     if (action == ND_DL698_REPORT_STATE_EVENT_OUT) {
-        report_event_out(ctx, list);
+        report_event_out(sg, list);
     }
     return 0;
 }
@@ -890,10 +966,15 @@ static const nd_dl698_report_port_t report_port = {
     .follow = report_follow,
     .storage = report_storage,
 };
+#endif
 
 const nd_dl698_report_port_t *dl698_report_port(void)
 {
+#ifdef __arm__
+    return NULL;
+#else
     return &report_port;
+#endif
 }
 
 /* -------------------------------------------------------------------------
@@ -902,9 +983,8 @@ const nd_dl698_report_port_t *dl698_report_port(void)
 
 void stategrid_event_out_check(void *instance)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx != NULL) {
-        event_out_ctx(instance, ctx);
+    if (sg_ready(instance)) {
+        event_out_sg((stategrid_context_t *)instance);
     }
 }
 
@@ -914,52 +994,45 @@ void event_out_check(void *instance)
 }
 
 /* add_or_del: 1 add, 0 remove one variant, 0xFF remove four variants. */
-static __attribute__((noinline)) int list_update_ctx(
-    void *instance, nd_dl698_report_ctx_t *ctx, uint8_t channel,
-    uint8_t add_or_del, uint32_t oad)
+static __attribute__((noinline)) int list_update_sg(
+    stategrid_context_t *sg, uint8_t channel, uint8_t add_or_del, uint32_t oad)
 {
-    stategrid_context_t *sg = instance;
     nd_dl698_report_list_t *list = &sg->work.work.report.list;
-    if (list_read(ctx, channel, sg->work.work.report.wire, list) != 0) {
+    if (list_read(sg, channel, sg->work.work.report.wire, list) != 0) {
         return 0;
     }
-    nd_dl698_report_list_action_t action = ND_DL698_REPORT_LIST_ADD;
-    uint16_t list_channel = channel;
-    uint8_t variants = 0;
-    if (add_or_del != 1u) {
-        action = ND_DL698_REPORT_LIST_REMOVE;
-        list_channel = 0;
-        variants = (add_or_del == 0xFFu) ? 4u : 1u;
-    }
-    if (!report_list(ctx, action, list_channel, oad, variants, list)) {
+    int changed = (add_or_del == 1u)
+                      ? report_list_add_sg(sg, channel, oad, list)
+                      : report_list_remove_sg(
+                            oad, (add_or_del == 0xFFu) ? 4u : 1u, list);
+    if (!changed) {
         return 1;
     }
-    return list_write_buf(ctx, channel, sg->work.work.report.wire, list) == 0;
+    return list_write_buf(sg, channel, sg->work.work.report.wire, list) == 0;
 }
 
 void stategrid_report_3320_list_add(void *instance, uint32_t oad)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx == NULL) {
+    if (!sg_ready(instance)) {
         return;
     }
+    stategrid_context_t *sg = instance;
     for (uint8_t i = 0; i < 4u; i++) {
-        (void)list_update_ctx(instance, ctx, i, 1u, oad);
+        (void)list_update_sg(sg, i, 1u, oad);
     }
-    event_out_ctx(instance, ctx);
+    event_out_sg(sg);
 }
 
-static __attribute__((noinline)) uint8_t list_confirmed_ctx(
-    void *instance, nd_dl698_report_ctx_t *ctx, uint8_t channel, uint32_t oad,
+static __attribute__((noinline)) uint8_t list_confirmed_sg(
+    stategrid_context_t *sg, uint8_t channel, uint32_t oad,
     uint8_t confirm_sub_event)
 {
-    if (!list_update_ctx(instance, ctx, channel,
-                         (confirm_sub_event == 0xFFu) ? 0xFFu : 0u, oad)) {
+    if (!list_update_sg(sg, channel, (confirm_sub_event == 0xFFu) ? 0xFFu : 0u,
+                        oad)) {
         return 0;
     }
-    (void)report_list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE, channel, oad, 0,
-                      NULL);
-    event_out_ctx(instance, ctx);
+    report_confirm_done_sg(sg, channel, oad);
+    event_out_sg(sg);
     return 1;
 }
 
@@ -967,76 +1040,70 @@ uint8_t stategrid_report_3320_list_confirmed(void *instance, uint8_t channel,
                                              uint32_t oad,
                                              uint8_t confirm_sub_event)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    return (ctx != NULL)
-               ? list_confirmed_ctx(instance, ctx, channel, oad,
-                                    confirm_sub_event)
+    return sg_ready(instance)
+               ? list_confirmed_sg((stategrid_context_t *)instance, channel,
+                                   oad, confirm_sub_event)
                : 0u;
 }
 
 uint8_t stategrid_report_3320_list_confirmed_all_channel(void *instance,
                                                          uint32_t oad)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx == NULL) {
+    if (!sg_ready(instance)) {
         return 0;
     }
+    stategrid_context_t *sg = instance;
     uint32_t base = oad & 0xffff0000u;
     int is24 = (get_event_oad_class(base) == 24u);
     uint32_t target = base + (is24 ? 0x00000600u : 0x00000200u);
     uint8_t sub = is24 ? 0xFFu : 0u;
     for (uint8_t i = 0; i < 4u; i++) {
-        (void)list_confirmed_ctx(instance, ctx, i, target, sub);
+        (void)list_confirmed_sg(sg, i, target, sub);
     }
     return 1;
 }
 
 void stategrid_report_2015_state_judge(void *instance)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx != NULL) {
-        (void)report_poll(ctx);
-        event_out_ctx(instance, ctx);
+    if (sg_ready(instance)) {
+        stategrid_context_t *sg = instance;
+        report_poll_sg(sg);
+        event_out_sg(sg);
     }
 }
 
 uint8_t stategrid_report_2015_state_update(void *instance, uint32_t mask)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx == NULL) {
+    if (!sg_ready(instance)) {
         return 0;
     }
-    report_state_update(ctx, mask);
-    event_out_ctx(instance, ctx);
+    stategrid_context_t *sg = instance;
+    report_state_update_sg(sg, mask);
+    event_out_sg(sg);
     return 1;
 }
 
 void stategrid_report_2015_state_clear(void *instance)
 {
-    nd_dl698_report_ctx_t *ctx = report_ctx_ready(instance);
-    if (ctx == NULL) {
+    if (!sg_ready(instance)) {
         return;
     }
+    stategrid_context_t *sg = instance;
     uint8_t empty[1] = { 0 };
-    struct mbase_control_block_t *m = sg_mb(ctx->instance);
+    struct mbase_control_block_t *m = sg_mb(sg);
     for (uint8_t i = 0; i < 4u; i++) {
         nd_mbase_report_2015state(m)[i] = 0u;
-        (void)report_list_io(ctx, i, empty, sizeof(empty), 1u);
+        (void)report_list_io(sg, i, empty, sizeof(empty), 1u);
     }
-    nd_mb_save_report_2015_state(ctx->instance);
+    nd_mb_save_report_2015_state(sg);
     nd_mbase_report_2015state_cache(m) = 0u;
-    event_out_ctx(instance, ctx);
+    event_out_sg(sg);
 }
 
 /* -------------------------------------------------------------------------
  * 645 report status/mode synchronization (fr_645_report.h)
  * ------------------------------------------------------------------------- */
 
-/* Compact 60-byte 698<->645 report map:
- * - mode bit 7 (REPORT_TYPE_2015) set: key is the 2015 status bit index
- *   (oad = 1u << key).
- * - mode bit 7 clear: key == 0xFF -> 0xFF310000u, key == 0x05 -> 0x30050700u,
- *   otherwise 0x30000200u | (key << 16). */
 typedef struct {
     uint8_t key;
     uint8_t mode;
@@ -1118,10 +1185,11 @@ static __attribute__((noinline)) int report_map_find(uint32_t key, uint8_t by)
     return -1;
 }
 
-static __attribute__((noinline)) int stat_645_io(void *instance, uint8_t write)
+static __attribute__((noinline)) int stat_645_io(stategrid_context_t *sg,
+                                                 uint8_t write)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    uint8_t *stat = nd_mbase_report_stat_645(sg_mb(instance));
+    void *port = sg_res(sg);
+    uint8_t *stat = nd_mbase_report_stat_645(sg_mb(sg));
     if (write) {
         return sg_param_write(port, report_stat_645_E, stat, 108);
     }
@@ -1134,25 +1202,26 @@ static __attribute__((noinline)) int stat_645_io(void *instance, uint8_t write)
 
 int report_645stat_save(void *instance)
 {
-    return stat_645_io(instance, 1u);
+    return stat_645_io((stategrid_context_t *)instance, 1u);
 }
 
 int report_645stat_recover(void *instance)
 {
-    return stat_645_io(instance, 0u);
+    return stat_645_io((stategrid_context_t *)instance, 0u);
 }
 
 int report_645stat_clear(void *instance)
 {
-    memset(nd_mbase_report_stat_645(sg_mb(instance)), 0, 108);
-    (void)stat_645_io(instance, 1u);
+    stategrid_context_t *sg = instance;
+    memset(nd_mbase_report_stat_645(sg_mb(sg)), 0, 108);
+    (void)stat_645_io(sg, 1u);
     return 0;
 }
 
 static __attribute__((noinline)) void mode645_update(
-    void *instance, uint8_t for_2015, uint32_t key, uint8_t value)
+    stategrid_context_t *sg, uint8_t for_2015, uint32_t key, uint8_t value)
 {
-    struct mbase_control_block_t *m = sg_mb(instance);
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint32_t mask = nd_mbase_report_2015mode(m);
     uint16_t oi = get_OAD_OI(key);
     for (uint8_t i = 0; i < REPORT_MAP_NUM; i++) {
@@ -1169,17 +1238,16 @@ static __attribute__((noinline)) void mode645_update(
                            (uint8_t)(mode & 0x7Fu), value);
         }
     }
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    sg_ee_region_io(port, SG_EE_STATIC,
+    sg_ee_region_io(sg_res(sg), SG_EE_STATIC,
                     (uint16_t)nd_mbase_offset_report_mode_645(),
                     (uint8_t *)nd_mbase_report_mode_645(m), 8, 1);
-    stategrid_event_out_check(instance);
+    stategrid_event_out_check(sg);
 }
 
 void report_mode_set_from_645(void *instance, uint8_t *report_mode)
 {
-    struct mbase_control_block_t *m = sg_mb(instance);
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     for (uint8_t i = 0; i < REPORT_MAP_NUM; i++) {
         uint8_t mode = report_map[i].mode;
         uint8_t value = bitmap_get_bit(report_mode, (uint8_t)(mode & 0x7Fu));
@@ -1194,18 +1262,18 @@ void report_mode_set_from_645(void *instance, uint8_t *report_mode)
             if ((oad == ND_REPORT_3011_OAD) && (value != 0u)) {
                 value = 2u;
             }
-            (void)set_event_report_flag_mode(instance, oad, value, 0);
+            (void)set_event_report_flag_mode(sg, oad, value, 0);
         }
     }
-    sg_ee_region_io(port, SG_EE_STATIC,
+    sg_ee_region_io(sg_res(sg), SG_EE_STATIC,
                     (uint16_t)nd_mbase_offset_report_2015mode(),
                     (uint8_t *)&nd_mbase_report_2015mode(m), 4, 1);
-    stategrid_event_out_check(instance);
+    stategrid_event_out_check(sg);
 }
 
 void report_2015mode_set_from_698(void *instance)
 {
-    mode645_update(instance, 1u, 0u, 0u);
+    mode645_update((stategrid_context_t *)instance, 1u, 0u, 0u);
 }
 
 void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
@@ -1213,7 +1281,7 @@ void report_3320flag_set_from_698(void *instance, uint32_t oad, uint8_t value)
     if (value == 2u) {
         return;
     }
-    mode645_update(instance, 0u, oad, value);
+    mode645_update((stategrid_context_t *)instance, 0u, oad, value);
 }
 
 static __attribute__((noinline)) void stat_clear_entry(
@@ -1225,20 +1293,21 @@ static __attribute__((noinline)) void stat_clear_entry(
 }
 
 static __attribute__((noinline)) void stat_commit(
-    void *instance, struct mbase_control_block_t *m)
+    stategrid_context_t *sg, struct mbase_control_block_t *m)
 {
-    (void)stat_645_io(instance, 1u);
+    (void)stat_645_io(sg, 1u);
     nd_mbase_report_stat_already_read645(m) = 0u;
-    stategrid_event_out_check(instance);
+    stategrid_event_out_check(sg);
 }
 
 void report_645state_judge(void *instance, uint32_t OAD_State698)
 {
-    struct mbase_control_block_t *m = sg_mb(instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint8_t *stat = nd_mbase_report_stat_645(m);
     if (OAD_State698 == ND_REPORT_3011_OAD) {
-        uint8_t rptflag = read_event_report_flag_mode(instance, OAD_State698, 0);
-        uint8_t rptmode = read_event_report_flag_mode(instance, OAD_State698, 1);
+        uint8_t rptflag = read_event_report_flag_mode(sg, OAD_State698, 0);
+        uint8_t rptmode = read_event_report_flag_mode(sg, OAD_State698, 1);
         if ((rptmode == 0u) && (rptflag != 0u)
             && (nd_mbase_power_on_sec_accum(m)
                 < nd_mbase_active_report_sec_limit(m))) {
@@ -1299,9 +1368,9 @@ void report_645state_judge(void *instance, uint32_t OAD_State698)
         bitmap_set_bit(stat, set_bit, 1u);
     }
     if (save != 0u) {
-        (void)stat_645_io(instance, 1u);
+        (void)stat_645_io(sg, 1u);
     }
-    stategrid_event_out_check(instance);
+    stategrid_event_out_check(sg);
 }
 
 uint8_t report_stat_reset_from_3320_698(void *instance, uint32_t OAD_State698)
@@ -1314,10 +1383,11 @@ uint8_t report_stat_reset_from_3320_698(void *instance, uint32_t OAD_State698)
     if ((state & (uint8_t)~1u) == 14u) {
         return false;
     }
-    struct mbase_control_block_t *m = sg_mb(instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     stat_clear_entry(nd_mbase_report_stat_645(m),
                      nd_mbase_report_stat_read_cache645(m), state);
-    stat_commit(instance, m);
+    stat_commit(sg, m);
     return true;
 }
 
@@ -1327,10 +1397,11 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
     if (idx < 0) {
         return false;
     }
+    stategrid_context_t *sg = instance;
     uint8_t mode = report_map[idx].mode;
     uint32_t oad = report_map_oad_of(&report_map[idx]);
     if ((mode & REPORT_TYPE_2015) != 0u) {
-        struct mbase_control_block_t *m = sg_mb(instance);
+        struct mbase_control_block_t *m = sg_mb(sg);
         uint32_t clear = ~oad;
         for (uint8_t i = 0; i < 4u; i++) {
             nd_mbase_report_2015state(m)[i] &= clear;
@@ -1342,14 +1413,15 @@ uint8_t report_645stat_reset_from_645(void *instance, uint8_t state_cnt645)
     }
     uint8_t value = false;
     for (uint8_t i = 0; i < 4u; i++) {
-        value = stategrid_report_3320_list_confirmed(instance, i, oad, 0);
+        value = stategrid_report_3320_list_confirmed(sg, i, oad, 0);
     }
     return value;
 }
 
 uint8_t report_stat_reset_from_698(void *instance, uint32_t State2015_698)
 {
-    struct mbase_control_block_t *m = sg_mb(instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint8_t *stat = nd_mbase_report_stat_645(m);
     uint8_t *cache = nd_mbase_report_stat_read_cache645(m);
     for (uint8_t i = 0; i < REPORT_MAP_NUM; i++) {
@@ -1359,13 +1431,14 @@ uint8_t report_stat_reset_from_698(void *instance, uint32_t State2015_698)
             stat_clear_entry(stat, cache, report_state_of(mode));
         }
     }
-    stat_commit(instance, m);
+    stat_commit(sg, m);
     return true;
 }
 
 void report_645state_reset_sec_judge(void *instance)
 {
-    struct mbase_control_block_t *m = sg_mb(instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint16_t cnt = nd_mbase_report_reset_sec_cnt_645(m);
     if (cnt == 0u) {
         return;
@@ -1380,16 +1453,16 @@ void report_645state_reset_sec_judge(void *instance)
     for (uint8_t bit = 0; bit < 96u; bit++) {
         if (bitmap_get_bit(cache, bit) != 0u) {
             stat_clear_entry(stat, cache, bit);
-            (void)report_645stat_reset_from_645(instance, bit);
+            (void)report_645stat_reset_from_645(sg, bit);
         }
     }
-    stat_commit(instance, m);
+    stat_commit(sg, m);
 }
 
 void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    struct mbase_control_block_t *m = sg_mb(instance);
+    stategrid_context_t *sg = instance;
+    struct mbase_control_block_t *m = sg_mb(sg);
     uint8_t *stat = nd_mbase_report_stat_645(m);
 
     nd_mbase_report_stat_already_read645(m) = 1u;
@@ -1404,7 +1477,7 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
     }
     *out = 0xAAu;
     *length = (uint8_t)(out - buff + 1u);
-    uint8_t delay = report_param_u8(port, ReportRstTime, 0x30u);
+    uint8_t delay = report_param_u8(sg, ReportRstTime, 0x30u);
     uint16_t sec = (uint16_t)(60u * bcd_to_hex(delay));
     if (sec == 0u) {
         sec = 1u;
@@ -1414,11 +1487,11 @@ void report_state_read_pro(void *instance, uint8_t *buff, uint8_t *length)
 
 int report_push_data_judge(void *instance, uint8_t *databuf)
 {
-    void *port = stategrid_resource_port((stategrid_context_t *)instance);
-    if ((report_param_u8(port, MeterRunWord, 0u) & 0x04u) == 0u) {
+    stategrid_context_t *sg = instance;
+    if ((report_param_u8(sg, MeterRunWord, 0u) & 0x04u) == 0u) {
         return -1;
     }
-    uint8_t *stat = nd_mbase_report_stat_645(sg_mb(instance));
+    uint8_t *stat = nd_mbase_report_stat_645(sg_mb(sg));
     uint8_t any = 0;
     for (uint8_t i = 0; i < 12u; i++) {
         any |= stat[i];
@@ -1427,11 +1500,14 @@ int report_push_data_judge(void *instance, uint8_t *databuf)
         return -1;
     }
     uint8_t length = 0;
-    report_state_read_pro(instance, databuf, &length);
+    report_state_read_pro(sg, databuf, &length);
     return (int)length;
 }
 
-/* Direct zero-vtable 698 report engine hooks for stategrid_single. */
+/* -------------------------------------------------------------------------
+ * Direct zero-vtable 698 report engine hooks for stategrid_single
+ * ------------------------------------------------------------------------- */
+
 static uint8_t *sg_put_head_u32(uint8_t *p, const uint8_t *hdr, uint8_t hlen,
                                 uint32_t v)
 {
@@ -1440,33 +1516,40 @@ static uint8_t *sg_put_head_u32(uint8_t *p, const uint8_t *hdr, uint8_t hlen,
     return p + uint32_to_buf_msb(v, p);
 }
 
-__attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bind,
-                                                  uint8_t channel, nd_mut_span_t out)
+__attribute__((noinline)) int nd698_report_follow(
+    const nd698_engine_bind_t *bind, uint8_t channel, nd_mut_span_t out)
 {
-    static const uint8_t head_follow_oad[] = { 0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD };
-    static const uint8_t head_2015[] = { 0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20 };
-    nd_dl698_report_ctx_t *ctx = (bind != NULL) ? (nd_dl698_report_ctx_t *)bind->report_ctx : NULL;
-    nd_dl698_report_list_t *list;
-    uint8_t *buffer;
-    uint32_t latest_oad = 0u, mask_2015 = 0u;
-    uint8_t num = 0u, has_oad = 0u;
-
-    if ((bind == NULL) || (ctx == NULL) || (out.ptr == NULL)
-        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)
-        || ((bind->meter != NULL) && (nd_mb_get_valid(bind->meter) == 0))
-        || (report_channel_enabled_ctx(ctx, channel) == 0)
-        || (follow_report_enabled_ctx(ctx) == 0)) {
+    static const uint8_t head_follow_oad[] = {
+        0x33, 0x20, 0x02, 0x01, 0x01, ND698_TYPE_OAD
+    };
+    static const uint8_t head_2015[] = {
+        0x20, 0x15, 0x02, 0x00, 0x01, ND698_TYPE_BIT_STRING, 0x20
+    };
+#ifndef __arm__
+    if ((bind == NULL) || (bind->report_ctx == NULL) || (out.ptr == NULL)
+        || (bind->scratch.ptr == NULL)
+        || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
         return 0;
     }
-    list = &((stategrid_context_t *)ctx->instance)->work.work.report.list;
-    buffer = bind->scratch.ptr;
-    if ((list_read(ctx, channel, buffer, list) == 0)
-        && (follow_latest_ctx(ctx, list, &latest_oad) != 0)
+#endif
+    stategrid_context_t *sg =
+        ((nd_dl698_report_ctx_t *)bind->report_ctx)->instance;
+    if ((nd_mb_get_valid(sg) == 0)
+        || (report_channel_enabled_sg(sg, channel) == 0)
+        || (follow_report_enabled_sg(sg) == 0)) {
+        return 0;
+    }
+    nd_dl698_report_list_t *list = &sg->work.work.report.list;
+    uint32_t latest_oad = 0u;
+    uint8_t num = 0u;
+    uint8_t has_oad = 0u;
+    if ((list_read(sg, channel, bind->scratch.ptr, list) == 0)
+        && (follow_latest_sg(sg, list, &latest_oad) != 0)
         && (latest_oad != 0u)) {
         num++;
         has_oad = 1u;
     }
-    mask_2015 = follow_2015_mask_ctx(ctx, channel);
+    uint32_t mask_2015 = follow_2015_mask_sg(sg, channel);
     if (mask_2015 != 0u) {
         num++;
     }
@@ -1479,9 +1562,13 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
         return 0;
     }
     uint8_t *p = out.ptr + out.len;
-    p[0] = 0x01; p[1] = 0x01; p[2] = num; p += 3;
+    p[0] = 0x01;
+    p[1] = 0x01;
+    p[2] = num;
+    p += 3;
     if (has_oad != 0u) {
-        p = sg_put_head_u32(p, head_follow_oad, sizeof(head_follow_oad), latest_oad);
+        p = sg_put_head_u32(p, head_follow_oad, sizeof(head_follow_oad),
+                            latest_oad);
     }
     if (mask_2015 != 0u) {
         (void)sg_put_head_u32(p, head_2015, sizeof(head_2015), mask_2015);
@@ -1490,45 +1577,44 @@ __attribute__((noinline)) int nd698_report_follow(const nd698_engine_bind_t *bin
 }
 
 static __attribute__((noinline)) int sg_report_build_job(
-    const nd698_engine_bind_t *bind, nd_dl698_report_ctx_t *ctx,
-    const nd_dl698_report_job_t *job, const nd_dl698_report_query_t *query,
+    const nd698_engine_bind_t *bind, stategrid_context_t *sg, uint8_t kind,
     nd_mut_span_t apdu)
 {
     nd_dl698_report_source_t src;
-    nd_dl698_report_list_t *list = &((stategrid_context_t *)ctx->instance)->work.work.report.list;
+    nd_dl698_report_list_t *list = &sg->work.work.report.list;
     uint8_t *list_buffer = bind->scratch.ptr;
     const nd_dl698_report_list_t *list_ptr = NULL;
     uint8_t random[12] = { 0 };
     uint8_t mac[4] = { 0 };
-    uint8_t abnormal = 0u, piid = 0u;
     int len = 0;
 
+#ifndef __arm__
     if ((list_buffer == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
         goto done;
     }
-    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, list) == 0) {
+#endif
+    if (list_read(sg, ND_DL698_REPORT_CHANNEL_PLC, list_buffer, list) == 0) {
         list_ptr = list;
     }
-    src = (nd_dl698_report_source_t){ 0 };
+    memset(&src, 0, sizeof(src));
     src.items = (uint32_t *)list_buffer;
     src.rcsd = (uint32_t *)list_buffer;
     src.items_capacity = ND_DL698_REPORT_LIST_MAX;
     src.rcsd_capacity = (uint8_t)(ND_DL698_REPORT_MAX_RCSD + 1u);
-    if (report_source(ctx, job, query, list_ptr, &src) <= 0) {
+    if (sg_report_prepare_source(sg, kind, 1u, list_ptr, &src) <= 0) {
         goto done;
     }
-    if (bind->meter != NULL) {
-        piid = (uint8_t)nd_mb_get_report_piid(bind->meter);
-        abnormal = (uint8_t)(nd_mb_get_esam_chip_abnormal(bind->meter) == 1);
-        nd_mb_get_report_random_data(bind->meter, random, 12);
-    }
-    if (job->kind == ND_DL698_REPORT_NORMAL) {
+    uint8_t piid = (uint8_t)nd_mb_get_report_piid(sg);
+    uint8_t abnormal = (uint8_t)(nd_mb_get_esam_chip_abnormal(sg) == 1);
+    nd_mb_get_report_random_data(sg, random, 12);
+
+    if (kind == ND_DL698_REPORT_NORMAL) {
         len = nd698_report_normal_body(bind, piid, &src, apdu);
-    } else if ((job->kind == ND_DL698_REPORT_3011_START) || (job->kind == ND_DL698_REPORT_3011_END)) {
-        len = nd698_report_3011_body(bind, (uint8_t)(job->kind == ND_DL698_REPORT_3011_END),
-                                     piid, &src, apdu);
+    } else {
+        len = nd698_report_3011_body(
+            bind, (uint8_t)(kind == ND_DL698_REPORT_3011_END), piid, &src, apdu);
     }
-    if ((len > 0) && (job->kind != ND_DL698_REPORT_3011_START)) {
+    if ((len > 0) && (kind != ND_DL698_REPORT_3011_START)) {
         uint16_t total = (uint16_t)len;
         if (abnormal == 0u) {
             uint8_t first_len = apdu.ptr[2];
@@ -1536,12 +1622,15 @@ static __attribute__((noinline)) int sg_report_build_job(
                                  ? (uint16_t)(3u + (uint16_t)(first_len & 0x7Fu))
                                  : 3u;
             if (inner < total) {
-                nd_dl698_esam_sign_req_t req = { apdu.ptr + inner, (uint16_t)(total - inner), mac, sizeof(mac) };
+                nd_dl698_esam_sign_req_t req = {
+                    apdu.ptr + inner, (uint16_t)(total - inner), mac, sizeof(mac)
+                };
                 nd_dl698_esam_sign_rsp_t rsp = { 0, 0 };
 #ifdef __arm__
-                (void)nd698_link_esam_report_sign(bind->meter, &req, &rsp);
+                (void)nd698_link_esam_report_sign(sg, &req, &rsp);
 #else
-                if ((bind->esam_port != NULL) && (bind->esam_port->report_sign != NULL)) {
+                if ((bind->esam_port != NULL)
+                    && (bind->esam_port->report_sign != NULL)) {
                     (void)bind->esam_port->report_sign(bind->esam_ctx, &req, &rsp);
                 } else {
                     (void)nd698_link_esam_report_sign(bind->esam_ctx, &req, &rsp);
@@ -1549,35 +1638,36 @@ static __attribute__((noinline)) int sg_report_build_job(
 #endif
             }
         }
-        len = (nd698_report_append_tail(apdu, &total, abnormal, random, mac) == 0) ? (int)total : 0;
+        len = (nd698_report_append_tail(apdu, &total, abnormal, random, mac) == 0)
+                  ? (int)total
+                  : 0;
     }
 done:
-    (void)report_commit(ctx, job, query, len > 0);
+    sg_report_commit(sg, kind, 1u, len > 0);
     return len;
 }
 
 int nd698_report_poll(const nd698_engine_bind_t *bind, uint32_t now_seconds,
                       nd_mut_span_t out)
 {
-    nd_dl698_report_ctx_t *ctx = (bind != NULL) ? (nd_dl698_report_ctx_t *)bind->report_ctx : NULL;
-    nd_dl698_report_query_t query = { 1, 0 };
-    nd_dl698_report_job_t job;
-    int status, len;
     (void)now_seconds;
-    if ((bind == NULL) || (ctx == NULL) || (out.ptr == NULL)) {
+#ifndef __arm__
+    if ((bind == NULL) || (bind->report_ctx == NULL) || (out.ptr == NULL)) {
         return -1;
     }
-    status = report_next(ctx, &query, &job);
-    if (status <= 0) {
-        return (status < 0) ? -1 : 0;
+#endif
+    stategrid_context_t *sg =
+        ((nd_dl698_report_ctx_t *)bind->report_ctx)->instance;
+    uint8_t kind = sg_report_next_kind(sg, 0u);
+    if (kind == ND_DL698_REPORT_NONE) {
+        return 0;
     }
-    len = sg_report_build_job(bind, ctx, &job, &query, out);
-    if ((len <= 0) && (bind->meter != NULL) && (nd_mb_get_power_state(bind->meter) == 1)
-        && (job.kind != ND_DL698_REPORT_NORMAL)) {
-        query.skip_3011_start = 1;
-        status = report_next(ctx, &query, &job);
-        len = ((status > 0) && (job.kind == ND_DL698_REPORT_NORMAL))
-                  ? sg_report_build_job(bind, ctx, &job, &query, out) : 0;
+    int len = sg_report_build_job(bind, sg, kind, out);
+    if ((len <= 0) && power_state_on(sg) && (kind != ND_DL698_REPORT_NORMAL)) {
+        kind = sg_report_next_kind(sg, 1u);
+        len = (kind == ND_DL698_REPORT_NORMAL)
+                  ? sg_report_build_job(bind, sg, kind, out)
+                  : 0;
     }
     return (len > 0) ? len : 0;
 }
@@ -1586,17 +1676,13 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(
     const nd698_engine_bind_t *bind, const nd698_request_t *request)
 {
     nd698_result_t result = { ND698_STATUS_ERROR, DAR_OTHERS_ERROR };
-    nd_dl698_report_ctx_t *ctx = (bind != NULL) ? (nd_dl698_report_ctx_t *)bind->report_ctx : NULL;
-    nd_dl698_report_list_t list_buf;
-    nd_dl698_report_list_t *list = &list_buf;
-    uint8_t *buffer;
-    const nd_dl698_report_list_t *list_ptr = NULL;
-
-    if ((bind == NULL) || (ctx == NULL) || (request == NULL)
-        || (bind->scratch.ptr == NULL) || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
+#ifndef __arm__
+    if ((bind == NULL) || (bind->report_ctx == NULL) || (request == NULL)
+        || (bind->scratch.ptr == NULL)
+        || (bind->scratch.cap < ND_STG_REPORT_LIST_BYTES)) {
         return result;
     }
-    buffer = bind->scratch.ptr;
+#endif
     if ((ND698_SA_TYPE(request->header.sa) == ND698_SA_GENERAL)
         || (request->channel != ND698_CHL_PLC)) {
         return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
@@ -1608,37 +1694,35 @@ __attribute__((noinline)) nd698_result_t nd698_report_response(
     if (request->oads.len < (uint16_t)(1u + (uint16_t)count * 4u)) {
         return result;
     }
+    stategrid_context_t *sg =
+        ((nd_dl698_report_ctx_t *)bind->report_ctx)->instance;
+    nd_dl698_report_list_t list_buf;
+    nd_dl698_report_list_t *list = &list_buf;
+    uint8_t *buffer = bind->scratch.ptr;
     const uint8_t *p = request->oads.ptr + 1u;
     for (uint8_t i = 0; i < count; i++, p += 4) {
         uint32_t oad = nd698_read_u32_be(p);
-        if (oad == 0x20150200u) {
-            struct mbase_control_block_t *m = sg_mb(ctx->instance);
-            if (nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] == 0u) {
+        if (oad == ND_REPORT_2015_OAD) {
+            if (!report_confirm_2015_sg(sg)) {
                 return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
             }
-            nd_mbase_report_2015state(m)[ND_DL698_REPORT_CHANNEL_PLC] = 0u;
-            nd_mbase_active_report_CMDtype(m) &= (uint16_t)~ND_REPORT_CMD_2015;
-            nd_mbase_active_report_retry_cnt(m)[ND_REPORT_RETRY_2015] = 0u;
-            (void)report_stat_reset_from_698(ctx->instance, 0xFFFFFFFFu);
-            ctx->piid_pending = 1u;
         } else if ((oad | 1u) == 0x33200201u) {
-            if ((list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
-                && (report_list(ctx, ND_DL698_REPORT_LIST_ACTIVE_CONFIRM, 0, 0, 0, list) != 0)) {
-                (void)list_write_buf(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list);
+            if ((list_read(sg, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
+                && (report_list_active_confirm_sg(sg, list) != 0)) {
+                (void)list_write_buf(sg, ND_DL698_REPORT_CHANNEL_PLC, buffer, list);
             }
         } else if (oad == 0x30110201u) {
             uint32_t frame_oad = oad & 0xffffff00u;
-            if ((list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
-                && ((report_list(ctx, ND_DL698_REPORT_LIST_REMOVE, 0, frame_oad, 1, list) == 0)
-                    || (list_write_buf(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0))) {
-                (void)report_list(ctx, ND_DL698_REPORT_LIST_CONFIRM_DONE,
-                                  ND_DL698_REPORT_CHANNEL_PLC, frame_oad, 0, NULL);
+            if ((list_read(sg, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0)
+                && ((report_list_remove_sg(frame_oad, 1u, list) == 0)
+                    || (list_write_buf(sg, ND_DL698_REPORT_CHANNEL_PLC, buffer,
+                                       list)
+                        == 0))) {
+                report_confirm_done_sg(sg, ND_DL698_REPORT_CHANNEL_PLC,
+                                       frame_oad);
             }
         }
     }
-    if (list_read(ctx, ND_DL698_REPORT_CHANNEL_PLC, buffer, list) == 0) {
-        list_ptr = list;
-    }
-    report_event_out(ctx, list_ptr);
+    event_out_sg(sg);
     return (nd698_result_t){ ND698_STATUS_SILENT, 0 };
 }
