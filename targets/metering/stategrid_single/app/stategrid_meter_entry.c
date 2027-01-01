@@ -409,11 +409,11 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
     fifoBuf_init(fifo, out_buf, STG_698_TX_SIZE);
 
-    uint8_t *buf = nd_malloc(p_instance, control_block_cache, 8);
 #ifndef __arm__
+    uint8_t *buf = nd_malloc(p_instance, control_block_cache, 8);
     if (buf == NULL) { return false; }
-#endif
     fifoBuf_init(&ctx->pipe_uart[uart_chl], buf, 8);
+#endif
 
     link->meter = ctx;
     nd698_engine_bind_t bind = {
@@ -499,7 +499,9 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
 {
     stategrid_645_link_t *server;
     stategrid_698_link_t *rs485;
+#ifndef __arm__
     struct fifo_t* irq;
+#endif
     struct fifo_t* rx;
     nd645_engine_rx_t event = ND645_RX_NEED_MORE;
     uint16_t used;
@@ -508,8 +510,18 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
 
     server = &instance->dl645_link;
     rs485 = &instance->dl698_links[0];
-    irq = &instance->pipe_uart[UART_RS4851_CHL];
     rx = rs485->in;
+#ifdef __arm__
+    if (!(instance->irq_bits & SG_IRQ_BIT_RS485)
+        || (fifoBuf_getUsed(rx) < 8)
+        || (fifoBuf_peekByteB(rx, 0) != 0x68)
+        || (fifoBuf_peekByteB(rx, 7) != 0x68))
+    {
+        return;
+    }
+    instance->irq_bits &= (uint8_t)~SG_IRQ_BIT_RS485;
+#else
+    irq = &instance->pipe_uart[UART_RS4851_CHL];
     if ((fifoBuf_getUsed(irq) == 0)
         || (fifoBuf_getUsed(rx) < 8)
         || (fifoBuf_peekByteB(rx, 0) != 0x68)
@@ -518,6 +530,7 @@ static __attribute__((noinline)) void dispatch_645_rs4851(stategrid_context_t * 
         return;
     }
     (void)fifoBuf_getByte(irq);
+#endif
     used = fifoBuf_getUsed(rx);
     while (fed < used)
     {
@@ -675,7 +688,13 @@ static void power_tick(stategrid_context_t *instance)
 static void second_tick(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
-
+#ifdef __arm__
+    if (ctx->irq_bits & SG_IRQ_BIT_RTC) {
+        ctx->irq_bits &= (uint8_t)~SG_IRQ_BIT_RTC;
+        if (ctx->ac_power_status == AC_POWER_ON) push_meter_event(instance, MSG_SECOND);
+        else push_lowpower_event(instance, MSG_SECOND);
+    }
+#else
     if (fifoBuf_getUsed(&ctx->pipe_rtc) > 0)
     {
         uint8_t byte = (uint8_t)fifoBuf_getByte(&ctx->pipe_rtc);
@@ -696,13 +715,25 @@ static void second_tick(stategrid_context_t *instance)
             stategrid_comm_publish_event(instance, ND_EVENT_TICK_SECOND);
         }
     }
+#endif
 }
 
 static void key_tick(stategrid_context_t *instance)
 {
     uint8_t keydly = 0;
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
-
+#ifdef __arm__
+    if (!(ctx->irq_bits & SG_IRQ_BIT_KEY)) return;
+    ctx->irq_bits &= (uint8_t)~SG_IRQ_BIT_KEY;
+    if (ctx->ac_power_status == AC_POWER_ON) {
+        push_meter_event(instance, MSG_PAGE_KEY_UP);
+    } else {
+        for (keydly = 0; keydly < keydlymax; keydly++) {
+            if (nd_board_key_released()) return;
+        }
+        push_lowpower_event(instance, MSG_PAGE_KEY_UP);
+    }
+#else
     if (fifoBuf_getUsed(&ctx->pipe_key) > 0)
     {
         uint8_t byte = (uint8_t)fifoBuf_getByte(&ctx->pipe_key);
@@ -732,6 +763,7 @@ static void key_tick(stategrid_context_t *instance)
             }
         }
     }
+#endif
 }
 
 static __attribute__((noinline)) void io_poll(stategrid_context_t *instance)

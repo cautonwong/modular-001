@@ -49,7 +49,25 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance)
 {
     struct nd_energy_ledger *ledger;
-
+#ifdef __arm__
+    ledger = &instance->ledger;
+    if (ledger->instance == NULL) {
+        ledger->mbase_cb = control_block(instance);
+        ledger->instance = instance;
+        ledger->store = instance->energy_store;
+        ledger->legacy_offset = instance->legacy_energy_offset;
+        ledger->legacy_flag_offset = instance->legacy_energy_flag_offset;
+        ledger->ec2_energy_index = instance->legacy_energy_ec2_energy_index;
+        ledger->ec2_month_index = instance->legacy_energy_ec2_month_index;
+        ledger->legacy_store_impl.ctx = instance;
+        ledger->legacy_store_impl.read = legacy_read;
+        ledger->legacy_store = &ledger->legacy_store_impl;
+        ledger->parameter_store.ctx = instance;
+        ledger->parameter_store.read = parameter_read;
+        ledger->restore_pending = 1;
+    }
+    return ledger;
+#else
     if (instance == NULL) {
         return NULL;
     }
@@ -72,6 +90,7 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
         ledger->restore_pending = 1;
     }
     return ledger;
+#endif
 }
 
 static void note_fault(nd_energy_ledger_t *handle)
@@ -153,6 +172,7 @@ static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
 {
     legacy_energy_sources_t sources;
 
+#ifndef __arm__
     if (handle->store == NULL) {
         import_arrays(state, handle->mbase_cb);
         return 0;
@@ -160,6 +180,7 @@ static int restore_book(nd_energy_ledger_t *handle, metering_state_t *state)
     if (handle->instance == NULL) {
         return -1;
     }
+#endif
     sources.eeprom = handle->legacy_store;
     sources.poweroff_offset = handle->legacy_offset;
     sources.flag_offset = handle->legacy_flag_offset;

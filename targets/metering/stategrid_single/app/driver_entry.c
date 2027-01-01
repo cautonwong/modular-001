@@ -338,6 +338,13 @@ void irq_transform_to_instance(stategrid_context_t * instance)
 #endif
     {
        fifo_irq = (uint8_t)fifoBuf_getByte(irq_fifo);
+#ifdef __arm__
+       if (fifo_irq == IRQ_RTC) ctx->irq_bits |= SG_IRQ_BIT_RTC;
+       else if (fifo_irq == IRQ_PMU) ctx->irq_bits |= SG_IRQ_BIT_KEY;
+       else if (fifo_irq == IRQ_RS485_RX_TM_OUT) ctx->irq_bits |= SG_IRQ_BIT_RS485;
+       else if (fifo_irq == IRQ_PLC_RX_TM_OUT) ctx->irq_bits |= SG_IRQ_BIT_PLC;
+       else if (fifo_irq == IRQ_IR_RX_TM_OUT) ctx->irq_bits |= SG_IRQ_BIT_IR;
+#else
        struct fifo_t *dst;
        uint8_t out_irq;
        switch(fifo_irq)
@@ -361,6 +368,7 @@ void irq_transform_to_instance(stategrid_context_t * instance)
                 continue;
        }
        fifoBuf_putByte(dst, out_irq);
+#endif
     }
 }
 

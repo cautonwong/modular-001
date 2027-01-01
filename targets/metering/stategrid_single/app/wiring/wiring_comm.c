@@ -20,17 +20,15 @@ void stategrid_comm_publish_power_event(stategrid_context_t *instance, uint8_t o
 
 int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
 {
+#ifndef __arm__
     uint8_t *buf;
     buf = nd_malloc(ctx, control_block_cache, 4);
-#ifndef __arm__
     if (buf == NULL) return -1;
-#endif
     fifoBuf_init(&ctx->pipe_rtc, buf, 4);
     buf = nd_malloc(ctx, control_block_cache, 8);
-#ifndef __arm__
     if (buf == NULL) return -1;
-#endif
     fifoBuf_init(&ctx->pipe_key, buf, 8);
+#endif
     ctx->apdu_cache = nd_malloc(ctx, control_block_cache, STG_698_APDU_CACHE_SIZE);
 #ifndef __arm__
     if (ctx->apdu_cache == NULL) return -1;
@@ -97,6 +95,14 @@ int fr_uart_timeout(void *ctx, uint8_t pid)
         return 1;
     }
 
+#ifdef __arm__
+    uint8_t bit = (uint8_t)(1u << index);
+    if (context->irq_bits & bit) {
+        context->irq_bits &= (uint8_t)~bit;
+        return 1;
+    }
+    return 0;
+#else
     if (fifoBuf_getUsed(&context->pipe_uart[index]) > 0) {
         uint8_t byte = (uint8_t)fifoBuf_getByte(&context->pipe_uart[index]);
 
@@ -105,4 +111,5 @@ int fr_uart_timeout(void *ctx, uint8_t pid)
         }
     }
     return 0;
+#endif
 }

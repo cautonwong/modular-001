@@ -166,6 +166,12 @@ typedef struct stategrid_context_t
 #ifdef __arm__
     uint8_t meter_ev_mask;
     uint8_t lowpower_ev_mask;
+    uint8_t irq_bits;
+#define SG_IRQ_BIT_RS485 (1u << 0)
+#define SG_IRQ_BIT_PLC   (1u << 1)
+#define SG_IRQ_BIT_IR    (1u << 2)
+#define SG_IRQ_BIT_RTC   (1u << 3)
+#define SG_IRQ_BIT_KEY   (1u << 4)
 #endif
     struct nd_fr698_report_state fr698_report;
     uint16_t resource_used[4];
@@ -203,9 +209,11 @@ typedef struct stategrid_context_t
 #endif
     /* Frequently accessed embedded structs ahead of cold storage blobs. */
     struct tm time;
+#ifndef __arm__
     struct fifo_t pipe_rtc;
     struct fifo_t pipe_key;
     struct fifo_t pipe_uart[4];
+#endif
     relay_control_ui_state_t relay_ui;
     stg698_connect_t cfg_connect;
 #ifndef __arm__
