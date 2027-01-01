@@ -11,7 +11,9 @@
 #include "domains/metering/pulse_lane.h"
 #include "targets/metering/stategrid_single/app/metering/metering_applications.h"
 #include "components/profiles/stategrid_single/include/resource_ids.h"
+#include "components/profiles/stategrid_single/include/resource_blocks.h"
 #include "targets/metering/stategrid_single/app/storage_device.h"
+#include "targets/metering/stategrid_single/app/sg_param_store.h"
 #include "components/profiles/stategrid_single/persistence/legacy_control_block.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_layout.h"
 #include "components/profiles/stategrid_single/persistence/legacy_energy_record.h"
@@ -55,10 +57,14 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
         ledger->mbase_cb = control_block(instance);
         ledger->instance = instance;
         ledger->store = instance->energy_store;
-        ledger->legacy_offset = instance->legacy_energy_offset;
-        ledger->legacy_flag_offset = instance->legacy_energy_flag_offset;
-        ledger->ec2_energy_index = instance->legacy_energy_ec2_energy_index;
-        ledger->ec2_month_index = instance->legacy_energy_ec2_month_index;
+        ledger->legacy_offset = SG_EE_OFF_PERSIST + 3u;
+        ledger->legacy_flag_offset = SG_EE_OFF_PERSIST + legacy_energy_ec_offset();
+        ledger->ec2_energy_index =
+            ((uint32_t)RES_DEV_EEPROM << 24)
+            + ((uint32_t)mbase_block_parameter_1 << 16) + Energy_block;
+        ledger->ec2_month_index =
+            ((uint32_t)RES_DEV_EEPROM << 24)
+            + ((uint32_t)mbase_block_parameter_1 << 16) + UseEnergy_block;
         ledger->legacy_store_impl.ctx = instance;
         ledger->legacy_store_impl.read = legacy_read;
         ledger->legacy_store = &ledger->legacy_store_impl;

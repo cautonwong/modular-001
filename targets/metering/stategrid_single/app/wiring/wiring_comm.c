@@ -29,8 +29,10 @@ int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
     if (buf == NULL) return -1;
     fifoBuf_init(&ctx->pipe_key, buf, 8);
 #endif
+#ifdef __arm__
+    ctx->apdu_cache = (uint8_t *)ctx + STG_RAM_OFF_CACHE;
+#else
     ctx->apdu_cache = nd_malloc(ctx, control_block_cache, STG_698_APDU_CACHE_SIZE);
-#ifndef __arm__
     if (ctx->apdu_cache == NULL) return -1;
 #endif
     return 0;
@@ -38,6 +40,20 @@ int stategrid_wiring_comm_buffers(stategrid_context_t *ctx)
 
 int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
 {
+#ifdef __arm__
+    uint8_t *base = (uint8_t *)ctx + STG_RAM_OFF_698;
+    ctx->dl698_scratch = base;
+    base += STG_ALIGN4(STG_698_SCRATCH_SIZE);
+    ctx->dl698_tx = base;
+    base += STG_ALIGN4(STG_698_TX_SIZE);
+    ctx->dl698_work = (nd698_apdu_work_t *)(void *)base;
+    base += STG_ALIGN4(sizeof(nd698_apdu_work_t));
+    ctx->dl698_work->apdu = base;
+    ctx->dl698_work->apdu_cap = STG_698_WORK_BUFFER_SIZE;
+    base += STG_ALIGN4(STG_698_WORK_BUFFER_SIZE);
+    ctx->dl698_work->response = base;
+    ctx->dl698_work->response_cap = STG_698_WORK_BUFFER_SIZE;
+#else
     static const uint16_t sizes[5] = {
         STG_698_SCRATCH_SIZE, STG_698_TX_SIZE,
         sizeof(nd698_apdu_work_t),
@@ -46,9 +62,7 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
     uint8_t *p[5];
     for (uint8_t i = 0; i < 5; i++) {
         p[i] = nd_malloc(ctx, control_block_698_name, sizes[i]);
-#ifndef __arm__
         if (p[i] == NULL) return -1;
-#endif
     }
     ctx->dl698_scratch = p[0];
     ctx->dl698_tx = p[1];
@@ -57,6 +71,7 @@ int stategrid_wiring_comm_698_block(stategrid_context_t *ctx)
     ctx->dl698_work->apdu_cap = STG_698_WORK_BUFFER_SIZE;
     ctx->dl698_work->response = p[4];
     ctx->dl698_work->response_cap = STG_698_WORK_BUFFER_SIZE;
+#endif
     return 0;
 }
 

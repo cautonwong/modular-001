@@ -72,6 +72,7 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         }
 #endif
         ctx->energy_store = nd_pulse_snapshot_port(&ctx->energy_store_storage);
+#ifndef __arm__
         ctx->legacy_energy_offset = persistent_addr + 3u;
         ctx->legacy_energy_flag_offset =
             persistent_addr + legacy_energy_ec_offset();
@@ -81,6 +82,9 @@ int stategrid_wiring_storage_resources(stategrid_context_t *ctx)
         ctx->legacy_energy_ec2_month_index =
             ((uint32_t)RES_DEV_EEPROM << 24)
             + ((uint32_t)mbase_block_parameter_1 << 16) + UseEnergy_block;
+#else
+        (void)persistent_addr;
+#endif
         /* Bind the singleton ledger once, before any read path can build a
          * handle from mbase alone and miss the store. */
         (void)metering_energy_ledger_from_instance(ctx);

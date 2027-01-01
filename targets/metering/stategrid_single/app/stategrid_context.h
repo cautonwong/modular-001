@@ -174,7 +174,9 @@ typedef struct stategrid_context_t
 #define SG_IRQ_BIT_KEY   (1u << 4)
 #endif
     struct nd_fr698_report_state fr698_report;
+#ifndef __arm__
     uint16_t resource_used[4];
+#endif
     uint8_t *dl698_scratch;
     uint8_t *dl698_tx;
     uint8_t *apdu_cache;
@@ -183,7 +185,9 @@ typedef struct stategrid_context_t
     struct nd_demand_adapter *demand;
     nd_pulse_store_t *energy_store;
     metering_state_t *energy;
+#ifndef __arm__
     struct load_control_state *relay_control;
+#endif
 #ifndef __arm__
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
@@ -200,10 +204,12 @@ typedef struct stategrid_context_t
 #endif
     uint32_t ms;
     uint32_t ac_power_off_sec_cnt;
+#ifndef __arm__
     uint32_t legacy_energy_offset;
     uint32_t legacy_energy_flag_offset;
     uint32_t legacy_energy_ec2_energy_index;
     uint32_t legacy_energy_ec2_month_index;
+#endif
 #ifdef ND_RESOURCE_TOOL_TEST
     const struct resource_table_t *resource_table;
 #endif

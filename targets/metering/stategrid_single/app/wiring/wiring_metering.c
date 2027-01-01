@@ -21,7 +21,11 @@ int stategrid_wiring_metering_mbase(stategrid_context_t *ctx)
 
 int stategrid_wiring_metering_regions(stategrid_context_t *ctx)
 {
+#ifndef __arm__
     memset(ctx->mbase, 0x00, STG_RAM_MBASE_USED);
+#else
+    (void)ctx;
+#endif
     return 0;
 }
 

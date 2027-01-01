@@ -47,6 +47,7 @@ _Static_assert(mbase_block_event_flash2 == mbase_block_event_flash1 + 1
                    && public_block_flash == mbase_block_event_flash1 + 2,
                "Flash block ids must stay contiguous");
 
+#ifndef __arm__
 static const uint8_t k_ram_id[3] = {
     control_block_cache, control_block_698_name, control_block_645
 };
@@ -60,6 +61,7 @@ static const uint16_t k_ram_off[4] = {
 _Static_assert(3u <= (sizeof(((stategrid_context_t *)0)->resource_used)
                       / sizeof(((stategrid_context_t *)0)->resource_used[0])),
                "RAM blocks exceed stategrid_context_t.resource_used slots");
+#endif
 
 static int sim_alloc_check(void)
 {
@@ -91,9 +93,15 @@ stategrid_context_t *stategrid_context_create(uint8_t device_name,
     (void)device_name;
     (void)resource_blok_size;
     (void)resource_block_name;
+#ifdef __arm__
+    (void)size;
+    stategrid_context_t *instance = (stategrid_context_t *)(uintptr_t)first_addr;
+    memset(instance, 0, STG_RAM_ARENA_SIZE);
+#else
     if (size < sizeof(stategrid_context_t) || sim_alloc_check() < 0) return NULL;
     stategrid_context_t *instance = (stategrid_context_t *)(uintptr_t)first_addr;
     memset(instance, 0, sizeof(*instance));
+#endif
     instance->board = stategrid_board_root();
 #ifdef ND_FIRMWARE_SIM
     for (uint8_t i = 0u; i < STG_RAM_METADATA_DEVICES + STG_RAM_METADATA_BLOCKS; i++) {
@@ -110,18 +118,9 @@ int16_t nd_size(void *instance, uint8_t *buf, uint32_t id)
 }
 #endif
 
+#ifndef __arm__
 void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size)
 {
-#ifdef __arm__
-    uint32_t i = (block_name == control_block_cache) ? 0u
-               : (block_name == control_block_698_name) ? 1u : 2u;
-    uint32_t bytes = (size + 3u) & ~3u;
-    uint32_t used = instance->resource_used[i];
-    instance->resource_used[i] = (uint16_t)(used + bytes);
-    uint8_t *p = (uint8_t *)instance + k_ram_off[i] + used;
-    memset(p, 0, bytes);
-    return p;
-#else
     if (instance == NULL || sim_alloc_check() < 0) return NULL;
     for (uint32_t i = 0u; i < 3u; i++) {
         if (k_ram_id[i] != block_name) continue;
@@ -136,8 +135,8 @@ void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size
         return p;
     }
     return NULL;
-#endif
 }
+#endif
 
 int get_device_used(stategrid_context_t *instance, uint8_t device_name,
                     uint32_t *used)

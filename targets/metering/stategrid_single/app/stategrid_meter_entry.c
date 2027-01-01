@@ -382,6 +382,25 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
 #endif
     link->channel = channel;
 
+#ifdef __arm__
+    {
+        uint32_t link_idx = (uint32_t)(link - ctx->dl698_links);
+        uint8_t *base = (uint8_t *)ctx + STG_RAM_OFF_698 + STG_698_SHARED_SIZE
+                        + link_idx * STG_698_CHANNEL_SIZE;
+        link->engine = base;
+        base += STG_ALIGN4(STG_698_ENGINE_STORAGE);
+        link->in = (struct fifo_t *)(void *)base;
+        base += STG_ALIGN4(sizeof(struct fifo_t));
+        buffer = base;
+        base += STG_ALIGN4(STG_698_WIRE_FRAME_MAX);
+        link->out = (struct fifo_t *)(void *)base;
+        fifo = link->out;
+        base += STG_ALIGN4(sizeof(struct fifo_t));
+        out_buf = base;
+        base += STG_ALIGN4(STG_698_TX_SIZE);
+        rx_buf = base;
+    }
+#else
     {
         const uint16_t alloc_sizes[6] = {
             (uint16_t)engine_size,
@@ -400,12 +419,11 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
         fifo = link->out;
         out_buf = alloc_p[4];
         rx_buf = alloc_p[5];
-#ifndef __arm__
         for (uint8_t i = 0; i < 6; i++) {
             if (alloc_p[i] == NULL) { return false; }
         }
-#endif
     }
+#endif
     fifoBuf_init(link->in, buffer, STG_698_WIRE_FRAME_MAX);
     fifoBuf_init(fifo, out_buf, STG_698_TX_SIZE);
 
@@ -943,9 +961,11 @@ stategrid_wiring_all(stategrid_context_t *instance)
         stategrid_645_link_t *server = &ctx->dl645_link;
         nd645_engine_bind_t bind;
 
+#ifdef __arm__
+        server->engine = (uint8_t *)instance + STG_RAM_OFF_645;
+#else
         server->engine = nd_malloc(instance, control_block_645,
                                    nd645_engine_size());
-#ifndef __arm__
         if (server->engine == NULL)
         {
             return -1;
