@@ -75,11 +75,20 @@ static __attribute__((noinline)) void backup_oad_645(void *instance,
     sg_param_write(port, dst_id, tmp, len);
 }
 
+#ifdef __arm__
+static void __attribute__((noinline))
+ee_static_write_arm(uint16_t off, void *buf, uint16_t len)
+{
+    sg_ee_region_io(NULL, SG_EE_STATIC, off, buf, len, 1);
+}
+#define ee_static_write(port, off, buf, len) ((void)(port), ee_static_write_arm((off), (buf), (len)))
+#else
 static void __attribute__((noinline))
 ee_static_write(void *port, uint16_t off, void *buf, uint16_t len)
 {
     sg_ee_region_io(port, SG_EE_STATIC, off, buf, len, 1);
 }
+#endif
 
 static void bcd_rev(uint8_t *dst, const uint8_t *src, uint8_t n)
 {

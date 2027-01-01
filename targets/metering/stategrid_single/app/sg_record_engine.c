@@ -151,8 +151,14 @@ static __attribute__((noinline)) void flag_change(void *instance, uint16_t id,
     *byte = set ? (uint8_t)(*byte | bit) : (uint8_t)(*byte & ~bit);
 }
 
+#ifdef __arm__
+uint8_t get_activeflag_arm(uint16_t RecordId)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 uint8_t get_activeflag(void *instance, uint16_t RecordId)
 {
+#endif
     return (uint8_t)((*flag_byte(instance, RecordId, 0) >> (RecordId & 7u)) & 1u);
 }
 
@@ -205,9 +211,16 @@ void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId,
     }
 }
 
+#ifdef __arm__
+void record_event_no_mesg_pro_arm(uint16_t RecordId, uint8_t *payload, int mode)
+{
+    void *instance = stategrid_arm_ctx();
+    void *task = NULL;
+#else
 void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId,
                               uint8_t *payload, int mode)
 {
+#endif
     (void)task;
     (void)payload;
     uint16_t id = mode_id(RecordId, mode);
@@ -593,8 +606,14 @@ int nd_event_active_report_clear(void *ctx)
  * ------------------------------------------------------------------------- */
 
 __attribute__((noinline))
+#ifdef __arm__
+int recv_record_process_arm(uint16_t record_id, uint8_t *payload)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int recv_record_process(void *instance, uint16_t record_id, uint8_t *payload)
 {
+#endif
     if (instance == NULL) {
         return 0;
     }
@@ -784,8 +803,14 @@ int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag)
  * Clear & reset paths
  * ------------------------------------------------------------------------- */
 
+#ifdef __arm__
+int clr_last_bill_time_arm(uint32_t ID)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int clr_last_bill_time(void *instance, uint32_t ID)
 {
+#endif
     return sg_param_write(instance, (uint16_t)ID, init_zero_pool, 6u);
 }
 

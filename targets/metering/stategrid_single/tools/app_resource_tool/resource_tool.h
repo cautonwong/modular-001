@@ -73,6 +73,7 @@ int get_device_used(stategrid_context_t *instance, uint8_t device_name,
 void *nd_malloc(stategrid_context_t *instance, uint8_t block_name, uint32_t size);
 int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
 
+#ifndef __arm__
 int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t buf_size, struct circular_info_t *info);
 int nd_log_clean_port(void *ctx, uint32_t index);
@@ -80,6 +81,7 @@ int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t unit_size);
 int16_t nd_log_append_revise_port(void *ctx, uint32_t index, uint8_t *buf,
                                   uint16_t offset, uint16_t unit_size);
+#endif
 uint16_t nd_log_append_rollback(void *instance, uint32_t index,
                                 uint8_t public_flash_name,
                                 uint32_t last_time, uint32_t curr_time);

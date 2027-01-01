@@ -229,6 +229,34 @@ static __attribute__((noinline)) int16_t param_io(
     return verify_io(ctx, (uint8_t *)buf, &req) < 0 ? -1 : (int16_t)len;
 }
 
+#ifdef __arm__
+int16_t sg_param_read_arm(uint16_t id, void *buf, uint16_t len)
+{
+    return param_io(stategrid_arm_ctx(), (4u << 16) | id, buf, len);
+}
+
+int16_t sg_param_write_arm(uint16_t id, const void *buf, uint16_t len)
+{
+    return param_io(stategrid_arm_ctx(), (5u << 16) | id, (void *)(uintptr_t)buf, len);
+}
+
+int16_t sg_param1_io_arm(uint16_t id, void *buf, uint16_t len, uint8_t is_write)
+{
+    uint32_t w = (is_write != 0u) ? 1u : 0u;
+    int16_t ret = -1;
+    for (uint32_t s = 0u; s < 2u; s++) {
+        ret = param_io(stategrid_arm_ctx(), (((s << 1) | w) << 16) | id, buf, len);
+        if (w ? (ret < 0) : (ret >= 0)) break;
+    }
+    return ret;
+}
+
+int16_t sg_ee_region_io_arm(uint8_t reg_wr, uint16_t off, void *buf, uint16_t len)
+{
+    stategrid_context_t *instance = stategrid_arm_ctx();
+    uint8_t region = reg_wr >> 1;
+    uint8_t is_write = reg_wr & 1u;
+#else
 int16_t sg_param_read(void *ctx, uint16_t id, void *buf, uint16_t len)
 {
     return param_io(ctx, (4u << 16) | id, buf, len);
@@ -255,6 +283,7 @@ int16_t sg_ee_region_io(void *ctx, uint8_t region, uint16_t off, void *buf,
                         uint16_t len, uint8_t is_write)
 {
     stategrid_context_t *instance = ctx;
+#endif
     uint32_t limit = (region == SG_EE_PERSIST) ? STG_RAM_MBASE_PERSISTENT_SIZE
                                                : STG_RAM_MBASE_STATIC_SIZE;
     uint32_t sbase = nd_mbase_offset_static_section_start();
@@ -659,10 +688,17 @@ uint16_t nd_log_append_rollback(void *ctx, uint32_t index,
 }
 
 __attribute__((noinline))
+#ifdef __arm__
+int16_t nd_log_output_port_arm(uint32_t index, uint8_t *buf,
+                               uint16_t buf_size, struct circular_info_t *info)
+{
+    stategrid_context_t *instance = stategrid_arm_ctx();
+#else
 int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t buf_size, struct circular_info_t *info)
 {
     stategrid_context_t *instance = ctx;
+#endif
     log_pair_t pair;
     if (info == NULL || buf == NULL
         || log_open(instance, index, &pair, 0u) < 0) {
@@ -690,10 +726,17 @@ int16_t nd_log_output_port(void *ctx, uint32_t index, uint8_t *buf,
     return (int16_t)unit;
 }
 
+#ifdef __arm__
+int nd_log_clean_port_arm(uint32_t index)
+{
+    static const uint8_t k_zero[sizeof(struct log_manager_t) + 2u] = { 0 };
+    stategrid_context_t *instance = stategrid_arm_ctx();
+#else
 int nd_log_clean_port(void *ctx, uint32_t index)
 {
     static const uint8_t k_zero[sizeof(struct log_manager_t) + 2u] = { 0 };
     stategrid_context_t *instance = ctx;
+#endif
     log_pair_t pair;
     if (log_resolve(instance, index, &pair) < 0) return -1;
     return nd_eeprom_storage_write(instance, pair.base2, k_zero,
@@ -744,6 +787,18 @@ static __attribute__((noinline)) int16_t log_write_op(
     return (int16_t)unit_size;
 }
 
+#ifdef __arm__
+int16_t nd_log_append_port_arm(uint32_t index, uint8_t *buf, uint16_t unit_size)
+{
+    return log_write_op(stategrid_arm_ctx(), index, buf, unit_size, -1);
+}
+
+int16_t nd_log_append_revise_port_arm(uint32_t index, uint8_t *buf,
+                                      uint16_t offset, uint16_t unit_size)
+{
+    return log_write_op(stategrid_arm_ctx(), index, buf, unit_size, (int32_t)offset);
+}
+#else
 int16_t nd_log_append_port(void *ctx, uint32_t index, uint8_t *buf,
                            uint16_t unit_size)
 {
@@ -755,3 +810,4 @@ int16_t nd_log_append_revise_port(void *ctx, uint32_t index, uint8_t *buf,
 {
     return log_write_op(ctx, index, buf, unit_size, (int32_t)offset);
 }
+#endif

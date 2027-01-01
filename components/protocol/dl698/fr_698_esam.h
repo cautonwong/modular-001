@@ -67,7 +67,12 @@ struct esam_data_t
 int fr_698_handle_esam(void *instance, struct esam_698_input_t *p_input, struct esam_698_output_t *p_output);
 
 int read_esam_data(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
+#ifdef __arm__
+int write_esam_arm(uint32_t addr, uint8_t *buf, uint16_t len);
+#define write_esam(inst, addr, buf, len) ((void)(inst), write_esam_arm((addr), (buf), (len)))
+#else
 int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len);
+#endif
 int read_esam_no(void *instance, uint8_t *esam_info, uint16_t capacity);
 int read_esam_info(void *instance, uint8_t *esam_info, uint16_t capacity,
                    uint8_t index);

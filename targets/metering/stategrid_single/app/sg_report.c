@@ -473,8 +473,16 @@ static __attribute__((noinline)) void report_event_out(
     nd_platform_event_output_set(plat, active);
 }
 
+#ifdef __arm__
+static __attribute__((noinline)) void event_out_sg_arm(void);
+#define event_out_sg(sg) ((void)(sg), event_out_sg_arm())
+static __attribute__((noinline)) void event_out_sg_arm(void)
+{
+    stategrid_context_t *sg = stategrid_arm_ctx();
+#else
 static __attribute__((noinline)) void event_out_sg(stategrid_context_t *sg)
 {
+#endif
     nd_dl698_report_list_t *list = &sg->work.work.report.list;
     const nd_dl698_report_list_t *list_ptr =
         (list_read(sg, ND_DL698_REPORT_CHANNEL_PLC, sg->work.work.report.wire,

@@ -590,6 +590,13 @@ __no_init uint8_t nd_memory[STG_RAM_ARENA_SIZE]; //26
 
 stategrid_board_state_t stategrid_board;
 
+#ifdef __arm__
+stategrid_context_t *stategrid_arm_ctx(void)
+{
+    return (stategrid_context_t *)nd_memory;
+}
+#endif
+
 struct ndv_time_link *ndv_time_link_root(void)
 {
     return &stategrid_board.time_link;

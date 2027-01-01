@@ -58,9 +58,15 @@
  * ------------------------------------------------------------------------- */
 
 __attribute__((noinline))
+#ifdef __arm__
+void sg_persist_io_arm(uint32_t off, uint8_t *buf, uint16_t len, uint8_t is_write)
+{
+    void *ctx = stategrid_arm_ctx();
+#else
 void sg_persist_io(void *ctx, uint32_t off, uint8_t *buf, uint16_t len,
                    uint8_t is_write)
 {
+#endif
     sg_ee_region_io(ctx, SG_EE_PERSIST, PERSISTENT_OFF(off), buf, len, is_write);
 }
 

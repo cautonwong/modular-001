@@ -768,9 +768,15 @@ const uint16_t fr698_remote_oi[] =
 /* The record catalog is generated (object/generated/nd_obj_record_table.inc)
  * and resolved by nd_obj_record; this is the app/645-facing compatibility
  * shape of the same data. */
+#ifdef __arm__
+int get_record_id_info_arm(uint32_t oad, struct record_storage_id_info_t *info)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int get_record_id_info(void *instance, uint32_t oad,
                        struct record_storage_id_info_t *info)
 {
+#endif
     const nd_obj_record_t *record;
     nd_obj_record_addr_t addr;
 
@@ -809,8 +815,14 @@ static void capture_head_append(uint32_t *rcsd_list,
     }
 }
 
+#ifdef __arm__
+int get_capture_list_arm(uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode)
 {
+#endif
     uint8_t num = 0, head_count = 0, kept = 0;
     uint8_t schemNo = get_OAD_Schem(oad);
     uint8_t filter = ((oad & 0xFFFF0000u) == 0x50020000u);
@@ -1681,8 +1693,14 @@ const uint8_t  init_ZeroLineErrS_oad[]  = { 0x02, U32toBufMSB(0x20012201), U32to
 
 
 
+#ifdef __arm__
+uint8_t read_event_report_flag_mode_arm(uint32_t oad, uint8_t mode)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode)
 {
+#endif
     nd_obj_record_addr_t addr;
     uint8_t value = 0u;
 

@@ -280,6 +280,9 @@ static inline void *stategrid_metering_input_port(const stategrid_context_t *ctx
     return (void *)ctx;
 }
 
+#ifdef __arm__
+stategrid_context_t *stategrid_arm_ctx(void);
+#endif
 void stategrid_context_init(stategrid_context_t *ctx);
 void stategrid_context_set_mbase(stategrid_context_t *ctx,
                                  struct mbase_control_block_t *mbase);

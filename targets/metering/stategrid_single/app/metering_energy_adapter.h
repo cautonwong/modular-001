@@ -26,8 +26,13 @@ struct mbase_control_block_t;
  * root through the instance; from_mbase keeps that binding for read-only
  * callers.
  */
+#ifdef __arm__
+nd_energy_ledger_t *metering_energy_ledger_arm(void);
+#define metering_energy_ledger_from_instance(inst) ((void)(inst), metering_energy_ledger_arm())
+#else
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance);
+#endif
 
 /* Commit the book before a power-off save. Returns 0 when durable or when no
  * store is bound; -1 on a storage fault. */

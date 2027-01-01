@@ -74,7 +74,12 @@ struct format_conversion_t
     int (*format_fun)(void *instance, uint32_t oad_req, uint32_t oad_src, uint8_t *des, uint8_t* src, enum format_conversion_mode mode, struct format_conversion_t *fc);
 };
 
+#ifdef __arm__
+int get_record_id_info_arm(uint32_t oad, struct record_storage_id_info_t* info);
+#define get_record_id_info(inst, oad, info) ((void)(inst), get_record_id_info_arm((oad), (info)))
+#else
 int get_record_id_info(void *instance, uint32_t oad, struct record_storage_id_info_t* info);
+#endif
 int16_t nd_size(void *instance, uint8_t *buf, uint32_t id);
 int record_change_format(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
 int record_change_format_645(void *instance, uint8_t *des, uint8_t* src, uint32_t oad_req, uint32_t oad_src, enum format_conversion_mode mode);
@@ -99,8 +104,17 @@ struct event_duration_t
 };
 
 
+#ifndef __arm__
 void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
+#endif
+#ifdef __arm__
+void record_event_no_mesg_pro_arm(uint16_t RecordId, uint8_t* payload, int mode);
+#define record_event_no_mesg_pro(inst, task, rid, pl, mode) ((void)(inst), (void)(task), record_event_no_mesg_pro_arm((rid), (pl), (mode)))
+uint8_t get_activeflag_arm(uint16_t RecordId);
+#define get_activeflag(inst, rid) ((void)(inst), get_activeflag_arm((rid)))
+#else
 uint8_t get_activeflag(void *instance, uint16_t RecordId);
+#endif
 
 void set_activeflag(void *instance, uint16_t RecordId);
 void clr_activeflag(void *instance, uint16_t RecordId);
@@ -112,7 +126,9 @@ void clr_event_duration(void *instance, uint16_t RecordId);
 void send_recordflag_mesg(void *instance, void *task, uint16_t RecordId, uint8_t* payload);
 void send_event_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
 int get_struct_event_para_t(void *instance, uint32_t oad, uint8_t* buf,  uint8_t* dar);
+#ifndef __arm__
 void record_event_no_mesg_pro(void *instance, void *task, uint16_t RecordId, uint8_t* payload, int mode);
+#endif
 
 int event_clr(void *instance);
 int freeze_clr(void *instance);
@@ -122,16 +138,30 @@ int record_rollback_after_set_time(void *instance, uint8_t finish_check);
 int modify_capture_clr_pro(void *instance, uint32_t oad);
 
 int MeterWr_obj_list_clear(void *instance, void *task, void *mesg);
+#ifdef __arm__
+int clr_last_bill_time_arm(uint32_t ID);
+#define clr_last_bill_time(inst, id) ((void)(inst), clr_last_bill_time_arm((id)))
+#else
 int clr_last_bill_time(void *instance, uint32_t ID);
+#endif
 int event_poweroff_save(void *instance, void *pipeline, void *mesg);
 void write_powerdown_time(void *instance);
 int trigger_MeterWr645_record(void *instance, uint32_t DI645, uint8_t tag);
 
 //ⲿӿ
 extern void rtc_format_change_from_tm(struct tm *time, uint8_t* p);
+#ifdef __arm__
+int recv_record_process_arm(uint16_t record_id, uint8_t* payload);
+int get_capture_list_arm(uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
+uint8_t read_event_report_flag_mode_arm(uint32_t oad, uint8_t mode);
+#define recv_record_process(inst, rid, pl) ((void)(inst), recv_record_process_arm((rid), (pl)))
+#define get_capture_list(inst, oad, list, mode) ((void)(inst), get_capture_list_arm((oad), (list), (mode)))
+#define read_event_report_flag_mode(inst, oad, mode) ((void)(inst), read_event_report_flag_mode_arm((oad), (mode)))
+#else
 extern int recv_record_process(void *instance, uint16_t record_id, uint8_t* payload);
 extern int get_capture_list(void *instance, uint32_t oad, uint32_t *rcsd_list, uint8_t mode);
 extern uint8_t read_event_report_flag_mode(void *instance, uint32_t oad, uint8_t mode);
+#endif
 extern uint8_t get_event_oad_class(uint32_t oad);
 extern void report_645state_judge(void *instance, uint32_t OAD_State698);
 extern uint8_t report_stat_reset_from_3320_698(void *instance, uint32_t OAD_State698);

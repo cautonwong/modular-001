@@ -393,9 +393,19 @@ static __attribute__((noinline)) int sg_read_finish(void *instance,
     return (ret < 0) ? ret : (int)sg_copy_out(x, out, out_cap);
 }
 
+#ifdef __arm__
+static __attribute__((noinline)) int sg_read_64_arm(uint32_t head,
+                                                    uint8_t *out, uint16_t cap);
+#define sg_read_64(inst, head, out, cap) ((void)(inst), sg_read_64_arm((head), (out), (cap)))
+static __attribute__((noinline)) int sg_read_64_arm(uint32_t head,
+                                                    uint8_t *out, uint16_t cap)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 static __attribute__((noinline)) int sg_read_64(void *instance, uint32_t head,
                                                 uint8_t *out, uint16_t cap)
 {
+#endif
     uint8_t tmpbuf[64];
     sg_xchg_t x;
 
@@ -429,8 +439,14 @@ uint16_t software_esam_check(void *instance, uint8_t *key, uint8_t *rn,
     return sg_copy_out(&x, outbuf, 0u);
 }
 
+#ifdef __arm__
+int write_esam_arm(uint32_t addr, uint8_t *buf, uint16_t len)
+{
+    void *instance = stategrid_arm_ctx();
+#else
 int write_esam(void *instance, uint32_t addr, uint8_t *buf, uint16_t len)
 {
+#endif
     int n = sg_cache_1(instance, __builtin_bswap32(addr), buf, len);
 
     if (n > 0) {

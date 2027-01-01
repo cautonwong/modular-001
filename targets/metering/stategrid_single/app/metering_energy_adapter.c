@@ -47,6 +47,13 @@ static struct mbase_control_block_t *control_block(stategrid_context_t *instance
     return instance->mbase;
 }
 
+#ifdef __arm__
+__attribute__((noinline))
+nd_energy_ledger_t *metering_energy_ledger_arm(void)
+{
+    return &stategrid_arm_ctx()->ledger;
+}
+#else
 nd_energy_ledger_t *metering_energy_ledger_from_instance(
     stategrid_context_t *instance)
 {
@@ -98,6 +105,7 @@ nd_energy_ledger_t *metering_energy_ledger_from_instance(
     return ledger;
 #endif
 }
+#endif
 
 static void note_fault(nd_energy_ledger_t *handle)
 {
