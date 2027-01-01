@@ -121,6 +121,12 @@ int nd_sg698_dispatch(void *ctx, const nd_dl698_object_req_t *req,
                       nd_dl698_object_rsp_t *rsp);
 int nd_sg698_read_oad(void *ctx, uint32_t oad, uint8_t *buf,
                       uint16_t capacity);
+#ifdef __arm__
+int nd_sg698_read_oad_arm(uint32_t oad, uint8_t *buf, uint16_t capacity);
+#ifndef ND_OBJ_DISPATCH_IMPL
+#define nd_sg698_read_oad(ctx, oad, buf, cap) ((void)(ctx), nd_sg698_read_oad_arm((oad), (buf), (cap)))
+#endif
+#endif
 int nd_sg698_oad_supported(void *ctx, uint32_t oad);
 
 #endif /* ND_OBJ_MODEL_H */

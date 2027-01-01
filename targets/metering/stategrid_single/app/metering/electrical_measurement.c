@@ -149,10 +149,25 @@ static __attribute__((noinline)) uint8_t adj_phase_offset(int32_t err_q16,
 }
 
 #ifdef __arm__
-static __attribute__((noinline)) nd_rn8209_t *rn8209_dev_arm(void)
+static inline nd_rn8209_t *rn8209_dev_arm(void)
 {
     return board_rn8209(stategrid_board_root());
 }
+static __attribute__((noinline)) int rn_cmd_arm(uint8_t cmd)
+{
+    return nd_rn8209_command(rn8209_dev_arm(), cmd);
+}
+static __attribute__((noinline)) int rn_wr_arm(uint8_t reg, const void *buf, uint8_t len)
+{
+    return nd_rn8209_write(rn8209_dev_arm(), reg, buf, len);
+}
+static __attribute__((noinline)) int rn_rd_arm(uint8_t reg, void *buf, uint8_t len)
+{
+    return nd_rn8209_read(rn8209_dev_arm(), reg, buf, len);
+}
+#define nd_rn8209_command(dev, cmd) ((void)(dev), rn_cmd_arm((cmd)))
+#define nd_rn8209_write(dev, reg, buf, len) ((void)(dev), rn_wr_arm((reg), (buf), (len)))
+#define nd_rn8209_read(dev, reg, buf, len) ((void)(dev), rn_rd_arm((reg), (buf), (len)))
 static __attribute__((noinline)) int16_t ee_read_arm(uint16_t id, void *buf, uint16_t len)
 {
     return sg_param1_io(NULL, id, buf, len, 0u);

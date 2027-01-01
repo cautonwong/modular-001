@@ -1,3 +1,4 @@
+#define ND_OBJ_DISPATCH_IMPL 1
 /* Native C11 State Grid 698 object dispatcher. */
 
 #include <stddef.h>

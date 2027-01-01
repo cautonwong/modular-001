@@ -195,3 +195,11 @@ int dl698_parameter_read(void *ctx, dl698_parameter_t parameter,
     return sg_param_read(ctx, id, buffer, (uint16_t)length) < 0
            ? -1 : 0;
 }
+
+#ifdef __arm__
+#undef nd_sg698_read_oad
+int nd_sg698_read_oad_arm(uint32_t oad, uint8_t *buf, uint16_t capacity)
+{
+    return nd_sg698_read_oad(stategrid_arm_ctx(), oad, buf, capacity);
+}
+#endif
