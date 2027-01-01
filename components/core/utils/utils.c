@@ -46,7 +46,7 @@ uint8_t swap_byte_bit(uint8_t hex)
 /*  输入参数：BCD：单字节BCD码数据                                     */
 /*  输出参数：单字节HEX码数据                                          */
 /***********************************************************************/
-unsigned char BCD_BYTE( unsigned char BCD )
+__attribute__((noinline)) unsigned char BCD_BYTE( unsigned char BCD )
 {
     return bcd_to_hex(BCD);
 }
@@ -268,7 +268,7 @@ void date_from_timestamp(uint32_t timestamp, DateTimeT *date_time)
 	date_time->mday = (uint8_t)(days + 1);
 }
 
-uint16_t buf_to_uint16_msb(uint8_t* buf)
+__attribute__((noinline)) uint16_t buf_to_uint16_msb(uint8_t* buf)
 {
 	return ((uint16_t)buf[0] << 8) + buf[1];
 }

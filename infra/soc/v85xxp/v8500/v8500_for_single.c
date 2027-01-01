@@ -834,7 +834,7 @@ void mcu_timer_ctrl(uint32_t period_ms, uint8_t index, uint8_t stop_or_start)
 
 }
 
-void  mcu_clear_watchdog(void)
+__attribute__((noinline)) void  mcu_clear_watchdog(void)
 {
     PMU->WDTCLR = WDTCLR_KEY;
 }

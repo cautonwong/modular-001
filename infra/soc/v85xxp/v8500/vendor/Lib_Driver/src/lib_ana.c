@@ -28,7 +28,7 @@
                 ANA_STATUS_LOCKH   
   * @retval Analog status
   */
-uint8_t ANA_GetStatus(uint32_t StatusMask)
+__attribute__((noinline)) uint8_t ANA_GetStatus(uint32_t StatusMask)
 {
   /* Check parameters */
   assert_parameters(IS_ANA_STATUS(StatusMask));  
