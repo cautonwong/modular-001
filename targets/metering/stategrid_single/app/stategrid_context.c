@@ -65,8 +65,7 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
     req.interval_special = 0;
     uint16_t capacity = bufsize;
 
-    if ((ctx == NULL) || (ctx->dl698_record_ctx == NULL)
-        || (ctx->dl698_record_ctx == NULL) || (buf == NULL)) {
+    if ((ctx == NULL) || (ctx->dl698_record_ctx == NULL) || (buf == NULL)) {
         return 0;
     }
     if (capacity > 3u) {
@@ -89,16 +88,21 @@ int stategrid_dl698_read_record_data(void *instance, uint8_t *buf,
 void stategrid_context_init(stategrid_context_t *ctx)
 {
     stategrid_board_state_t *board = stategrid_board_root();
+#ifndef __arm__
     fifoBuf_init(&board->app.queues.meter_events,
                  board->app.queues.meter_events_buf,
                  sizeof(board->app.queues.meter_events_buf));
     fifoBuf_init(&board->app.queues.lowpower_events,
                  board->app.queues.lowpower_events_buf,
                  sizeof(board->app.queues.lowpower_events_buf));
-    fifoBuf_init(&board->app.queues.records, board->app.queues.records_buf,
-                 sizeof(board->app.queues.records_buf));
     ctx->meter_events = &board->app.queues.meter_events;
     ctx->lowpower_events = &board->app.queues.lowpower_events;
+#else
+    ctx->meter_ev_mask = 0;
+    ctx->lowpower_ev_mask = 0;
+#endif
+    fifoBuf_init(&board->app.queues.records, board->app.queues.records_buf,
+                 sizeof(board->app.queues.records_buf));
     ctx->records = &board->app.queues.records;
     ctx->cfg_connect = stategrid_698_default_connect(0);
     /* The link starts unauthenticated until CONNECT negotiates a mode. */

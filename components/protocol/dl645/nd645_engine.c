@@ -135,8 +135,13 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
     nd645_command_result_t result;
     uint16_t len;
     uint16_t first;
+#ifdef __arm__
+    ctx.port = NULL;
+    ctx.port_ctx = engine->bind.meter;
+#else
     ctx.port = engine->bind.object_port;
     ctx.port_ctx = engine->bind.object_ctx;
+#endif
     ctx.scratch = engine->bind.scratch;
     ctx.link = &engine->link;
     ctx.tsa = engine->bind.tsa;
@@ -176,7 +181,7 @@ static void process_object(nd645_engine_t *engine, const nd645_route_t *route)
                 (uint16_t)(engine->bind.scratch.cap - len), 0
             };
             #if defined(__arm__)
-            int added = nd645_link_follow_report(engine->bind.follow_ctx,
+            int added = nd645_link_follow_report(engine->bind.meter,
                                                    out);
 #else
             int added = engine->bind.follow_report(engine->bind.follow_ctx,

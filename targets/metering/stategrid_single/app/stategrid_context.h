@@ -71,7 +71,9 @@ typedef struct {
 typedef struct {
     void *engine;
     void *meter;
+#ifndef __arm__
     nd645_effect_t effects[4];
+#endif
 } stategrid_645_link_t;
 
 struct nd_energy_ledger {
@@ -161,6 +163,10 @@ typedef struct stategrid_context_t
     uint8_t reset_flag;
     uint8_t need_data_recovery;
     uint8_t storage_fault;
+#ifdef __arm__
+    uint8_t meter_ev_mask;
+    uint8_t lowpower_ev_mask;
+#endif
     struct nd_fr698_report_state fr698_report;
     uint16_t resource_used[4];
     uint8_t *dl698_scratch;
@@ -172,14 +178,20 @@ typedef struct stategrid_context_t
     nd_pulse_store_t *energy_store;
     metering_state_t *energy;
     struct load_control_state *relay_control;
+#ifndef __arm__
     struct fifo_t *meter_events;
     struct fifo_t *lowpower_events;
+#endif
     struct fifo_t *records;
     nd_dl698_report_ctx_t *dl698_report_ctx;
+#ifndef __arm__
     const nd_dl698_record_port_t *dl698_record_port;
+#endif
     void *dl698_record_ctx;
+#ifndef __arm__
     const nd_display_data_port_t *display_data;
     const nd_freeze_data_port_t *freeze_data;
+#endif
     uint32_t ms;
     uint32_t ac_power_off_sec_cnt;
     uint32_t legacy_energy_offset;

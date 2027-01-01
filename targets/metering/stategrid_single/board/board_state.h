@@ -93,10 +93,12 @@ typedef struct stategrid_board_state {
         struct emu_voltage_adj_t emu_voltage_adj;
         uint8_t measurement_buffer[50];
         struct {
+#ifndef __arm__
             struct fifo_t meter_events;
             uint8_t meter_events_buf[16];
             struct fifo_t lowpower_events;
             uint8_t lowpower_events_buf[16];
+#endif
             struct fifo_t records;
             uint8_t records_buf[64];
         } queues;

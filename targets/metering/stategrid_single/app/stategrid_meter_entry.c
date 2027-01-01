@@ -357,10 +357,6 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
 
     /* Engine storage is a user allocation from the 698 resource block. */
     size_t engine_size = nd698_engine_size();
-    link->engine = nd_malloc(p_instance, control_block_698_name, engine_size);
-#ifndef __arm__
-    if (link->engine == NULL) { return false; }
-#endif
     link->record_ctx.instance = ctx;
     link->record_ctx.apdu_cache = ctx->apdu_cache;
     link->record_ctx.channel = channel;
@@ -387,23 +383,25 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
     link->channel = channel;
 
     {
-        static const uint16_t alloc_sizes[5] = {
+        const uint16_t alloc_sizes[6] = {
+            (uint16_t)engine_size,
             sizeof(struct fifo_t), STG_698_WIRE_FRAME_MAX,
             sizeof(struct fifo_t), STG_698_TX_SIZE, STG_698_RX_RING_SIZE,
         };
-        void *alloc_p[5];
-        for (uint8_t i = 0; i < 5; i++) {
+        void *alloc_p[6];
+        for (uint8_t i = 0; i < 6; i++) {
             alloc_p[i] = nd_malloc(p_instance, control_block_698_name,
                                    alloc_sizes[i]);
         }
-        link->in = alloc_p[0];
-        buffer = alloc_p[1];
-        link->out = alloc_p[2];
+        link->engine = alloc_p[0];
+        link->in = alloc_p[1];
+        buffer = alloc_p[2];
+        link->out = alloc_p[3];
         fifo = link->out;
-        out_buf = alloc_p[3];
-        rx_buf = alloc_p[4];
+        out_buf = alloc_p[4];
+        rx_buf = alloc_p[5];
 #ifndef __arm__
-        for (uint8_t i = 0; i < 5; i++) {
+        for (uint8_t i = 0; i < 6; i++) {
             if (alloc_p[i] == NULL) { return false; }
         }
 #endif
@@ -442,7 +440,9 @@ static __attribute__((noinline)) int communication_channel_init(stategrid_contex
 
     if (channel == ND698_CHL_PLC) {
         ctx->dl698_report_ctx = &link->report_ctx;
+#ifndef __arm__
         ctx->dl698_record_port = NULL;
+#endif
         ctx->dl698_record_ctx = &link->record_ctx;
     }
 
@@ -584,13 +584,21 @@ static void trace_event(uint8_t to, uint8_t ctrl)
 
 static void push_meter_event(stategrid_context_t *instance, uint8_t ctrl)
 {
-    fifoBuf_putByte(((stategrid_context_t *)instance)->meter_events, ctrl);
+#ifdef __arm__
+    instance->meter_ev_mask |= (uint8_t)(1u << ctrl);
+#else
+    fifoBuf_putByte(instance->meter_events, ctrl);
+#endif
     trace_event(STG_PID_METER_BASE, ctrl);
 }
 
 static void push_lowpower_event(stategrid_context_t *instance, uint8_t ctrl)
 {
-    fifoBuf_putByte(((stategrid_context_t *)instance)->lowpower_events, ctrl);
+#ifdef __arm__
+    instance->lowpower_ev_mask |= (uint8_t)(1u << ctrl);
+#else
+    fifoBuf_putByte(instance->lowpower_events, ctrl);
+#endif
     trace_event(STG_PID_LOWPOWER_WAKEUP, ctrl);
 }
 
@@ -651,7 +659,11 @@ static void power_tick(stategrid_context_t *instance)
     } else {
         return;
     }
+#ifdef __arm__
+    ctx->meter_ev_mask = 0;
+#else
     ringbuffer_clear(ctx->meter_events);
+#endif
     push_meter_event(instance, msg);
     ctx->ac_power_status = on ? AC_POWER_ON : AC_POWER_OFF;
     stategrid_comm_publish_power_event(instance, on);
@@ -744,10 +756,32 @@ static __attribute__((noinline)) void event_tick(stategrid_context_t *instance)
     key_tick(instance);
 }
 
+#ifdef __arm__
+static uint8_t pop_event_mask(uint8_t *mask)
+{
+    uint8_t m = *mask;
+    for (uint8_t b = 1u; b <= 4u; b++) {
+        uint8_t bit = (uint8_t)(1u << b);
+        if (m & bit) {
+            *mask = (uint8_t)(m & ~bit);
+            return b;
+        }
+    }
+    return 0;
+}
+#endif
+
 static __attribute__((noinline)) void meter_base_tick(stategrid_context_t *instance)
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
+#ifdef __arm__
+    uint8_t ctrl = pop_event_mask(&ctx->meter_ev_mask);
+    if (ctrl != 0)
+    {
+        (void)app_meter_base_event(instance, ctrl);
+    }
+#else
     if (fifoBuf_getUsed(ctx->meter_events) > 0)
     {
         uint8_t ctrl = (uint8_t)fifoBuf_getByte(ctx->meter_events);
@@ -757,6 +791,7 @@ static __attribute__((noinline)) void meter_base_tick(stategrid_context_t *insta
         nd_sim_filter("app_meter_base", 0x00, ret);
 #endif
     }
+#endif
 }
 
 static __attribute__((noinline)) void resource_tick(stategrid_context_t *instance)
@@ -778,6 +813,13 @@ static __attribute__((noinline)) void lowpower_tick(stategrid_context_t *instanc
 {
     stategrid_context_t *ctx = ((stategrid_context_t *)instance);
 
+#ifdef __arm__
+    uint8_t ctrl = pop_event_mask(&ctx->lowpower_ev_mask);
+    if (ctrl != 0)
+    {
+        (void)app_meter_lowpower_event(instance, ctrl);
+    }
+#else
     if (fifoBuf_getUsed(ctx->lowpower_events) > 0)
     {
         uint8_t ctrl = (uint8_t)fifoBuf_getByte(ctx->lowpower_events);
@@ -787,6 +829,7 @@ static __attribute__((noinline)) void lowpower_tick(stategrid_context_t *instanc
         nd_sim_filter("pl_lowpower_wakeup", 0x01, ret);
 #endif
     }
+#endif
 }
 
 /* Waits for the PLC transmitter to drain before the report is cleared. The
@@ -879,18 +922,15 @@ stategrid_wiring_all(stategrid_context_t *instance)
         server->meter = instance;
         bind.scratch = (nd_mut_span_t){ product->dl698_scratch,
                                         STG_698_SCRATCH_SIZE, 0 };
-#ifdef __arm__
-        bind.object_port = NULL;
-        bind.follow_report = NULL;
-#else
+#ifndef __arm__
         bind.object_port = dl645_object_port();
-        bind.follow_report = nd645_link_follow_report;
-#endif
         bind.object_ctx = product;
+        bind.follow_report = nd645_link_follow_report;
+        bind.follow_ctx = instance;
+#endif
         bind.meter = server->meter;
         bind.tsa = (nd_mbase_tsa(product->mbase));
         bind.channel = ND645_CHL_RS485_1;
-        bind.follow_ctx = instance;
         nd645_engine_init(server->engine, nd645_engine_size(), &bind);
     }
     if (stategrid_wiring_metering_regions(ctx) != 0

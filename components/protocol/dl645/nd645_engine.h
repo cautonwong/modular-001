@@ -31,13 +31,15 @@ typedef int (*nd645_follow_report_fn)(void *ctx, nd_mut_span_t out);
 
 typedef struct {
     nd_mut_span_t scratch;       /* response/port tx buffer, >= 1200 bytes */
+#ifndef __arm__
     const nd_dl645_object_port_t *object_port;
     void *object_ctx;
+    nd645_follow_report_fn follow_report;
+    void *follow_ctx;
+#endif
     void *meter;                 /* opaque product context */
     const uint8_t *tsa;          /* 6-byte meter address */
     uint8_t channel;
-    nd645_follow_report_fn follow_report;
-    void *follow_ctx;
 } nd645_engine_bind_t;
 
 typedef enum {
