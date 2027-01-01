@@ -357,6 +357,225 @@ static void relay_switch_event(void *instance, uint16_t record_id, uint8_t *flag
     *flag = 0x5Au;
 }
 
+static __attribute__((noinline)) void report_switch_success(
+    void *instance, uint8_t *flag, uint32_t code)
+{
+    if (*flag == 0x5Au) {
+        *flag = 0u;
+        report_645state_judge(instance, code);
+        stategrid_report_2015_state_update(instance, code);
+    }
+}
+
+#ifdef __arm__
+enum {
+    SG_RF_SWITCH_ON  = 1u << 0,
+    SG_RF_LAST_ON    = 1u << 1,
+    SG_RF_LAST_KNOWN = 1u << 2,
+    SG_RF_ON_SUC     = 1u << 3,
+    SG_RF_OFF_SUC    = 1u << 4,
+    SG_RF_RELAY_TRUE = 1u << 5,
+    SG_RF_MISOP      = 1u << 6,
+};
+
+__attribute__((noinline))
+void relay_control_second(void *instance)
+{
+    stategrid_context_t *ctx = (stategrid_context_t *)instance;
+    struct mbase_control_block_t *m = ctx->mbase;
+    uint8_t *rflags = (uint8_t *)(void *)&ctx->relay_control_storage;
+
+    int32_t cur = nd_mbase_current_l(m);
+    uint32_t cur_mag = cur < 0 ? (uint32_t)(-(cur + 1)) + 1u : (uint32_t)cur;
+    uint32_t prot_cur = nd_mbase_I_Prot(m);
+    uint32_t limit = prot_cur / 10u;
+
+    if (nd_mbase_alarmmin(m) > 0u) {
+        if (--nd_mbase_alarmmin(m) == 0u) {
+            nd_mbase_imaxmin(m) = (prot_cur != 0u && cur_mag > limit)
+                                      ? nd_mbase_Prot_time(m) * 60u : 0u;
+        }
+    } else if (nd_mbase_imaxmin(m) > 0u) {
+        nd_mbase_imaxmin(m)--;
+        if (prot_cur == 0u || cur_mag < limit) {
+            nd_mbase_imaxmin(m) = 0u;
+        }
+    }
+    if (nd_mbase_imaxmin(m) == 0u && nd_mbase_limitmin(m) > 0u) {
+        nd_mbase_limitmin(m)--;
+    }
+
+    uint32_t volt = nd_mbase_voltage_ac(m);
+    if (!nd_mbase_factor_mode(m)
+        && (volt < nd_mbase_volt_78(m) || volt > nd_mbase_volt_120(m))) {
+        return;
+    }
+
+    uint8_t command = nd_mbase_sta(m);
+    {
+        uint8_t clear = 0u;
+        if ((command & ND_LOAD_REMOTE_ON)
+            && (command & (ND_LOAD_REMOTE_OFF | ND_LOAD_REMOTE_ON_ALLOW))) {
+            clear = (uint8_t)(ND_LOAD_REMOTE_OFF | ND_LOAD_REMOTE_ON_ALLOW);
+        } else if ((command & ND_LOAD_REMOTE_ON_ALLOW)
+                   && !(command & (ND_LOAD_REMOTE_ON | ND_LOAD_REMOTE_OFF
+                                   | ND_LOAD_REMOTE_PRETRIP_DIRECT
+                                   | ND_LOAD_REMOTE_PRETRIP_ALLOW))) {
+            clear = ND_LOAD_REMOTE_ON_ALLOW;
+        }
+        if (clear != 0u) {
+            if (nd_board_key_pressed()) {
+                if (ctx->relay_ui.key_ticks < 2u) {
+                    ctx->relay_ui.key_ticks++;
+                } else {
+                    command &= (uint8_t)~clear;
+                    if (clear != ND_LOAD_REMOTE_ON_ALLOW) {
+                        command |= ND_LOAD_REMOTE_ON;
+                    }
+                    ctx->relay_ui.key_ticks = 0u;
+                    ctx->relay_ui.led_flash = 2u;
+                }
+            } else {
+                ctx->relay_ui.key_ticks = 0u;
+            }
+        }
+    }
+
+    uint8_t rf = *rflags;
+    uint8_t sw_on = (uint8_t)((rf & SG_RF_SWITCH_ON) != 0u);
+    uint8_t close_blocked = (uint8_t)((command & ND_LOAD_REMOTE_ALARM) != 0u
+                                      || nd_mbase_alarmmin(m) > 0u);
+    if ((command & ND_LOAD_REMOTE_ON) || command == ND_LOAD_REMOTE_NULL) {
+        if (!((command & ND_LOAD_REMOTE_ON)
+              && (command & (ND_LOAD_REMOTE_OFF | ND_LOAD_REMOTE_ON_ALLOW)))
+            && !close_blocked) {
+            sw_on = 1u;
+        }
+    } else if (command & ND_LOAD_REMOTE_OFF) {
+        if (nd_mbase_alarmmin(m) == 0u && nd_mbase_imaxmin(m) == 0u) {
+            sw_on = 0u;
+        }
+    } else if (command & (ND_LOAD_REMOTE_PRETRIP_DIRECT | ND_LOAD_REMOTE_PRETRIP_ALLOW)) {
+        if (nd_mbase_imaxmin(m) == 0u) {
+            sw_on = 0u;
+            if (nd_mbase_limitmin(m) == 0u) {
+                if (command & ND_LOAD_REMOTE_PRETRIP_DIRECT) {
+                    if (!close_blocked) {
+                        sw_on = 1u;
+                    }
+                } else {
+                    command |= ND_LOAD_REMOTE_ON_ALLOW;
+                }
+                command &= (uint8_t)~(ND_LOAD_REMOTE_PRETRIP_DIRECT
+                                      | ND_LOAD_REMOTE_PRETRIP_ALLOW);
+            }
+        }
+    } else if (!(command & ND_LOAD_REMOTE_ON_ALLOW) && !close_blocked) {
+        sw_on = 1u;
+    }
+
+    if ((rf & SG_RF_LAST_KNOWN) == 0u) {
+        rf = (uint8_t)((rf & ~SG_RF_LAST_ON) | SG_RF_LAST_KNOWN | (sw_on ? SG_RF_LAST_ON : 0u));
+    }
+
+    uint8_t do_act = 0u;
+    if (((rf & SG_RF_LAST_ON) != 0u) != sw_on) {
+        do_act = 1u;
+        if (sw_on) {
+            if (nd_mbase_meterclear(m) != 0x5Au) {
+                relay_switch_event(instance, SwitchOnS, &nd_mbase_switch_on_succees(m));
+                rf |= SG_RF_ON_SUC;
+            }
+            rf |= SG_RF_LAST_ON;
+        } else {
+            relay_switch_event(instance, SwitchOffS, &nd_mbase_switch_off_succees(m));
+            rf = (uint8_t)((rf | SG_RF_OFF_SUC) & ~SG_RF_LAST_ON);
+        }
+        nd_mbase_relayerr_record(m) = 0x5Au;
+        nd_mbase_relay_do(m) = 0u;
+    } else if (nd_mbase_relay_do(m) == 0x5Au) {
+        do_act = 1u;
+        nd_mbase_relay_do(m) = 0u;
+    }
+
+    if (do_act) {
+        if (sw_on) {
+            Magnetic_hold_relay_connect();
+        } else {
+            Magnetic_hold_relay_disconnect();
+        }
+        sg_relay_off_chk = 0u;
+        sg_relay_on_chk = 0u;
+    }
+    *rflags = (uint8_t)((rf & ~SG_RF_SWITCH_ON) | (sw_on ? SG_RF_SWITCH_ON : 0u));
+    nd_mbase_sta(m) = command;
+    nd_mbase_meterclear(m) = 0u;
+}
+
+__attribute__((noinline))
+void relay_control_led(void *instance)
+{
+    stategrid_context_t *ctx = (stategrid_context_t *)instance;
+    struct mbase_control_block_t *m = ctx->mbase;
+
+    if (nd_mbase_Page_ID(m) == 0xFFFFu) {
+        nd_board_relay_led_set(1);
+        return;
+    }
+
+    uint8_t *rflags = (uint8_t *)(void *)&ctx->relay_control_storage;
+    uint8_t rf = *rflags;
+    int32_t ap = nd_mbase_active_power(m);
+    if (ap == 0 && sg_relay_off_chk >= Relay_Ck_Time) {
+        rf |= SG_RF_RELAY_TRUE;
+    }
+    if (ap > 0 || sg_relay_on_chk >= Relay_Ck_Time) {
+        rf &= (uint8_t)~SG_RF_RELAY_TRUE;
+    }
+    uint8_t rtrue = (uint8_t)((rf & SG_RF_RELAY_TRUE) != 0u);
+    uint8_t cmd = nd_mbase_sta(m);
+    uint8_t blink;
+    if (ctx->relay_ui.led_flash > 0u) {
+        ctx->relay_ui.led_flash--;
+        blink = 1u;
+    } else {
+        blink = (uint8_t)(((cmd & ND_LOAD_REMOTE_ON_ALLOW) && rtrue)
+                          || ((cmd & ND_LOAD_REMOTE_ON) && (cmd & ND_LOAD_REMOTE_OFF)));
+    }
+    nd_mbase_relay_true_sta(m) = rtrue;
+    nd_board_relay_led_set(blink ? (uint8_t)(ctx->time.tm_sec & 1u) : rtrue);
+    if (blink) {
+        *rflags = rf;
+        return;
+    }
+
+    if ((rf & SG_RF_SWITCH_ON) == 0u) {
+        if (!rtrue || nd_mbase_current_l(m) > (int32_t)MIN_CURRENT) {
+            rf |= SG_RF_MISOP;
+        } else {
+            if (rf & SG_RF_OFF_SUC) {
+                rf &= (uint8_t)~SG_RF_OFF_SUC;
+                report_switch_success(instance, &nd_mbase_switch_off_succees(m),
+                                      RPT_2015_SWITCH_OFF_SUCCEES);
+            }
+            rf &= (uint8_t)~SG_RF_MISOP;
+        }
+    } else {
+        if (rtrue) {
+            rf |= SG_RF_MISOP;
+        } else {
+            if (rf & SG_RF_ON_SUC) {
+                rf &= (uint8_t)~SG_RF_ON_SUC;
+                report_switch_success(instance, &nd_mbase_switch_on_succees(m),
+                                      RPT_2015_SWITCH_ON_SUCCEES);
+            }
+            rf &= (uint8_t)~SG_RF_MISOP;
+        }
+    }
+    nd_mbase_SwitchErrS_status(m) = (uint8_t)((rf & SG_RF_MISOP) != 0u);
+    *rflags = rf;
+}
+#else
 __attribute__((noinline))
 void relay_control_second(void *instance)
 {
@@ -429,16 +648,6 @@ void relay_control_second(void *instance)
     }
 }
 
-static __attribute__((noinline)) void report_switch_success(
-    void *instance, uint8_t *flag, uint32_t code)
-{
-    if (*flag == 0x5Au) {
-        *flag = 0u;
-        report_645state_judge(instance, code);
-        stategrid_report_2015_state_update(instance, code);
-    }
-}
-
 __attribute__((noinline))
 void relay_control_led(void *instance)
 {
@@ -487,6 +696,7 @@ void relay_control_led(void *instance)
                               RPT_2015_SWITCH_ON_SUCCEES);
     }
 }
+#endif
 
 /* -------------------------------------------------------------------------
  * Meter base view & queries adapter (meter_base_view.h, meter_base_queries.h)

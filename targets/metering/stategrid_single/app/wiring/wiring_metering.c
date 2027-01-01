@@ -39,8 +39,10 @@ int stategrid_wiring_metering_apps(stategrid_context_t *ctx)
     }
 #endif
 
+#ifdef __arm__
+    *((uint8_t *)(void *)&ctx->relay_control_storage) = 1u;
+#else
     ctx->relay_control = load_control_init(&ctx->relay_control_storage);
-#ifndef __arm__
     if (ctx->relay_control == NULL)
     {
         return -1;
