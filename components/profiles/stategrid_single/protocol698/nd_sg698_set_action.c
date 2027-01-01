@@ -43,7 +43,7 @@ static __attribute__((noinline)) void f101_entry_write(uint8_t *entry, uint16_t 
 
 static unsigned short display_oad_wire_id(const uint8_t *oad1, uint8_t len);
 
-#define read_u16be(p) buf_to_uint16_msb((const uint8_t *)(p))
+#define read_u16be(p) buf_to_uint16_msb((uint8_t *)(uintptr_t)(p))
 
 static void set_param_bytes(void *port, uint16_t id, uint8_t *buf, uint16_t len)
 {

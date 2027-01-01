@@ -24,6 +24,9 @@
 #include "components/profiles/stategrid_single/persistence/meter_record.h"
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_types.h"
+#ifdef __arm__
+#include "components/protocol/dl698/nd698_link_seams.h"
+#endif
 #include "components/security/esam/io_type.h"
 #include "domains/common/secure_wipe.h"
 #include "domains/common/security/esam_result.h"
@@ -1826,6 +1829,229 @@ const nd_dl698_connect_security_port_t *dl698_connect_security_port(void)
 
 /* Link-time seams for zero-vtable security/esam/connect dispatch. */
 #ifdef __arm__
+int nd698_arm_security_request_check(const nd698_request_t *req,
+                                     const nd698_security_wire_t *wire)
+{
+    struct mbase_control_block_t *m = sg_mbase(stategrid_arm_ctx());
+    nd_security_request_t sreq;
+    uint32_t oad;
+    uint8_t raw_sa = (uint8_t)((req->header.sa >> 6) & 3u);
+    int result;
+
+    if (wire->data.len < 7u) {
+        return DAR_OTHERS_ERROR;
+    }
+    oad = buf_to_uint32_msb((uint8_t *)(uintptr_t)(wire->data.ptr + 3));
+    sreq.plain_read_allowed = 0u;
+    sreq.any_connected = 0u;
+    sreq.security_choice = (wire->raw_choice <= 1u)
+        ? wire->raw_choice : (uint8_t)ND_SECURITY_CHOICE_NONE;
+    sreq.verification_choice = (wire->raw_verification <= 2u)
+        ? wire->raw_verification : (uint8_t)ND_SECURITY_AUTH_SID;
+    sreq.client_index = req->client_index;
+    sreq.sa_type = (uint8_t)(((uint32_t)raw_sa - 1u <= 2u)
+                             ? raw_sa : ND_SECURITY_SA_UNICAST);
+    sreq.channel_is_ir = (uint8_t)(req->channel == ND698_CHL_IR);
+    sreq.connected = sg_current_connect_status(m, req->client_index);
+    sreq.auth_on = (uint8_t)nd_mbase_AuthOn(m);
+    sreq.term_auth_timeout = (uint8_t)(nd_mbase_term_auth_timeout(m) != 0u);
+    sreq.infrared_auth_timeout = (uint8_t)(nd_mbase_infrared_auth_timeout(m) != 0u);
+    sreq.report_response = (uint8_t)((req->service == ND698_SVC_SECURITY_RESPONSE)
+                                     && (wire->data.ptr[0] == ND698_SVC_REPORT_RESPONSE));
+    sreq.get_request = (uint8_t)(wire->data.ptr[0] == ND698_SVC_GET_REQUEST);
+    if ((sreq.security_choice == ND_SECURITY_CHOICE_PLAIN)
+        && (sreq.verification_choice == ND_SECURITY_AUTH_RN)
+        && sreq.get_request) {
+        sreq.plain_read_allowed =
+            (uint8_t)(sg_plain_read_check(m, req->client_index, oad) > 0);
+        sreq.any_connected =
+            (uint8_t)(sg_current_connect_status(m, 0u)
+                      || sg_current_connect_status(m, 1u));
+    }
+    result = nd_security_request_check(&sreq);
+    if (result == ND_SECURITY_REQUEST_ALLOW) {
+        result = nd_security_broadcast_time_rule(oad, &sreq);
+    }
+    if (result == ND_SECURITY_REQUEST_ALLOW) {
+        return 0;
+    }
+    if (result == ND_SECURITY_REQUEST_SILENT) {
+        return -1;
+    }
+    return (result == ND_SECURITY_REQUEST_REJECTED)
+        ? DAR_RW_REJECT : DAR_OTHERS_ERROR;
+}
+
+int nd698_arm_esam_verify(const nd698_esam_fields_t *fields,
+                          nd_mut_span_t *data, uint8_t *rn_store,
+                          uint16_t *out_lens)
+{
+    stategrid_context_t *instance = stategrid_arm_ctx();
+    sg_xchg_t x;
+    uint8_t mac_tmp[ESAM_MAC_LEN];
+    uint8_t choice = fields->choice;
+    uint8_t is_rn_mac = (choice == ND_DL698_ESAM_RN_MAC) ? 1u : 0u;
+    uint8_t is_sid_mac = (choice == ND_DL698_ESAM_SID_MAC) ? 1u : 0u;
+    uint16_t out_len = 0u;
+    int ok = 0;
+
+    out_lens[0] = 0u;
+    out_lens[1] = 0u;
+    out_lens[2] = 0u;
+
+    if ((choice == ND_DL698_ESAM_RN) || (is_rn_mac != 0u)) {
+        uint16_t stored = SG_MIN(fields->rn.len, 16u);
+        if (stored != 0u) {
+            memcpy(rn_store, fields->rn.ptr, stored);
+        }
+        out_lens[1] = stored;
+    }
+    if (choice == ND_DL698_ESAM_RN) {
+        out_lens[2] = fields->rn_encoded_len;
+        if (fields->report_response != 0u) {
+            if (fields->rn.len < (ESAM_MAC_LEN + 1u)) {
+                goto reject_err;
+            }
+            sg_xchg_init_cache(instance, &x);
+            memcpy(x.buf, nd_mbase_report_random_data(sg_mbase(instance)),
+                   ESAM_REPORT_RANDOM_LEN);
+            memset(x.buf + ESAM_REPORT_RANDOM_LEN, 0, ESAM_MAC_LEN);
+            x.len = ESAM_REPORT_RN_LEN;
+            sg_stage(&x, data->ptr, data->len);
+            sg_stage(&x, fields->rn.ptr + 1, ESAM_MAC_LEN);
+            if (sg_xchg_run(instance, 0x81400E80u, &x) != 0) {
+                nd_secure_wipe(rn_store, 16u);
+                return -1;
+            }
+        }
+        return 0;
+    }
+    if (((is_rn_mac | is_sid_mac) != 0u) && (fields->mac.len > 0xFFu)) {
+        goto reject_err;
+    }
+    sg_xchg_init_cache(instance, &x);
+    if (is_rn_mac != 0u) {
+        uint8_t cmd = (fields->raw_security_choice == ND_SECURITY_CHOICE_PLAIN)
+            ? 1u : 3u;
+        sg_stage(&x, fields->rn.ptr, fields->rn.len);
+        sg_stage(&x, data->ptr, data->len);
+        if (sg_xchg_run(instance, sg_rn_sid_head(0u, cmd, 0u), &x) == 0) {
+            int n;
+            x.len = SG_MIN(data->cap, x.len);
+            n = sg_split_resp(instance, cmd, &x, data->ptr, mac_tmp);
+            if (n >= 0) {
+                out_len = (cmd == 1u) ? 0u : (uint16_t)n;
+                ok = (fields->mac.len == ESAM_MAC_LEN)
+                     && nd_consttime_eq(mac_tmp, fields->mac.ptr, ESAM_MAC_LEN);
+            }
+        }
+    } else {
+        sg_stage_att(&x, fields->attach.ptr, fields->attach.len);
+        sg_stage(&x, data->ptr, data->len);
+        if (is_sid_mac != 0u) {
+            sg_stage(&x, fields->mac.ptr, fields->mac.len);
+        }
+        sg_att_finish(&x, fields->attach.ptr, fields->attach.len);
+        if (sg_xchg_run(instance, __builtin_bswap32(fields->sid), &x) == 0) {
+            out_len = sg_copy_out(&x, data->ptr, data->cap);
+            ok = 1;
+        }
+    }
+    if ((!ok) || (out_len > data->cap)) {
+        nd_secure_wipe(data->ptr, data->cap);
+        nd_secure_wipe(mac_tmp, sizeof(mac_tmp));
+        goto reject_err;
+    }
+    out_lens[0] = out_len;
+    out_lens[2] = (is_rn_mac != 0u)
+        ? (uint16_t)(fields->rn_encoded_len + fields->mac_encoded_len)
+        : (uint16_t)(4u + fields->attach_encoded_len
+                     + (is_sid_mac ? fields->mac_encoded_len : 0u));
+    return 0;
+reject_err:
+    nd_secure_wipe(rn_store, 16u);
+    return 1;
+}
+
+int nd698_arm_esam_encode(nd_mut_span_t *apdu,
+                          const nd698_esam_fields_t *fields,
+                          const nd_span_t *rn, uint16_t *data_len)
+{
+    stategrid_context_t *instance = stategrid_arm_ctx();
+    sg_xchg_t x;
+    uint8_t mac_tmp[ESAM_MAC_LEN];
+    uint8_t ver = (fields->raw_verification <= 2u)
+        ? fields->raw_verification : (uint8_t)ND_SECURITY_AUTH_SID;
+    uint8_t sid = ((ver & 1u) == (unsigned)(ver >> 1)) ? 1u : 0u;
+    uint8_t cmd;
+    uint16_t cap, protected_len, length;
+    int n;
+
+    {
+        uint32_t extra = (sid == 0u)
+            ? rn->len
+            : (((fields->from_terminal != 0u) && (ver == ND_SECURITY_AUTH_SID_MAC))
+                   ? 6u : 0u);
+        if ((uint32_t)apdu->len + extra > cache_max) {
+            return -1;
+        }
+    }
+    cmd = k_enc_cmd[(fields->raw_security_choice <= 1u)
+                        ? fields->raw_security_choice : 2u][ver];
+    if ((cmd < 1u) || (cmd > 3u)) {
+        goto fail;
+    }
+    sg_xchg_init_cache(instance, &x);
+    if (sid == 0u) {
+        sg_stage(&x, rn->ptr, rn->len);
+    }
+    sg_stage(&x, apdu->ptr, apdu->len);
+    if ((sid != 0u) && (fields->from_terminal == 1u) && (cmd != 2u)) {
+        if ((apdu->ptr == NULL)
+            || (sg_stage_term_hdr(&x, cmd, apdu->len) < 0)) {
+            goto fail;
+        }
+    }
+    if (sg_xchg_run(instance, sg_rn_sid_head(sid, cmd, fields->from_terminal),
+                    &x) < 0) {
+        goto fail;
+    }
+    cap = SG_MIN(apdu->cap, 1988u);
+    x.len = (cap == 0u) ? x.len : SG_MIN(cap, x.len);
+    if (x.len > apdu->cap) {
+        goto fail;
+    }
+    n = sg_split_resp(instance, (uint8_t)((sid << 4) | cmd), &x, apdu->ptr,
+                      mac_tmp);
+    if (n < 0) {
+        goto fail;
+    }
+    if (cmd != 2u) {
+        protected_len = ((uint16_t)n > apdu->len) ? (uint16_t)n : apdu->len;
+        length = 7u;
+        if ((uint32_t)protected_len + length > apdu->cap) {
+            return -1;
+        }
+        apdu->ptr[protected_len] = 0x01;
+        apdu->ptr[protected_len + 1] = 0x00;
+        apdu->ptr[protected_len + 2] = 0x04;
+        memcpy(apdu->ptr + protected_len + 3, mac_tmp, 4);
+    } else {
+        protected_len = (uint16_t)n;
+        length = 1u;
+        if ((uint32_t)protected_len + length > apdu->cap) {
+            return -1;
+        }
+        apdu->ptr[protected_len] = 0x00;
+    }
+    *data_len = protected_len;
+    return (int)(protected_len + length);
+fail:
+    nd_secure_wipe(mac_tmp, sizeof(mac_tmp));
+    nd_secure_wipe(apdu->ptr, apdu->cap);
+    return -1;
+}
+
 int nd698_link_security_request_check(void *ctx, const nd_dl698_security_req_t *req)
 { nd_dl698_security_ctx_t s = { ctx, ctx }; return request_check(&s, req); }
 

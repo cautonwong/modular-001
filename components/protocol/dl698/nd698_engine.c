@@ -3,6 +3,7 @@
 #include <string.h>
 #include "components/protocol/dl698/nd698_axdr_codec.h"
 #include "components/protocol/dl698/nd698_esam.h"
+#include "components/protocol/dl698/nd698_link_seams.h"
 #include "components/protocol/dl698/nd698_frame.h"
 #include "components/protocol/dl698/nd698_object.h"
 #include "components/protocol/dl698/nd698_record.h"
@@ -236,15 +237,18 @@ static int security_wrap(nd698_engine_t *engine, uint16_t *len,
         return 0;
     }
 #if defined(__arm__)
-    total = nd698_esam_encode(NULL, engine->bind.meter,
+    {
+        nd_span_t rn = { engine->session.rn, engine->session.rn_len };
+        total = nd698_arm_esam_encode(&apdu, fields, &rn, &protected_len);
+    }
 #else
     total = nd698_esam_encode(engine->bind.esam_port, engine->bind.esam_ctx,
-#endif
                               apdu, fields,
                               (nd_span_t){ engine->session.rn,
                                            engine->session.rn_len },
                               engine->bind.scratch.ptr,
                               engine->bind.scratch.cap, &protected_len);
+#endif
     if (total < 0) {
         return 0;
     }
@@ -425,12 +429,14 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     nd698_apdu_work_t *work = engine->bind.work;
     nd_span_t apdu = { work->apdu, engine->apdu_len };
     nd698_security_wire_t wire;
+#ifndef __arm__
     nd698_result_t checked;
     nd698_result_t verified;
+    uint8_t channel_is_ir;
+#endif
     uint16_t data_offset = 0, response_len = 0, stored_rn = 0;
     uint16_t mechanism_len = 0;
     uint16_t inner_len;
-    uint8_t channel_is_ir;
     uint8_t fail_dar;
     nd698_request_t *request = &engine->request;
     if (nd698_security_parse(apdu, 1, &wire) != 0) {
@@ -441,13 +447,21 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
     request->verification_choice = wire.raw_verification;
     request->security_data = wire.data;
     data_offset = (uint16_t)(wire.data.ptr - apdu.ptr);
+#if defined(__arm__)
+    {
+        int rc = nd698_arm_security_request_check(request, &wire);
+        if (rc != 0) {
+            if (rc < 0) {
+                return 0;
+            }
+            fail_dar = (uint8_t)rc;
+            goto fail;
+        }
+    }
+#else
     channel_is_ir = (uint8_t)(request->channel == ND698_CHL_IR);
     checked = nd698_security_request_check(
-#if defined(__arm__)
-        NULL, engine->bind.meter, &wire,
-#else
         engine->bind.security_port, engine->bind.security_ctx, &wire,
-#endif
         request->service, (uint8_t)((request->header.sa >> 6) & 3u),
         request->client_index, channel_is_ir);
     if (checked.status != ND698_STATUS_OK) {
@@ -457,6 +471,7 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         fail_dar = (uint8_t)checked.dar;
         goto fail;
     }
+#endif
     if (nd698_esam_parse(
             apdu, (uint16_t)(1 + wire.encoded_len), wire.raw_choice,
             wire.raw_verification, request->client_index,
@@ -466,12 +481,28 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         fail_dar = DAR_HARDWARE_INVALID;
         goto fail;
     }
-    verified = nd698_esam_verify(
 #if defined(__arm__)
-        NULL, engine->bind.meter, &engine->esam_fields,
+    {
+        nd_mut_span_t data = { work->apdu + data_offset,
+                               (uint16_t)(work->apdu_cap - data_offset),
+                               wire.data.len };
+        uint16_t out_lens[3];
+        int vrc = nd698_arm_esam_verify(&engine->esam_fields, &data,
+                                        engine->session.rn, out_lens);
+        if (vrc != 0) {
+            if (vrc < 0) {
+                return 0;
+            }
+            fail_dar = DAR_UNAUTHORIZED;
+            goto fail;
+        }
+        response_len = out_lens[0];
+        stored_rn = out_lens[1];
+        mechanism_len = out_lens[2];
+    }
 #else
+    verified = nd698_esam_verify(
         engine->bind.esam_port, engine->bind.esam_ctx, &engine->esam_fields,
-#endif
         (nd_mut_span_t){ work->apdu + data_offset,
                          (uint16_t)(work->apdu_cap - data_offset),
                          wire.data.len },
@@ -485,6 +516,7 @@ static int security_unwrap(nd698_engine_t *engine, uint16_t *inner_offset)
         fail_dar = DAR_UNAUTHORIZED;
         goto fail;
     }
+#endif
     /* Only the mechanism bytes the port consumed follow the data unit. */
     if ((uint32_t)1u + (uint32_t)wire.encoded_len + (uint32_t)mechanism_len
         != apdu.len) {

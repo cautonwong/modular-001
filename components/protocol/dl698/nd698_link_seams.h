@@ -20,7 +20,18 @@ nd_dl698_connect_status_t nd698_link_connect_esam_session_info(void *ctx, const 
 int nd698_link_record_read(void *ctx, const nd_dl698_record_req_t *req, nd_dl698_record_rsp_t *rsp);
 int nd698_link_record_captures(void *ctx, uint32_t oad, uint32_t *list, uint8_t capacity);
 #ifdef __arm__
+#include "components/protocol/dl698/nd698_esam.h"
+#include "components/protocol/dl698/nd698_request.h"
+#include "components/protocol/dl698/nd698_security.h"
 int nd698_link_apply_effect(void *meter, uint8_t kind, uint8_t client, uint8_t channel, uint32_t value);
+int nd698_arm_security_request_check(const nd698_request_t *request,
+                                     const nd698_security_wire_t *wire);
+int nd698_arm_esam_verify(const nd698_esam_fields_t *fields,
+                          nd_mut_span_t *data, uint8_t *rn_store,
+                          uint16_t *out_lens);
+int nd698_arm_esam_encode(nd_mut_span_t *apdu,
+                          const nd698_esam_fields_t *fields,
+                          const nd_span_t *rn, uint16_t *data_len);
 #endif
 
 #endif

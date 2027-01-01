@@ -105,11 +105,13 @@ uint32_t nd_r_u32_le(nd_wire_r_t *r)
     return v;
 }
 
+#ifndef __arm__
 uint32_t nd698_read_u32_be(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
            | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
+#endif
 
 /* Skip one A-XDR value the way the legacy handler did after a failed item.
  * A missing or invalid component leaves the cursor where it was. */

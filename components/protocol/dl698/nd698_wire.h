@@ -36,7 +36,12 @@ uint16_t nd_r_rem(const nd_wire_r_t *r);
 uint8_t nd_r_u8(nd_wire_r_t *r);
 uint32_t nd_r_u32_le(nd_wire_r_t *r);
 
+#ifdef __arm__
+#include "components/core/utils/utils.h"
+#define nd698_read_u32_be(p) buf_to_uint32_msb((uint8_t *)(uintptr_t)(p))
+#else
 uint32_t nd698_read_u32_be(const uint8_t *p);
+#endif
 
 /* Item helpers shared by the object and record walkers. */
 uint16_t nd698_skip_component(const uint8_t *data, uint16_t len,
