@@ -927,9 +927,11 @@ static int sg_store_rn(const nd_dl698_esam_verify_req_t *req,
     uint16_t stored = SG_MIN(req->rn_len, req->rn_store_capacity);
 
     if (stored != 0u) {
+#ifndef __arm__
         if (req->rn_store == NULL) {
             return -1;
         }
+#endif
         memcpy(req->rn_store, req->rn, stored);
     }
     rsp->rn_len = stored;
@@ -945,10 +947,16 @@ static int sg_verify_report_ack(
     stategrid_context_t *instance = (stategrid_context_t *)esam->instance;
     sg_xchg_t x;
 
+#ifdef __arm__
+    if (req->rn_len < (ESAM_MAC_LEN + 1u)) {
+        return -1;
+    }
+#else
     if ((req->rn == NULL) || (req->rn_len < (ESAM_MAC_LEN + 1u))
         || (instance->apdu_cache == NULL)) {
         return -1;
     }
+#endif
     sg_xchg_init_cache(instance, &x);
     memcpy(x.buf, nd_mbase_report_random_data(sg_mbase(instance)),
            ESAM_REPORT_RANDOM_LEN);
@@ -971,6 +979,11 @@ static int sg_verify_chip(
     uint16_t out_len = 0u;
     int ok = 0;
 
+#ifdef __arm__
+    if (((is_rn_mac | is_sid_mac) != 0u) && (req->mac_len > 0xFFu)) {
+        return -1;
+    }
+#else
     if (is_rn_mac != 0u) {
         if ((req->mac_out == NULL) || (req->mac_capacity < ESAM_MAC_LEN)
             || (req->mac_len > 0xFFu)) {
@@ -982,6 +995,7 @@ static int sg_verify_chip(
     if (instance->apdu_cache == NULL) {
         return -1;
     }
+#endif
 
     sg_xchg_init_cache(instance, &x);
     if (is_rn_mac != 0u) {
@@ -1043,6 +1057,7 @@ static int esam_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
     uint16_t cap;
     int n;
 
+#ifndef __arm__
     if ((esam == NULL) || (esam->instance == NULL) || (req == NULL)
         || (rsp == NULL) || (req->out == NULL) || (req->mac_out == NULL)
         || (req->mac_capacity < ESAM_MAC_LEN)
@@ -1050,6 +1065,7 @@ static int esam_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
         || ((req->rn == NULL) && (req->rn_len != 0u))) {
         return -1;
     }
+#endif
 
     ver = req->verification_choice;
     sid = ((ver & 1u) == (unsigned)(ver >> 1)) ? 1u : 0u;
@@ -1065,9 +1081,11 @@ static int esam_encode(void *ctx, const nd_dl698_esam_encode_req_t *req,
     }
 
     instance = (stategrid_context_t *)esam->instance;
+#ifndef __arm__
     if ((instance->apdu_cache == NULL) || (ver > ND_DL698_ESAM_SID)) {
         goto fail;
     }
+#endif
     cmd = k_enc_cmd[(req->security_choice <= 1u) ? req->security_choice : 2u][ver];
     if ((cmd < 1u) || (cmd > 3u)) {
         goto fail;
@@ -1292,6 +1310,7 @@ static int esam_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
 {
     nd_dl698_esam_ctx_t *esam = (nd_dl698_esam_ctx_t *)ctx;
 
+#ifndef __arm__
     if ((esam == NULL) || (esam->instance == NULL) || (req == NULL)
         || (rsp == NULL) || (req->choice > ND_DL698_ESAM_SID)
         || ((req->choice == ND_DL698_ESAM_RN)
@@ -1303,6 +1322,7 @@ static int esam_verify(void *ctx, const nd_dl698_esam_verify_req_t *req,
         || ((req->attach == NULL) && (req->attach_len != 0u))) {
         return -1;
     }
+#endif
     rsp->result = -1;
     if ((req->choice == ND_DL698_ESAM_RN)
         || (req->choice == ND_DL698_ESAM_RN_MAC)) {
@@ -1330,11 +1350,13 @@ static int esam_report_sign(void *ctx, const nd_dl698_esam_sign_req_t *req,
     uint8_t mac[ESAM_REPORT_RN_LEN];
     uint8_t ok;
 
+#ifndef __arm__
     if ((esam == NULL) || (esam->instance == NULL) || (req == NULL)
         || (rsp == NULL) || (req->mac_out == NULL)
         || (req->mac_capacity < ESAM_MAC_LEN)) {
         return -1;
     }
+#endif
     ok = (get_upreport_esam_rn_mac(esam->instance,
                                    (uint8_t *)(uintptr_t)req->data,
                                    req->data_len, mac) == 0u) ? 1u : 0u;
@@ -1504,9 +1526,11 @@ static uint8_t sg_is_f100_bc(uint32_t oad)
 static int sg_plain_read_check(struct mbase_control_block_t *m,
                                uint8_t client_index, uint32_t oad)
 {
+#ifndef __arm__
     if (m == NULL) {
         return -1;
     }
+#endif
     if ((0u == nd_mbase_AuthOn(m))
         || (true == sg_current_connect_status(m, client_index))) {
         return 1;
@@ -1715,11 +1739,17 @@ static nd_dl698_connect_status_t connect_password_check(
     uint8_t i;
     nd_dl698_connect_status_t status = ND_DL698_CONNECT_BAD_PASSWORD;
 
+#ifdef __arm__
+    if (req->password.len != sizeof(stored)) {
+        return status;
+    }
+#else
     if ((connect == NULL) || (connect->parameter == NULL) || (req == NULL)
         || (req->password.ptr == NULL)
         || (req->password.len != sizeof(stored))) {
         return status;
     }
+#endif
     if (dl698_parameter_read(connect->parameter, DL698_PARAM_CONNECT_PASSWORD,
                              stored, sizeof(stored)) == 0) {
         for (i = 0u; i < sizeof(stored); i++) {
@@ -1743,12 +1773,19 @@ static nd_dl698_connect_status_t connect_symmetry_consult(
                         ? (64u + ESAM_MAC_LEN)
                         : (48u + ESAM_MAC_LEN);
 
+#ifdef __arm__
+    if ((req->body_len < 37u) || (req->rn_capacity < req->body_len)
+        || (req->rn_capacity < need)) {
+        return ND_DL698_CONNECT_NO_KEY;
+    }
+#else
     if ((connect == NULL) || (connect->instance == NULL) || (req == NULL)
         || (req->body == NULL) || (req->rn_out == NULL)
         || (req->body_len < 37u) || (req->rn_capacity < req->body_len)
         || (req->rn_capacity < need)) {
         return ND_DL698_CONNECT_NO_KEY;
     }
+#endif
     memcpy(req->rn_out, req->body, req->body_len);
     return (esam_consult_key(connect->instance, req->from_terminal,
                              req->rn_out) > 0)
@@ -1761,11 +1798,13 @@ static nd_dl698_connect_status_t connect_esam_session_info(
 {
     nd_dl698_connect_ctx_t *connect = (nd_dl698_connect_ctx_t *)ctx;
 
+#ifndef __arm__
     if ((connect == NULL) || (connect->instance == NULL) || (req == NULL)
         || (req->info == NULL) || (req->info_capacity < 4u)
         || (timeout_seconds == NULL)) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
     }
+#endif
     if (read_esam_info(connect->instance, req->info, req->info_capacity,
                        (uint8_t)(req->client_index ? 20u : 5u)) < 4) {
         return ND_DL698_CONNECT_ESAM_INFO_ERROR;
